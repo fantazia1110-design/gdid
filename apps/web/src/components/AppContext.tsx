@@ -105,27 +105,27 @@ interface VisualConfig {
 }
 
 const DEFAULT_VISUAL: VisualConfig = {
-  theme: 'dark_luxury',
+  theme: 'light_professional',
   pageTransitions: true,
   hoverEffects: true,
   pressRipple: true,
-  glowEffects: true,
+  glowEffects: false,
   zoomPreview: true,
   skeletonShimmer: true,
-  durationMs: 220,
-  glassmorphism: true,
+  durationMs: 190,
+  glassmorphism: false,
   elevationShadows: true,
-  ambientGradients: true,
-  borderRadiusPx: 14,
+  ambientGradients: false,
+  borderRadiusPx: 12,
   density: 'comfortable',
   maxWidth: 'full',
   deptColors: {
-    detergents: '#2563EB',
-    cosmetics: '#9333EA',
-    perfumes: '#D97706',
-    inventory: '#059669',
-    manufacturing: '#E11D48',
-    accounting: '#1E3A8A',
+    detergents: '#0284C7',
+    cosmetics: '#7C3AED',
+    perfumes: '#B45309',
+    inventory: '#0F766E',
+    manufacturing: '#BE123C',
+    accounting: '#1D4ED8',
   },
 };
 
@@ -272,7 +272,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     setOfflineQueue(loadOfflineQueue());
-    const savedTheme = readSafeStorage('local', 'bravo_theme') as ThemePresetId | null;
+    const savedTheme = readSafeStorage('local', 'bravo_theme_v2') as ThemePresetId | null;
     if (savedTheme) setVisual((v) => ({ ...v, theme: savedTheme }));
     const savedLoc = readSafeStorage('local', 'bravo_locale') as LocaleCode | null;
     if (savedLoc === 'ar' || savedLoc === 'en' || savedLoc === 'fr') setLocaleState(savedLoc);
@@ -305,7 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = useCallback((preset: ThemePresetId) => {
     setVisual((v) => ({ ...v, theme: preset }));
-    writeSafeStorage('local', 'bravo_theme', preset);
+    writeSafeStorage('local', 'bravo_theme_v2', preset);
   }, []);
 
   const applyServerSettingsMap = useCallback((values: Record<string, { value: unknown; enabled: boolean }>) => {

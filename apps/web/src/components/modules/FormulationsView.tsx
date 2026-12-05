@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
+import { CodeTag, DataTable, DeptBadge, Modal, MoneyDisplay, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
 
 interface FormulaRow {
   id: string;
@@ -294,46 +294,56 @@ export function FormulationsView() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {rows.map((f) => (
             <div key={f.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
-              <div className="relative h-52 overflow-hidden bg-black/50">
-                <img src={f.image_url || '/images/hero-lab.png'} alt={f.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
-                <div
-                  className="absolute inset-0"
-                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.45) 0%, rgba(5,7,12,0.05) 45%, rgba(5,7,12,0.92) 100%)' }}
-                />
-                <div className="absolute top-3.5 start-3.5 flex items-center gap-1.5">
-                  <DeptBadge department={f.department} />
-                  <span className="rounded-full bg-black/60 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/20">
-                    v{f.current_version}
-                  </span>
-                </div>
-                <div className="absolute top-3.5 end-3.5">
-                  <StatusBadge status={f.status} />
-                </div>
-                <div className="absolute bottom-3.5 inset-x-4 text-white space-y-0.5">
-                  <div className="text-[11px] font-num text-amber-300 font-bold tracking-wide">{f.code}</div>
-                  <h3 className="text-base font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
+              {/* Crisp Framed Unobstructed Studio Photograph */}
+              <div className="p-2 pb-0">
+                <div className="relative h-44 rounded-[8px] overflow-hidden bg-black">
+                  <img src={f.image_url || '/images/hero-lab.png'} alt={f.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
                 </div>
               </div>
-              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description || '—'}</p>
-                <div className="grid grid-cols-3 gap-2 rounded-2xl p-3 text-center border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                  <div>
-                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر الكيلو' : 'Cost/kg'}</div>
-                    <div className="font-num text-xs font-extrabold mt-0.5">{fmtMoney(f.cost_per_kg)}</div>
-                  </div>
-                  <div className="border-x" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر اللتر' : 'Cost/L'}</div>
-                    <div className="font-num text-xs font-extrabold mt-0.5">{f.cost_per_liter ? fmtMoney(f.cost_per_liter) : '—'}</div>
+              <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <DeptBadge department={f.department} />
+                      <CodeTag>v{f.current_version}</CodeTag>
+                    </div>
+                    <StatusBadge status={f.status} />
                   </div>
                   <div>
-                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'المكونات' : 'Ings'}</div>
-                    <div className="font-num text-xs font-extrabold mt-0.5">{fmtNum(f.ingredient_count, 0)}</div>
+                    <div className="font-code text-[10.5px]" style={{ color: 'var(--text-muted)' }}>{f.code}</div>
+                    <h3 className="font-display text-[15px] font-bold leading-snug line-clamp-1 mt-0.5">
+                      {locale === 'ar' ? f.name_ar : f.name_en}
+                    </h3>
+                  </div>
+                  <p className="text-[12px] leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+                    {f.description || '—'}
+                  </p>
+                </div>
+
+                <div
+                  className="grid grid-cols-3 divide-x rtl:divide-x-reverse rounded-[8px] border py-2.5 text-center"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <div className="px-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'الكيلو' : 'Per kg'}</div>
+                    <div className="mt-1"><MoneyDisplay value={f.cost_per_kg} size="xs" /></div>
+                  </div>
+                  <div className="px-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'اللتر' : 'Per L'}</div>
+                    <div className="mt-1">
+                      {f.cost_per_liter ? <MoneyDisplay value={f.cost_per_liter} size="xs" /> : <span className="text-[11px] opacity-40">—</span>}
+                    </div>
+                  </div>
+                  <div className="px-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'المواد' : 'Ings'}</div>
+                    <div className="font-num text-[12px] font-bold mt-1">{fmtNum(f.ingredient_count, 0)}</div>
                   </div>
                 </div>
+
                 <button
                   type="button"
                   onClick={() => void openDetail(f.id)}
-                  className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 text-xs flex items-center justify-center gap-1.5"
+                  className="bravo-btn bravo-btn-primary w-full rounded-[8px] py-2.5 text-[12px] flex items-center justify-center gap-1.5"
                 >
                   <Scale className="h-3.5 w-3.5" />
                   {locale === 'ar' ? 'فتح التركيبة والتكبير والإصدارات' : 'Open, Scale & Versions'}

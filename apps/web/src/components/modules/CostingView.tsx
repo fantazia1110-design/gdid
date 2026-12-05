@@ -371,11 +371,11 @@ export function CostingView() {
                 <div className="h-44 w-full" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                      <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                      <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                      <Tooltip contentStyle={{ background: '#10141f', border: '1px solid rgba(212,175,55,0.35)', borderRadius: 10, color: '#fff', fontSize: 11 }} />
-                      <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                      <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="var(--chart-grid)" />
+                      <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-tick)', fontSize: 10, fontFamily: 'Manrope, sans-serif' }} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-tick)', fontSize: 10, fontFamily: 'Manrope, sans-serif' }} />
+                      <Tooltip contentStyle={{ background: 'var(--tooltip-bg)', border: 'none', borderRadius: 8, color: 'var(--tooltip-text)', fontSize: 11 }} />
+                      <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                         {chartData.map((d, i) => <Cell key={i} fill={d.color} />)}
                       </Bar>
                     </BarChart>

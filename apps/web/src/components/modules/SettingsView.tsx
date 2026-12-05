@@ -207,6 +207,7 @@ export function SettingsView() {
 
       <SegmentedTabs
         layoutId="settings-main-tabs"
+        variant="underline"
         value={section}
         onChange={(v) => setSection(v as typeof section)}
         options={[
@@ -250,56 +251,58 @@ export function SettingsView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {LUXURY_THEMES.map((th) => {
                   const active = visual.theme === th.id;
-                  const [bgHex, accentHex, secHex] = th.previewSwatches;
-                  const isLight = th.id === 'light_professional';
+                  const [bgHex, surfHex, accentHex] = th.previewSwatches;
+                  const isLight = th.mode === 'light';
                   return (
                     <button
                       key={th.id}
                       type="button"
                       onClick={() => void saveSetting('theme', 'preset', th.id)}
-                      className="bravo-card bravo-card-interactive p-3.5 text-start space-y-3 cursor-pointer transition-all"
-                      style={{
-                        borderColor: active ? 'var(--accent)' : undefined,
-                        boxShadow: active
-                          ? '0 0 0 1.5px var(--accent), 0 16px 36px -18px color-mix(in srgb, var(--accent) 60%, transparent)'
-                          : undefined,
-                      }}
+                      className="bravo-card bravo-card-interactive p-3 text-start space-y-2.5 cursor-pointer"
+                      style={active ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1.5px var(--accent)' } : undefined}
                     >
-                      {/* Realistic Mini App UI Wireframe Preview */}
+                      {/* Realistic Inset-Sheet Mini UI Wireframe */}
                       <div
-                        className="h-20 rounded-xl overflow-hidden border flex p-1.5 gap-1.5"
+                        className="h-20 rounded-[7px] overflow-hidden border flex p-1.5 gap-1.5"
                         style={{
                           background: bgHex,
-                          borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.12)',
+                          borderColor: isLight ? 'rgba(20,21,24,0.12)' : 'rgba(255,255,255,0.12)',
                         }}
                       >
-                        <div
-                          className="w-6 rounded-lg p-1 flex flex-col gap-1"
-                          style={{ background: isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)' }}
-                        >
-                          <span className="h-2 w-full rounded-sm" style={{ background: accentHex }} />
-                          <span className="h-1 w-full rounded-full opacity-35" style={{ background: isLight ? '#0f172a' : '#fff' }} />
-                          <span className="h-1 w-3/4 rounded-full opacity-25" style={{ background: isLight ? '#0f172a' : '#fff' }} />
+                        <div className="w-6 py-1 px-0.5 flex flex-col gap-1">
+                          <span className="h-2 w-2 rounded-[2px]" style={{ background: accentHex }} />
+                          <span className="h-1.5 w-full rounded-[2px]" style={{ background: surfHex }} />
+                          <span className="h-1 w-3/4 rounded-full opacity-25" style={{ background: isLight ? '#141518' : '#fff' }} />
+                          <span className="h-1 w-2/3 rounded-full opacity-20" style={{ background: isLight ? '#141518' : '#fff' }} />
                         </div>
-                        <div className="flex-1 flex flex-col gap-1.5">
-                          <div className="flex gap-1">
-                            <span className="h-5 flex-1 rounded-md" style={{ background: isLight ? '#fff' : 'rgba(255,255,255,0.07)' }} />
-                            <span className="h-5 flex-1 rounded-md" style={{ background: isLight ? '#fff' : 'rgba(255,255,255,0.07)' }} />
+                        <div
+                          className="flex-1 rounded-[5px] p-1.5 flex flex-col gap-1.5 border"
+                          style={{
+                            background: surfHex,
+                            borderColor: isLight ? 'rgba(20,21,24,0.08)' : 'rgba(255,255,255,0.08)',
+                          }}
+                        >
+                          <div className="grid grid-cols-3 gap-1">
+                            <span className="h-3.5 rounded-[2px]" style={{ background: bgHex }} />
+                            <span className="h-3.5 rounded-[2px]" style={{ background: bgHex }} />
+                            <span className="h-3.5 rounded-[2px]" style={{ background: bgHex }} />
                           </div>
-                          <div
-                            className="flex-1 rounded-md p-1.5 flex items-end gap-1"
-                            style={{ background: isLight ? '#fff' : 'rgba(255,255,255,0.05)' }}
-                          >
-                            <span className="h-2/5 flex-1 rounded-sm" style={{ background: accentHex, opacity: 0.45 }} />
-                            <span className="h-3/4 flex-1 rounded-sm" style={{ background: accentHex }} />
-                            <span className="h-3/5 flex-1 rounded-sm" style={{ background: secHex || accentHex, opacity: 0.7 }} />
-                            <span className="h-full flex-1 rounded-sm" style={{ background: accentHex }} />
+                          <div className="flex-1 flex items-end gap-1 pt-1">
+                            <span className="h-2/5 flex-1 rounded-[2px]" style={{ background: accentHex, opacity: 0.35 }} />
+                            <span className="h-3/4 flex-1 rounded-[2px]" style={{ background: accentHex }} />
+                            <span className="h-3/5 flex-1 rounded-[2px]" style={{ background: accentHex, opacity: 0.6 }} />
+                            <span className="h-full flex-1 rounded-[2px]" style={{ background: accentHex }} />
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-xs font-extrabold truncate">
-                          {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
+                        <div className="min-w-0">
+                          <div className="text-[12px] font-bold truncate">
+                            {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
+                          </div>
+                          <div className="font-code text-[9.5px] uppercase" style={{ color: 'var(--text-muted)' }}>
+                            {th.mode}
+                          </div>
                         </div>
                         {active && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />}
                       </div>

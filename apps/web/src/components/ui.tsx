@@ -9,57 +9,168 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  XCircle,
-  Columns3,
-  Printer,
-  ZoomIn,
+  Search,
   ChevronLeft,
   ChevronRight,
-  Inbox,
+  SlidersHorizontal,
+  Printer,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Info,
+  ZoomIn,
   ArrowUpLeft,
+  Inbox,
+  Check,
 } from 'lucide-react';
+import { splitCurrencyParts } from '@bravo/core/client';
 import { useApp } from './AppContext';
 
-/**
- * Bespoke geometric BRAVO Atelier monogram (hexagonal crystal flacon & precision axis).
- */
-export function BravoLogo({ className = 'h-6 w-6' }: { className?: string }) {
-  const gradId = useId();
+/* ============================================================================
+ * 1. BravoLogo — Crisp Minimal Swiss Geometric Monogram
+ * ============================================================================ */
+export function BravoLogo({ className = 'h-6 w-6', inverted = false }: { className?: string; inverted?: boolean }) {
   return (
-    <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={gradId} x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--accent-bright)" />
-          <stop offset="52%" stopColor="var(--accent)" />
-          <stop offset="100%" stopColor="var(--accent-deep)" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M18 2.5L31 10V26L18 33.5L5 26V10L18 2.5Z"
-        stroke={`url(#${gradId})`}
-        strokeWidth="1.9"
-        fill="color-mix(in srgb, var(--accent) 10%, transparent)"
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden="true">
+      <rect
+        x="1.5"
+        y="1.5"
+        width="29"
+        height="29"
+        rx="7"
+        fill={inverted ? 'var(--bg-surface)' : 'var(--btn-primary-bg)'}
       />
       <path
-        d="M18 7.2L26.5 12.1V23.9L18 28.8L9.5 23.9V12.1L18 7.2Z"
-        stroke={`url(#${gradId})`}
-        strokeOpacity="0.45"
-        strokeWidth="1"
+        d="M10 8.5h6.8c2.65 0 4.45 1.4 4.45 3.65 0 1.6-.95 2.75-2.45 3.25 1.9.45 3.1 1.85 3.1 3.75 0 2.6-2.05 4.35-5 4.35H10V8.5Zm3.2 5.75h3.1c1.1 0 1.75-.55 1.75-1.5s-.65-1.45-1.75-1.45h-3.1v2.95Zm0 6.45h3.45c1.25 0 2-.6 2-1.65s-.75-1.65-2-1.65H13.2v3.3Z"
+        fill={inverted ? 'var(--text-primary)' : 'var(--btn-primary-fg)'}
       />
-      <path
-        d="M14.5 11.5H20.2C22.2 11.5 23.4 12.6 23.4 14.3C23.4 15.6 22.6 16.5 21.3 16.9C22.9 17.3 23.9 18.4 23.9 20.1C23.9 22.1 22.4 23.5 20.1 23.5H14.5V11.5ZM17.1 16H19.6C20.4 16 20.9 15.5 20.9 14.8C20.9 14.1 20.4 13.6 19.6 13.6H17.1V16ZM17.1 21.3H19.9C20.8 21.3 21.4 20.8 21.4 19.9C21.4 19.1 20.8 18.6 19.9 18.6H17.1V21.3Z"
-        fill={`url(#${gradId})`}
-      />
+      <rect x="22.5" y="7" width="3" height="3" rx="0.8" fill="var(--accent-bright)" />
     </svg>
   );
 }
 
-/**
- * 60fps pointer-tracking radial spotlight surface.
- */
+/* ============================================================================
+ * 2. MoneyDisplay & Smart Formatted Value — Editorial Financial Numerals
+ * ============================================================================ */
+export function MoneyDisplay({
+  value,
+  currency,
+  decimals = 2,
+  compact = false,
+  hideZeroDecimals = true,
+  signed = false,
+  size = 'md',
+  className = '',
+}: {
+  value: string | number | null | undefined;
+  currency?: string;
+  decimals?: number;
+  compact?: boolean;
+  hideZeroDecimals?: boolean;
+  signed?: boolean;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+  className?: string;
+}) {
+  const { user, locale, numeralStyle } = useApp();
+  const cur = currency || user?.baseCurrency || 'EGP';
+  const num = Number(value ?? 0);
+  const parts = splitCurrencyParts(value, cur, {
+    decimals,
+    numeralStyle,
+    locale,
+    compact,
+    hideZeroDecimals,
+  });
+
+  const sizeMap = {
+    xs: { main: 'text-[11px] font-semibold', frac: 'text-[9.5px]', sym: 'text-[9.5px]' },
+    sm: { main: 'text-[13px] font-bold', frac: 'text-[10.5px]', sym: 'text-[10px]' },
+    md: { main: 'text-[15px] font-bold', frac: 'text-[11px]', sym: 'text-[10.5px]' },
+    lg: { main: 'text-xl font-extrabold', frac: 'text-[13px]', sym: 'text-[11px]' },
+    xl: { main: 'text-[26px] sm:text-[28px] font-extrabold', frac: 'text-[15px]', sym: 'text-[12px]' },
+    '2xl': { main: 'text-[32px] sm:text-[36px] font-extrabold', frac: 'text-[18px]', sym: 'text-[13px]' },
+  }[size];
+
+  const signStr = parts.sign || (signed && num > 0 ? '+' : '');
+
+  return (
+    <span
+      dir="ltr"
+      className={`bravo-figure inline-flex items-baseline gap-1 tracking-[-0.025em] leading-none whitespace-nowrap ${className}`}
+    >
+      {!parts.symbolAfter && (
+        <span className={`${sizeMap.sym} font-semibold opacity-55 select-none`}>{parts.symbol}</span>
+      )}
+      <span className={sizeMap.main}>
+        {signStr}
+        {parts.integer}
+        {parts.fraction && (
+          <span className={`${sizeMap.frac} font-semibold opacity-45`}>{parts.fraction}</span>
+        )}
+        {parts.suffix && (
+          <span className={`${sizeMap.sym} font-bold ms-0.5 opacity-70`}>{parts.suffix}</span>
+        )}
+      </span>
+      {parts.symbolAfter && (
+        <span
+          className={`${sizeMap.sym} font-semibold opacity-55 select-none`}
+          style={{ fontFamily: 'var(--font-body)' }}
+        >
+          {parts.symbol}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Auto-enhances plain string metric values like "125,400.50 ج.م" across all 17 views */
+function renderStyledMetricString(raw: string) {
+  const m = raw.trim().match(/^([+\-−]?[\d,٬٠-٩]+)([.٫][\d٠-٩]+)?(?:\s+([^\d\s].*))?$/);
+  if (!m) return <span>{raw}</span>;
+  const [, intPart, fracPart, unitPart] = m;
+  const hideFrac = fracPart && /^[.٫][0٠]+$/.test(fracPart);
+  return (
+    <span className="inline-flex items-baseline gap-1.5 flex-wrap">
+      <span dir="ltr" className="bravo-figure tracking-[-0.03em]">
+        {intPart}
+        {fracPart && !hideFrac && (
+          <span className="text-[0.58em] font-semibold opacity-45">{fracPart}</span>
+        )}
+      </span>
+      {unitPart && (
+        <span
+          className="text-[0.44em] font-semibold opacity-55 tracking-normal"
+          style={{ fontFamily: 'var(--font-body)' }}
+        >
+          {unitPart}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* ============================================================================
+ * 3. CodeTag — Technical Identifier Box (SKUs, MO#, Invoice#, Lot#, GL Codes)
+ * ============================================================================ */
+export function CodeTag({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span
+      dir="ltr"
+      className={`font-code inline-flex items-center rounded-[5px] border px-1.5 py-[2px] text-[11px] font-medium leading-tight whitespace-nowrap ${className}`}
+      style={{
+        background: 'var(--bg-elevated)',
+        borderColor: 'var(--border-subtle)',
+        color: 'var(--text-secondary)',
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/* ============================================================================
+ * 4. SpotlightCard — Clean Matte Architectural Surface with Subtle Hover Sheen
+ * ============================================================================ */
 export function SpotlightCard({
   children,
   className = '',
@@ -75,23 +186,26 @@ export function SpotlightCard({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    el.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+    el.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
   };
 
   return (
     <div
       ref={ref}
-      onPointerMove={handleMove}
+      onMouseMove={handleMove}
       onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}
       className={`bravo-card bravo-spotlight ${className}`}
       style={{
+        ...(spotColor ? ({ '--spot-color': spotColor } as React.CSSProperties) : {}),
         ...style,
-        ...(spotColor ? ({ '--spot-color': spotColor } as React.CSSProperties) : undefined),
       }}
     >
       {children}
@@ -99,19 +213,19 @@ export function SpotlightCard({
   );
 }
 
-/**
- * Crisp inline SVG area sparkline for executive KPI tiles.
- */
+/* ============================================================================
+ * 5. MiniSparkline — Razor-Sharp Minimal Trend Line
+ * ============================================================================ */
 export function MiniSparkline({
   points,
-  color,
-  height = 30,
+  color = 'var(--accent)',
+  height = 24,
 }: {
   points: number[];
-  color: string;
+  color?: string;
   height?: number;
 }) {
-  const uid = useId();
+  const uid = useId().replace(/:/g, '');
   if (points.length < 2) return null;
   const w = 100;
   const min = Math.min(...points);
@@ -119,11 +233,10 @@ export function MiniSparkline({
   const span = max - min || 1;
   const coords = points.map((p, i) => {
     const x = (i / (points.length - 1)) * w;
-    const y = height - 4 - ((p - min) / span) * (height - 9);
+    const y = height - 3 - ((p - min) / span) * (height - 6);
     return [x, y] as const;
   });
 
-  // Smooth cubic bezier curve
   let line = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`;
   for (let i = 1; i < coords.length; i++) {
     const [x0, y0] = coords[i - 1];
@@ -132,7 +245,6 @@ export function MiniSparkline({
     line += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
   }
   const area = `${line} L ${w} ${height} L 0 ${height} Z`;
-  const last = coords[coords.length - 1];
 
   return (
     <svg
@@ -144,20 +256,26 @@ export function MiniSparkline({
     >
       <defs>
         <linearGradient id={uid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.34" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.16" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#${uid})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={last[0]} cy={last[1]} r="2.6" fill={color} />
+      <path
+        d={line}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.65"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   );
 }
 
-/**
- * Reusable Framer Motion animated segmented tab bar.
- */
+/* ============================================================================
+ * 6. SegmentedTabs — Crisp Swiss Flat Sheet / Editorial Underline Tabs
+ * ============================================================================ */
 export function SegmentedTabs<T extends string>({
   tabs,
   options,
@@ -166,6 +284,7 @@ export function SegmentedTabs<T extends string>({
   layoutGroup,
   layoutId,
   size = 'md',
+  variant = 'pill',
   className = '',
 }: {
   tabs?: { id: T; label: string; icon?: React.ReactNode; badge?: string | number; count?: string | number; color?: string }[];
@@ -175,51 +294,105 @@ export function SegmentedTabs<T extends string>({
   layoutGroup?: string;
   layoutId?: string;
   size?: 'sm' | 'md';
+  variant?: 'pill' | 'underline';
   className?: string;
 }) {
   const autoId = useId();
   const group = layoutId || layoutGroup || autoId;
   const list = options || tabs || [];
-  const padClass = size === 'sm' ? 'px-2.5 py-1.5 text-[11px]' : 'px-3.5 py-2 text-xs';
+  const padClass = size === 'sm' ? 'px-2.5 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12.5px]';
+
+  if (variant === 'underline') {
+    return (
+      <div
+        className={`flex flex-wrap items-center gap-1 border-b ${className}`}
+        style={{ borderColor: 'var(--border-subtle)' }}
+      >
+        {list.map((tab) => {
+          const active = tab.id === value;
+          const badgeVal = tab.badge ?? tab.count;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onChange(tab.id)}
+              className="relative inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] font-semibold transition-colors cursor-pointer"
+              style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+              {badgeVal !== undefined && (
+                <span
+                  className="font-num rounded-[4px] px-1.5 py-[1px] text-[10px] font-bold"
+                  style={{
+                    background: active ? 'var(--surface-active)' : 'var(--bg-elevated)',
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                  }}
+                >
+                  {badgeVal}
+                </span>
+              )}
+              {active && (
+                <motion.span
+                  layoutId={`seg-ul-${group}`}
+                  transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                  className="absolute inset-x-1 -bottom-px h-[2px] rounded-full"
+                  style={{ background: tab.color || 'var(--text-primary)' }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-1 rounded-2xl p-1 border max-w-full ${className}`}
+      className={`inline-flex flex-wrap items-center gap-0.5 rounded-[10px] p-[3px] border max-w-full ${className}`}
       style={{
-        background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
+        background: 'var(--bg-elevated)',
         borderColor: 'var(--border-subtle)',
       }}
     >
       {list.map((tab) => {
         const active = tab.id === value;
         const badgeVal = tab.badge ?? tab.count;
-        const customBg = tab.color
-          ? `linear-gradient(135deg, ${tab.color}, color-mix(in srgb, ${tab.color} 72%, #000))`
-          : 'linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 55%, var(--accent-deep) 100%)';
         return (
           <button
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-colors cursor-pointer`}
-            style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
+            className={`relative inline-flex items-center justify-center gap-1.5 rounded-[7px] ${padClass} font-semibold transition-colors cursor-pointer`}
+            style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
           >
             {active && (
               <motion.span
                 layoutId={`seg-${group}`}
-                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-xl shadow-md"
-                style={{ background: customBg }}
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                className="absolute inset-0 rounded-[7px] border"
+                style={{
+                  background: 'var(--bg-surface)',
+                  borderColor: 'var(--border-medium)',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+                }}
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
+              {tab.color && (
+                <span
+                  className="h-1.5 w-1.5 rounded-[2px] shrink-0"
+                  style={{ background: tab.color, opacity: active ? 1 : 0.55 }}
+                />
+              )}
               {tab.icon}
               <span>{tab.label}</span>
               {badgeVal !== undefined && (
                 <span
-                  className="font-num rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold"
+                  className="font-num rounded-[4px] px-1.5 py-[1px] text-[10px] leading-none font-bold"
                   style={{
-                    background: active ? 'rgba(0,0,0,0.22)' : 'var(--surface-pill)',
-                    color: active ? 'var(--accent-contrast)' : 'var(--text-secondary)',
+                    background: active ? 'var(--bg-elevated)' : 'var(--surface-pill)',
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
                   }}
                 >
                   {badgeVal}
@@ -233,6 +406,9 @@ export function SegmentedTabs<T extends string>({
   );
 }
 
+/* ============================================================================
+ * 7. SectionHeader — Calm Swiss Editorial Page Header with Hairline Rule
+ * ============================================================================ */
 export function SectionHeader({
   title,
   subtitle,
@@ -251,45 +427,28 @@ export function SectionHeader({
   const color = accentVar || 'var(--accent)';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="flex flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between pb-5 border-b"
       style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <div className="flex items-start gap-3.5 min-w-0">
-        {icon && (
-          <div
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-lg"
-            style={{
-              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 22%, var(--bg-elevated)), color-mix(in srgb, ${color} 6%, var(--bg-surface)))`,
-              borderColor: `color-mix(in srgb, ${color} 38%, transparent)`,
-              color,
-              boxShadow: `0 10px 26px -12px color-mix(in srgb, ${color} 65%, transparent), inset 0 1px 0 rgba(255,255,255,0.14)`,
-            }}
-          >
-            {icon}
+      <div className="min-w-0 space-y-1.5">
+        {(kicker || icon) && (
+          <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wide" style={{ color }}>
+            <span className="h-[14px] w-[3px] rounded-full" style={{ background: color }} />
+            {icon && <span className="[&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>}
+            {kicker && <span className="uppercase tracking-[0.1em] font-code text-[10.5px]">{kicker}</span>}
           </div>
         )}
-        <div className="min-w-0 space-y-0.5">
-          {kicker && (
-            <div
-              className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em]"
-              style={{ color }}
-            >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-              {kicker}
-            </div>
-          )}
-          <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-tight">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="text-xs sm:text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-muted)' }}>
-              {subtitle}
-            </p>
-          )}
-        </div>
+        <h1 className="font-display text-xl sm:text-[24px] font-bold tracking-[-0.025em] leading-tight">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-[12.5px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-muted)' }}>
+            {subtitle}
+          </p>
+        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">{actions}</div>
@@ -298,6 +457,9 @@ export function SectionHeader({
   );
 }
 
+/* ============================================================================
+ * 8. KpiCard — Crisp Matte Financial Metric Tile (auto-formats currency numbers)
+ * ============================================================================ */
 export function KpiCard({
   label,
   value,
@@ -322,204 +484,207 @@ export function KpiCard({
   const color = accent || 'var(--accent)';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.24, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
       className="h-full"
     >
-    <SpotlightCard
-      spotColor={color}
-      onClick={onClick}
-      className={`group h-full bravo-card-interactive p-5 flex flex-col justify-between gap-3 ${onClick ? 'cursor-pointer' : ''}`}
-    >
-      {/* Subtle corner glow orb */}
       <div
-        className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full opacity-20 blur-2xl transition-opacity duration-300 group-hover:opacity-40"
-        style={{ background: color }}
-      />
-      <div className="relative z-10 flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <span className="text-[12px] font-bold block truncate" style={{ color: 'var(--text-muted)' }}>
-            {label}
+        onClick={onClick}
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}
+        className={`group bravo-card h-full p-4 sm:p-5 flex flex-col justify-between gap-3 ${
+          onClick ? 'bravo-card-interactive cursor-pointer' : ''
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-[11.5px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+            <span className="h-2 w-2 rounded-[2px] shrink-0" style={{ background: color }} />
+            <span className="truncate">{label}</span>
           </span>
-          {badge && (
+          {badge ? (
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold font-num"
+              className="font-num rounded-[5px] border px-1.5 py-[2px] text-[10px] font-bold shrink-0"
               style={{
-                background: `color-mix(in srgb, ${color} 15%, transparent)`,
-                color,
+                background: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
               }}
             >
               {badge}
             </span>
+          ) : icon ? (
+            <span className="opacity-40 group-hover:opacity-80 transition-opacity shrink-0 [&>svg]:h-4 [&>svg]:w-4">
+              {icon}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex items-end justify-between gap-3">
+          <div className="text-[22px] sm:text-[26px] font-extrabold leading-none truncate">
+            {renderStyledMetricString(value)}
+          </div>
+          {onClick && (
+            <ArrowUpLeft
+              className="h-3.5 w-3.5 shrink-0 opacity-0 group-hover:opacity-65 transition-all duration-150"
+              style={{ color: 'var(--text-primary)' }}
+            />
           )}
         </div>
-        {icon && (
-          <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105"
-            style={{
-              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 20%, transparent), color-mix(in srgb, ${color} 6%, transparent))`,
-              borderColor: `color-mix(in srgb, ${color} 32%, transparent)`,
-              color,
-            }}
+
+        {sparkline && sparkline.length >= 2 && (
+          <div className="pt-0.5">
+            <MiniSparkline points={sparkline} color={color} height={22} />
+          </div>
+        )}
+
+        {sub && (
+          <div
+            className="text-[11px] truncate pt-2.5 border-t"
+            style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
           >
-            {icon}
-          </span>
+            {sub}
+          </div>
         )}
       </div>
-
-      <div className="relative z-10 flex items-end justify-between gap-2">
-        <div className="font-num text-2xl sm:text-[26px] font-extrabold tracking-tight leading-none truncate">
-          {value}
-        </div>
-        {onClick && (
-          <ArrowUpLeft
-            className="h-4 w-4 shrink-0 opacity-0 -translate-x-1 translate-y-1 transition-all duration-200 group-hover:opacity-75 group-hover:translate-x-0 group-hover:translate-y-0"
-            style={{ color }}
-          />
-        )}
-      </div>
-
-      {sparkline && sparkline.length >= 2 && (
-        <div className="relative z-10 pt-0.5 opacity-85 group-hover:opacity-100 transition-opacity">
-          <MiniSparkline points={sparkline} color={color} height={28} />
-        </div>
-      )}
-
-      {sub && (
-        <div
-          className="relative z-10 text-[11px] font-medium truncate pt-2 border-t flex items-center justify-between gap-2"
-          style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
-        >
-          <span className="truncate">{sub}</span>
-        </div>
-      )}
-    </SpotlightCard>
     </motion.div>
   );
 }
 
+/* ============================================================================
+ * 9. StatusBadge — Architectural Swiss Micro-Tag (NO noisy neon pill bubbles!)
+ * ============================================================================ */
+type StatusTone = { dot: string; labelAr: string; labelEn: string; live?: boolean };
+
+const STATUS_MAP: Record<string, StatusTone> = {
+  active: { dot: '#0f766e', labelAr: 'نشط', labelEn: 'Active', live: true },
+  approved: { dot: '#0f766e', labelAr: 'معتمد', labelEn: 'Approved' },
+  passed: { dot: '#0f766e', labelAr: 'مطابق', labelEn: 'Passed' },
+  completed: { dot: '#0f766e', labelAr: 'مكتمل', labelEn: 'Completed' },
+  paid: { dot: '#0f766e', labelAr: 'مدفوعة', labelEn: 'Paid' },
+  posted: { dot: '#0f766e', labelAr: 'مرحّل', labelEn: 'Posted' },
+  released: { dot: '#0f766e', labelAr: 'مفرج عنه', labelEn: 'Released' },
+  received: { dot: '#0f766e', labelAr: 'مستلم', labelEn: 'Received' },
+  synced: { dot: '#0f766e', labelAr: 'متزامن', labelEn: 'Synced' },
+  verified: { dot: '#0f766e', labelAr: 'موثّق', labelEn: 'Verified' },
+  open: { dot: '#0f766e', labelAr: 'مفتوح', labelEn: 'Open', live: true },
+  favorable: { dot: '#0f766e', labelAr: 'وفر', labelEn: 'Favorable' },
+
+  pending: { dot: '#b45309', labelAr: 'قيد الانتظار', labelEn: 'Pending', live: true },
+  in_progress: { dot: '#0284c7', labelAr: 'قيد التنفيذ', labelEn: 'In Progress', live: true },
+  partial: { dot: '#b45309', labelAr: 'جزئي', labelEn: 'Partial' },
+  partially_paid: { dot: '#b45309', labelAr: 'مدفوعة جزئيًا', labelEn: 'Part Paid' },
+  scheduled: { dot: '#1d4ed8', labelAr: 'مجدول', labelEn: 'Scheduled' },
+  issued: { dot: '#1d4ed8', labelAr: 'صادرة', labelEn: 'Issued' },
+  draft: { dot: '#71717a', labelAr: 'مسودة', labelEn: 'Draft' },
+  closed: { dot: '#71717a', labelAr: 'مغلق', labelEn: 'Closed' },
+  archived: { dot: '#71717a', labelAr: 'مؤرشف', labelEn: 'Archived' },
+
+  failed: { dot: '#be123c', labelAr: 'فشل', labelEn: 'Failed' },
+  rejected: { dot: '#be123c', labelAr: 'مرفوض', labelEn: 'Rejected' },
+  quarantined: { dot: '#be123c', labelAr: 'معزول QC', labelEn: 'Quarantined' },
+  suspended: { dot: '#be123c', labelAr: 'معلّق', labelEn: 'Suspended' },
+  cancelled: { dot: '#be123c', labelAr: 'ملغي', labelEn: 'Cancelled' },
+  reversed: { dot: '#be123c', labelAr: 'معكوس', labelEn: 'Reversed' },
+  conflict: { dot: '#be123c', labelAr: 'تعارض', labelEn: 'Conflict', live: true },
+  unfavorable: { dot: '#be123c', labelAr: 'تجاوز', labelEn: 'Unfavorable' },
+  expired: { dot: '#be123c', labelAr: 'منتهي', labelEn: 'Expired' },
+  trial: { dot: '#7c3aed', labelAr: 'تجريبي', labelEn: 'Trial' },
+};
+
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
-  const { tr } = useApp();
-  const s = (status || '').toLowerCase();
-  const toneMap: Record<string, string> = {
-    active: '#10b981',
-    approved: '#10b981',
-    completed: '#10b981',
-    paid: '#10b981',
-    installed: '#10b981',
-    verified: '#10b981',
-    synced: '#10b981',
-    applied: '#10b981',
-    available: '#10b981',
-    received: '#10b981',
-    stable: '#10b981',
-    posted: '#38bdf8',
-    open: '#38bdf8',
-    ordered: '#38bdf8',
-    monthly: '#38bdf8',
-    duplicate_ignored: '#06b6d4',
-    quoted: '#818cf8',
-    annual: '#818cf8',
-    qc_pending: '#c084fc',
-    beta: '#c084fc',
-    in_progress: '#f59e0b',
-    rolling_out: '#f59e0b',
-    running: '#f59e0b',
-    pending: '#f59e0b',
-    partial: '#f59e0b',
-    lifetime: '#e5b94c',
-    paused: '#fb923c',
-    reversed: '#fb923c',
-    conflict: '#f43f5e',
-    rejected: '#f43f5e',
-    quarantined: '#f43f5e',
-    cancelled: '#f43f5e',
-    suspended: '#f43f5e',
-    expired: '#f43f5e',
-    rolled_back: '#f43f5e',
-    failed: '#f43f5e',
-    security_critical: '#f43f5e',
-    draft: '#64748b',
-    archived: '#64748b',
-    closed: '#64748b',
-    depleted: '#64748b',
-  };
-  const pulse = ['in_progress', 'running', 'rolling_out', 'pending', 'qc_pending'].includes(s);
-  const c = toneMap[s] || '#64748b';
+  const { locale } = useApp();
+  const key = (status || '').toLowerCase();
+  const tone = STATUS_MAP[key] || { dot: '#71717a', labelAr: status, labelEn: status };
+  const text = label || (locale === 'ar' ? tone.labelAr : tone.labelEn);
+
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-[3px] text-[10.5px] font-semibold leading-none whitespace-nowrap"
       style={{
-        background: `color-mix(in srgb, ${c} 13%, transparent)`,
-        borderColor: `color-mix(in srgb, ${c} 32%, transparent)`,
-        color: c,
+        background: `color-mix(in srgb, ${tone.dot} 7%, var(--bg-surface))`,
+        borderColor: `color-mix(in srgb, ${tone.dot} 22%, var(--border-subtle))`,
+        color: 'var(--text-primary)',
       }}
     >
-      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${pulse ? 'bravo-pulse-dot' : ''}`} style={{ background: c, color: c }} />
-      {label ?? tr(s)}
+      <span
+        className={`h-[6px] w-[6px] rounded-[1.5px] shrink-0 ${tone.live ? 'bravo-dot-live' : ''}`}
+        style={{ background: tone.dot }}
+      />
+      <span>{text}</span>
     </span>
   );
 }
 
+/* ============================================================================
+ * 10. DeptBadge — Minimal Striped Division Label (No neon bubbles!)
+ * ============================================================================ */
 export function DeptBadge({ department }: { department: string }) {
-  const { tr } = useApp();
-  const map: Record<string, { color: string; label: string }> = {
-    detergents: { color: 'var(--dept-detergents)', label: tr('detergents') },
-    cosmetics: { color: 'var(--dept-cosmetics)', label: tr('cosmetics') },
-    perfumes: { color: 'var(--dept-perfumes)', label: tr('perfumes') },
-    general: { color: '#64748b', label: 'عام' },
+  const { locale } = useApp();
+  const map: Record<string, { ar: string; en: string; color: string }> = {
+    detergents: { ar: 'المنظفات', en: 'Detergents', color: 'var(--dept-detergents)' },
+    cosmetics: { ar: 'التجميل', en: 'Cosmetics', color: 'var(--dept-cosmetics)' },
+    perfumes: { ar: 'العطور', en: 'Perfumes', color: 'var(--dept-perfumes)' },
+    general: { ar: 'عام', en: 'General', color: '#71717a' },
   };
-  const info = map[department] || map.general;
+  const d = map[department] || map.general;
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
+      className="inline-flex items-center rounded-[4px] border border-s-[3px] px-2 py-[2.5px] text-[10.5px] font-semibold leading-none whitespace-nowrap"
       style={{
-        background: `color-mix(in srgb, ${info.color} 13%, transparent)`,
-        borderColor: `color-mix(in srgb, ${info.color} 32%, transparent)`,
-        color: info.color,
+        background: 'var(--bg-elevated)',
+        borderColor: 'var(--border-subtle)',
+        borderInlineStartColor: d.color,
+        color: 'var(--text-secondary)',
       }}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: info.color }} />
-      {info.label}
+      {locale === 'ar' ? d.ar : d.en}
     </span>
   );
 }
 
+/* ============================================================================
+ * 11. ViewToggle — Clean Table / Grid Switcher
+ * ============================================================================ */
 export function ViewToggle({ sectionCode }: { sectionCode: string }) {
   const { viewModes, setSectionViewMode, tr } = useApp();
   const mode = viewModes[sectionCode] || 'table';
   return (
     <div
-      className="inline-flex rounded-xl p-1 border"
-      style={{
-        background: 'color-mix(in srgb, var(--bg-elevated) 82%, transparent)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className="inline-flex items-center gap-0.5 rounded-[9px] border p-[2.5px]"
+      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
     >
-      {(['table', 'grid'] as const).map((m) => {
-        const active = mode === m;
+      {(
+        [
+          { id: 'table', icon: <Table2 className="h-3.5 w-3.5" />, label: tr('tableView') },
+          { id: 'grid', icon: <LayoutGrid className="h-3.5 w-3.5" />, label: tr('gridView') },
+        ] as const
+      ).map((opt) => {
+        const active = mode === opt.id;
         return (
           <button
-            key={m}
+            key={opt.id}
             type="button"
-            onClick={() => setSectionViewMode(sectionCode, m)}
-            className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition-colors"
-            style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
+            onClick={() => setSectionViewMode(sectionCode, opt.id)}
+            className="relative inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[11.5px] font-semibold cursor-pointer transition-colors"
+            style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
           >
             {active && (
               <motion.span
                 layoutId={`vt-${sectionCode}`}
-                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                className="absolute inset-0 rounded-lg"
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                className="absolute inset-0 rounded-[6px] border"
                 style={{
-                  background: 'linear-gradient(135deg, var(--accent-bright), var(--accent))',
+                  background: 'var(--bg-surface)',
+                  borderColor: 'var(--border-medium)',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                 }}
               />
             )}
-            <span className="relative z-10 inline-flex items-center gap-1.5">
-              {m === 'table' ? <Table2 className="h-3.5 w-3.5" /> : <LayoutGrid className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{tr(m === 'table' ? 'tableView' : 'gridView')}</span>
+            <span className="relative z-10 inline-flex items-center gap-1">
+              {opt.icon}
+              <span className="hidden sm:inline">{opt.label}</span>
             </span>
           </button>
         );
@@ -528,6 +693,9 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
   );
 }
 
+/* ============================================================================
+ * 12. Modal — Crisp Architectural Dialog Sheet
+ * ============================================================================ */
 export function Modal({
   open,
   onClose,
@@ -559,36 +727,32 @@ export function Modal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4"
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[3px] p-0 sm:p-4"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            initial={{ opacity: 0, y: 18, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className={`w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl border overflow-hidden`}
+            exit={{ opacity: 0, y: 12, scale: 0.985 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className={`w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-[18px] sm:rounded-[14px] border overflow-hidden`}
             style={{
-              background: 'var(--bg-glass-strong)',
+              background: 'var(--bg-surface)',
               borderColor: 'var(--border-medium)',
-              boxShadow:
-                '0 1px 0 var(--specular-top) inset, 0 32px 90px -16px rgba(0,0,0,0.82), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent)',
+              boxShadow: 'var(--shadow-pop)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Mobile drag handle */}
-            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
-              <span className="h-1 w-10 rounded-full" style={{ background: 'var(--border-medium)' }} />
-            </div>
+            <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full" style={{ background: 'var(--border-medium)' }} />
             <div
-              className="flex items-center justify-between gap-3 px-6 py-4 border-b"
+              className="flex items-center justify-between gap-3 px-5 py-4 border-b"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-extrabold truncate">{title}</h3>
+                <h3 className="font-display text-[15px] font-bold tracking-tight truncate">{title}</h3>
                 {subtitle && (
-                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-[11.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
                     {subtitle}
                   </p>
                 )}
@@ -596,14 +760,14 @@ export function Modal({
               <button
                 type="button"
                 onClick={onClose}
-                className="bravo-btn rounded-xl p-2 no-print"
-                style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+                className="bravo-btn rounded-[7px] p-1.5 transition-colors hover:bg-[var(--surface-hover)]"
+                style={{ color: 'var(--text-muted)' }}
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-6">{children}</div>
+            <div className="p-5 overflow-y-auto flex-1">{children}</div>
           </motion.div>
         </motion.div>
       )}
@@ -611,61 +775,84 @@ export function Modal({
   );
 }
 
+/* ============================================================================
+ * 13. DataTable — Swiss Enterprise Ledger Table
+ * ============================================================================ */
 export interface DataColumn<T> {
   key: string;
   header: string;
-  sortValue?: (row: T) => string | number;
-  render: (row: T) => React.ReactNode;
   align?: 'start' | 'center' | 'end';
   defaultVisible?: boolean;
+  sortValue?: (row: T) => string | number;
+  render: (row: T) => React.ReactNode;
 }
 
-/**
- * Adaptive Enterprise Data Table:
- * - Desktop/Tablet (`md:`+): Frosted container, refined sticky header, directional sort indicators, column chooser, multi-select, pill pagination.
- * - Mobile (`<md`): Spacious interactive touch cards.
- */
 export function DataTable<T extends object>({
   rows,
   columns,
-  emptyText = 'لا توجد بيانات مطابقة حاليًا',
   pageSize = 15,
-  mobileCard,
+  searchPlaceholder,
+  searchableText,
+  emptyMessage,
   enablePrint,
+  onRowClick,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
-  emptyText?: string;
   pageSize?: number;
-  mobileCard?: (row: T) => React.ReactNode;
+  searchPlaceholder?: string;
+  searchableText?: (row: T) => string;
+  emptyMessage?: string;
   enablePrint?: boolean;
+  onRowClick?: (row: T) => void;
 }) {
-  const [sortKey, setSortKey] = useState<string>('');
+  const { locale, fmtNum } = useApp();
+  const [query, setQuery] = useState('');
+  const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [hiddenCols, setHiddenCols] = useState<Set<string>>(
-    () => new Set(columns.filter((c) => c.defaultVisible === false).map((c) => c.key))
-  );
-  const [showColMenu, setShowColMenu] = useState(false);
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const [visibleKeys, setVisibleKeys] = useState<string[]>(() =>
+    columns.filter((c) => c.defaultVisible !== false).map((c) => c.key)
+  );
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const visibleCols = useMemo(() => columns.filter((c) => !hiddenCols.has(c.key)), [columns, hiddenCols]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setColMenuOpen(false);
+    };
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => {
+      if (searchableText) return searchableText(r).toLowerCase().includes(q);
+      return JSON.stringify(r).toLowerCase().includes(q);
+    });
+  }, [rows, query, searchableText]);
 
   const sorted = useMemo(() => {
-    if (!sortKey) return rows;
+    if (!sortKey) return filtered;
     const col = columns.find((c) => c.key === sortKey);
-    if (!col?.sortValue) return rows;
-    return [...rows].sort((a, b) => {
-      const av = col.sortValue!(a);
-      const bv = col.sortValue!(b);
+    if (!col?.sortValue) return filtered;
+    const getter = col.sortValue;
+    return [...filtered].sort((a, b) => {
+      const av = getter(a);
+      const bv = getter(b);
       if (typeof av === 'number' && typeof bv === 'number') return sortDir === 'asc' ? av - bv : bv - av;
-      return sortDir === 'asc' ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+      return sortDir === 'asc'
+        ? String(av).localeCompare(String(bv), 'ar')
+        : String(bv).localeCompare(String(av), 'ar');
     });
-  }, [rows, sortKey, sortDir, columns]);
+  }, [filtered, sortKey, sortDir, columns]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const paged = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const slice = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const activeCols = columns.filter((c) => visibleKeys.includes(c.key));
 
   const toggleSort = (key: string) => {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -675,249 +862,246 @@ export function DataTable<T extends object>({
     }
   };
 
-  if (rows.length === 0) {
-    return (
-      <div className="bravo-card py-14 px-6 flex flex-col items-center justify-center gap-3 text-center">
-        <div
-          className="flex h-12 w-12 items-center justify-center rounded-2xl border"
-          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-        >
-          <Inbox className="h-5 w-5" />
-        </div>
-        <p className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>
-          {emptyText}
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-3">
-      {/* Subtle Desktop Table Toolbar */}
-      <div className="hidden md:flex items-center justify-between text-xs no-print" style={{ color: 'var(--text-muted)' }}>
-        <div className="flex items-center gap-2.5">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-num font-bold text-[11px] border"
-            style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-          >
-            {sorted.length} سجل
-          </span>
-          {selected.size > 0 && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold font-num"
-              style={{
-                background: 'color-mix(in srgb, var(--accent) 16%, transparent)',
-                color: 'var(--accent)',
-              }}
+    <div className="bravo-card overflow-hidden">
+      {/* Compact Toolbar */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 border-b no-print"
+        style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)' }}
+      >
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search
+            className="h-3.5 w-3.5 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: 'var(--text-muted)' }}
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder={searchPlaceholder || (locale === 'ar' ? 'تصفية السجلات...' : 'Filter records...')}
+            className="bravo-input w-full ps-8 pe-7 py-1.5 text-[12px]"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="absolute end-2 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 cursor-pointer"
             >
-              محدد: {selected.size}
-            </span>
+              <X className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
-        <div className="relative flex items-center gap-2">
+
+        <div className="flex items-center gap-2">
+          <span className="font-num text-[11px] font-medium px-2" style={{ color: 'var(--text-muted)' }}>
+            {fmtNum(sorted.length, 0)} {locale === 'ar' ? 'سجل' : 'rows'}
+          </span>
+
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setColMenuOpen((v) => !v)}
+              className="bravo-btn bravo-btn-ghost rounded-[8px] px-2.5 py-1.5 text-[11.5px] inline-flex items-center gap-1.5"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{locale === 'ar' ? 'الأعمدة' : 'Columns'}</span>
+            </button>
+            <AnimatePresence>
+              {colMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute top-9 end-0 z-30 w-48 rounded-[10px] border p-1.5 space-y-0.5"
+                  style={{
+                    background: 'var(--bg-surface)',
+                    borderColor: 'var(--border-medium)',
+                    boxShadow: 'var(--shadow-pop)',
+                  }}
+                >
+                  {columns.map((c) => {
+                    const checked = visibleKeys.includes(c.key);
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() =>
+                          setVisibleKeys((prev) =>
+                            checked ? (prev.length > 1 ? prev.filter((k) => k !== c.key) : prev) : [...prev, c.key]
+                          )
+                        }
+                        className="w-full flex items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-[11.5px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+                      >
+                        <span className="truncate">{c.header}</span>
+                        <span
+                          className="h-4 w-4 rounded-[4px] border flex items-center justify-center shrink-0"
+                          style={{
+                            background: checked ? 'var(--btn-primary-bg)' : 'transparent',
+                            borderColor: checked ? 'var(--btn-primary-bg)' : 'var(--border-medium)',
+                            color: 'var(--btn-primary-fg)',
+                          }}
+                        >
+                          {checked && <Check className="h-2.5 w-2.5" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           {enablePrint && (
             <button
               type="button"
               onClick={() => window.print()}
-              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+              className="bravo-btn bravo-btn-ghost rounded-[8px] px-2.5 py-1.5 text-[11.5px] inline-flex items-center gap-1.5"
             >
-              <Printer className="h-3.5 w-3.5" /> طباعة
+              <Printer className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{locale === 'ar' ? 'طباعة' : 'Print'}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setShowColMenu((v) => !v)}
-            className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
-          >
-            <Columns3 className="h-3.5 w-3.5" /> الأعمدة
-          </button>
-          <AnimatePresence>
-            {showColMenu && (
-              <motion.div
-                initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                transition={{ duration: 0.14 }}
-                className="absolute top-9 end-0 z-30 w-52 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
-                style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
-              >
-                {columns.map((c) => (
-                  <label
-                    key={c.key}
-                    className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors"
-                    style={{ color: 'var(--text-primary)' }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={!hiddenCols.has(c.key)}
-                      onChange={() => {
-                        setHiddenCols((prev) => {
-                          const n = new Set(prev);
-                          if (n.has(c.key)) n.delete(c.key);
-                          else if (n.size < columns.length - 1) n.add(c.key);
-                          return n;
-                        });
-                      }}
-                    />
-                    <span className="truncate">{c.header}</span>
-                  </label>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </div>
 
-      {/* Mobile Touch Cards (<768px) */}
-      <div className="grid grid-cols-1 gap-3 md:hidden">
-        {paged.map((row, idx) => {
-          const rid = String((row as Record<string, unknown>).id ?? idx);
-          return mobileCard ? (
-            <div key={rid}>{mobileCard(row)}</div>
-          ) : (
-            <div key={rid} className="bravo-card p-4 space-y-2.5">
-              {visibleCols.map((c) => (
-                <div
-                  key={c.key}
-                  className="flex items-center justify-between gap-3 text-xs pb-2 last:pb-0 border-b last:border-b-0"
+      {/* Desktop Swiss Ledger Table */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full text-[12.5px] border-collapse">
+          <thead>
+            <tr
+              className="border-b"
+              style={{ background: 'var(--table-head)', borderColor: 'var(--border-subtle)' }}
+            >
+              {activeCols.map((c) => {
+                const isSorted = sortKey === c.key;
+                const align = c.align === 'end' ? 'text-end' : c.align === 'center' ? 'text-center' : 'text-start';
+                return (
+                  <th
+                    key={c.key}
+                    className={`px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.03em] whitespace-nowrap ${align}`}
+                    style={{ color: isSorted ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                  >
+                    {c.sortValue ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(c.key)}
+                        className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)] transition-colors"
+                      >
+                        <span>{c.header}</span>
+                        {isSorted ? (
+                          sortDir === 'asc' ? (
+                            <ArrowUp className="h-3 w-3" />
+                          ) : (
+                            <ArrowDown className="h-3 w-3" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 opacity-35" />
+                        )}
+                      </button>
+                    ) : (
+                      c.header
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {slice.length === 0 ? (
+              <tr>
+                <td colSpan={activeCols.length} className="py-14 text-center">
+                  <div className="inline-flex flex-col items-center gap-2" style={{ color: 'var(--text-muted)' }}>
+                    <Inbox className="h-6 w-6 opacity-35" />
+                    <span className="text-[12px] font-medium">
+                      {emptyMessage || (locale === 'ar' ? 'لا توجد سجلات مطابقة' : 'No matching records')}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              slice.map((row, idx) => (
+                <tr
+                  key={idx}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  className={`border-b last:border-b-0 transition-colors hover:bg-[var(--surface-hover)] ${
+                    onRowClick ? 'cursor-pointer' : ''
+                  }`}
                   style={{ borderColor: 'var(--border-subtle)' }}
                 >
-                  <span className="shrink-0 font-semibold" style={{ color: 'var(--text-muted)' }}>
+                  {activeCols.map((c) => {
+                    const align = c.align === 'end' ? 'text-end' : c.align === 'center' ? 'text-center' : 'text-start';
+                    return (
+                      <td key={c.key} className={`px-4 py-3 align-middle ${align}`}>
+                        {c.render(row)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile Compact Stacked Cards */}
+      <div className="md:hidden divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+        {slice.length === 0 ? (
+          <div className="py-12 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+            {emptyMessage || (locale === 'ar' ? 'لا توجد سجلات' : 'No records')}
+          </div>
+        ) : (
+          slice.map((row, idx) => (
+            <div
+              key={idx}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className="p-4 space-y-2 text-xs"
+            >
+              {activeCols.map((c) => (
+                <div key={c.key} className="flex items-start justify-between gap-3">
+                  <span className="text-[11px] font-medium shrink-0" style={{ color: 'var(--text-muted)' }}>
                     {c.header}
                   </span>
-                  <div className="min-w-0 text-end">{c.render(row)}</div>
+                  <div className="text-end min-w-0">{c.render(row)}</div>
                 </div>
               ))}
             </div>
-          );
-        })}
+          ))
+        )}
       </div>
 
-      {/* Desktop / Tablet Sleek Frosted Table */}
-      <div className="hidden md:block bravo-card overflow-hidden">
-        <div className="overflow-x-auto max-h-[68vh]">
-          <table className="w-full text-[13px] border-collapse">
-            <thead
-              className="sticky top-0 z-10 backdrop-blur-md"
-              style={{ background: 'color-mix(in srgb, var(--bg-elevated) 92%, transparent)' }}
-            >
-              <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                <th className="w-10 px-4 py-3.5 text-center no-print">
-                  <input
-                    type="checkbox"
-                    checked={paged.length > 0 && paged.every((r, i) => selected.has(String((r as Record<string, unknown>).id ?? i)))}
-                    onChange={(e) => {
-                      if (e.target.checked) setSelected(new Set(paged.map((r, i) => String((r as Record<string, unknown>).id ?? i))));
-                      else setSelected(new Set());
-                    }}
-                  />
-                </th>
-                {visibleCols.map((c) => {
-                  const isSorted = sortKey === c.key;
-                  return (
-                    <th
-                      key={c.key}
-                      className={`px-4 py-3.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${
-                        c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                      }`}
-                      style={{ color: isSorted ? 'var(--accent)' : 'var(--text-muted)' }}
-                    >
-                      {c.sortValue ? (
-                        <button
-                          type="button"
-                          onClick={() => toggleSort(c.key)}
-                          className="inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-100"
-                        >
-                          {c.header}
-                          {isSorted ? (
-                            sortDir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
-                          ) : (
-                            <ArrowUpDown className="h-3 w-3 opacity-45" />
-                          )}
-                        </button>
-                      ) : (
-                        c.header
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {paged.map((row, idx) => {
-                const rid = String((row as Record<string, unknown>).id ?? idx);
-                const isSel = selected.has(rid);
-                return (
-                  <tr
-                    key={rid}
-                    className="border-b last:border-b-0 transition-colors duration-150"
-                    style={{
-                      borderColor: 'var(--border-subtle)',
-                      background: isSel ? 'color-mix(in srgb, var(--accent) 9%, transparent)' : 'transparent',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isSel) e.currentTarget.style.background = 'var(--surface-hover)';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isSel) e.currentTarget.style.background = 'transparent';
-                    }}
-                  >
-                    <td className="px-4 py-3.5 text-center no-print">
-                      <input
-                        type="checkbox"
-                        checked={isSel}
-                        onChange={() => {
-                          setSelected((prev) => {
-                            const n = new Set(prev);
-                            if (n.has(rid)) n.delete(rid);
-                            else n.add(rid);
-                            return n;
-                          });
-                        }}
-                      />
-                    </td>
-                    {visibleCols.map((c) => (
-                      <td
-                        key={c.key}
-                        className={`px-4 py-3.5 ${
-                          c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                        }`}
-                      >
-                        {c.render(row)}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Pill Pagination */}
+      {/* Minimalist Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs no-print pt-1" style={{ color: 'var(--text-muted)' }}>
-          <span className="font-num">
-            صفحة <strong style={{ color: 'var(--text-primary)' }}>{safePage}</strong> من {totalPages}
+        <div
+          className="flex items-center justify-between px-4 py-2.5 border-t text-[11.5px] no-print"
+          style={{ borderColor: 'var(--border-subtle)', background: 'var(--table-head)' }}
+        >
+          <span className="font-num" style={{ color: 'var(--text-muted)' }}>
+            {locale === 'ar'
+              ? `صفحة ${fmtNum(safePage, 0)} من ${fmtNum(totalPages, 0)}`
+              : `Page ${safePage} of ${totalPages}`}
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-35"
+              className="bravo-btn bravo-btn-ghost rounded-[6px] p-1 disabled:opacity-35"
+              aria-label="Previous"
             >
-              <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> السابق
+              {locale === 'ar' ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
             </button>
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-35"
+              className="bravo-btn bravo-btn-ghost rounded-[6px] p-1 disabled:opacity-35"
+              aria-label="Next"
             >
-              التالي <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+              {locale === 'ar' ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
@@ -926,69 +1110,60 @@ export function DataTable<T extends object>({
   );
 }
 
+/* ============================================================================
+ * 14. SkeletonGrid, ToastContainer, ImageLightbox, ZoomableThumb
+ * ============================================================================ */
 export function SkeletonGrid({ count = 4 }: { count?: number }) {
   return (
-    <div className="space-y-5">
-      <div className="bravo-card h-36 p-6 space-y-3">
-        <div className="h-3 w-32 rounded-full bravo-shimmer" />
-        <div className="h-7 w-72 max-w-full rounded-xl bravo-shimmer" />
-        <div className="h-3 w-96 max-w-full rounded-full bravo-shimmer" />
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {Array.from({ length: count }).map((_, i) => (
-          <div key={i} className="bravo-card p-5 space-y-3.5">
-            <div className="flex justify-between items-center">
-              <div className="h-3 w-24 rounded-full bravo-shimmer" />
-              <div className="h-9 w-9 rounded-xl bravo-shimmer" />
-            </div>
-            <div className="h-8 w-36 rounded-xl bravo-shimmer" />
-            <div className="h-6 w-full rounded-lg bravo-shimmer opacity-60" />
-            <div className="h-2.5 w-28 rounded-full bravo-shimmer" />
-          </div>
-        ))}
-      </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="bravo-card p-5 space-y-3">
+          <div className="h-3 w-24 rounded bravo-skeleton" />
+          <div className="h-7 w-36 rounded bravo-skeleton" />
+          <div className="h-2.5 w-full rounded bravo-skeleton" />
+        </div>
+      ))}
     </div>
   );
 }
 
 export function ToastContainer() {
   const { toasts, dismissToast } = useApp();
-  const tone = {
-    success: { color: '#10b981', icon: <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" /> },
-    error: { color: '#f43f5e', icon: <XCircle className="h-4 w-4 text-rose-400 shrink-0" /> },
-    warning: { color: '#f59e0b', icon: <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" /> },
-    info: { color: '#38bdf8', icon: <Info className="h-4 w-4 text-sky-400 shrink-0" /> },
+  const styles = {
+    success: { bar: '#0f766e', icon: <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#0f766e' }} /> },
+    error: { bar: '#be123c', icon: <XCircle className="h-4 w-4 shrink-0" style={{ color: '#be123c' }} /> },
+    warning: { bar: '#b45309', icon: <AlertTriangle className="h-4 w-4 shrink-0" style={{ color: '#b45309' }} /> },
+    info: { bar: '#1d4ed8', icon: <Info className="h-4 w-4 shrink-0" style={{ color: '#1d4ed8' }} /> },
   };
+
   return (
-    <div className="fixed bottom-20 md:bottom-6 end-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print">
-      <AnimatePresence mode="popLayout">
+    <div className="fixed bottom-20 sm:bottom-5 end-4 z-[80] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none no-print">
+      <AnimatePresence>
         {toasts.map((t) => {
-          const cfg = tone[t.kind];
+          const st = styles[t.kind] || styles.info;
           return (
             <motion.div
               key={t.id}
               layout
-              initial={{ opacity: 0, y: 18, scale: 0.92 }}
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 24, scale: 0.94 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="pointer-events-auto relative overflow-hidden rounded-2xl border px-4 py-3.5 text-xs sm:text-[13px] font-semibold flex items-center gap-3 backdrop-blur-xl shadow-2xl"
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.18 }}
+              className="pointer-events-auto relative overflow-hidden rounded-[10px] border border-s-[3px] px-3.5 py-3 flex items-start gap-2.5 text-[12px] font-medium"
               style={{
-                background: 'var(--bg-glass-strong)',
-                borderColor: `color-mix(in srgb, ${cfg.color} 38%, var(--border-subtle))`,
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-medium)',
+                borderInlineStartColor: st.bar,
+                boxShadow: 'var(--shadow-pop)',
+                color: 'var(--text-primary)',
               }}
             >
-              <span
-                className="absolute inset-y-0 start-0 w-1"
-                style={{ background: cfg.color }}
-              />
-              {cfg.icon}
+              {st.icon}
               <span className="flex-1 leading-snug">{t.message}</span>
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
-                className="rounded-lg p-1 opacity-55 hover:opacity-100 transition-opacity cursor-pointer"
-                aria-label="Dismiss"
+                className="opacity-45 hover:opacity-100 cursor-pointer shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1002,6 +1177,7 @@ export function ToastContainer() {
 
 export function ImageLightbox() {
   const { lightboxImage, setLightboxImage } = useApp();
+
   useEffect(() => {
     if (!lightboxImage) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1018,31 +1194,28 @@ export function ImageLightbox() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-xl p-4 no-print"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
           onClick={() => setLightboxImage(null)}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3"
+            initial={{ scale: 0.94, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.96, opacity: 0 }}
+            className="relative max-w-4xl max-h-[88vh] rounded-[14px] overflow-hidden border border-white/15 bg-black"
             onClick={(e) => e.stopPropagation()}
           >
+            <img src={lightboxImage.src} alt={lightboxImage.caption || ''} className="max-h-[80vh] w-auto object-contain" />
             <button
               type="button"
               onClick={() => setLightboxImage(null)}
-              className="absolute -top-3 -end-3 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 backdrop-blur cursor-pointer"
+              className="absolute top-3 end-3 rounded-[8px] bg-black/70 text-white p-2 hover:bg-black cursor-pointer"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
-            <img
-              src={lightboxImage.src}
-              alt={lightboxImage.caption || 'Preview'}
-              className="max-h-[80vh] max-w-full rounded-2xl object-contain border border-white/15 shadow-2xl"
-            />
             {lightboxImage.caption && (
-              <p className="text-sm text-slate-200 font-semibold">{lightboxImage.caption}</p>
+              <div className="px-4 py-2.5 text-xs text-white/90 font-medium border-t border-white/10">
+                {lightboxImage.caption}
+              </div>
             )}
           </motion.div>
         </motion.div>
@@ -1051,28 +1224,31 @@ export function ImageLightbox() {
   );
 }
 
-export function ZoomableThumb({ src, alt, className = 'h-11 w-11' }: { src?: string; alt: string; className?: string }) {
+export function ZoomableThumb({
+  src,
+  alt,
+  className = 'h-10 w-10',
+}: {
+  src?: string | null;
+  alt: string;
+  className?: string;
+}) {
   const { setLightboxImage } = useApp();
-  if (!src) {
-    return (
-      <div
-        className={`${className} rounded-xl flex items-center justify-center text-[10px] font-extrabold border shrink-0`}
-        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-      >
-        {alt.slice(0, 2).toUpperCase()}
-      </div>
-    );
-  }
+  const imgSrc = src || '/images/dept-perfumes.png';
   return (
     <button
       type="button"
-      onClick={() => setLightboxImage({ src, caption: alt })}
-      className={`${className} group relative rounded-xl overflow-hidden border shrink-0 cursor-zoom-in shadow-sm`}
-      style={{ borderColor: 'var(--border-subtle)' }}
+      onClick={(e) => {
+        e.stopPropagation();
+        setLightboxImage({ src: imgSrc, caption: alt });
+      }}
+      className={`group relative ${className} rounded-[8px] overflow-hidden border shrink-0 cursor-zoom-in`}
+      style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-elevated)' }}
+      title={alt}
     >
-      <img src={src} alt={alt} className="h-full w-full object-cover bravo-img-zoom" />
-      <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-        <ZoomIn className="h-3.5 w-3.5 text-white" />
+      <img src={imgSrc} alt={alt} className="h-full w-full object-cover bravo-img-zoom" />
+      <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+        <ZoomIn className="h-3.5 w-3.5" />
       </span>
     </button>
   );

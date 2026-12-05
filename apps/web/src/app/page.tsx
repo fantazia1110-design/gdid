@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
 import { AppProvider, useApp } from '../components/AppContext';
 import { LoginScreen } from '../components/LoginScreen';
 import { AppShell } from '../components/AppShell';
@@ -29,33 +28,19 @@ function BravoWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bravo-ambient flex flex-col items-center justify-center gap-5 px-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="relative flex items-center justify-center"
-        >
-          <span
-            className="h-24 w-24 rounded-full border border-dashed opacity-45 bravo-spin-slow"
-            style={{ borderColor: 'var(--accent)' }}
-          />
-          <div
-            className="absolute flex h-16 w-16 items-center justify-center rounded-2xl border shadow-2xl"
-            style={{
-              background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 20%, var(--bg-elevated)), var(--bg-surface))',
-              borderColor: 'var(--border-strong)',
-            }}
-          >
-            <BravoLogo className="h-9 w-9" />
-          </div>
-        </motion.div>
+      <div
+        className="min-h-screen flex flex-col items-center justify-center gap-4 px-4"
+        style={{ background: 'var(--bg-base)' }}
+      >
+        <BravoLogo className="h-10 w-10" />
         <div className="text-center space-y-1">
-          <div className="text-base font-extrabold tracking-tight">
-            BRAVO <span className="bravo-text-gradient">ERP 2027</span>
+          <div className="font-display text-[15px] font-bold tracking-[-0.02em]">BRAVO ERP 2027</div>
+          <div className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+            جاري تهيئة الجلسة...
           </div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            جاري تهيئة الجلسة والتحقق من قاعدة البيانات المعزولة...
-          </div>
+        </div>
+        <div className="w-40 h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--border-subtle)' }}>
+          <div className="h-full w-full bravo-skeleton" />
         </div>
       </div>
     );
