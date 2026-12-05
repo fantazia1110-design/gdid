@@ -9,8 +9,10 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Factory,
-  RefreshCw,
+  LayoutDashboard,
   ShieldCheck,
+  UserCheck,
+  Building2,
   ArrowUpLeft,
   CheckCircle2,
   Receipt,
@@ -122,12 +124,25 @@ const DEPT_META = [
   },
 ];
 
+const ROLE_LABELS: Record<string, { ar: string; en: string; scopeAr: string; scopeEn: string }> = {
+  super_admin: { ar: 'مالك المنصة', en: 'Super Admin', scopeAr: 'صلاحية كاملة · جميع الشركات', scopeEn: 'Full Access · All Tenants' },
+  company_admin: { ar: 'مدير الشركة', en: 'Company Admin', scopeAr: 'صلاحية إدارية كاملة', scopeEn: 'Full Tenant Access' },
+  production_manager: { ar: 'مدير التصنيع', en: 'Production Manager', scopeAr: 'التركيبات والإنتاج والجودة', scopeEn: 'Formulations, MO & QC' },
+  accountant: { ar: 'محاسب', en: 'Accountant', scopeAr: 'المالية والقيود والتقارير', scopeEn: 'Finance, Ledger & Reports' },
+  warehouse_keeper: { ar: 'أمين مخزن', en: 'Warehouse Keeper', scopeAr: 'المخزون والتشغيلات والجرد', scopeEn: 'Inventory & Lot Control' },
+  purchasing_manager: { ar: 'مدير المشتريات', en: 'Purchasing Manager', scopeAr: 'الموردون وأوامر الشراء', scopeEn: 'Suppliers & POs' },
+  sales_manager: { ar: 'مدير المبيعات', en: 'Sales Manager', scopeAr: 'العملاء والفواتير والمبيعات', scopeEn: 'Customers & Sales' },
+  cashier: { ar: 'كاشير', en: 'Cashier', scopeAr: 'نقطة البيع POS والورديات', scopeEn: 'POS Terminal & Shifts' },
+  employee: { ar: 'موظف', en: 'Employee', scopeAr: 'عرض وتشغيل قياسي', scopeEn: 'Standard Access' },
+};
+
 export function DashboardView() {
   const {
     apiFetch,
     user,
     license,
     locale,
+    rtl,
     fmtMoney,
     fmtNum,
     setActiveSection,
@@ -212,58 +227,100 @@ export function DashboardView() {
     ? Math.min(100, Math.max(10, Math.round((license.usedSeats / Math.max(1, license.seatLimit)) * 100)))
     : 0;
 
+  const roleInfo = ROLE_LABELS[user?.roleCode || ''] || {
+    ar: user?.roleCode || 'مستخدم',
+    en: user?.roleCode || 'User',
+    scopeAr: 'صلاحية قياسية',
+    scopeEn: 'Standard access',
+  };
+  const displayName = (user?.fullName || '').split('—')[0].trim();
+
   return (
     <div className="space-y-6">
-      {/* Clean Minimal Welcome Banner */}
+      {/* Executive Dashboard Banner — Clear Photography, Section Identity, User & Role, Zero Buttons */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-[20px] border px-6 py-6 sm:px-8 sm:py-7 flex items-center justify-between gap-4"
+        className="relative overflow-hidden rounded-[22px] border min-h-[210px] sm:min-h-[235px] p-6 sm:p-8 flex flex-col justify-between gap-6"
         style={{
           borderColor: 'var(--border-medium)',
-          boxShadow: '0 20px 50px -26px rgba(0,0,0,0.65)',
+          boxShadow: '0 24px 56px -26px rgba(0,0,0,0.72)',
         }}
       >
+        {/* Crisp Full-Opacity Lab Studio Photography */}
         <img
           src="/images/hero-lab.png"
-          alt="BRAVO Industrial Lab"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-45"
+          alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+
+        {/* Directional Gradient Scrim — Dark behind text, bright & crystal clear over the laboratory */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: rtl
+              ? 'linear-gradient(270deg, rgba(6,8,13,0.92) 0%, rgba(6,8,13,0.72) 40%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)'
+              : 'linear-gradient(90deg, rgba(6,8,13,0.92) 0%, rgba(6,8,13,0.72) 40%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)',
+          }}
         />
         <div
           className="absolute inset-0"
           style={{
-            background:
-              'linear-gradient(120deg, rgba(6,8,13,0.92) 0%, rgba(10,13,22,0.68) 60%, rgba(6,8,13,0.86) 100%)',
+            background: 'linear-gradient(180deg, rgba(6,8,13,0.18) 0%, rgba(6,8,13,0.04) 45%, rgba(6,8,13,0.58) 100%)',
           }}
         />
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-px"
           style={{
-            background: 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, white), transparent)',
+            background: 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 65%, white), transparent)',
           }}
         />
 
-        <div className="relative z-10 min-w-0 space-y-1">
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">
-            {isAr
-              ? `أهلاً، ${(user?.fullName || '').split('—')[0].trim()}`
-              : `Welcome, ${(user?.fullName || '').split('—')[0].trim()}`}
-          </h1>
-          <p className="text-xs sm:text-[13px] text-slate-300/85 truncate">
-            {user?.companyName}
-          </p>
+        {/* Top: Clear Section Identity */}
+        <div className="relative z-10 flex items-center gap-2.5 max-w-xl">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-black/55 backdrop-blur-md text-amber-300"
+          >
+            <LayoutDashboard className="h-4 w-4" />
+          </span>
+          <div className="leading-tight">
+            <div className="text-[11px] font-bold tracking-wide text-amber-300">
+              {isAr ? 'القسم الحالي' : 'Current Section'}
+            </div>
+            <div className="text-base sm:text-lg font-extrabold text-white tracking-tight">
+              {isAr ? 'لوحة القيادة التنفيذية' : 'Executive Dashboard'}
+            </div>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="relative z-10 bravo-btn rounded-xl border border-white/15 bg-black/35 hover:bg-white/10 backdrop-blur-md p-2 text-white/80 hover:text-white shrink-0"
-          aria-label={isAr ? 'تحديث البيانات' : 'Refresh'}
-          title={isAr ? 'تحديث' : 'Refresh'}
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        {/* Bottom: Clean User, Role/Permission & Company Strip (no buttons) */}
+        <div className="relative z-10 space-y-2.5 max-w-2xl">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-[26px] font-extrabold tracking-tight text-white leading-snug drop-shadow">
+              {isAr ? `أهلاً، ${displayName}` : `Welcome, ${displayName}`}
+            </h1>
+            <p className="text-xs sm:text-[13px] text-slate-200/90 flex items-center gap-1.5 font-medium">
+              <Building2 className="h-3.5 w-3.5 text-amber-300/90 shrink-0" />
+              <span className="truncate">{user?.companyName}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[11.5px]">
+            <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/30 bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white">
+              <UserCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
+              <span className="h-3 w-px bg-white/20" />
+              <span className="font-medium text-amber-200/90">{isAr ? roleInfo.scopeAr : roleInfo.scopeEn}</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/50 backdrop-blur-md px-3 py-1.5 font-num text-[11px] font-semibold text-slate-200">
+              <span>{user?.email}</span>
+              <span className="opacity-40">·</span>
+              <span className="text-emerald-300">{user?.baseCurrency}</span>
+            </span>
+          </div>
+        </div>
       </motion.section>
 
       {err && (
