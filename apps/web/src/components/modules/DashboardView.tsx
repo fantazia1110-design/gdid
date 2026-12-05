@@ -306,18 +306,12 @@ export function DashboardView() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
             <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/30 bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white">
               <UserCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
               <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
               <span className="h-3 w-px bg-white/20" />
               <span className="font-medium text-amber-200/90">{isAr ? roleInfo.scopeAr : roleInfo.scopeEn}</span>
-            </span>
-
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/50 backdrop-blur-md px-3 py-1.5 font-num text-[11px] font-semibold text-slate-200">
-              <span>{user?.email}</span>
-              <span className="opacity-40">·</span>
-              <span className="text-emerald-300">{user?.baseCurrency}</span>
             </span>
           </div>
         </div>
