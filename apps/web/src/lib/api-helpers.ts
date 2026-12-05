@@ -6,6 +6,7 @@ import { seedAll } from '@bravo/db/seed';
 import { DomainError, verifySession, type AuthContext } from '@bravo/services';
 
 export const SESSION_COOKIE_NAME = 'bravo_session';
+export const SESSION_HEADER_NAME = 'x-bravo-session';
 
 // Simple in-memory sliding-window Rate Limiter per IP + route bucket
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -40,10 +41,18 @@ export async function ensureBootstrapped(): Promise<void> {
 }
 
 export function extractToken(req: NextRequest): string | null {
+  // 1. App-specific custom header (never intercepted or stripped by HTTPS preview proxies)
+  const custom = req.headers.get(SESSION_HEADER_NAME)?.trim();
+  if (custom) return custom;
+
+  // 2. Standard Authorization: Bearer (API / Desktop / Mobile clients)
   const auth = req.headers.get('authorization');
   if (auth && auth.toLowerCase().startsWith('bearer ')) {
-    return auth.slice(7).trim();
+    const bearer = auth.slice(7).trim();
+    if (bearer) return bearer;
   }
+
+  // 3. HttpOnly session cookie (first-party & CHIPS partitioned contexts)
   return req.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
 }
 
@@ -55,9 +64,23 @@ export async function requireAuth(req: NextRequest): Promise<
     throw new DomainError('RATE_LIMITED', 'Too many requests. Please slow down and try again shortly.', 429);
   }
   const token = extractToken(req);
-  if (!token) throw new DomainError('UNAUTHORIZED', 'Authentication required. Please sign in.', 401);
+  if (!token) {
+    if (req.nextUrl.pathname !== '/api/v1/auth') {
+      console.warn('[BRAVO 401 no_token]', req.method, req.nextUrl.pathname, {
+        headers: Array.from(req.headers.keys()),
+      });
+    }
+    throw new DomainError('UNAUTHORIZED', 'Authentication required. Please sign in.', 401);
+  }
   const session = await verifySession(token);
-  if (!session) throw new DomainError('UNAUTHORIZED', 'Session expired or revoked. Please sign in again.', 401);
+  if (!session) {
+    console.warn('[BRAVO 401 invalid_session]', req.method, req.nextUrl.pathname, {
+      viaCustom: Boolean(req.headers.get(SESSION_HEADER_NAME)),
+      viaAuth: Boolean(req.headers.get('authorization')),
+      viaCookie: Boolean(req.cookies.get(SESSION_COOKIE_NAME)?.value),
+    });
+    throw new DomainError('UNAUTHORIZED', 'Session expired or revoked. Please sign in again.', 401);
+  }
   return { ...session, rawToken: token };
 }
 

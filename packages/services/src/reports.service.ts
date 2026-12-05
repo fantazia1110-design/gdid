@@ -1,4 +1,4 @@
-import { add, comparePlannedVsActual, mul, roundMoney, sub, toDec } from '@bravo/core';
+import { add, comparePlannedVsActual, hasPermission, mul, roundMoney, sub, toDec } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { openVerifiedTenant, requirePerm, type AuthContext } from './context';
 import { getAccountingOverview } from './accounting.service';
@@ -8,8 +8,16 @@ export async function getExecutiveDashboard(ctx: AuthContext, manager: MultiTena
   requirePerm(ctx, 'dashboard', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
 
+  const canViewAccounting = ctx.isSuperAdmin || hasPermission(ctx.roleCode, 'accounting', 'view', ctx.customPermissions);
   const [acct, license] = await Promise.all([
-    getAccountingOverview(ctx, { mode: 'full' }, manager),
+    canViewAccounting
+      ? getAccountingOverview(ctx, { mode: 'full' }, manager)
+      : Promise.resolve({
+          incomeStatement: { totalRevenue: '0.00', totalExpenses: '0.00', netIncome: '0.00' },
+          cashFlow: { netCashBalance: '0.00' },
+          trialBalance: { isBalanced: true },
+          balanceSheet: { isBalanced: true },
+        }),
     getTenantActiveLicenseStatus(ctx.tenantSlug, manager),
   ]);
 

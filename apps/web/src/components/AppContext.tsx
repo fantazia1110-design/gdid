@@ -180,6 +180,7 @@ interface AppContextValue {
 }
 
 const SESSION_TOKEN_STORAGE_KEY = 'bravo_session_token_v1';
+const SESSION_HEADER_NAME = 'X-Bravo-Session';
 
 function readSafeStorage(kind: 'local' | 'session', key: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -205,6 +206,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const authTokenRef = useRef<string | null>(null);
+  const loginGenRef = useRef(0);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [license, setLicense] = useState<LicenseSnapshot | null>(null);
   const [availableTenants, setAvailableTenants] = useState<{ id: string; slug: string; company_name: string; status: string }[]>([]);
@@ -353,20 +355,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         headers.set('Content-Type', 'application/json');
       }
       const token = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
-      if (token && !headers.has('Authorization')) {
+      if (token && !headers.has(SESSION_HEADER_NAME)) {
         authTokenRef.current = token;
-        headers.set('Authorization', `Bearer ${token}`);
+        headers.set(SESSION_HEADER_NAME, token);
       }
 
       const res = await fetch(url, { ...init, headers, credentials: 'include' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (res.status === 401) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        // Only drop local session if this exact token was rejected by our API (avoids stale-request logout races)
+        if (res.status === 401 && data?.error?.code === 'UNAUTHORIZED' && (!token || authTokenRef.current === token)) {
           authTokenRef.current = null;
           writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, null);
           setUser(null);
+          toast(
+            locale === 'ar'
+              ? `انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى (${msg})`
+              : `Session expired — please sign in again (${msg})`,
+            'warning'
+          );
         }
-        const msg = data?.error?.message || `HTTP ${res.status}`;
         throw new Error(msg);
       }
       if (method === 'GET' && cacheKey) {
@@ -374,7 +383,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return data as T;
     },
-    [isOnline, locale]
+    [isOnline, locale, toast]
   );
 
   const hydrateTenantSettings = useCallback(
@@ -382,7 +391,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const headers: Record<string, string> = {};
         const tok = explicitToken || authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
-        if (tok) headers.Authorization = `Bearer ${tok}`;
+        if (tok) headers[SESSION_HEADER_NAME] = tok;
         const stRes = await fetch('/api/v1/settings', { credentials: 'include', headers });
         if (stRes.ok) {
           const stData = await stRes.json();
@@ -409,6 +418,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       license: LicenseSnapshot | null;
       availableTenants?: { id: string; slug: string; company_name: string; status: string }[];
     }) => {
+      loginGenRef.current += 1;
       if (payload.token) {
         authTokenRef.current = payload.token;
         writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, payload.token);
@@ -430,7 +440,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const headers: Record<string, string> = {};
         const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
-        if (tok) headers.Authorization = `Bearer ${tok}`;
+        if (tok) headers[SESSION_HEADER_NAME] = tok;
         const res = await fetch(
           `/api/v1/reports/export?dataset=${encodeURIComponent(dataset)}&format=${encodeURIComponent(format)}`,
           { credentials: 'include', headers }
@@ -453,17 +463,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshAuth = useCallback(async () => {
+    const startGen = loginGenRef.current;
     setAuthLoading(true);
     try {
       const headers: Record<string, string> = {};
       const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
       if (tok) {
         authTokenRef.current = tok;
-        headers.Authorization = `Bearer ${tok}`;
+        headers[SESSION_HEADER_NAME] = tok;
       }
       const res = await fetch('/api/v1/auth', { credentials: 'include', headers });
+      if (loginGenRef.current !== startGen) return;
       if (res.ok) {
         const data = await res.json();
+        if (loginGenRef.current !== startGen) return;
         setUser(data.user);
         setLicense(data.license);
         setAvailableTenants(data.availableTenants || []);
@@ -477,7 +490,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore if offline
     } finally {
-      setAuthLoading(false);
+      if (loginGenRef.current === startGen) {
+        setAuthLoading(false);
+      }
     }
   }, [hydrateTenantSettings]);
 
@@ -513,7 +528,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const deviceId = getOrCreateDeviceId();
       const syncHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
       const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
-      if (tok) syncHeaders.Authorization = `Bearer ${tok}`;
+      if (tok) syncHeaders[SESSION_HEADER_NAME] = tok;
       const res = await fetch('/api/v1/sync', {
         method: 'POST',
         credentials: 'include',
@@ -590,7 +605,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (isOnline && user) {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
-        if (tok) headers.Authorization = `Bearer ${tok}`;
+        if (tok) headers[SESSION_HEADER_NAME] = tok;
         void fetch('/api/v1/settings', {
           method: 'POST',
           credentials: 'include',
@@ -603,9 +618,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logoutUser = useCallback(async () => {
+    loginGenRef.current += 1;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
-    if (tok) headers.Authorization = `Bearer ${tok}`;
+    if (tok) headers[SESSION_HEADER_NAME] = tok;
     await fetch('/api/v1/auth', {
       method: 'POST',
       credentials: 'include',
