@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { AppProvider, useApp } from '../components/AppContext';
 import { LoginScreen } from '../components/LoginScreen';
 import { AppShell } from '../components/AppShell';
-import { ImageLightbox, ToastContainer } from '../components/ui';
+import { BravoLogo, ImageLightbox, ToastContainer } from '../components/ui';
 import { DashboardView } from '../components/modules/DashboardView';
 import { FormulationsView } from '../components/modules/FormulationsView';
 import { CostingView } from '../components/modules/CostingView';
@@ -29,12 +29,34 @@ function BravoWorkspace() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bravo-ambient flex flex-col items-center justify-center gap-4">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/15 text-amber-300 animate-pulse">
-          <Sparkles className="h-7 w-7" />
+      <div className="min-h-screen bravo-ambient flex flex-col items-center justify-center gap-5 px-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="relative flex items-center justify-center"
+        >
+          <span
+            className="h-24 w-24 rounded-full border border-dashed opacity-45 bravo-spin-slow"
+            style={{ borderColor: 'var(--accent)' }}
+          />
+          <div
+            className="absolute flex h-16 w-16 items-center justify-center rounded-2xl border shadow-2xl"
+            style={{
+              background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 20%, var(--bg-elevated)), var(--bg-surface))',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            <BravoLogo className="h-9 w-9" />
+          </div>
+        </motion.div>
+        <div className="text-center space-y-1">
+          <div className="text-base font-extrabold tracking-tight">
+            BRAVO <span className="bravo-text-gradient">ERP 2027</span>
+          </div>
+          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            جاري تهيئة الجلسة والتحقق من قاعدة البيانات المعزولة...
+          </div>
         </div>
-        <div className="text-sm font-extrabold tracking-wide">BRAVO ERP 2027</div>
-        <div className="text-xs opacity-65">جاري تهيئة الجلسة والتحقق من الترخيص...</div>
       </div>
     );
   }

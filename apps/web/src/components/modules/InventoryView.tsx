@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Boxes, Plus, ArrowLeftRight, SlidersHorizontal, Download, Warehouse, Scale, AlertTriangle, Upload } from 'lucide-react';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
+import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
 
 interface InvItem {
   id: string; code: string; barcode: string; name_ar: string; name_en: string;
@@ -208,24 +208,17 @@ export function InventoryView() {
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: 'items', label: `الأصناف (${data?.items.length ?? 0})` },
-            { id: 'batches', label: `التشغيلات واللوتات (${data?.batches.length ?? 0})` },
-            { id: 'movements', label: `سجل الحركات (${data?.movements.length ?? 0})` },
+        <SegmentedTabs
+          layoutId="inventory-tabs"
+          value={tab}
+          onChange={(v) => setTab(v as typeof tab)}
+          options={[
+            { id: 'items', label: 'الأصناف', count: data?.items.length ?? 0 },
+            { id: 'batches', label: 'التشغيلات واللوتات', count: data?.batches.length ?? 0 },
+            { id: 'movements', label: 'سجل الحركات', count: data?.movements.length ?? 0 },
             { id: 'converter', label: 'محرك تحويل الوحدات والكثافة' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id as typeof tab)}
-              className={`bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold border ${tab === t.id ? 'bravo-btn-primary border-transparent' : ''}`}
-              style={tab === t.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
 
         {tab === 'items' && (
           <div className="flex flex-wrap gap-2">

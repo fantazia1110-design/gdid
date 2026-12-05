@@ -176,6 +176,8 @@ interface AppContextValue {
   setLightboxImage: (img: { src: string; caption?: string } | null) => void;
   globalSearch: string;
   setGlobalSearch: (q: string) => void;
+  focusDepartment: string;
+  setFocusDepartment: (d: string) => void;
   applyServerSettingsMap: (values: Record<string, { value: unknown; enabled: boolean }>) => void;
 }
 
@@ -224,6 +226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [tenantSwitchCounter, setTenantSwitchCounter] = useState(0);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; caption?: string } | null>(null);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [focusDepartment, setFocusDepartment] = useState('all');
 
   const isOnline = browserOnline && !simulatedOffline;
   const rtl = isRtlLocale(locale);
@@ -723,6 +726,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLightboxImage,
         globalSearch,
         setGlobalSearch,
+        focusDepartment,
+        setFocusDepartment,
         applyServerSettingsMap,
       }}
     >

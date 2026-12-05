@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
+import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
 
 interface FormulaRow {
   id: string;
@@ -46,8 +46,16 @@ interface ItemOption {
 }
 
 export function FormulationsView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch } = useApp();
-  const [deptFilter, setDeptFilter] = useState<string>('all');
+  const { apiFetch, locale, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment } = useApp();
+  const [deptFilter, setDeptFilter] = useState<string>(focusDepartment || 'all');
+
+  useEffect(() => {
+    if (focusDepartment && focusDepartment !== deptFilter) {
+      setDeptFilter(focusDepartment);
+      setFocusDepartment('all');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusDepartment]);
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<FormulaRow[]>([]);
   const [categories, setCategories] = useState<{ code: string; department: string; name_ar: string; name_en: string }[]>([]);
@@ -253,28 +261,17 @@ export function FormulationsView() {
 
       {/* Department Filter Tabs + Search */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {[
+        <SegmentedTabs
+          layoutId="formulations-dept-tabs"
+          value={deptFilter}
+          onChange={setDeptFilter}
+          options={[
             { id: 'all', label: tr('all'), color: 'var(--accent)' },
             { id: 'detergents', label: tr('detergents'), color: 'var(--dept-detergents)' },
             { id: 'cosmetics', label: tr('cosmetics'), color: 'var(--dept-cosmetics)' },
             { id: 'perfumes', label: tr('perfumes'), color: 'var(--dept-perfumes)' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setDeptFilter(tab.id)}
-              className="bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold border"
-              style={{
-                background: deptFilter === tab.id ? `color-mix(in srgb, ${tab.color} 22%, transparent)` : 'var(--bg-elevated)',
-                borderColor: deptFilter === tab.id ? tab.color : 'var(--border-subtle)',
-                color: deptFilter === tab.id ? 'var(--text-primary)' : 'var(--text-muted)',
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
         <div className="flex gap-2">
           <input
             type="text"
@@ -282,58 +279,61 @@ export function FormulationsView() {
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void load()}
             placeholder={locale === 'ar' ? 'ابحث بالكود أو الاسم...' : 'Search code or name...'}
-            className="bravo-input px-3 py-2 text-xs w-full sm:w-56"
+            className="bravo-input px-3.5 py-2 text-xs w-full sm:w-60"
           />
-          <button type="button" onClick={() => void load()} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--border-subtle)' }}>
-            بحث
+          <button type="button" onClick={() => void load()} className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-bold">
+            {locale === 'ar' ? 'بحث' : 'Search'}
           </button>
         </div>
       </div>
 
       {/* Grid View vs Table View */}
       {loading ? (
-        <div className="bravo-card p-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>جاري تحميل التركيبات...</div>
+        <SkeletonGrid count={3} />
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {rows.map((f) => (
-            <div key={f.id} className="bravo-card bravo-card-interactive overflow-hidden flex flex-col">
-              <div className="relative h-40 overflow-hidden bg-black/40">
+            <div key={f.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
+              <div className="relative h-52 overflow-hidden bg-black/50">
                 <img src={f.image_url || '/images/hero-lab.png'} alt={f.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                <div className="absolute top-3 start-3 flex items-center gap-1.5">
+                <div
+                  className="absolute inset-0"
+                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.45) 0%, rgba(5,7,12,0.05) 45%, rgba(5,7,12,0.92) 100%)' }}
+                />
+                <div className="absolute top-3.5 start-3.5 flex items-center gap-1.5">
                   <DeptBadge department={f.department} />
-                  <span className="rounded-lg bg-black/60 backdrop-blur px-2 py-0.5 text-[10px] font-num font-bold text-white border border-white/15">
+                  <span className="rounded-full bg-black/60 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/20">
                     v{f.current_version}
                   </span>
                 </div>
-                <div className="absolute top-3 end-3">
+                <div className="absolute top-3.5 end-3.5">
                   <StatusBadge status={f.status} />
                 </div>
-                <div className="absolute bottom-3 inset-x-3 text-white">
-                  <div className="text-[11px] font-num text-amber-300 font-bold">{f.code}</div>
-                  <h3 className="text-sm font-extrabold line-clamp-1">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
+                <div className="absolute bottom-3.5 inset-x-4 text-white space-y-0.5">
+                  <div className="text-[11px] font-num text-amber-300 font-bold tracking-wide">{f.code}</div>
+                  <h3 className="text-base font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
                 </div>
               </div>
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <p className="text-xs line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description || '—'}</p>
-                <div className="grid grid-cols-3 gap-2 rounded-xl p-2.5 text-center border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description || '—'}</p>
+                <div className="grid grid-cols-3 gap-2 rounded-2xl p-3 text-center border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر الكيلو' : 'Cost/kg'}</div>
-                    <div className="font-num text-xs font-extrabold">{fmtMoney(f.cost_per_kg)}</div>
+                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر الكيلو' : 'Cost/kg'}</div>
+                    <div className="font-num text-xs font-extrabold mt-0.5">{fmtMoney(f.cost_per_kg)}</div>
+                  </div>
+                  <div className="border-x" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر اللتر' : 'Cost/L'}</div>
+                    <div className="font-num text-xs font-extrabold mt-0.5">{f.cost_per_liter ? fmtMoney(f.cost_per_liter) : '—'}</div>
                   </div>
                   <div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر اللتر' : 'Cost/L'}</div>
-                    <div className="font-num text-xs font-extrabold">{f.cost_per_liter ? fmtMoney(f.cost_per_liter) : '—'}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'المكونات' : 'Ings'}</div>
-                    <div className="font-num text-xs font-extrabold">{fmtNum(f.ingredient_count, 0)}</div>
+                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'المكونات' : 'Ings'}</div>
+                    <div className="font-num text-xs font-extrabold mt-0.5">{fmtNum(f.ingredient_count, 0)}</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => void openDetail(f.id)}
-                  className="bravo-btn bravo-btn-primary w-full rounded-xl py-2 text-xs flex items-center justify-center gap-1.5"
+                  className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 text-xs flex items-center justify-center gap-1.5"
                 >
                   <Scale className="h-3.5 w-3.5" />
                   {locale === 'ar' ? 'فتح التركيبة والتكبير والإصدارات' : 'Open, Scale & Versions'}

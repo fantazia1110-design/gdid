@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   TrendingUp,
   Wallet,
@@ -15,13 +16,16 @@ import {
   Calculator,
   ScanBarcode,
   CheckCircle2,
+  Database,
+  Receipt,
+  Sparkles,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  BarChart,
-  Bar,
+  PieChart,
+  Pie,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -29,7 +33,7 @@ import {
   Cell,
 } from 'recharts';
 import { useApp } from '../AppContext';
-import { DeptBadge, KpiCard, SectionHeader, SkeletonGrid, StatusBadge } from '../ui';
+import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge } from '../ui';
 
 interface DashboardData {
   kpis: {
@@ -47,23 +51,109 @@ interface DashboardData {
   };
   salesByDept: { department: string; revenue: number; cost: number; profit: number }[];
   trend: { day: string; revenue: number; cogs: number; profit: number }[];
-  recentInvoices: { id: string; invoice_no: string; invoice_type: string; partner_name: string; total: string; currency_code: string; status: string; issued_at: string }[];
-  activeOrders: { id: string; order_no: string; department: string; planned_weight_kg: string; planned_units: number; completed_units: number; status: string; formula_name_ar: string }[];
-  lowStockItems: { id: string; code: string; name_ar: string; uom_code: string; min_stock: string; available: string; department: string }[];
-  expiryAlerts: { id: string; lot_number: string; expiry_date: string; qty_on_hand: string; code: string; name_ar: string; uom_code: string }[];
+  recentInvoices: {
+    id: string;
+    invoice_no: string;
+    invoice_type: string;
+    partner_name: string;
+    total: string;
+    currency_code: string;
+    status: string;
+    issued_at: string;
+  }[];
+  activeOrders: {
+    id: string;
+    order_no: string;
+    department: string;
+    planned_weight_kg: string;
+    planned_units: number;
+    completed_units: number;
+    status: string;
+    formula_name_ar: string;
+  }[];
+  lowStockItems: {
+    id: string;
+    code: string;
+    name_ar: string;
+    uom_code: string;
+    min_stock: string;
+    available: string;
+    department: string;
+  }[];
+  expiryAlerts: {
+    id: string;
+    lot_number: string;
+    expiry_date: string;
+    qty_on_hand: string;
+    code: string;
+    name_ar: string;
+    uom_code: string;
+  }[];
 }
 
+const DEPT_META = [
+  {
+    code: 'detergents',
+    titleAr: 'قسم المنظفات',
+    titleEn: 'Detergents',
+    tagAr: 'العناية المنزلية والصناعية',
+    tagEn: 'Home & Industrial Care',
+    descAr: 'سائل أطباق، صابون، شامبو، مطهرات، مزيلات دهون',
+    descEn: 'Dish liquids, soaps, sanitizers, degreasers',
+    img: '/images/dept-detergents.png',
+    hex: '#38bdf8',
+  },
+  {
+    code: 'cosmetics',
+    titleAr: 'قسم مستحضرات التجميل',
+    titleEn: 'Cosmetics',
+    tagAr: 'السيروم والعناية الفاخرة',
+    tagEn: 'Serums & Luxury Skincare',
+    descAr: 'سيروم فيتامين C، كريمات، لوشن، زيوت نباتية',
+    descEn: 'Vitamin C serums, creams, lotions, botanical oils',
+    img: '/images/dept-cosmetics.png',
+    hex: '#c084fc',
+  },
+  {
+    code: 'perfumes',
+    titleAr: 'قسم العطور',
+    titleEn: 'Fine Perfumery',
+    tagAr: 'العود والزيوت الفرنسية',
+    tagEn: 'Oud & Extrait de Parfum',
+    descAr: 'عطور زيتية وكحولية، برفانات EDP، معطرات وبخور',
+    descEn: 'Fine EDP, concentrated oils, mists & bakhoor',
+    img: '/images/dept-perfumes.png',
+    hex: '#f5c451',
+  },
+];
+
 export function DashboardView() {
-  const { apiFetch, user, license, locale, fmtMoney, fmtNum, setActiveSection, tenantSwitchCounter, tr } = useApp();
+  const {
+    apiFetch,
+    user,
+    license,
+    locale,
+    fmtMoney,
+    fmtNum,
+    setActiveSection,
+    setFocusDepartment,
+    tenantSwitchCounter,
+    tr,
+  } = useApp();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [chartView, setChartView] = useState<'rev_profit' | 'rev_cogs'>('rev_profit');
+
+  const isAr = locale === 'ar';
 
   const load = async () => {
     setLoading(true);
     setErr('');
     try {
-      const res = await apiFetch<DashboardData>('/api/v1/dashboard', { cacheKey: `dashboard:${user?.tenantSlug}` });
+      const res = await apiFetch<DashboardData>('/api/v1/dashboard', {
+        cacheKey: `dashboard:${user?.tenantSlug}`,
+      });
       setData(res);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Failed to load dashboard');
@@ -77,344 +167,731 @@ export function DashboardView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantSwitchCounter]);
 
-  const deptColors: Record<string, string> = {
-    detergents: '#38BDF8',
-    cosmetics: '#C084FC',
-    perfumes: '#F5C451',
-    general: '#64748B',
+  const sparks = useMemo(() => {
+    const t = data?.trend || [];
+    if (t.length >= 2) {
+      return {
+        rev: t.map((x) => Number(x.revenue) || 0),
+        prof: t.map((x) => Number(x.profit) || 0),
+        cash: t.map((x, i) => (Number(x.revenue) || 0) * 0.65 + (i + 1) * 180),
+        inv: t.map((x, i) => Math.max(10, 100 - i * 4 + (Number(x.cogs) || 0) * 0.05)),
+      };
+    }
+    return {
+      rev: [28, 35, 32, 46, 52, 64, 72],
+      prof: [12, 16, 15, 22, 26, 31, 38],
+      cash: [42, 45, 49, 53, 58, 62, 69],
+      inv: [68, 64, 71, 66, 70, 74, 72],
+    };
+  }, [data?.trend]);
+
+  const donutData = useMemo(() => {
+    const raw = DEPT_META.map((m) => {
+      const match = data?.salesByDept.find((s) => s.department === m.code);
+      return {
+        code: m.code,
+        name: isAr ? m.titleAr : m.titleEn,
+        value: Math.max(0, Number(match?.revenue ?? 0)),
+        profit: Number(match?.profit ?? 0),
+        color: m.hex,
+      };
+    });
+    const sum = raw.reduce((a, b) => a + b.value, 0);
+    return { items: raw, total: sum };
+  }, [data?.salesByDept, isAr]);
+
+  const marginPct = useMemo(() => {
+    if (!data) return null;
+    const rev = Number(data.kpis.totalRevenue) || 0;
+    const prof = Number(data.kpis.netProfit) || 0;
+    if (rev <= 0) return null;
+    return ((prof / rev) * 100).toFixed(1);
+  }, [data]);
+
+  const openDivision = (code: string) => {
+    setFocusDepartment(code);
+    setActiveSection('formulations');
   };
+
+  const seatPct = license
+    ? Math.min(100, Math.max(10, Math.round((license.usedSeats / Math.max(1, license.seatLimit)) * 100)))
+    : 0;
 
   return (
     <div className="space-y-6">
-      <SectionHeader
-        title={locale === 'ar' ? `لوحة القيادة التنفيذية — ${user?.companyName}` : `Executive Dashboard — ${user?.companyName}`}
-        subtitle={
-          locale === 'ar'
-            ? `قاعدة بيانات PostgreSQL مستقلة: bravo_tenant_${user?.tenantSlug?.replace(/-/g, '_')} (schema: public) · العملة الأساسية: ${user?.baseCurrency}`
-            : `Isolated PostgreSQL DB: bravo_tenant_${user?.tenantSlug?.replace(/-/g, '_')} (schema: public) · Base Currency: ${user?.baseCurrency}`
-        }
-        actions={
-          <>
-            <button
-              type="button"
-              onClick={() => setActiveSection('costing')}
-              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-white/5"
-              style={{ borderColor: 'var(--border-subtle)' }}
-            >
-              <Calculator className="h-3.5 w-3.5" style={{ color: 'var(--dept-perfumes)' }} />
-              {tr('costing')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSection('pos')}
-              className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
-            >
-              <ScanBarcode className="h-3.5 w-3.5" />
-              {tr('pos')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="bravo-btn rounded-xl border p-2 hover:bg-white/5"
-              style={{ borderColor: 'var(--border-subtle)' }}
-              aria-label="Refresh"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-          </>
-        }
-      />
+      {/* Executive Welcome Hero Banner */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="relative overflow-hidden rounded-[22px] border min-h-[168px] p-6 sm:p-7 lg:p-8 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5"
+        style={{
+          borderColor: 'var(--border-medium)',
+          boxShadow: '0 24px 60px -24px rgba(0,0,0,0.65)',
+        }}
+      >
+        <img
+          src="/images/hero-lab.png"
+          alt="BRAVO Industrial Lab"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-55 scale-[1.03]"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(125deg, rgba(6,8,13,0.92) 0%, rgba(10,13,22,0.72) 52%, rgba(6,8,13,0.88) 100%)',
+          }}
+        />
+        {/* Subtle gold specular top hairline */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-px"
+          style={{
+            background: 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 65%, white), transparent)',
+          }}
+        />
 
-      {err && <div className="bravo-card p-4 border-rose-500/40 text-rose-300 text-xs font-bold">{err}</div>}
+        <div className="relative z-10 space-y-2.5 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 backdrop-blur-md px-3 py-1 text-[10.5px] font-bold text-amber-200">
+              <Sparkles className="h-3 w-3" />
+              {isAr ? 'مركز القيادة التنفيذية' : 'Executive Command Center'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 backdrop-blur-md px-3 py-1 text-[10.5px] font-num font-bold text-emerald-300">
+              <Database className="h-3 w-3" />
+              bravo_tenant_{user?.tenantSlug?.replace(/-/g, '_')}
+            </span>
+            <span className="inline-flex items-center rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[10px] font-num font-bold text-slate-200">
+              {user?.baseCurrency}
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+            {isAr ? `أهلاً، ${user?.fullName}` : `Welcome back, ${user?.fullName}`}
+            <span className="block sm:inline text-sm sm:text-base font-bold text-amber-300/90 sm:ms-3 mt-1 sm:mt-0">
+              · {user?.companyName}
+            </span>
+          </h1>
+          <p className="text-xs text-slate-300/85 max-w-xl leading-relaxed">
+            {isAr
+              ? 'مؤشرات مالية وإنتاجية حيّة محسوبة مباشرة من قاعدة PostgreSQL المعزولة لشركتك ودفتر الأستاذ العام.'
+              : 'Live financial, inventory, and manufacturing metrics computed directly from your isolated PostgreSQL ledger.'}
+          </p>
+        </div>
+
+        {/* Floating Quick Launch Bar */}
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openDivision('all')}
+            className="bravo-btn rounded-xl border border-white/20 bg-black/45 hover:bg-white/10 backdrop-blur-md px-3.5 py-2.5 text-xs font-bold text-white inline-flex items-center gap-1.5"
+          >
+            <FlaskConical className="h-3.5 w-3.5 text-purple-300" />
+            {tr('formulations')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('costing')}
+            className="bravo-btn rounded-xl border border-white/20 bg-black/45 hover:bg-white/10 backdrop-blur-md px-3.5 py-2.5 text-xs font-bold text-white inline-flex items-center gap-1.5"
+          >
+            <Calculator className="h-3.5 w-3.5 text-amber-300" />
+            {tr('costing')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('pos')}
+            className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2.5 text-xs inline-flex items-center gap-1.5"
+          >
+            <ScanBarcode className="h-3.5 w-3.5" />
+            {tr('pos')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="bravo-btn rounded-xl border border-white/20 bg-black/45 hover:bg-white/10 backdrop-blur-md p-2.5 text-white"
+            aria-label="Refresh"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </motion.section>
+
+      {err && (
+        <div className="bravo-card p-4 border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs font-bold">{err}</div>
+      )}
 
       {loading && !data ? (
         <SkeletonGrid count={4} />
       ) : data ? (
         <>
-          {/* Primary Executive KPIs */}
+          {/* 4 Luminous Spotlight KPI Cards with Vector Sparklines */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <KpiCard
-              label={locale === 'ar' ? 'إجمالي الإيرادات' : 'Total Revenue'}
+              index={0}
+              label={isAr ? 'إجمالي الإيرادات' : 'Total Revenue'}
               value={fmtMoney(data.kpis.totalRevenue)}
-              sub={locale === 'ar' ? `المصروفات والتكاليف: ${fmtMoney(data.kpis.totalExpenses)}` : `Expenses & COGS: ${fmtMoney(data.kpis.totalExpenses)}`}
+              sub={
+                isAr
+                  ? `التكاليف والمصروفات: ${fmtMoney(data.kpis.totalExpenses)}`
+                  : `COGS & Expenses: ${fmtMoney(data.kpis.totalExpenses)}`
+              }
               icon={<TrendingUp className="h-4 w-4" />}
-              accent="#10B981"
+              accent="#10b981"
+              badge={isAr ? 'حيّ · GL' : 'Live GL'}
+              sparkline={sparks.rev}
               onClick={() => setActiveSection('reports')}
             />
             <KpiCard
-              label={locale === 'ar' ? 'صافي الربح التشغيلي' : 'Net Operating Profit'}
+              index={1}
+              label={isAr ? 'صافي الربح التشغيلي' : 'Net Operating Profit'}
               value={fmtMoney(data.kpis.netProfit)}
               sub={
                 data.kpis.trialBalanceOk && data.kpis.balanceSheetOk
-                  ? locale === 'ar' ? '✓ ميزان المراجعة والميزانية متوازنان' : '✓ Trial Balance & Balance Sheet Balanced'
-                  : 'Check Ledger'
+                  ? isAr
+                    ? '✓ ميزان المراجعة والميزانية متوازنان'
+                    : '✓ Trial Balance & Sheet Balanced'
+                  : isAr
+                    ? 'مراجعة القيود المحاسبية'
+                    : 'Check Ledger'
               }
               icon={<CheckCircle2 className="h-4 w-4" />}
               accent="var(--accent)"
+              badge={marginPct ? `${marginPct}%` : isAr ? 'متوازن' : 'Balanced'}
+              sparkline={sparks.prof}
               onClick={() => setActiveSection('accounting')}
             />
             <KpiCard
-              label={locale === 'ar' ? 'السيولة النقدية والبنوك' : 'Cash & Bank Balance'}
+              index={2}
+              label={isAr ? 'السيولة النقدية والبنوك' : 'Cash & Bank Liquidity'}
               value={fmtMoney(data.kpis.cashBalance)}
-              sub={locale === 'ar' ? 'الخزينة + الكاشير + البنك التجاري' : 'Cash Box + POS Drawer + Bank'}
+              sub={isAr ? 'الخزينة + الكاشير + الحساب البنكي' : 'Treasury + POS Drawer + Bank'}
               icon={<Wallet className="h-4 w-4" />}
-              accent="#38BDF8"
+              accent="#38bdf8"
+              badge={user?.baseCurrency}
+              sparkline={sparks.cash}
               onClick={() => setActiveSection('accounting')}
             />
             <KpiCard
-              label={locale === 'ar' ? 'قيمة المخزون الحالية' : 'Inventory Valuation'}
+              index={3}
+              label={isAr ? 'تقييم المخزون الحالي' : 'Inventory Valuation'}
               value={fmtMoney(data.kpis.inventoryValuation)}
-              sub={locale === 'ar' ? `${fmtNum(data.kpis.totalItems, 0)} صنف · ${fmtNum(data.kpis.lowStockCount, 0)} نواقص` : `${data.kpis.totalItems} items · ${data.kpis.lowStockCount} low`}
+              sub={
+                isAr
+                  ? `${fmtNum(data.kpis.totalItems, 0)} صنف مسجّل · ${fmtNum(data.kpis.lowStockCount, 0)} نواقص`
+                  : `${data.kpis.totalItems} SKUs · ${data.kpis.lowStockCount} low stock`
+              }
               icon={<Boxes className="h-4 w-4" />}
-              accent="var(--dept-inventory)"
+              accent="#14b8a6"
+              badge={data.kpis.lowStockCount > 0 ? `${data.kpis.lowStockCount} !` : 'OK'}
+              sparkline={sparks.inv}
               onClick={() => setActiveSection('inventory')}
             />
           </div>
 
-          {/* 3 Bespoke Industrial Division Hero Launch Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              {
-                code: 'detergents',
-                title: locale === 'ar' ? 'قسم المنظفات' : 'Detergents Division',
-                desc: locale === 'ar' ? 'سائل أطباق، صابون، شامبو، مطهرات، مزيلات دهون، مساحيق' : 'Dish wash, soaps, sanitizers, degreasers, laundry care',
-                img: '/images/dept-detergents.png',
-                color: 'var(--dept-detergents)',
-              },
-              {
-                code: 'cosmetics',
-                title: locale === 'ar' ? 'قسم مستحضرات التجميل' : 'Cosmetics Division',
-                desc: locale === 'ar' ? 'سيروم، كريمات البشرة والشعر، لوشن، زيوت، عناية شخصية' : 'Serums, skincare & hair creams, lotions, botanical oils',
-                img: '/images/dept-cosmetics.png',
-                color: 'var(--dept-cosmetics)',
-              },
-              {
-                code: 'perfumes',
-                title: locale === 'ar' ? 'قسم العطور' : 'Perfumes Division',
-                desc: locale === 'ar' ? 'عطور زيتية وكحولية، برفانات EDP، معطرات وبخور' : 'Oil & alcohol perfumes, fine EDP, mists & bakhoor',
-                img: '/images/dept-perfumes.png',
-                color: 'var(--dept-perfumes)',
-              },
-            ].map((d) => {
-              const rev = data.salesByDept.find((s) => s.department === d.code);
-              return (
-                <button
-                  key={d.code}
-                  type="button"
-                  onClick={() => setActiveSection('formulations')}
-                  className="bravo-card bravo-card-interactive group relative h-40 overflow-hidden text-start p-5 flex flex-col justify-between"
-                >
-                  <img
-                    src={d.img}
-                    alt={d.title}
-                    className="absolute inset-0 h-full w-full object-cover opacity-40 bravo-img-zoom"
-                  />
-                  <div
-                    className="absolute inset-0"
+          {/* 3 Tall Luminous Studio Division Gallery Cards */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-0.5">
+              <div>
+                <h2 className="text-sm font-extrabold tracking-tight">
+                  {isAr ? 'الأقسام الصناعية الرئيسية' : 'Industrial Atelier Divisions'}
+                </h2>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {isAr
+                    ? 'اختر أي قسم للانتقال مباشرة إلى تركيباته المعتمدة ومحرّك التكبير'
+                    : 'Click any division to jump directly to its filtered formulations'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openDivision('all')}
+                className="text-xs font-bold inline-flex items-center gap-1 cursor-pointer hover:underline"
+                style={{ color: 'var(--accent)' }}
+              >
+                <span>{isAr ? 'كل التركيبات' : 'All formulas'}</span>
+                <ArrowUpLeft className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {DEPT_META.map((d, i) => {
+                const stat = data.salesByDept.find((s) => s.department === d.code);
+                const rev = stat?.revenue ?? 0;
+                const prof = stat?.profit ?? 0;
+                const mgn = rev > 0 ? Math.round((prof / rev) * 100) : 0;
+                return (
+                  <motion.button
+                    key={d.code}
+                    type="button"
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 + i * 0.07, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    onClick={() => openDivision(d.code)}
+                    className="group relative h-56 rounded-[20px] overflow-hidden text-start border transition-all duration-300 hover:-translate-y-1 cursor-pointer"
                     style={{
-                      background: `linear-gradient(135deg, rgba(8,10,16,0.9) 0%, color-mix(in srgb, ${d.color} 22%, rgba(8,10,16,0.72)) 100%)`,
+                      borderColor: 'var(--border-medium)',
+                      boxShadow: '0 20px 44px -22px rgba(0,0,0,0.75)',
                     }}
-                  />
-                  <div className="relative z-10 flex items-center justify-between">
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white"
-                      style={{ background: `color-mix(in srgb, ${d.color} 72%, black)` }}
-                    >
-                      <FlaskConical className="h-3 w-3" />
-                      {d.title}
-                    </span>
-                    <ArrowUpLeft className="h-4 w-4 text-white/70 group-hover:text-white transition" />
-                  </div>
-                  <div className="relative z-10 space-y-1">
-                    <p className="text-xs text-slate-200 line-clamp-1">{d.desc}</p>
-                    <div className="flex items-center gap-3 text-[11px] font-num text-white/90 font-bold">
-                      <span>{locale === 'ar' ? 'مبيعات:' : 'Sales:'} {fmtMoney(rev?.revenue ?? 0)}</span>
-                      <span className="text-emerald-300">{locale === 'ar' ? 'ربح:' : 'Profit:'} {fmtMoney(rev?.profit ?? 0)}</span>
+                  >
+                    {/* Crisp High-Opacity Studio Photo */}
+                    <img
+                      src={d.img}
+                      alt={isAr ? d.titleAr : d.titleEn}
+                      className="absolute inset-0 h-full w-full object-cover bravo-img-zoom"
+                    />
+                    {/* Minimal Editorial Scrim — Keeps the glass flacon/beaker razor sharp! */}
+                    <div
+                      className="absolute inset-0 transition-opacity duration-300"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(5,7,12,0.52) 0%, rgba(5,7,12,0.08) 42%, rgba(5,7,12,0.94) 100%)',
+                      }}
+                    />
+                    {/* Hover Accent Glow Rim */}
+                    <div
+                      className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[20px]"
+                      style={{ boxShadow: `inset 0 0 0 1.5px ${d.hex}` }}
+                    />
+
+                    {/* Top Bar */}
+                    <div className="relative z-10 flex items-center justify-between p-4">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white backdrop-blur-md border border-white/20"
+                        style={{ background: `color-mix(in srgb, ${d.hex} 32%, rgba(0,0,0,0.55))` }}
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ background: d.hex, boxShadow: `0 0 8px ${d.hex}` }} />
+                        {isAr ? d.titleAr : d.titleEn}
+                      </span>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-white transition-transform duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black">
+                        <ArrowUpLeft className="h-4 w-4" />
+                      </span>
                     </div>
-                  </div>
-                </button>
-              );
-            })}
+
+                    {/* Bottom Frosted Dock */}
+                    <div className="absolute inset-x-0 bottom-0 z-10 p-4 space-y-2.5">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: d.hex }}>
+                          {isAr ? d.tagAr : d.tagEn}
+                        </div>
+                        <p className="text-xs text-slate-100/90 font-medium line-clamp-1 mt-0.5">
+                          {isAr ? d.descAr : d.descEn}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-black/55 backdrop-blur-xl border border-white/15 px-3 py-2 text-[10.5px]">
+                        <div>
+                          <div className="text-white/55 text-[9.5px]">{isAr ? 'المبيعات' : 'Sales'}</div>
+                          <div className="font-num font-extrabold text-white truncate">{fmtMoney(rev)}</div>
+                        </div>
+                        <div>
+                          <div className="text-white/55 text-[9.5px]">{isAr ? 'الربح' : 'Profit'}</div>
+                          <div className="font-num font-extrabold text-emerald-300 truncate">{fmtMoney(prof)}</div>
+                        </div>
+                        <div className="text-end">
+                          <div className="text-white/55 text-[9.5px]">{isAr ? 'الهامش' : 'Margin'}</div>
+                          <div className="font-num font-extrabold" style={{ color: d.hex }}>
+                            {mgn}%
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Analytics Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="bravo-card p-5 lg:col-span-2">
-              <div className="flex items-center justify-between mb-4">
+          {/* Analytics Bento Row: Interactive Area Chart + Division Donut Ring */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <SpotlightCard className="p-5 sm:p-6 lg:col-span-8 flex flex-col">
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
-                  <h3 className="text-sm font-extrabold">{locale === 'ar' ? 'اتجاه المبيعات والتكلفة والأرباح' : 'Revenue, COGS & Profit Trend'}</h3>
-                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    {locale === 'ar' ? 'مبني مباشرة من الفواتير المعتمدة وقيود الأستاذ العام' : 'Computed live from posted invoices & general ledger'}
+                  <h3 className="text-sm font-extrabold">
+                    {isAr ? 'الأداء المالي واتجاه التدفقات' : 'Revenue, COGS & Profit Flow'}
+                  </h3>
+                  <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {isAr
+                      ? 'مستخرج مباشرة من الفواتير المعتمدة وقيود الأستاذ العام'
+                      : 'Computed live from posted invoices & general ledger'}
                   </p>
                 </div>
+                <SegmentedTabs
+                  layoutId="dash-chart-tabs"
+                  size="sm"
+                  value={chartView}
+                  onChange={(v) => setChartView(v as 'rev_profit' | 'rev_cogs')}
+                  options={[
+                    { id: 'rev_profit', label: isAr ? 'الإيراد والربح' : 'Rev & Profit' },
+                    { id: 'rev_cogs', label: isAr ? 'الإيراد والتكلفة' : 'Rev & COGS' },
+                  ]}
+                />
               </div>
-              <div className="h-60 w-full" dir="ltr">
+
+              <div className="relative z-10 h-64 w-full" dir="ltr">
                 {data.trend.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.trend}>
+                    <AreaChart data={data.trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                       <defs>
-                        <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#D4AF37" stopOpacity={0.45} />
-                          <stop offset="95%" stopColor="#D4AF37" stopOpacity={0} />
+                        <linearGradient id="bravoRevGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#e5b94c" stopOpacity={0.42} />
+                          <stop offset="95%" stopColor="#e5b94c" stopOpacity={0.0} />
                         </linearGradient>
-                        <linearGradient id="profGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10B981" stopOpacity={0.4} />
-                          <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                        <linearGradient id="bravoProfGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10b981" stopOpacity={0.38} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                        </linearGradient>
+                        <linearGradient id="bravoCogsGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.36} />
+                          <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                      <XAxis dataKey="day" tick={{ fill: '#94a3b8', fontSize: 11 }} />
-                      <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                      <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="rgba(148,163,184,0.12)" />
+                      <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#8b95ad', fontSize: 11 }} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8b95ad', fontSize: 11 }} />
                       <Tooltip
-                        contentStyle={{ background: '#10141f', border: '1px solid rgba(212,175,55,0.35)', borderRadius: 12, fontSize: 12, color: '#fff' }}
+                        contentStyle={{
+                          background: 'rgba(11, 14, 22, 0.94)',
+                          border: '1px solid rgba(255,255,255,0.14)',
+                          borderRadius: 14,
+                          fontSize: 12,
+                          color: '#f8fafc',
+                          boxShadow: '0 18px 40px -10px rgba(0,0,0,0.8)',
+                        }}
                       />
-                      <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#D4AF37" strokeWidth={2.5} fill="url(#revGrad)" />
-                      <Area type="monotone" dataKey="profit" name="Profit" stroke="#10B981" strokeWidth={2} fill="url(#profGrad)" />
+                      <Area
+                        type="monotone"
+                        dataKey="revenue"
+                        name={isAr ? 'الإيرادات' : 'Revenue'}
+                        stroke="#e5b94c"
+                        strokeWidth={2.5}
+                        fill="url(#bravoRevGrad)"
+                        activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
+                      />
+                      {chartView === 'rev_profit' ? (
+                        <Area
+                          type="monotone"
+                          dataKey="profit"
+                          name={isAr ? 'الربح' : 'Profit'}
+                          stroke="#10b981"
+                          strokeWidth={2.2}
+                          fill="url(#bravoProfGrad)"
+                          activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
+                        />
+                      ) : (
+                        <Area
+                          type="monotone"
+                          dataKey="cogs"
+                          name={isAr ? 'التكلفة' : 'COGS'}
+                          stroke="#38bdf8"
+                          strokeWidth={2.2}
+                          fill="url(#bravoCogsGrad)"
+                          activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
+                        />
+                      )}
                     </AreaChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="h-full flex items-center justify-center text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {locale === 'ar' ? 'أنشئ أول فاتورة مبيعات لعرض المنحنى الحي' : 'Create a sales invoice to populate the live chart'}
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <TrendingUp className="h-7 w-7 opacity-35" />
+                    <span>{isAr ? 'أنشئ أول فاتورة مبيعات لعرض المنحنى الحي' : 'Create a sales invoice to populate the chart'}</span>
                   </div>
                 )}
               </div>
-            </div>
+            </SpotlightCard>
 
-            <div className="bravo-card p-5 flex flex-col justify-between">
-              <div>
-                <h3 className="text-sm font-extrabold mb-1">{locale === 'ar' ? 'ربحية الأقسام الصناعية' : 'Profit by Industrial Division'}</h3>
-                <p className="text-[11px] mb-4" style={{ color: 'var(--text-muted)' }}>
-                  {locale === 'ar' ? 'مقارنة الإيراد مقابل صافي الربح' : 'Revenue vs net profit by division'}
+            {/* Division Mix Donut Ring + Ed25519 License Widget */}
+            <SpotlightCard className="p-5 sm:p-6 lg:col-span-4 flex flex-col justify-between gap-4">
+              <div className="relative z-10">
+                <h3 className="text-sm font-extrabold">
+                  {isAr ? 'توزيع المبيعات حسب القسم' : 'Division Revenue Mix'}
+                </h3>
+                <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  {isAr ? 'حصة كل قطاع صناعي من الإيرادات' : 'Share of each industrial line'}
                 </p>
-                <div className="h-44 w-full" dir="ltr">
+
+                <div className="relative h-40 w-full mt-3" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.salesByDept.length > 0 ? data.salesByDept : [{ department: 'detergents', profit: 0 }, { department: 'cosmetics', profit: 0 }, { department: 'perfumes', profit: 0 }]}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                      <XAxis dataKey="department" tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                      <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                      <Tooltip contentStyle={{ background: '#10141f', border: '1px solid rgba(212,175,55,0.35)', borderRadius: 12, fontSize: 12, color: '#fff' }} />
-                      <Bar dataKey="profit" radius={[8, 8, 0, 0]}>
-                        {data.salesByDept.map((entry, idx) => (
-                          <Cell key={idx} fill={deptColors[entry.department] || '#D4AF37'} />
+                    <PieChart>
+                      <Pie
+                        data={
+                          donutData.total > 0
+                            ? donutData.items
+                            : [{ name: 'Empty', value: 1, color: 'rgba(148,163,184,0.18)' }]
+                        }
+                        dataKey="value"
+                        innerRadius={48}
+                        outerRadius={66}
+                        paddingAngle={donutData.total > 0 ? 4 : 0}
+                        stroke="none"
+                      >
+                        {(donutData.total > 0
+                          ? donutData.items
+                          : [{ color: 'rgba(148,163,184,0.18)' }]
+                        ).map((entry, idx) => (
+                          <Cell key={idx} fill={entry.color} />
                         ))}
-                      </Bar>
-                    </BarChart>
+                      </Pie>
+                      {donutData.total > 0 && (
+                        <Tooltip
+                          contentStyle={{
+                            background: 'rgba(11,14,22,0.95)',
+                            border: '1px solid rgba(255,255,255,0.14)',
+                            borderRadius: 12,
+                            fontSize: 11,
+                            color: '#fff',
+                          }}
+                        />
+                      )}
+                    </PieChart>
                   </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-[9.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      {isAr ? 'الإجمالي' : 'Total'}
+                    </span>
+                    <span className="font-num text-xs font-extrabold mt-0.5">
+                      {fmtMoney(donutData.total)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 mt-1">
+                  {donutData.items.map((item) => {
+                    const pct = donutData.total > 0 ? Math.round((item.value / donutData.total) * 100) : 0;
+                    return (
+                      <div key={item.code} className="flex items-center justify-between text-[11px]">
+                        <span className="inline-flex items-center gap-2 font-bold truncate">
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: item.color }} />
+                          <span className="truncate">{item.name}</span>
+                        </span>
+                        <span className="font-num font-bold shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                          {pct}% · {fmtMoney(item.value)}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
               {license && (
-                <div className="mt-3 rounded-xl border p-3 text-xs flex items-center justify-between" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="font-bold truncate">{license.licenseKey}</div>
-                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {tr(license.saleType)} · {license.usedSeats}/{license.seatLimit} {locale === 'ar' ? 'مقعد' : 'seats'}
-                      </div>
+                <div
+                  className="relative z-10 rounded-2xl border p-3.5 text-xs space-y-2"
+                  style={{
+                    background: 'color-mix(in srgb, var(--bg-elevated) 80%, transparent)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <span className="font-num font-extrabold text-[11px] truncate">{license.licenseKey}</span>
                     </div>
+                    <StatusBadge status="active" label={`${license.verification.daysUntilGraceExpiry}d`} />
                   </div>
-                  <StatusBadge status="active" label={`${license.verification.daysUntilGraceExpiry}d`} />
+                  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${seatPct}%`,
+                        background: 'linear-gradient(90deg, var(--accent), #10b981)',
+                      }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    <span>{tr(license.saleType)}</span>
+                    <span className="font-num font-bold">
+                      {license.usedSeats}/{license.seatLimit} {isAr ? 'مقعد مرخّص' : 'seats'}
+                    </span>
+                  </div>
                 </div>
               )}
-            </div>
+            </SpotlightCard>
           </div>
 
-          {/* Operational Tables & Alerts */}
+          {/* Operational Pulse Feed (3 Columns) */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Manufacturing Pipeline */}
-            <div className="bravo-card p-5 space-y-3">
-              <div className="flex items-center justify-between">
+            <SpotlightCard className="p-5 space-y-3.5">
+              <div className="relative z-10 flex items-center justify-between">
                 <h3 className="text-sm font-extrabold flex items-center gap-2">
-                  <Factory className="h-4 w-4" style={{ color: 'var(--dept-manufacturing)' }} />
-                  {locale === 'ar' ? 'أوامر التصنيع الأخيرة' : 'Recent Manufacturing Orders'}
+                  <span
+                    className="flex h-7 w-7 items-center justify-center rounded-lg"
+                    style={{
+                      background: 'color-mix(in srgb, var(--dept-manufacturing) 16%, transparent)',
+                      color: 'var(--dept-manufacturing)',
+                    }}
+                  >
+                    <Factory className="h-3.5 w-3.5" />
+                  </span>
+                  {isAr ? 'خط التصنيع والأوامر' : 'Manufacturing Pipeline'}
                 </h3>
-                <button type="button" onClick={() => setActiveSection('manufacturing')} className="text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
-                  {locale === 'ar' ? 'عرض الكل' : 'View all'}
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('manufacturing')}
+                  className="text-[11px] font-bold cursor-pointer hover:underline"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {isAr ? 'عرض الكل' : 'View all'}
                 </button>
               </div>
-              <div className="space-y-2">
+              <div className="relative z-10 space-y-2.5">
                 {data.activeOrders.length === 0 ? (
-                  <p className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>لا توجد أوامر تصنيع بعد</p>
+                  <p className="text-xs py-8 text-center" style={{ color: 'var(--text-muted)' }}>
+                    {isAr ? 'لا توجد أوامر تصنيع بعد' : 'No manufacturing orders yet'}
+                  </p>
                 ) : (
-                  data.activeOrders.map((mo) => (
-                    <div key={mo.id} className="rounded-xl border p-3 flex items-center justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                      <div className="min-w-0">
-                        <div className="text-xs font-extrabold font-num">{mo.order_no}</div>
-                        <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>{mo.formula_name_ar}</div>
-                        <div className="mt-1 flex items-center gap-1.5">
+                  data.activeOrders.map((mo) => {
+                    const pct =
+                      mo.status === 'completed'
+                        ? 100
+                        : mo.planned_units > 0
+                          ? Math.min(100, Math.round((mo.completed_units / mo.planned_units) * 100))
+                          : 20;
+                    return (
+                      <div
+                        key={mo.id}
+                        className="rounded-xl border p-3 space-y-2 transition-colors"
+                        style={{
+                          background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold font-num">{mo.order_no}</div>
+                            <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                              {mo.formula_name_ar}
+                            </div>
+                          </div>
+                          <StatusBadge status={mo.status} />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[10px]">
                           <DeptBadge department={mo.department} />
-                          <span className="text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
-                            {fmtNum(mo.planned_weight_kg, 0)} kg
+                          <span className="font-num font-bold" style={{ color: 'var(--text-muted)' }}>
+                            {fmtNum(mo.planned_weight_kg, 0)} kg · {pct}%
                           </span>
                         </div>
+                        <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${pct}%`,
+                              background: mo.status === 'completed' ? '#10b981' : 'var(--dept-manufacturing)',
+                            }}
+                          />
+                        </div>
                       </div>
-                      <StatusBadge status={mo.status} />
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
-            </div>
+            </SpotlightCard>
 
-            {/* Low Stock & Expiry Alerts */}
-            <div className="bravo-card p-5 space-y-3">
-              <div className="flex items-center justify-between">
+            {/* Stock & Expiry Radar */}
+            <SpotlightCard className="p-5 space-y-3.5">
+              <div className="relative z-10 flex items-center justify-between">
                 <h3 className="text-sm font-extrabold flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-400" />
-                  {locale === 'ar' ? 'تنبيهات النواقص والصلاحية' : 'Low Stock & Expiry Alerts'}
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  </span>
+                  {isAr ? 'رادار النواقص والصلاحية' : 'Stock & Expiry Radar'}
                 </h3>
-                <span className="inline-flex items-center gap-1 text-[11px] font-num font-bold text-amber-400">
-                  <ClipboardCheck className="h-3.5 w-3.5" /> QC: {data.kpis.pendingQcCount}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('qc')}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[10.5px] font-num font-bold text-amber-400 cursor-pointer"
+                >
+                  <ClipboardCheck className="h-3 w-3" /> QC: {data.kpis.pendingQcCount}
+                </button>
               </div>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
+              <div className="relative z-10 space-y-2 max-h-72 overflow-y-auto">
                 {data.lowStockItems.map((it) => (
-                  <div key={it.id} className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div
+                    key={it.id}
+                    className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 flex items-center justify-between gap-2 text-xs"
+                  >
                     <div className="min-w-0">
                       <div className="font-bold truncate">{it.name_ar}</div>
-                      <div className="text-[10px] font-num text-amber-200/80">{it.code} · الحد الأدنى {fmtNum(it.min_stock, 0)} {it.uom_code}</div>
+                      <div className="text-[10px] font-num opacity-75">
+                        {it.code} · {isAr ? 'الحد الأدنى' : 'Min'} {fmtNum(it.min_stock, 0)} {it.uom_code}
+                      </div>
                     </div>
-                    <span className="font-num font-extrabold text-amber-300 shrink-0">
+                    <span className="font-num font-extrabold text-amber-400 shrink-0 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px]">
                       {fmtNum(it.available, 1)} {it.uom_code}
                     </span>
                   </div>
                 ))}
                 {data.expiryAlerts.map((ex) => (
-                  <div key={ex.id} className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div
+                    key={ex.id}
+                    className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 flex items-center justify-between gap-2 text-xs"
+                  >
                     <div className="min-w-0">
                       <div className="font-bold truncate">{ex.name_ar}</div>
-                      <div className="text-[10px] font-num text-rose-200/80">تشغيلة {ex.lot_number}</div>
+                      <div className="text-[10px] font-num opacity-75">
+                        {isAr ? 'تشغيلة' : 'Lot'} {ex.lot_number}
+                      </div>
                     </div>
-                    <span className="font-num font-bold text-rose-300 text-[11px] shrink-0">
+                    <span className="font-num font-bold text-rose-400 text-[11px] shrink-0 rounded-lg bg-rose-500/15 px-2 py-1">
                       {String(ex.expiry_date).slice(0, 10)}
                     </span>
                   </div>
                 ))}
                 {data.lowStockItems.length === 0 && data.expiryAlerts.length === 0 && (
-                  <p className="text-xs py-6 text-center text-emerald-400 font-bold">✓ جميع الأرصدة والصلاحيات في النطاق الآمن</p>
+                  <div className="py-10 flex flex-col items-center justify-center gap-2 text-center">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <p className="text-xs font-extrabold text-emerald-400">
+                      {isAr ? 'جميع الأرصدة والصلاحيات آمنة' : 'All stock & lots within safe thresholds'}
+                    </p>
+                  </div>
                 )}
               </div>
-            </div>
+            </SpotlightCard>
 
-            {/* Recent Invoices */}
-            <div className="bravo-card p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold">{locale === 'ar' ? 'أحدث الفواتير المعتمدة' : 'Recent Invoices'}</h3>
-                <button type="button" onClick={() => setActiveSection('sales')} className="text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
-                  {locale === 'ar' ? 'عرض الكل' : 'View all'}
+            {/* Recent Posted Invoices */}
+            <SpotlightCard className="p-5 space-y-3.5">
+              <div className="relative z-10 flex items-center justify-between">
+                <h3 className="text-sm font-extrabold flex items-center gap-2">
+                  <span
+                    className="flex h-7 w-7 items-center justify-center rounded-lg"
+                    style={{
+                      background: 'color-mix(in srgb, var(--accent) 16%, transparent)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    <Receipt className="h-3.5 w-3.5" />
+                  </span>
+                  {isAr ? 'أحدث الفواتير المعتمدة' : 'Recent Invoices'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('sales')}
+                  className="text-[11px] font-bold cursor-pointer hover:underline"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {isAr ? 'عرض الكل' : 'View all'}
                 </button>
               </div>
-              <div className="space-y-2">
+              <div className="relative z-10 space-y-2.5">
                 {data.recentInvoices.length === 0 ? (
-                  <p className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>لا توجد فواتير بعد</p>
+                  <p className="text-xs py-8 text-center" style={{ color: 'var(--text-muted)' }}>
+                    {isAr ? 'لا توجد فواتير بعد' : 'No invoices yet'}
+                  </p>
                 ) : (
                   data.recentInvoices.map((inv) => (
-                    <div key={inv.id} className="rounded-xl border p-3 flex items-center justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                    <div
+                      key={inv.id}
+                      className="rounded-xl border p-3 flex items-center justify-between gap-2 transition-colors"
+                      style={{
+                        background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold font-num">{inv.invoice_no}</div>
-                        <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>{inv.partner_name}</div>
+                        <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                          {inv.partner_name}
+                        </div>
                       </div>
-                      <div className="text-end shrink-0">
+                      <div className="text-end shrink-0 space-y-1">
                         <div className="text-xs font-num font-extrabold">{fmtMoney(inv.total, inv.currency_code)}</div>
                         <StatusBadge status={inv.status} />
                       </div>
@@ -422,7 +899,7 @@ export function DashboardView() {
                   ))
                 )}
               </div>
-            </div>
+            </SpotlightCard>
           </div>
         </>
       ) : null}

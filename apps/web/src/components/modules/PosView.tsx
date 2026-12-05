@@ -1,13 +1,34 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ScanBarcode, Trash2, Printer, CreditCard, Banknote, Landmark, Lock, Unlock, Plus, Minus } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ScanBarcode,
+  Trash2,
+  Printer,
+  CreditCard,
+  Banknote,
+  Landmark,
+  Lock,
+  Unlock,
+  Plus,
+  Minus,
+  ShoppingCart,
+  Search,
+} from 'lucide-react';
 import { useApp } from '../AppContext';
-import { DeptBadge, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DeptBadge, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
 
 interface PosProduct {
-  id: string; code: string; barcode: string; name_ar: string; department: string;
-  sale_price: string; qty_available: string; image_url: string; uom_code: string;
+  id: string;
+  code: string;
+  barcode: string;
+  name_ar: string;
+  department: string;
+  sale_price: string;
+  qty_available: string;
+  image_url: string;
+  uom_code: string;
 }
 
 interface CartLine {
@@ -18,8 +39,20 @@ interface CartLine {
 export function PosView() {
   const { apiFetch, fmtMoney, fmtNum, toast, tenantSwitchCounter, user } = useApp();
   const [products, setProducts] = useState<PosProduct[]>([]);
+  const [dept, setDept] = useState<string>('all');
   const [warehouseId, setWarehouseId] = useState('');
-  const [shifts, setShifts] = useState<{ id: string; shift_no: string; cashier_name: string; opening_cash: string; expected_cash: string; counted_cash: string | null; variance: string | null; status: string }[]>([]);
+  const [shifts, setShifts] = useState<
+    {
+      id: string;
+      shift_no: string;
+      cashier_name: string;
+      opening_cash: string;
+      expected_cash: string;
+      counted_cash: string | null;
+      variance: string | null;
+      status: string;
+    }[]
+  >([]);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [payMethod, setPayMethod] = useState<'cash' | 'card' | 'transfer'>('cash');
@@ -62,7 +95,9 @@ export function PosView() {
     e.preventDefault();
     const q = barcodeInput.trim().toLowerCase();
     if (!q) return;
-    const found = products.find((p) => p.barcode.toLowerCase() === q || p.code.toLowerCase() === q || p.name_ar.toLowerCase().includes(q));
+    const found = products.find(
+      (p) => p.barcode.toLowerCase() === q || p.code.toLowerCase() === q || p.name_ar.toLowerCase().includes(q)
+    );
     if (found) {
       addToCart(found);
       setBarcodeInput('');
@@ -70,6 +105,13 @@ export function PosView() {
       toast('لم يتم العثور على منتج بهذا الباركود', 'warning');
     }
   };
+
+  const filteredProducts = products.filter((p) => {
+    if (dept !== 'all' && p.department !== dept) return false;
+    const q = barcodeInput.trim().toLowerCase();
+    if (!q) return true;
+    return p.name_ar.toLowerCase().includes(q) || p.code.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
+  });
 
   const subtotal = cart.reduce((a, l) => a + Number(l.item.sale_price) * l.qty, 0);
   const discountAmt = subtotal * (discountPct / 100);
@@ -113,7 +155,10 @@ export function PosView() {
         await apiFetch('/api/v1/sales', { method: 'POST', body: JSON.stringify({ action: 'open_shift', openingCash: Number(cashVal) }) });
         toast('تم فتح وردية الكاشير بنجاح', 'success');
       } else if (shiftModal === 'close' && activeShift) {
-        const res = await apiFetch<{ variance: string }>('/api/v1/sales', { method: 'POST', body: JSON.stringify({ action: 'close_shift', shiftId: activeShift.id, countedCash: Number(cashVal) }) });
+        const res = await apiFetch<{ variance: string }>('/api/v1/sales', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'close_shift', shiftId: activeShift.id, countedCash: Number(cashVal) }),
+        });
         toast(`تم إغلاق الوردية — فرق درج النقدية: ${fmtMoney(res.variance)}`, 'info');
       }
       setShiftModal(null);
@@ -124,118 +169,292 @@ export function PosView() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <SectionHeader
         title="نقطة البيع الفورية (POS)"
-        subtitle="بحث بالباركود · سلة لمسية سريعة · نقدي/بطاقة/تحويل · إيصال طباعة · فتح وإغلاق الوردية ومطابقة درج النقدية"
+        subtitle="مسح باركود · سلة لمسية سريعة · نقدي/بطاقة/تحويل · طباعة فورية · إدارة ومطابقة الورديات"
+        kicker="Point of Sale · Live GL"
+        accentVar="#10b981"
         icon={<ScanBarcode className="h-5 w-5" />}
         actions={
           activeShift ? (
-            <button type="button" onClick={() => { setCashVal(String(Number(activeShift.expected_cash))); setShiftModal('close'); }} className="bravo-btn rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCashVal(String(Number(activeShift.expected_cash)));
+                setShiftModal('close');
+              }}
+              className="bravo-btn rounded-xl border border-rose-500/35 bg-rose-500/12 text-rose-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+            >
               <Lock className="h-3.5 w-3.5" /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
             </button>
           ) : (
-            <button type="button" onClick={() => { setCashVal('2000'); setShiftModal('open'); }} className="bravo-btn rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCashVal('2000');
+                setShiftModal('open');
+              }}
+              className="bravo-btn rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+            >
               <Unlock className="h-3.5 w-3.5" /> فتح وردية كاشير
             </button>
           )
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 space-y-3">
-          <form onSubmit={handleBarcode} className="flex gap-2">
-            <input value={barcodeInput} onChange={(e) => setBarcodeInput(e.target.value)} placeholder="امسح الباركود أو اكتب الكود / الاسم واضغط Enter..." className="bravo-input flex-1 px-4 py-2.5 text-sm" />
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 text-xs">إضافة</button>
-          </form>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {products.map((p) => (
-              <button key={p.id} type="button" onClick={() => addToCart(p)} className="bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col">
-                <div className="relative h-28 bg-black/40 overflow-hidden">
-                  <img src={p.image_url || '/images/dept-perfumes.png'} alt={p.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
-                  <div className="absolute top-2 start-2"><DeptBadge department={p.department} /></div>
-                  <div className="absolute bottom-2 end-2 rounded-lg bg-black/75 px-2 py-0.5 text-[10px] font-num font-bold text-emerald-300">
-                    متاح: {fmtNum(p.qty_available, 0)}
-                  </div>
-                </div>
-                <div className="p-3 space-y-1">
-                  <div className="text-xs font-extrabold line-clamp-2">{p.name_ar}</div>
-                  <div className="font-num text-sm font-extrabold" style={{ color: 'var(--accent)' }}>{fmtMoney(p.sale_price)}</div>
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <form onSubmit={handleBarcode} className="flex gap-2 flex-1">
+              <div className="relative flex-1">
+                <Search className="h-4 w-4 absolute start-3.5 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none" />
+                <input
+                  value={barcodeInput}
+                  onChange={(e) => setBarcodeInput(e.target.value)}
+                  placeholder="امسح الباركود أو ابحث بالاسم / الكود واضغط Enter..."
+                  className="bravo-input w-full ps-10 pe-4 py-2.5 text-xs sm:text-sm"
+                />
+              </div>
+              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 text-xs">
+                إضافة
               </button>
-            ))}
+            </form>
+            <SegmentedTabs
+              layoutId="pos-dept"
+              size="sm"
+              value={dept}
+              onChange={setDept}
+              options={[
+                { id: 'all', label: 'الكل' },
+                { id: 'detergents', label: 'منظفات', color: 'var(--dept-detergents)' },
+                { id: 'cosmetics', label: 'تجميل', color: 'var(--dept-cosmetics)' },
+                { id: 'perfumes', label: 'عطور', color: 'var(--dept-perfumes)' },
+              ]}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            {filteredProducts.map((p) => {
+              const inCart = cart.find((c) => c.item.id === p.id)?.qty || 0;
+              return (
+                <motion.button
+                  key={p.id}
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => addToCart(p)}
+                  className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col relative cursor-pointer"
+                  style={inCart > 0 ? { borderColor: 'var(--accent)' } : undefined}
+                >
+                  <div className="relative h-36 bg-black/50 overflow-hidden">
+                    <img
+                      src={p.image_url || '/images/dept-perfumes.png'}
+                      alt={p.name_ar}
+                      className="h-full w-full object-cover bravo-img-zoom"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+                    <div className="absolute top-2.5 start-2.5">
+                      <DeptBadge department={p.department} />
+                    </div>
+                    {inCart > 0 && (
+                      <motion.span
+                        initial={{ scale: 0.5 }}
+                        animate={{ scale: 1 }}
+                        className="absolute top-2.5 end-2.5 h-6 min-w-6 px-1.5 rounded-full text-[11px] font-num font-extrabold flex items-center justify-center shadow-lg"
+                        style={{ background: 'var(--accent)', color: 'var(--accent-contrast)' }}
+                      >
+                        {inCart}×
+                      </motion.span>
+                    )}
+                    <div className="absolute bottom-2 end-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-2.5 py-0.5 text-[10px] font-num font-bold text-emerald-300">
+                      {fmtNum(p.qty_available, 0)} {p.uom_code}
+                    </div>
+                  </div>
+                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
+                        {p.code}
+                      </div>
+                      <div className="text-xs font-extrabold line-clamp-2 leading-snug mt-0.5">{p.name_ar}</div>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-num text-sm font-extrabold" style={{ color: 'var(--accent)' }}>
+                        {fmtMoney(p.sale_price)}
+                      </span>
+                      <span
+                        className="flex h-6 w-6 items-center justify-center rounded-lg opacity-70 group-hover:opacity-100 transition-opacity"
+                        style={{ background: 'var(--surface-pill)' }}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </motion.button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="lg:col-span-4 bravo-card p-4 flex flex-col justify-between gap-4 h-fit sticky top-20">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <span className="text-sm font-extrabold">سلة المشتريات ({cart.reduce((a, l) => a + l.qty, 0)})</span>
-              {cart.length > 0 && <button type="button" onClick={() => setCart([])} className="text-rose-400 text-[11px] font-bold">تفريغ</button>}
+        {/* Tactile Frosted Cart Panel */}
+        <SpotlightCard className="lg:col-span-4 p-5 flex flex-col justify-between gap-4 h-fit sticky top-20">
+          <div className="relative z-10 space-y-3.5">
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
+              <span className="text-sm font-extrabold inline-flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                سلة المشتريات
+                <span
+                  className="font-num rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                  style={{ background: 'var(--surface-pill)', color: 'var(--accent)' }}
+                >
+                  {cart.reduce((a, l) => a + l.qty, 0)}
+                </span>
+              </span>
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCart([])}
+                  className="text-rose-400 hover:underline text-[11px] font-bold cursor-pointer"
+                >
+                  تفريغ
+                </button>
+              )}
             </div>
 
             {cart.length === 0 ? (
-              <p className="py-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>اضغط على أي منتج أو امسح الباركود للإضافة</p>
+              <div className="py-12 flex flex-col items-center justify-center gap-2 text-center" style={{ color: 'var(--text-muted)' }}>
+                <ShoppingCart className="h-8 w-8 opacity-25" />
+                <p className="text-xs font-medium">اضغط على أي منتج أو امسح الباركود</p>
+              </div>
             ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {cart.map((l) => (
-                  <div key={l.item.id} className="rounded-xl border p-2.5 flex items-center justify-between gap-2 text-xs" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold truncate">{l.item.name_ar}</div>
-                      <div className="font-num text-[11px]" style={{ color: 'var(--accent)' }}>{fmtMoney(Number(l.item.sale_price) * l.qty)}</div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => setCart((p) => p.map((x) => x.item.id === l.item.id ? { ...x, qty: Math.max(1, x.qty - 1) } : x))} className="rounded bg-white/10 p-1"><Minus className="h-3 w-3" /></button>
-                      <span className="font-num font-bold w-6 text-center">{l.qty}</span>
-                      <button type="button" onClick={() => setCart((p) => p.map((x) => x.item.id === l.item.id ? { ...x, qty: x.qty + 1 } : x))} className="rounded bg-white/10 p-1"><Plus className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => setCart((p) => p.filter((x) => x.item.id !== l.item.id))} className="text-rose-400 p-1"><Trash2 className="h-3.5 w-3.5" /></button>
-                    </div>
-                  </div>
-                ))}
+              <div className="space-y-2 max-h-72 overflow-y-auto pe-1">
+                <AnimatePresence initial={false}>
+                  {cart.map((l) => (
+                    <motion.div
+                      key={l.item.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, x: -20 }}
+                      className="rounded-xl border p-2.5 flex items-center justify-between gap-2 text-xs"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold truncate">{l.item.name_ar}</div>
+                        <div className="font-num text-[11px] font-bold mt-0.5" style={{ color: 'var(--accent)' }}>
+                          {fmtMoney(Number(l.item.sale_price) * l.qty)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCart((p) =>
+                              p.map((x) => (x.item.id === l.item.id ? { ...x, qty: Math.max(1, x.qty - 1) } : x))
+                            )
+                          }
+                          className="rounded-lg p-1.5 cursor-pointer"
+                          style={{ background: 'var(--surface-pill)' }}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="font-num font-extrabold w-6 text-center">{l.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCart((p) => p.map((x) => (x.item.id === l.item.id ? { ...x, qty: x.qty + 1 } : x)))
+                          }
+                          className="rounded-lg p-1.5 cursor-pointer"
+                          style={{ background: 'var(--surface-pill)' }}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCart((p) => p.filter((x) => x.item.id !== l.item.id))}
+                          className="text-rose-400 p-1.5 hover:bg-rose-500/15 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </div>
 
-          <div className="space-y-3 border-t pt-3 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="relative z-10 space-y-3.5 border-t pt-4 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center justify-between">
-              <span>خصم (%)</span>
-              <input type="number" min={0} max={50} value={discountPct} onChange={(e) => setDiscountPct(Number(e.target.value))} className="bravo-input font-num w-20 px-2 py-1 text-end" />
+              <span className="font-bold">خصم (%)</span>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={discountPct}
+                onChange={(e) => setDiscountPct(Number(e.target.value))}
+                className="bravo-input font-num w-20 px-2.5 py-1.5 text-end"
+              />
             </div>
-            <div className="space-y-1">
-              <div className="flex justify-between"><span style={{ color: 'var(--text-muted)' }}>الفرعي</span><span className="font-num">{fmtMoney(subtotal)}</span></div>
-              <div className="flex justify-between"><span style={{ color: 'var(--text-muted)' }}>الضريبة ({taxPct}%)</span><span className="font-num">{fmtMoney(tax)}</span></div>
-              <div className="flex justify-between text-base font-extrabold pt-1" style={{ color: 'var(--accent)' }}><span>الإجمالي</span><span className="font-num">{fmtMoney(total)}</span></div>
+            <div
+              className="rounded-2xl border p-3.5 space-y-1.5"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex justify-between">
+                <span style={{ color: 'var(--text-muted)' }}>الفرعي</span>
+                <span className="font-num font-semibold">{fmtMoney(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span style={{ color: 'var(--text-muted)' }}>الضريبة ({taxPct}%)</span>
+                <span className="font-num font-semibold">{fmtMoney(tax)}</span>
+              </div>
+              <div
+                className="flex justify-between text-base font-extrabold pt-2 mt-1 border-t"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
+              >
+                <span>الإجمالي</span>
+                <span className="font-num">{fmtMoney(total)}</span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
+            <SegmentedTabs
+              layoutId="pos-pay"
+              className="w-full grid grid-cols-3"
+              value={payMethod}
+              onChange={(v) => setPayMethod(v as typeof payMethod)}
+              options={[
                 { id: 'cash', label: 'نقدي', icon: <Banknote className="h-3.5 w-3.5" /> },
                 { id: 'card', label: 'بطاقة', icon: <CreditCard className="h-3.5 w-3.5" /> },
                 { id: 'transfer', label: 'تحويل', icon: <Landmark className="h-3.5 w-3.5" /> },
-              ].map((m) => (
-                <button key={m.id} type="button" onClick={() => setPayMethod(m.id as typeof payMethod)} className={`bravo-btn rounded-xl border py-2 flex flex-col items-center gap-1 text-[11px] font-bold ${payMethod === m.id ? 'bravo-btn-primary border-transparent' : ''}`} style={payMethod === m.id ? undefined : { borderColor: 'var(--border-subtle)' }}>
-                  {m.icon}{m.label}
-                </button>
-              ))}
-            </div>
+              ]}
+            />
 
-            <button type="button" disabled={cart.length === 0} onClick={() => void checkout()} className="bravo-btn bravo-btn-primary w-full rounded-xl py-3 text-sm disabled:opacity-40">
+            <button
+              type="button"
+              disabled={cart.length === 0}
+              onClick={() => void checkout()}
+              className="bravo-btn bravo-btn-primary w-full rounded-xl py-3.5 text-sm disabled:opacity-40"
+            >
               تحصيل وإصدار الإيصال ({fmtMoney(total)})
             </button>
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {shifts.length > 0 && (
-        <div className="bravo-card p-4 space-y-2 text-xs">
+        <div className="bravo-card p-5 space-y-3 text-xs">
           <h4 className="font-extrabold">سجل ورديات الكاشير</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {shifts.slice(0, 6).map((s) => (
-              <div key={s.id} className="rounded-xl border p-2.5 flex justify-between items-center" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+              <div
+                key={s.id}
+                className="rounded-xl border p-3 flex justify-between items-center"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              >
                 <div>
-                  <div className="font-num font-bold">{s.shift_no}</div>
-                  <div className="text-[10px] opacity-70">{s.cashier_name} · متوقع: {fmtMoney(s.expected_cash)}</div>
+                  <div className="font-num font-extrabold">{s.shift_no}</div>
+                  <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {s.cashier_name} · متوقع: {fmtMoney(s.expected_cash)}
+                  </div>
                 </div>
                 <StatusBadge status={s.status} />
               </div>
@@ -246,30 +465,60 @@ export function PosView() {
 
       <Modal open={Boolean(receipt)} onClose={() => setReceipt(null)} title="إيصال نقطة البيع" maxWidth="max-w-sm">
         {receipt && (
-          <div className="space-y-3 text-xs text-center">
-            <div className="font-extrabold text-base">{user?.companyName}</div>
-            <div className="font-num text-[11px] opacity-70">{receipt.invoiceNo} · {receipt.method}</div>
-            <div className="border-y py-2 space-y-1 text-start" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="space-y-4 text-xs text-center">
+            <div className="space-y-0.5">
+              <div className="font-extrabold text-base">{user?.companyName}</div>
+              <div className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                {receipt.invoiceNo} · {receipt.method}
+              </div>
+            </div>
+            <div className="border-y py-3 space-y-2 text-start" style={{ borderColor: 'var(--border-subtle)' }}>
               {receipt.lines.map((l) => (
-                <div key={l.item.id} className="flex justify-between">
-                  <span>{l.qty}× {l.item.name_ar}</span>
+                <div key={l.item.id} className="flex justify-between gap-2">
+                  <span>
+                    {l.qty}× {l.item.name_ar}
+                  </span>
                   <span className="font-num font-bold">{fmtMoney(Number(l.item.sale_price) * l.qty)}</span>
                 </div>
               ))}
             </div>
-            <div className="text-lg font-num font-extrabold" style={{ color: 'var(--accent)' }}>الإجمالي: {fmtMoney(receipt.total)}</div>
-            <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary w-full rounded-xl py-2 inline-flex items-center justify-center gap-1.5 no-print">
+            <div className="text-xl font-num font-extrabold" style={{ color: 'var(--accent)' }}>
+              {fmtMoney(receipt.total)}
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5 no-print"
+            >
               <Printer className="h-4 w-4" /> طباعة الإيصال
             </button>
           </div>
         )}
       </Modal>
 
-      <Modal open={Boolean(shiftModal)} onClose={() => setShiftModal(null)} title={shiftModal === 'open' ? 'فتح وردية كاشير' : 'إغلاق وردية ومطابقة الدرج'} maxWidth="max-w-sm">
-        <form onSubmit={handleShift} className="space-y-3 text-xs">
-          <label className="font-bold block">{shiftModal === 'open' ? 'عهدة افتتاح الدرج' : 'الجرد الفعلي للنقدية بالدرج'}</label>
-          <input type="number" step="0.01" required value={cashVal} onChange={(e) => setCashVal(e.target.value)} className="bravo-input font-num w-full px-3 py-2.5 text-base" />
-          <button type="submit" className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5">تأكيد</button>
+      <Modal
+        open={Boolean(shiftModal)}
+        onClose={() => setShiftModal(null)}
+        title={shiftModal === 'open' ? 'فتح وردية كاشير' : 'إغلاق وردية ومطابقة الدرج'}
+        maxWidth="max-w-sm"
+      >
+        <form onSubmit={handleShift} className="space-y-4 text-xs">
+          <div className="space-y-1.5">
+            <label className="font-bold block">
+              {shiftModal === 'open' ? 'عهدة افتتاح الدرج' : 'الجرد الفعلي للنقدية بالدرج'}
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              required
+              value={cashVal}
+              onChange={(e) => setCashVal(e.target.value)}
+              className="bravo-input font-num w-full px-3.5 py-3 text-base"
+            />
+          </div>
+          <button type="submit" className="bravo-btn bravo-btn-primary w-full rounded-xl py-3">
+            تأكيد
+          </button>
         </form>
       </Modal>
     </div>

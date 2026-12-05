@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Plus, RotateCcw, CheckCircle2, Lock, Unlock, Printer, Layers } from 'lucide-react';
 import { useApp } from '../AppContext';
-import { DataTable, KpiCard, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
 
 interface AcctBalance {
   code: string; name_ar: string; name_en: string; account_type: string;
@@ -125,10 +125,16 @@ export function AccountingView() {
         icon={<BookOpen className="h-5 w-5" />}
         actions={
           <>
-            <div className="inline-flex rounded-xl border p-0.5 text-[11px] font-bold" style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-elevated)' }}>
-              <button type="button" onClick={() => setMode('simplified')} className={`rounded-lg px-2.5 py-1.5 ${mode === 'simplified' ? 'bg-amber-400 text-black' : ''}`}>مبسّط</button>
-              <button type="button" onClick={() => setMode('full')} className={`rounded-lg px-2.5 py-1.5 ${mode === 'full' ? 'bg-amber-400 text-black' : ''}`}>كامل (Double-Entry)</button>
-            </div>
+            <SegmentedTabs
+              layoutId="acct-mode"
+              size="sm"
+              value={mode}
+              onChange={(v) => setMode(v as 'simplified' | 'full')}
+              options={[
+                { id: 'simplified', label: 'مبسّط' },
+                { id: 'full', label: 'كامل (Double-Entry)' },
+              ]}
+            />
             <button type="button" onClick={() => window.print()} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
               <Printer className="h-3.5 w-3.5" /> طباعة
             </button>
@@ -165,21 +171,20 @@ export function AccountingView() {
         </form>
       )}
 
-      <div className="flex flex-wrap gap-1.5">
-        {[
-          ['journals', 'دفتر اليومية'],
-          ['coa', 'دليل الحسابات'],
-          ['trial', 'ميزان المراجعة'],
-          ['pnl', 'الأرباح والخسائر (P&L)'],
-          ['bs', 'الميزانية العمومية'],
-          ['cf', 'التدفقات النقدية'],
-          ['periods', 'مراكز التكلفة والفترات'],
-        ].map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setTab(k as typeof tab)} className={`bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold border ${tab === k ? 'bravo-btn-primary border-transparent' : ''}`} style={tab === k ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        layoutId="acct-tabs"
+        value={tab}
+        onChange={(v) => setTab(v as typeof tab)}
+        options={[
+          { id: 'journals', label: 'دفتر اليومية' },
+          { id: 'coa', label: 'دليل الحسابات' },
+          { id: 'trial', label: 'ميزان المراجعة' },
+          { id: 'pnl', label: 'الأرباح والخسائر (P&L)' },
+          { id: 'bs', label: 'الميزانية العمومية' },
+          { id: 'cf', label: 'التدفقات النقدية' },
+          { id: 'periods', label: 'مراكز التكلفة والفترات' },
+        ]}
+      />
 
       {data && tab === 'journals' && (
         <div className="space-y-3">

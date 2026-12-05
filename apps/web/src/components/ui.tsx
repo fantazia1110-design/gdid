@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutGrid,
   Table2,
   X,
   ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   CheckCircle2,
   AlertTriangle,
   Info,
@@ -13,52 +16,285 @@ import {
   Columns3,
   Printer,
   ZoomIn,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  ArrowUpLeft,
 } from 'lucide-react';
 import { useApp } from './AppContext';
+
+/**
+ * Bespoke geometric BRAVO Atelier monogram (hexagonal crystal flacon & precision axis).
+ */
+export function BravoLogo({ className = 'h-6 w-6' }: { className?: string }) {
+  const gradId = useId();
+  return (
+    <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={gradId} x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="var(--accent-bright)" />
+          <stop offset="52%" stopColor="var(--accent)" />
+          <stop offset="100%" stopColor="var(--accent-deep)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M18 2.5L31 10V26L18 33.5L5 26V10L18 2.5Z"
+        stroke={`url(#${gradId})`}
+        strokeWidth="1.9"
+        fill="color-mix(in srgb, var(--accent) 10%, transparent)"
+      />
+      <path
+        d="M18 7.2L26.5 12.1V23.9L18 28.8L9.5 23.9V12.1L18 7.2Z"
+        stroke={`url(#${gradId})`}
+        strokeOpacity="0.45"
+        strokeWidth="1"
+      />
+      <path
+        d="M14.5 11.5H20.2C22.2 11.5 23.4 12.6 23.4 14.3C23.4 15.6 22.6 16.5 21.3 16.9C22.9 17.3 23.9 18.4 23.9 20.1C23.9 22.1 22.4 23.5 20.1 23.5H14.5V11.5ZM17.1 16H19.6C20.4 16 20.9 15.5 20.9 14.8C20.9 14.1 20.4 13.6 19.6 13.6H17.1V16ZM17.1 21.3H19.9C20.8 21.3 21.4 20.8 21.4 19.9C21.4 19.1 20.8 18.6 19.9 18.6H17.1V21.3Z"
+        fill={`url(#${gradId})`}
+      />
+    </svg>
+  );
+}
+
+/**
+ * 60fps pointer-tracking radial spotlight surface.
+ */
+export function SpotlightCard({
+  children,
+  className = '',
+  spotColor,
+  onClick,
+  style,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  spotColor?: string;
+  onClick?: () => void;
+  style?: React.CSSProperties;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  return (
+    <div
+      ref={ref}
+      onPointerMove={handleMove}
+      onClick={onClick}
+      className={`bravo-card bravo-spotlight ${className}`}
+      style={{
+        ...style,
+        ...(spotColor ? ({ '--spot-color': spotColor } as React.CSSProperties) : undefined),
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Crisp inline SVG area sparkline for executive KPI tiles.
+ */
+export function MiniSparkline({
+  points,
+  color,
+  height = 30,
+}: {
+  points: number[];
+  color: string;
+  height?: number;
+}) {
+  const uid = useId();
+  if (points.length < 2) return null;
+  const w = 100;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points.map((p, i) => {
+    const x = (i / (points.length - 1)) * w;
+    const y = height - 4 - ((p - min) / span) * (height - 9);
+    return [x, y] as const;
+  });
+
+  // Smooth cubic bezier curve
+  let line = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`;
+  for (let i = 1; i < coords.length; i++) {
+    const [x0, y0] = coords[i - 1];
+    const [x1, y1] = coords[i];
+    const cx = ((x0 + x1) / 2).toFixed(1);
+    line += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  }
+  const area = `${line} L ${w} ${height} L 0 ${height} Z`;
+  const last = coords[coords.length - 1];
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${height}`}
+      preserveAspectRatio="none"
+      className="w-full overflow-visible"
+      style={{ height }}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={uid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.34" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#${uid})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <circle cx={last[0]} cy={last[1]} r="2.6" fill={color} />
+    </svg>
+  );
+}
+
+/**
+ * Reusable Framer Motion animated segmented tab bar.
+ */
+export function SegmentedTabs<T extends string>({
+  tabs,
+  options,
+  value,
+  onChange,
+  layoutGroup,
+  layoutId,
+  size = 'md',
+  className = '',
+}: {
+  tabs?: { id: T; label: string; icon?: React.ReactNode; badge?: string | number; count?: string | number; color?: string }[];
+  options?: { id: T; label: string; icon?: React.ReactNode; badge?: string | number; count?: string | number; color?: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  layoutGroup?: string;
+  layoutId?: string;
+  size?: 'sm' | 'md';
+  className?: string;
+}) {
+  const autoId = useId();
+  const group = layoutId || layoutGroup || autoId;
+  const list = options || tabs || [];
+  const padClass = size === 'sm' ? 'px-2.5 py-1.5 text-[11px]' : 'px-3.5 py-2 text-xs';
+  return (
+    <div
+      className={`inline-flex flex-wrap items-center gap-1 rounded-2xl p-1 border max-w-full ${className}`}
+      style={{
+        background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
+        borderColor: 'var(--border-subtle)',
+      }}
+    >
+      {list.map((tab) => {
+        const active = tab.id === value;
+        const badgeVal = tab.badge ?? tab.count;
+        const customBg = tab.color
+          ? `linear-gradient(135deg, ${tab.color}, color-mix(in srgb, ${tab.color} 72%, #000))`
+          : 'linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 55%, var(--accent-deep) 100%)';
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => onChange(tab.id)}
+            className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-colors cursor-pointer`}
+            style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
+          >
+            {active && (
+              <motion.span
+                layoutId={`seg-${group}`}
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 rounded-xl shadow-md"
+                style={{ background: customBg }}
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {tab.icon}
+              <span>{tab.label}</span>
+              {badgeVal !== undefined && (
+                <span
+                  className="font-num rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold"
+                  style={{
+                    background: active ? 'rgba(0,0,0,0.22)' : 'var(--surface-pill)',
+                    color: active ? 'var(--accent-contrast)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {badgeVal}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function SectionHeader({
   title,
   subtitle,
+  kicker,
   accentVar,
   icon,
   actions,
 }: {
   title: string;
   subtitle?: string;
+  kicker?: string;
   accentVar?: string;
   icon?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
+  const color = accentVar || 'var(--accent)';
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-3 min-w-0">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
+      style={{ borderColor: 'var(--border-subtle)' }}
+    >
+      <div className="flex items-start gap-3.5 min-w-0">
         {icon && (
           <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-lg"
             style={{
-              background: accentVar
-                ? `color-mix(in srgb, ${accentVar} 16%, transparent)`
-                : 'color-mix(in srgb, var(--accent) 16%, transparent)',
-              borderColor: accentVar
-                ? `color-mix(in srgb, ${accentVar} 38%, transparent)`
-                : 'var(--border-strong)',
-              color: accentVar || 'var(--accent)',
+              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 22%, var(--bg-elevated)), color-mix(in srgb, ${color} 6%, var(--bg-surface)))`,
+              borderColor: `color-mix(in srgb, ${color} 38%, transparent)`,
+              color,
+              boxShadow: `0 10px 26px -12px color-mix(in srgb, ${color} 65%, transparent), inset 0 1px 0 rgba(255,255,255,0.14)`,
             }}
           >
             {icon}
           </div>
         )}
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight truncate">{title}</h1>
+        <div className="min-w-0 space-y-0.5">
+          {kicker && (
+            <div
+              className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em]"
+              style={{ color }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+              {kicker}
+            </div>
+          )}
+          <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-tight">
+            {title}
+          </h1>
           {subtitle && (
-            <p className="text-xs sm:text-sm mt-0.5 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-xs sm:text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-muted)' }}>
               {subtitle}
             </p>
           )}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
-    </div>
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">{actions}</div>
+      )}
+    </motion.div>
   );
 }
 
@@ -66,100 +302,161 @@ export function KpiCard({
   label,
   value,
   sub,
+  badge,
+  sparkline,
   icon,
   accent,
+  index = 0,
   onClick,
 }: {
   label: string;
   value: string;
   sub?: string;
+  badge?: string;
+  sparkline?: number[];
   icon?: React.ReactNode;
   accent?: string;
+  index?: number;
   onClick?: () => void;
 }) {
   const color = accent || 'var(--accent)';
   return (
-    <div
-      onClick={onClick}
-      className={`bravo-card bravo-card-interactive p-4 flex flex-col justify-between gap-2 relative overflow-hidden ${onClick ? 'cursor-pointer' : ''}`}
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
+      className="h-full"
     >
+    <SpotlightCard
+      spotColor={color}
+      onClick={onClick}
+      className={`group h-full bravo-card-interactive p-5 flex flex-col justify-between gap-3 ${onClick ? 'cursor-pointer' : ''}`}
+    >
+      {/* Subtle corner glow orb */}
       <div
-        className="absolute inset-x-0 top-0 h-[2.5px]"
-        style={{ background: `linear-gradient(90deg, ${color}, transparent)` }}
+        className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full opacity-20 blur-2xl transition-opacity duration-300 group-hover:opacity-40"
+        style={{ background: color }}
       />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
-          {label}
-        </span>
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <span className="text-[12px] font-bold block truncate" style={{ color: 'var(--text-muted)' }}>
+            {label}
+          </span>
+          {badge && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold font-num"
+              style={{
+                background: `color-mix(in srgb, ${color} 15%, transparent)`,
+                color,
+              }}
+            >
+              {badge}
+            </span>
+          )}
+        </div>
         {icon && (
           <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-            style={{ background: `color-mix(in srgb, ${color} 15%, transparent)`, color }}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105"
+            style={{
+              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 20%, transparent), color-mix(in srgb, ${color} 6%, transparent))`,
+              borderColor: `color-mix(in srgb, ${color} 32%, transparent)`,
+              color,
+            }}
           >
             {icon}
           </span>
         )}
       </div>
-      <div className="font-num text-xl sm:text-2xl font-extrabold tracking-tight truncate">{value}</div>
-      {sub && (
-        <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-          {sub}
+
+      <div className="relative z-10 flex items-end justify-between gap-2">
+        <div className="font-num text-2xl sm:text-[26px] font-extrabold tracking-tight leading-none truncate">
+          {value}
+        </div>
+        {onClick && (
+          <ArrowUpLeft
+            className="h-4 w-4 shrink-0 opacity-0 -translate-x-1 translate-y-1 transition-all duration-200 group-hover:opacity-75 group-hover:translate-x-0 group-hover:translate-y-0"
+            style={{ color }}
+          />
+        )}
+      </div>
+
+      {sparkline && sparkline.length >= 2 && (
+        <div className="relative z-10 pt-0.5 opacity-85 group-hover:opacity-100 transition-opacity">
+          <MiniSparkline points={sparkline} color={color} height={28} />
         </div>
       )}
-    </div>
+
+      {sub && (
+        <div
+          className="relative z-10 text-[11px] font-medium truncate pt-2 border-t flex items-center justify-between gap-2"
+          style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
+        >
+          <span className="truncate">{sub}</span>
+        </div>
+      )}
+    </SpotlightCard>
+    </motion.div>
   );
 }
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const { tr } = useApp();
   const s = (status || '').toLowerCase();
-  const styles: Record<string, string> = {
-    active: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    approved: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    completed: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    paid: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    posted: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    installed: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    verified: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    synced: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    applied: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    available: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    open: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    received: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    in_progress: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    rolling_out: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    running: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    pending: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    qc_pending: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-    partial: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-    quoted: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
-    ordered: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
-    draft: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
-    archived: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
-    closed: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
-    depleted: 'bg-slate-500/15 text-slate-400 border-slate-500/30',
-    duplicate_ignored: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
-    paused: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
-    reversed: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
-    conflict: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    rejected: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    quarantined: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    cancelled: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    suspended: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    expired: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    rolled_back: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    failed: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    lifetime: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
-    annual: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/40',
-    monthly: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
-    security_critical: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
-    stable: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
-    beta: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+  const toneMap: Record<string, string> = {
+    active: '#10b981',
+    approved: '#10b981',
+    completed: '#10b981',
+    paid: '#10b981',
+    installed: '#10b981',
+    verified: '#10b981',
+    synced: '#10b981',
+    applied: '#10b981',
+    available: '#10b981',
+    received: '#10b981',
+    stable: '#10b981',
+    posted: '#38bdf8',
+    open: '#38bdf8',
+    ordered: '#38bdf8',
+    monthly: '#38bdf8',
+    duplicate_ignored: '#06b6d4',
+    quoted: '#818cf8',
+    annual: '#818cf8',
+    qc_pending: '#c084fc',
+    beta: '#c084fc',
+    in_progress: '#f59e0b',
+    rolling_out: '#f59e0b',
+    running: '#f59e0b',
+    pending: '#f59e0b',
+    partial: '#f59e0b',
+    lifetime: '#e5b94c',
+    paused: '#fb923c',
+    reversed: '#fb923c',
+    conflict: '#f43f5e',
+    rejected: '#f43f5e',
+    quarantined: '#f43f5e',
+    cancelled: '#f43f5e',
+    suspended: '#f43f5e',
+    expired: '#f43f5e',
+    rolled_back: '#f43f5e',
+    failed: '#f43f5e',
+    security_critical: '#f43f5e',
+    draft: '#64748b',
+    archived: '#64748b',
+    closed: '#64748b',
+    depleted: '#64748b',
   };
-  const cls = styles[s] || 'bg-slate-500/15 text-slate-300 border-slate-500/30';
+  const pulse = ['in_progress', 'running', 'rolling_out', 'pending', 'qc_pending'].includes(s);
+  const c = toneMap[s] || '#64748b';
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${cls}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
+      style={{
+        background: `color-mix(in srgb, ${c} 13%, transparent)`,
+        borderColor: `color-mix(in srgb, ${c} 32%, transparent)`,
+        color: c,
+      }}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${pulse ? 'bravo-pulse-dot' : ''}`} style={{ background: c, color: c }} />
       {label ?? tr(s)}
     </span>
   );
@@ -171,19 +468,19 @@ export function DeptBadge({ department }: { department: string }) {
     detergents: { color: 'var(--dept-detergents)', label: tr('detergents') },
     cosmetics: { color: 'var(--dept-cosmetics)', label: tr('cosmetics') },
     perfumes: { color: 'var(--dept-perfumes)', label: tr('perfumes') },
-    general: { color: '#64748b', label: 'عام / General' },
+    general: { color: '#64748b', label: 'عام' },
   };
   const info = map[department] || map.general;
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
       style={{
-        background: `color-mix(in srgb, ${info.color} 16%, transparent)`,
-        borderColor: `color-mix(in srgb, ${info.color} 38%, transparent)`,
+        background: `color-mix(in srgb, ${info.color} 13%, transparent)`,
+        borderColor: `color-mix(in srgb, ${info.color} 32%, transparent)`,
         color: info.color,
       }}
     >
-      <span className="h-2 w-2 rounded-full" style={{ background: info.color }} />
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: info.color }} />
       {info.label}
     </span>
   );
@@ -193,25 +490,40 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
   const { viewModes, setSectionViewMode, tr } = useApp();
   const mode = viewModes[sectionCode] || 'table';
   return (
-    <div className="inline-flex rounded-xl p-0.5 border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-      <button
-        type="button"
-        onClick={() => setSectionViewMode(sectionCode, 'table')}
-        className={`bravo-btn flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${mode === 'table' ? 'bravo-btn-primary' : ''}`}
-        style={mode === 'table' ? undefined : { color: 'var(--text-muted)' }}
-      >
-        <Table2 className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{tr('tableView')}</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setSectionViewMode(sectionCode, 'grid')}
-        className={`bravo-btn flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${mode === 'grid' ? 'bravo-btn-primary' : ''}`}
-        style={mode === 'grid' ? undefined : { color: 'var(--text-muted)' }}
-      >
-        <LayoutGrid className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{tr('gridView')}</span>
-      </button>
+    <div
+      className="inline-flex rounded-xl p-1 border"
+      style={{
+        background: 'color-mix(in srgb, var(--bg-elevated) 82%, transparent)',
+        borderColor: 'var(--border-subtle)',
+      }}
+    >
+      {(['table', 'grid'] as const).map((m) => {
+        const active = mode === m;
+        return (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setSectionViewMode(sectionCode, m)}
+            className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition-colors"
+            style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
+          >
+            {active && (
+              <motion.span
+                layoutId={`vt-${sectionCode}`}
+                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                className="absolute inset-0 rounded-lg"
+                style={{
+                  background: 'linear-gradient(135deg, var(--accent-bright), var(--accent))',
+                }}
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {m === 'table' ? <Table2 className="h-3.5 w-3.5" /> : <LayoutGrid className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{tr(m === 'table' ? 'tableView' : 'gridView')}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -231,31 +543,71 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4" onClick={onClose}>
-      <div
-        className={`w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl border overflow-hidden bravo-page-enter`}
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-strong)', boxShadow: '0 24px 70px rgba(0,0,0,0.6)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <div className="min-w-0">
-            <h3 className="text-base sm:text-lg font-extrabold truncate">{title}</h3>
-            {subtitle && <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{subtitle}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="bravo-btn rounded-lg p-1.5 hover:bg-white/10 no-print"
-            aria-label="Close"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            className={`w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl border overflow-hidden`}
+            style={{
+              background: 'var(--bg-glass-strong)',
+              borderColor: 'var(--border-medium)',
+              boxShadow:
+                '0 1px 0 var(--specular-top) inset, 0 32px 90px -16px rgba(0,0,0,0.82), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent)',
+            }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
-      </div>
-    </div>
+            {/* Mobile drag handle */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
+              <span className="h-1 w-10 rounded-full" style={{ background: 'var(--border-medium)' }} />
+            </div>
+            <div
+              className="flex items-center justify-between gap-3 px-6 py-4 border-b"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-extrabold truncate">{title}</h3>
+                {subtitle && (
+                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="bravo-btn rounded-xl p-2 no-print"
+                style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6">{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -270,13 +622,13 @@ export interface DataColumn<T> {
 
 /**
  * Adaptive Enterprise Data Table:
- * - On Desktop/Tablet (`md:`+): Sticky header, sortable columns, column chooser, multi-select, pagination.
- * - On Mobile (`<md`): Automatically converts into interactive touch cards (never cramped horizontal squish!).
+ * - Desktop/Tablet (`md:`+): Frosted container, refined sticky header, directional sort indicators, column chooser, multi-select, pill pagination.
+ * - Mobile (`<md`): Spacious interactive touch cards.
  */
 export function DataTable<T extends object>({
   rows,
   columns,
-  emptyText = 'لا توجد بيانات مطابقة',
+  emptyText = 'لا توجد بيانات مطابقة حاليًا',
   pageSize = 15,
   mobileCard,
   enablePrint,
@@ -325,27 +677,49 @@ export function DataTable<T extends object>({
 
   if (rows.length === 0) {
     return (
-      <div className="bravo-card p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-        {emptyText}
+      <div className="bravo-card py-14 px-6 flex flex-col items-center justify-center gap-3 text-center">
+        <div
+          className="flex h-12 w-12 items-center justify-center rounded-2xl border"
+          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+        >
+          <Inbox className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>
+          {emptyText}
+        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      {/* Toolbar */}
+      {/* Subtle Desktop Table Toolbar */}
       <div className="hidden md:flex items-center justify-between text-xs no-print" style={{ color: 'var(--text-muted)' }}>
-        <div className="flex items-center gap-3">
-          <span>{sorted.length} سجل</span>
-          {selected.size > 0 && <span className="font-bold text-amber-400">محدد: {selected.size}</span>}
+        <div className="flex items-center gap-2.5">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-num font-bold text-[11px] border"
+            style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+          >
+            {sorted.length} سجل
+          </span>
+          {selected.size > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold font-num"
+              style={{
+                background: 'color-mix(in srgb, var(--accent) 16%, transparent)',
+                color: 'var(--accent)',
+              }}
+            >
+              محدد: {selected.size}
+            </span>
+          )}
         </div>
         <div className="relative flex items-center gap-2">
           {enablePrint && (
             <button
               type="button"
               onClick={() => window.print()}
-              className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 hover:bg-white/5"
-              style={{ borderColor: 'var(--border-subtle)' }}
+              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
             >
               <Printer className="h-3.5 w-3.5" /> طباعة
             </button>
@@ -353,49 +727,64 @@ export function DataTable<T extends object>({
           <button
             type="button"
             onClick={() => setShowColMenu((v) => !v)}
-            className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 hover:bg-white/5"
-            style={{ borderColor: 'var(--border-subtle)' }}
+            className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
           >
             <Columns3 className="h-3.5 w-3.5" /> الأعمدة
           </button>
-          {showColMenu && (
-            <div
-              className="absolute top-8 end-0 z-30 w-48 rounded-xl border p-2 shadow-xl space-y-1"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
-            >
-              {columns.map((c) => (
-                <label key={c.key} className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs cursor-pointer hover:bg-white/5">
-                  <input
-                    type="checkbox"
-                    checked={!hiddenCols.has(c.key)}
-                    onChange={() => {
-                      setHiddenCols((prev) => {
-                        const n = new Set(prev);
-                        if (n.has(c.key)) n.delete(c.key);
-                        else if (n.size < columns.length - 1) n.add(c.key);
-                        return n;
-                      });
-                    }}
-                  />
-                  <span style={{ color: 'var(--text-primary)' }}>{c.header}</span>
-                </label>
-              ))}
-            </div>
-          )}
+          <AnimatePresence>
+            {showColMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                transition={{ duration: 0.14 }}
+                className="absolute top-9 end-0 z-30 w-52 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
+                style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+              >
+                {columns.map((c) => (
+                  <label
+                    key={c.key}
+                    className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors"
+                    style={{ color: 'var(--text-primary)' }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!hiddenCols.has(c.key)}
+                      onChange={() => {
+                        setHiddenCols((prev) => {
+                          const n = new Set(prev);
+                          if (n.has(c.key)) n.delete(c.key);
+                          else if (n.size < columns.length - 1) n.add(c.key);
+                          return n;
+                        });
+                      }}
+                    />
+                    <span className="truncate">{c.header}</span>
+                  </label>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
       {/* Mobile Touch Cards (<768px) */}
-      <div className="grid grid-cols-1 gap-2.5 md:hidden">
+      <div className="grid grid-cols-1 gap-3 md:hidden">
         {paged.map((row, idx) => {
           const rid = String((row as Record<string, unknown>).id ?? idx);
           return mobileCard ? (
             <div key={rid}>{mobileCard(row)}</div>
           ) : (
-            <div key={rid} className="bravo-card p-3.5 space-y-2">
+            <div key={rid} className="bravo-card p-4 space-y-2.5">
               {visibleCols.map((c) => (
-                <div key={c.key} className="flex items-center justify-between gap-2 text-xs">
-                  <span className="shrink-0 font-medium" style={{ color: 'var(--text-muted)' }}>
+                <div
+                  key={c.key}
+                  className="flex items-center justify-between gap-3 text-xs pb-2 last:pb-0 border-b last:border-b-0"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <span className="shrink-0 font-semibold" style={{ color: 'var(--text-muted)' }}>
                     {c.header}
                   </span>
                   <div className="min-w-0 text-end">{c.render(row)}</div>
@@ -406,13 +795,16 @@ export function DataTable<T extends object>({
         })}
       </div>
 
-      {/* Desktop / Tablet Sticky-Header Table */}
+      {/* Desktop / Tablet Sleek Frosted Table */}
       <div className="hidden md:block bravo-card overflow-hidden">
         <div className="overflow-x-auto max-h-[68vh]">
-          <table className="w-full text-xs sm:text-[13px] border-collapse">
-            <thead className="sticky top-0 z-10" style={{ background: 'var(--bg-elevated)' }}>
+          <table className="w-full text-[13px] border-collapse">
+            <thead
+              className="sticky top-0 z-10 backdrop-blur-md"
+              style={{ background: 'color-mix(in srgb, var(--bg-elevated) 92%, transparent)' }}
+            >
               <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                <th className="w-9 px-3 py-3 text-center no-print">
+                <th className="w-10 px-4 py-3.5 text-center no-print">
                   <input
                     type="checkbox"
                     checked={paged.length > 0 && paged.every((r, i) => selected.has(String((r as Record<string, unknown>).id ?? i)))}
@@ -422,39 +814,60 @@ export function DataTable<T extends object>({
                     }}
                   />
                 </th>
-                {visibleCols.map((c) => (
-                  <th
-                    key={c.key}
-                    className={`px-3.5 py-3 font-bold whitespace-nowrap ${
-                      c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                    }`}
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    {c.sortValue ? (
-                      <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 hover:text-white">
-                        {c.header}
-                        <ArrowUpDown className="h-3 w-3 opacity-60" />
-                      </button>
-                    ) : (
-                      c.header
-                    )}
-                  </th>
-                ))}
+                {visibleCols.map((c) => {
+                  const isSorted = sortKey === c.key;
+                  return (
+                    <th
+                      key={c.key}
+                      className={`px-4 py-3.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${
+                        c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
+                      }`}
+                      style={{ color: isSorted ? 'var(--accent)' : 'var(--text-muted)' }}
+                    >
+                      {c.sortValue ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSort(c.key)}
+                          className="inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-100"
+                        >
+                          {c.header}
+                          {isSorted ? (
+                            sortDir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                          ) : (
+                            <ArrowUpDown className="h-3 w-3 opacity-45" />
+                          )}
+                        </button>
+                      ) : (
+                        c.header
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
-            <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            <tbody>
               {paged.map((row, idx) => {
                 const rid = String((row as Record<string, unknown>).id ?? idx);
+                const isSel = selected.has(rid);
                 return (
                   <tr
                     key={rid}
-                    className="transition-colors hover:bg-white/[0.035]"
-                    style={{ borderColor: 'var(--border-subtle)' }}
+                    className="border-b last:border-b-0 transition-colors duration-150"
+                    style={{
+                      borderColor: 'var(--border-subtle)',
+                      background: isSel ? 'color-mix(in srgb, var(--accent) 9%, transparent)' : 'transparent',
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isSel) e.currentTarget.style.background = 'var(--surface-hover)';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isSel) e.currentTarget.style.background = 'transparent';
+                    }}
                   >
-                    <td className="px-3 py-2.5 text-center no-print">
+                    <td className="px-4 py-3.5 text-center no-print">
                       <input
                         type="checkbox"
-                        checked={selected.has(rid)}
+                        checked={isSel}
                         onChange={() => {
                           setSelected((prev) => {
                             const n = new Set(prev);
@@ -468,7 +881,7 @@ export function DataTable<T extends object>({
                     {visibleCols.map((c) => (
                       <td
                         key={c.key}
-                        className={`px-3.5 py-2.5 ${
+                        className={`px-4 py-3.5 ${
                           c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
                         }`}
                       >
@@ -483,30 +896,28 @@ export function DataTable<T extends object>({
         </div>
       </div>
 
-      {/* Pagination */}
+      {/* Pill Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs no-print" style={{ color: 'var(--text-muted)' }}>
-          <span>
-            صفحة {safePage} من {totalPages}
+        <div className="flex items-center justify-between text-xs no-print pt-1" style={{ color: 'var(--text-muted)' }}>
+          <span className="font-num">
+            صفحة <strong style={{ color: 'var(--text-primary)' }}>{safePage}</strong> من {totalPages}
           </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="bravo-btn rounded-lg border px-3 py-1 disabled:opacity-40"
-              style={{ borderColor: 'var(--border-subtle)' }}
+              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-35"
             >
-              السابق
+              <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> السابق
             </button>
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="bravo-btn rounded-lg border px-3 py-1 disabled:opacity-40"
-              style={{ borderColor: 'var(--border-subtle)' }}
+              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-35"
             >
-              التالي
+              التالي <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
             </button>
           </div>
         </div>
@@ -517,79 +928,135 @@ export function DataTable<T extends object>({
 
 export function SkeletonGrid({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="bravo-card p-5 space-y-3">
-          <div className="h-3 w-24 rounded bravo-shimmer" />
-          <div className="h-7 w-36 rounded bravo-shimmer" />
-          <div className="h-2.5 w-20 rounded bravo-shimmer" />
-        </div>
-      ))}
+    <div className="space-y-5">
+      <div className="bravo-card h-36 p-6 space-y-3">
+        <div className="h-3 w-32 rounded-full bravo-shimmer" />
+        <div className="h-7 w-72 max-w-full rounded-xl bravo-shimmer" />
+        <div className="h-3 w-96 max-w-full rounded-full bravo-shimmer" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {Array.from({ length: count }).map((_, i) => (
+          <div key={i} className="bravo-card p-5 space-y-3.5">
+            <div className="flex justify-between items-center">
+              <div className="h-3 w-24 rounded-full bravo-shimmer" />
+              <div className="h-9 w-9 rounded-xl bravo-shimmer" />
+            </div>
+            <div className="h-8 w-36 rounded-xl bravo-shimmer" />
+            <div className="h-6 w-full rounded-lg bravo-shimmer opacity-60" />
+            <div className="h-2.5 w-28 rounded-full bravo-shimmer" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 export function ToastContainer() {
   const { toasts, dismissToast } = useApp();
-  if (toasts.length === 0) return null;
-  const iconMap = {
-    success: <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />,
-    error: <XCircle className="h-4 w-4 text-rose-400 shrink-0" />,
-    warning: <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />,
-    info: <Info className="h-4 w-4 text-sky-400 shrink-0" />,
+  const tone = {
+    success: { color: '#10b981', icon: <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" /> },
+    error: { color: '#f43f5e', icon: <XCircle className="h-4 w-4 text-rose-400 shrink-0" /> },
+    warning: { color: '#f59e0b', icon: <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" /> },
+    info: { color: '#38bdf8', icon: <Info className="h-4 w-4 text-sky-400 shrink-0" /> },
   };
   return (
-    <div className="fixed bottom-20 md:bottom-5 end-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] no-print">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className="bravo-card flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-medium border"
-          style={{ borderColor: 'var(--border-strong)' }}
-        >
-          {iconMap[t.kind]}
-          <span className="flex-1 leading-snug">{t.message}</span>
-          <button type="button" onClick={() => dismissToast(t.id)} className="opacity-60 hover:opacity-100">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      ))}
+    <div className="fixed bottom-20 md:bottom-6 end-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print">
+      <AnimatePresence mode="popLayout">
+        {toasts.map((t) => {
+          const cfg = tone[t.kind];
+          return (
+            <motion.div
+              key={t.id}
+              layout
+              initial={{ opacity: 0, y: 18, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 24, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="pointer-events-auto relative overflow-hidden rounded-2xl border px-4 py-3.5 text-xs sm:text-[13px] font-semibold flex items-center gap-3 backdrop-blur-xl shadow-2xl"
+              style={{
+                background: 'var(--bg-glass-strong)',
+                borderColor: `color-mix(in srgb, ${cfg.color} 38%, var(--border-subtle))`,
+              }}
+            >
+              <span
+                className="absolute inset-y-0 start-0 w-1"
+                style={{ background: cfg.color }}
+              />
+              {cfg.icon}
+              <span className="flex-1 leading-snug">{t.message}</span>
+              <button
+                type="button"
+                onClick={() => dismissToast(t.id)}
+                className="rounded-lg p-1 opacity-55 hover:opacity-100 transition-opacity cursor-pointer"
+                aria-label="Dismiss"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
     </div>
   );
 }
 
 export function ImageLightbox() {
   const { lightboxImage, setLightboxImage } = useApp();
-  if (!lightboxImage) return null;
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxImage(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxImage, setLightboxImage]);
+
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 no-print"
-      onClick={() => setLightboxImage(null)}
-    >
-      <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
+    <AnimatePresence>
+      {lightboxImage && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-xl p-4 no-print"
           onClick={() => setLightboxImage(null)}
-          className="absolute -top-3 -end-3 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
         >
-          <X className="h-5 w-5" />
-        </button>
-        <img
-          src={lightboxImage.src}
-          alt={lightboxImage.caption || 'Preview'}
-          className="max-h-[80vh] max-w-full rounded-2xl object-contain border border-white/15 shadow-2xl"
-        />
-        {lightboxImage.caption && <p className="text-sm text-slate-200 font-medium">{lightboxImage.caption}</p>}
-      </div>
-    </div>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxImage(null)}
+              className="absolute -top-3 -end-3 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 backdrop-blur cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={lightboxImage.src}
+              alt={lightboxImage.caption || 'Preview'}
+              className="max-h-[80vh] max-w-full rounded-2xl object-contain border border-white/15 shadow-2xl"
+            />
+            {lightboxImage.caption && (
+              <p className="text-sm text-slate-200 font-semibold">{lightboxImage.caption}</p>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
-export function ZoomableThumb({ src, alt, className = 'h-10 w-10' }: { src?: string; alt: string; className?: string }) {
+export function ZoomableThumb({ src, alt, className = 'h-11 w-11' }: { src?: string; alt: string; className?: string }) {
   const { setLightboxImage } = useApp();
   if (!src) {
     return (
       <div
-        className={`${className} rounded-lg flex items-center justify-center text-[10px] font-bold border shrink-0`}
+        className={`${className} rounded-xl flex items-center justify-center text-[10px] font-extrabold border shrink-0`}
         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
       >
         {alt.slice(0, 2).toUpperCase()}
@@ -600,11 +1067,11 @@ export function ZoomableThumb({ src, alt, className = 'h-10 w-10' }: { src?: str
     <button
       type="button"
       onClick={() => setLightboxImage({ src, caption: alt })}
-      className={`${className} group relative rounded-lg overflow-hidden border shrink-0 cursor-zoom-in`}
+      className={`${className} group relative rounded-xl overflow-hidden border shrink-0 cursor-zoom-in shadow-sm`}
       style={{ borderColor: 'var(--border-subtle)' }}
     >
       <img src={src} alt={alt} className="h-full w-full object-cover bravo-img-zoom" />
-      <span className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+      <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
         <ZoomIn className="h-3.5 w-3.5 text-white" />
       </span>
     </button>

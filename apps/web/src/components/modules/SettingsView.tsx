@@ -10,7 +10,7 @@ import {
   type SettingsEngineId,
 } from '@bravo/core/client';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
 
 export function SettingsView() {
   const { apiFetch, locale, visual, setLocale, setNumeralStyle, applyServerSettingsMap, toast, tenantSwitchCounter } = useApp();
@@ -205,28 +205,18 @@ export function SettingsView() {
         icon={<Sliders className="h-5 w-5" />}
       />
 
-      <div className="flex flex-wrap gap-1.5">
-        {[
+      <SegmentedTabs
+        layoutId="settings-main-tabs"
+        value={section}
+        onChange={(v) => setSection(v as typeof section)}
+        options={[
           { id: 'engines', label: 'محركات الإعدادات (10)', icon: <Sliders className="h-3.5 w-3.5" /> },
           { id: 'users', label: 'المستخدمون والمقاعد وRBAC', icon: <Users className="h-3.5 w-3.5" /> },
           { id: 'backups', label: 'النسخ الاحتياطي المشفر', icon: <DatabaseBackup className="h-3.5 w-3.5" /> },
           { id: 'fx', label: 'العملات والدول والوحدات', icon: <Globe className="h-3.5 w-3.5" /> },
           { id: 'audit', label: 'سجل التدقيق (Audit Log)', icon: <History className="h-3.5 w-3.5" /> },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setSection(t.id as typeof section)}
-            className={`bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold border inline-flex items-center gap-1.5 ${
-              section === t.id ? 'bravo-btn-primary border-transparent' : ''
-            }`}
-            style={section === t.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-          >
-            {t.icon}
-            {t.label}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
 
       {/* 10 Central Settings Engines */}
       {section === 'engines' && (
@@ -257,26 +247,65 @@ export function SettingsView() {
 
           <div className="lg:col-span-8 space-y-4">
             {activeEngine === 'theme' && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {LUXURY_THEMES.map((th) => (
-                  <button
-                    key={th.id}
-                    type="button"
-                    onClick={() => void saveSetting('theme', 'preset', th.id)}
-                    className="bravo-card p-3.5 text-start space-y-2 transition"
-                    style={{
-                      borderColor: visual.theme === th.id ? 'var(--accent)' : undefined,
-                      borderWidth: visual.theme === th.id ? 2 : 1,
-                    }}
-                  >
-                    <div className="flex gap-1.5">
-                      {th.previewSwatches.map((hex, i) => (
-                        <span key={i} className="h-6 flex-1 rounded-lg border border-white/15" style={{ background: hex }} />
-                      ))}
-                    </div>
-                    <div className="text-xs font-extrabold">{locale === 'ar' ? th.nameAr : th.nameEn}</div>
-                  </button>
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {LUXURY_THEMES.map((th) => {
+                  const active = visual.theme === th.id;
+                  const [bgHex, accentHex, secHex] = th.previewSwatches;
+                  const isLight = th.id === 'light_professional';
+                  return (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => void saveSetting('theme', 'preset', th.id)}
+                      className="bravo-card bravo-card-interactive p-3.5 text-start space-y-3 cursor-pointer transition-all"
+                      style={{
+                        borderColor: active ? 'var(--accent)' : undefined,
+                        boxShadow: active
+                          ? '0 0 0 1.5px var(--accent), 0 16px 36px -18px color-mix(in srgb, var(--accent) 60%, transparent)'
+                          : undefined,
+                      }}
+                    >
+                      {/* Realistic Mini App UI Wireframe Preview */}
+                      <div
+                        className="h-20 rounded-xl overflow-hidden border flex p-1.5 gap-1.5"
+                        style={{
+                          background: bgHex,
+                          borderColor: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.12)',
+                        }}
+                      >
+                        <div
+                          className="w-6 rounded-lg p-1 flex flex-col gap-1"
+                          style={{ background: isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)' }}
+                        >
+                          <span className="h-2 w-full rounded-sm" style={{ background: accentHex }} />
+                          <span className="h-1 w-full rounded-full opacity-35" style={{ background: isLight ? '#0f172a' : '#fff' }} />
+                          <span className="h-1 w-3/4 rounded-full opacity-25" style={{ background: isLight ? '#0f172a' : '#fff' }} />
+                        </div>
+                        <div className="flex-1 flex flex-col gap-1.5">
+                          <div className="flex gap-1">
+                            <span className="h-5 flex-1 rounded-md" style={{ background: isLight ? '#fff' : 'rgba(255,255,255,0.07)' }} />
+                            <span className="h-5 flex-1 rounded-md" style={{ background: isLight ? '#fff' : 'rgba(255,255,255,0.07)' }} />
+                          </div>
+                          <div
+                            className="flex-1 rounded-md p-1.5 flex items-end gap-1"
+                            style={{ background: isLight ? '#fff' : 'rgba(255,255,255,0.05)' }}
+                          >
+                            <span className="h-2/5 flex-1 rounded-sm" style={{ background: accentHex, opacity: 0.45 }} />
+                            <span className="h-3/4 flex-1 rounded-sm" style={{ background: accentHex }} />
+                            <span className="h-3/5 flex-1 rounded-sm" style={{ background: secHex || accentHex, opacity: 0.7 }} />
+                            <span className="h-full flex-1 rounded-sm" style={{ background: accentHex }} />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-extrabold truncate">
+                          {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
+                        </div>
+                        {active && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
