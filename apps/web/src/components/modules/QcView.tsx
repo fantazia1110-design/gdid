@@ -1,0 +1,169 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { ClipboardCheck, Plus, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { useApp } from '../AppContext';
+import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
+
+interface QcRow {
+  id: string; inspection_no: string; inspection_type: string; item_code: string | null; item_name_ar: string | null;
+  lot_number: string | null; batch_status: string | null; status: string; inspector_name: string;
+  notes: string; quarantined_batch: boolean; mo_no: string | null;
+  parameters: { name: string; target: string; actual?: string; measured?: string; passed: boolean }[];
+}
+
+export function QcView() {
+  const { apiFetch, toast, tenantSwitchCounter } = useApp();
+  const [rows, setRows] = useState<QcRow[]>([]);
+  const [batches, setBatches] = useState<{ id: string; lot_number: string; item_id: string; item_name_ar: string; status: string }[]>([]);
+  const [newOpen, setNewOpen] = useState(false);
+  const [form, setForm] = useState({
+    inspectionType: 'incoming' as 'incoming' | 'in_process' | 'final',
+    batchId: '', notes: '', phMeasured: '6.8', viscosityMeasured: '2600 cP', odorOk: true,
+  });
+
+  const load = async () => {
+    try {
+      const [qRes, iRes] = await Promise.all([
+        apiFetch<{ inspections: QcRow[] }>('/api/v1/qc'),
+        apiFetch<{ batches: { id: string; lot_number: string; item_id: string; item_name_ar: string; status: string }[] }>('/api/v1/inventory'),
+      ]);
+      setRows(qRes.inspections || []);
+      setBatches(iRes.batches || []);
+      if (iRes.batches?.[0] && !form.batchId) {
+        setForm((p) => ({ ...p, batchId: iRes.batches[0].id }));
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantSwitchCounter]);
+
+  const decide = async (id: string, decision: 'approved' | 'rejected') => {
+    try {
+      await apiFetch('/api/v1/qc', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'decide',
+          id,
+          decision,
+          notes: decision === 'rejected' ? 'رفض معملي — تم عزل التشغيلة تلقائيًا (Quarantine)' : 'مطابق للمواصفات القياسية — تم الإفراج',
+        }),
+      });
+      toast(
+        decision === 'rejected' ? 'تم الرفض وعزل التشغيلة تلقائيًا في المخزون!' : 'تم اعتماد الفحص والإفراج عن التشغيلة!',
+        decision === 'rejected' ? 'warning' : 'success'
+      );
+      void load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  const createInspection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const b = batches.find((x) => x.id === form.batchId);
+    if (!b) return;
+    try {
+      await apiFetch('/api/v1/qc', {
+        method: 'POST',
+        body: JSON.stringify({
+          inspectionType: form.inspectionType,
+          itemId: b.item_id,
+          batchId: b.id,
+          lotNumber: b.lot_number,
+          notes: form.notes,
+          parameters: [
+            { name: 'الأس الهيدروجيني (pH)', target: '6.0 - 7.5', actual: form.phMeasured, passed: true },
+            { name: 'اللزوجة والكثافة', target: 'ضمن النطاق القياسي', actual: form.viscosityMeasured, passed: true },
+            { name: 'الرائحة والمظهر', target: 'متجانس نقي', actual: form.odorOk ? 'مطابق' : 'غير مطابق', passed: form.odorOk },
+          ],
+        }),
+      });
+      toast('تم إنشاء طلب فحص الجودة بنجاح', 'success');
+      setNewOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="مراقبة الجودة وعزل التشغيلات (QC)"
+        subtitle="فحص الوارد · فحص أثناء التشغيل · فحص المنتج النهائي — عزل تلقائي (Quarantine) عند رفض أي تشغيلة"
+        accentVar="var(--dept-detergents)"
+        icon={<ClipboardCheck className="h-5 w-5" />}
+        actions={
+          <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+            <Plus className="h-4 w-4" /> فحص جودة جديد
+          </button>
+        }
+      />
+
+      <DataTable
+        rows={rows}
+        enablePrint
+        columns={[
+          { key: 'no', header: 'رقم الفحص', render: (r) => <span className="font-num font-bold">{r.inspection_no}</span> },
+          { key: 'tp', header: 'المرحلة', render: (r) => <span className="text-xs font-bold">{r.inspection_type === 'incoming' ? 'وارد خامات' : r.inspection_type === 'in_process' ? 'أثناء التشغيل' : 'منتج نهائي'}</span> },
+          { key: 'it', header: 'الصنف / التشغيلة', render: (r) => <div><div className="font-bold">{r.item_name_ar || r.mo_no || '—'}</div><div className="font-num text-[10px] opacity-60">{r.lot_number || '—'} {r.batch_status ? `(${r.batch_status})` : ''}</div></div> },
+          {
+            key: 'cr', header: 'المعايير القياسية',
+            render: (r) => (
+              <div className="space-y-0.5 text-[11px]">
+                {(r.parameters || []).map((c, i) => (
+                  <div key={i}>{c.name}: <strong className="font-num">{c.actual ?? c.measured ?? '—'}</strong></div>
+                ))}
+              </div>
+            ),
+          },
+          { key: 'res', header: 'القرار', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+          {
+            key: 'act', header: 'اعتماد / عزل', align: 'center',
+            render: (r) => (
+              <div className="inline-flex gap-1.5">
+                <button type="button" onClick={() => void decide(r.id, 'approved')} className="bravo-btn rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3" /> اعتماد
+                </button>
+                <button type="button" onClick={() => void decide(r.id, 'rejected')} className="bravo-btn rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/35 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
+                  <ShieldAlert className="h-3 w-3" /> رفض وعزل
+                </button>
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء فحص جودة مخبري جديد" maxWidth="max-w-md">
+        <form onSubmit={createInspection} className="space-y-3 text-xs">
+          <div>
+            <label className="font-bold block mb-1">نوع الفحص</label>
+            <select value={form.inspectionType} onChange={(e) => setForm({ ...form, inspectionType: e.target.value as 'incoming' | 'in_process' | 'final' })} className="bravo-input w-full px-3 py-2">
+              <option value="incoming">فحص وارد خامات</option>
+              <option value="in_process">فحص أثناء التشغيل</option>
+              <option value="final">فحص منتج نهائي</option>
+            </select>
+          </div>
+          <div>
+            <label className="font-bold block mb-1">التشغيلة / اللوت</label>
+            <select value={form.batchId} onChange={(e) => setForm({ ...form, batchId: e.target.value })} className="bravo-input w-full px-3 py-2">
+              {batches.map((b) => <option key={b.id} value={b.id}>{b.lot_number} — {b.item_name_ar} ({b.status})</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="font-bold block mb-1">قراءة pH</label><input value={form.phMeasured} onChange={(e) => setForm({ ...form, phMeasured: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">اللزوجة</label><input value={form.viscosityMeasured} onChange={(e) => setForm({ ...form, viscosityMeasured: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+          </div>
+          <textarea placeholder="ملاحظات المختبر..." value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء الفحص</button></div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

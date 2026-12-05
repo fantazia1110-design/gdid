@@ -1,0 +1,297 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Receipt, Plus, Printer, RotateCcw, Banknote, Eye } from 'lucide-react';
+import { useApp } from '../AppContext';
+import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
+
+interface InvLine {
+  id: string; item_id: string | null; description: string; qty: string; uom_code: string; unit_price: string; line_total: string;
+}
+
+interface InvRow {
+  id: string; invoice_no: string; invoice_type: string; partner_id: string | null; partner_name: string;
+  warehouse_id: string | null; currency_code: string; subtotal: string; discount: string; tax_pct: string;
+  tax_amount: string; total: string; paid_amount: string; payment_method: string; status: string;
+  issued_at: string; items: InvLine[];
+}
+
+const INV_TYPE_LABELS: Record<string, string> = {
+  all: 'كل المستندات',
+  sales: 'فاتورة بيع',
+  tax_invoice: 'فاتورة ضريبية',
+  pos: 'إيصال POS',
+  quotation: 'عرض سعر',
+  sales_return: 'مرتجع بيع',
+  purchase: 'فاتورة شراء',
+  purchase_return: 'مرتجع شراء',
+};
+
+export function SalesView() {
+  const { apiFetch, user, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [rows, setRows] = useState<InvRow[]>([]);
+  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
+  const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
+  const [products, setProducts] = useState<{ id: string; code: string; name_ar: string; sale_price: string; qty_available: string; uom_code: string }[]>([]);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({
+    invoiceType: 'sales' as 'sales' | 'quotation' | 'tax_invoice',
+    partnerId: '', warehouseId: '', itemId: '', qty: '2', unitPrice: '95', discount: '0', taxPct: '14',
+    paidAmount: '0', paymentMethod: 'credit' as 'cash' | 'card' | 'transfer' | 'credit', notes: '',
+  });
+  const [printInv, setPrintInv] = useState<InvRow | null>(null);
+
+  const load = async () => {
+    try {
+      const qs = typeFilter === 'all' ? '' : `?invoiceType=${typeFilter}`;
+      const [sRes, cRes, iRes] = await Promise.all([
+        apiFetch<{ invoices: InvRow[] }>(`/api/v1/sales${qs}`),
+        apiFetch<{ partners: { id: string; name: string }[] }>('/api/v1/partners?type=customer'),
+        apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; sale_price: string; item_type: string; qty_available: string; uom_code: string }[] }>('/api/v1/inventory'),
+      ]);
+      setRows(sRes.invoices || []);
+      setCustomers(cRes.partners || []);
+      setWarehouses(iRes.warehouses || []);
+      const sellable = (iRes.items || []).filter((i) => Number(i.sale_price) > 0 || i.item_type === 'finished_good');
+      setProducts(sellable);
+      if (cRes.partners?.[0] && sellable[0] && !form.partnerId) {
+        setForm((p) => ({
+          ...p,
+          partnerId: cRes.partners[0].id,
+          warehouseId: iRes.warehouses?.[0]?.id || '',
+          itemId: sellable[0].id,
+          unitPrice: String(Number(sellable[0].sale_price) || 100),
+        }));
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeFilter, tenantSwitchCounter]);
+
+  const createInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const prod = products.find((x) => x.id === form.itemId);
+    const cust = customers.find((x) => x.id === form.partnerId);
+    try {
+      await apiFetch('/api/v1/sales', {
+        method: 'POST',
+        body: JSON.stringify({
+          invoiceType: form.invoiceType,
+          partnerId: form.partnerId || null,
+          partnerName: cust?.name || 'عميل نقدي',
+          warehouseId: form.warehouseId || null,
+          discount: Number(form.discount),
+          taxPct: Number(form.taxPct),
+          paymentMethod: form.paymentMethod,
+          paidAmount: Number(form.paidAmount),
+          notes: form.notes,
+          items: [{ itemId: form.itemId, description: prod?.name_ar || 'منتج', qty: Number(form.qty), uomCode: prod?.uom_code || 'pcs', unitPrice: Number(form.unitPrice) }],
+        }),
+      });
+      toast('تم إصدار المستند وترحيل المخزون والقيد المحاسبي تلقائيًا!', 'success');
+      setCreateOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const collect = async (inv: InvRow) => {
+    const rem = (Number(inv.total) - Number(inv.paid_amount)).toFixed(2);
+    try {
+      await apiFetch('/api/v1/sales', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'record_payment',
+          direction: 'receipt',
+          partnerId: inv.partner_id,
+          invoiceId: inv.id,
+          amount: Number(rem),
+          method: 'cash',
+          notes: `تحصيل فاتورة ${inv.invoice_no}`,
+        }),
+      });
+      toast('تم تحصيل المتبقي وترحيل قيد القبض!', 'success');
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const returnInv = async (inv: InvRow) => {
+    if (!inv.items?.length) return;
+    try {
+      await apiFetch('/api/v1/sales', {
+        method: 'POST',
+        body: JSON.stringify({
+          invoiceType: 'sales_return',
+          partnerId: inv.partner_id,
+          partnerName: inv.partner_name,
+          warehouseId: inv.warehouse_id || warehouses[0]?.id,
+          taxPct: Number(inv.tax_pct || 0),
+          paymentMethod: 'credit',
+          paidAmount: 0,
+          notes: `مرتجع للفاتورة ${inv.invoice_no}`,
+          items: inv.items.map((l) => ({ itemId: l.item_id, description: l.description, qty: Number(l.qty), uomCode: l.uom_code, unitPrice: Number(l.unit_price) })),
+        }),
+      });
+      toast('تم إصدار مرتجع المبيعات وإعادة البضاعة للمخزون مع القيد العكسي!', 'warning');
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="المبيعات ونظام الفواتير الموحد (7 أنواع)"
+        subtitle="فواتير بيع · ضريبية · إيصالات POS · عروض أسعار · مرتجعات · فواتير شراء — طباعة PDF رسمية وترحيل محاسبي تلقائي"
+        icon={<Receipt className="h-5 w-5" />}
+        actions={
+          <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+            <Plus className="h-4 w-4" /> فاتورة / عرض سعر جديد
+          </button>
+        }
+      />
+
+      <div className="flex flex-wrap gap-1.5">
+        {Object.entries(INV_TYPE_LABELS).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setTypeFilter(k)} className={`bravo-btn rounded-xl px-3 py-1.5 text-xs font-bold border ${typeFilter === k ? 'bravo-btn-primary border-transparent' : ''}`} style={typeFilter === k ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <DataTable
+        rows={rows}
+        enablePrint
+        columns={[
+          { key: 'no', header: 'الرقم', render: (r) => <span className="font-num font-bold">{r.invoice_no}</span> },
+          { key: 'tp', header: 'النوع', render: (r) => <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold">{INV_TYPE_LABELS[r.invoice_type] || r.invoice_type}</span> },
+          { key: 'pr', header: 'العميل / المورد', render: (r) => <span className="font-bold">{r.partner_name}</span> },
+          { key: 'tot', header: 'الإجمالي', align: 'end', sortValue: (r) => Number(r.total), render: (r) => <span className="font-num font-extrabold">{fmtMoney(r.total, r.currency_code)}</span> },
+          { key: 'pd', header: 'المدفوع', align: 'end', render: (r) => <span className="font-num text-emerald-400">{fmtMoney(r.paid_amount, r.currency_code)}</span> },
+          { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+          { key: 'dt', header: 'التاريخ', render: (r) => <span className="font-num text-[11px]">{String(r.issued_at).slice(0, 10)}</span> },
+          {
+            key: 'act', header: 'إجراءات', align: 'center',
+            render: (r) => {
+              const rem = Number(r.total) - Number(r.paid_amount);
+              return (
+                <div className="inline-flex gap-1">
+                  <button type="button" onClick={() => setPrintInv(r)} title="معاينة وطباعة" className="bravo-btn rounded-lg border p-1.5 hover:bg-white/10" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                  {['sales', 'tax_invoice'].includes(r.invoice_type) && rem > 0.01 && r.partner_id && (
+                    <button type="button" onClick={() => void collect(r)} title="تحصيل" className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 p-1.5">
+                      <Banknote className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {['sales', 'tax_invoice', 'pos'].includes(r.invoice_type) && r.status !== 'cancelled' && (
+                    <button type="button" onClick={() => void returnInv(r)} title="مرتجع" className="bravo-btn rounded-lg border border-rose-500/40 text-rose-300 p-1.5">
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            },
+          },
+        ]}
+      />
+
+      <Modal open={Boolean(printInv)} onClose={() => setPrintInv(null)} title={printInv ? `معاينة ${INV_TYPE_LABELS[printInv.invoice_type] || ''} — ${printInv.invoice_no}` : ''} maxWidth="max-w-2xl">
+        {printInv && (
+          <div className="space-y-4 text-xs">
+            <div className="flex justify-between items-start border-b pb-4" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div>
+                <div className="text-lg font-extrabold" style={{ color: 'var(--accent)' }}>{user?.companyName}</div>
+                <div className="text-[11px] opacity-70">BRAVO ERP 2027 · فاتورة إلكترونية موثّقة</div>
+              </div>
+              <div className="text-end">
+                <div className="font-num text-sm font-extrabold">{printInv.invoice_no}</div>
+                <div className="font-num text-[11px] opacity-70">{String(printInv.issued_at).slice(0, 16).replace('T', ' ')}</div>
+                <StatusBadge status={printInv.status} />
+              </div>
+            </div>
+            <div className="flex justify-between rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
+              <span><strong>الطرف:</strong> {printInv.partner_name}</span>
+              <span><strong>الدفع:</strong> {printInv.payment_method}</span>
+            </div>
+            <table className="w-full text-xs border" style={{ borderColor: 'var(--border-subtle)' }}>
+              <thead style={{ background: 'var(--bg-elevated)' }}>
+                <tr>
+                  <th className="px-3 py-2 text-start">البيان</th>
+                  <th className="px-3 py-2 text-end">الكمية</th>
+                  <th className="px-3 py-2 text-end">السعر</th>
+                  <th className="px-3 py-2 text-end">الإجمالي</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+                {(printInv.items || []).map((l) => (
+                  <tr key={l.id}>
+                    <td className="px-3 py-2 font-bold">{l.description}</td>
+                    <td className="px-3 py-2 text-end font-num">{fmtNum(l.qty, 2)} {l.uom_code}</td>
+                    <td className="px-3 py-2 text-end font-num">{fmtMoney(l.unit_price, printInv.currency_code)}</td>
+                    <td className="px-3 py-2 text-end font-num font-bold">{fmtMoney(l.line_total, printInv.currency_code)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex justify-end">
+              <div className="w-64 space-y-1.5 rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
+                <div className="flex justify-between"><span>المجموع الفرعي</span><span className="font-num">{fmtMoney(printInv.subtotal, printInv.currency_code)}</span></div>
+                <div className="flex justify-between"><span>الخصم</span><span className="font-num">{fmtMoney(printInv.discount, printInv.currency_code)}</span></div>
+                <div className="flex justify-between"><span>الضريبة ({fmtNum(printInv.tax_pct, 0)}%)</span><span className="font-num">{fmtMoney(printInv.tax_amount, printInv.currency_code)}</span></div>
+                <div className="flex justify-between text-sm font-extrabold border-t pt-1.5" style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}>
+                  <span>الإجمالي النهائي</span><span className="font-num">{fmtMoney(printInv.total, printInv.currency_code)}</span>
+                </div>
+                <div className="flex justify-between text-emerald-400"><span>المدفوع</span><span className="font-num">{fmtMoney(printInv.paid_amount, printInv.currency_code)}</span></div>
+              </div>
+            </div>
+            <div className="flex justify-end no-print">
+              <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2 inline-flex items-center gap-1.5">
+                <Printer className="h-4 w-4" /> طباعة / حفظ PDF
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="إصدار فاتورة مبيعات / عرض سعر" maxWidth="max-w-md">
+        <form onSubmit={createInvoice} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold block mb-1">نوع المستند</label>
+              <select value={form.invoiceType} onChange={(e) => setForm({ ...form, invoiceType: e.target.value as 'sales' | 'quotation' | 'tax_invoice' })} className="bravo-input w-full px-3 py-2">
+                <option value="sales">فاتورة بيع</option><option value="tax_invoice">فاتورة ضريبية</option><option value="quotation">عرض سعر (دون خصم)</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">الدفع</label>
+              <select value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value as 'cash' | 'card' | 'transfer' | 'credit' })} className="bravo-input w-full px-3 py-2">
+                <option value="credit">آجل</option><option value="cash">نقدي</option><option value="card">بطاقة</option><option value="transfer">تحويل بنكي</option>
+              </select>
+            </div>
+          </div>
+          <div><label className="font-bold block mb-1">العميل</label><select value={form.partnerId} onChange={(e) => setForm({ ...form, partnerId: e.target.value })} className="bravo-input w-full px-3 py-2">{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">المنتج</label><select value={form.itemId} onChange={(e) => { const p = products.find((x) => x.id === e.target.value); setForm({ ...form, itemId: e.target.value, unitPrice: p ? String(Number(p.sale_price)) : form.unitPrice }); }} className="bravo-input w-full px-3 py-2">{products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar} (متاح: {fmtNum(p.qty_available, 0)})</option>)}</select></div>
+          <div className="grid grid-cols-3 gap-2">
+            <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+            <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={form.taxPct} onChange={(e) => setForm({ ...form, taxPct: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+          </div>
+          <div><label className="font-bold block mb-1">المبلغ المدفوع فورًا</label><input type="number" step="0.01" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إصدار المستند</button></div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

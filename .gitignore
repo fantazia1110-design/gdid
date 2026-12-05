@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds & caches
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.cache/
+*.tsbuildinfo
+
+# Local runtime databases & backups (never commit tenant data or secrets)
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.enc
+tmp/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.keystore
+
+# Desktop / Mobile native build artifacts
+apps/desktop/release/
+apps/desktop/dist/
+apps/mobile/android/app/build/
+apps/mobile/ios/App/build/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

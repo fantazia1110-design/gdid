@@ -1,0 +1,446 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import {
+  Factory,
+  Plus,
+  CheckCircle2,
+  PackageCheck,
+  AlertTriangle,
+  ShoppingCart,
+  Printer,
+  Play,
+  XCircle,
+  RotateCcw,
+  Eye,
+} from 'lucide-react';
+import { useApp } from '../AppContext';
+import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, ViewToggle } from '../ui';
+
+interface MoRow {
+  id: string; order_no: string; department: string; formula_code: string; formula_name_ar: string;
+  version_no: number; planned_weight_kg: string; planned_units: number; completed_units: number;
+  scrap_units: number; status: string; planned_raw_cost: string; planned_pkg_cost: string;
+  planned_overhead: string; actual_raw_cost: string; actual_pkg_cost: string; actual_overhead: string;
+  output_lot_number: string; parent_mo_id: string | null; warehouse_name_ar: string;
+}
+
+const sumStr = (...vals: (string | number | null | undefined)[]) =>
+  vals.reduce<number>((a, v) => a + (Number(v) || 0), 0);
+
+export function ManufacturingView() {
+  const { apiFetch, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter } = useApp();
+  const [orders, setOrders] = useState<MoRow[]>([]);
+  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string }[]>([]);
+  const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
+  const [fgItems, setFgItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
+  const [packItems, setPackItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newMo, setNewMo] = useState({
+    formulationId: '', finishedItemId: '', warehouseId: '', plannedWeightKg: '100', unitWeightGrams: '1000',
+    plannedOverheadCost: '1400', notes: '',
+    packaging: [] as { itemId: string; qtyPerUnit: string }[],
+  });
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{
+    order: Record<string, string | number | null>;
+    materials: { id: string; item_code: string; item_name_ar: string; uom_code: string; material_role: string; required_qty: string; reserved_qty: string; issued_qty: string; waste_qty: string; free_stock: string; shortage_qty: string; planned_unit_cost: string; actual_unit_cost: string }[];
+    stages: { id: string; stage_no: number; stage_name: string; status: string; notes: string | null }[];
+    shortages: { item_id: string; item_code: string; item_name_ar: string; uom_code: string; required_qty: string; free_stock: string; shortage_qty: string }[];
+    variance: { plannedTotal: string; actualTotal: string; varianceAmount: string; variancePct: string; status: string; plannedUnitCost: string; actualUnitCost: string };
+  } | null>(null);
+
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [compForm, setCompForm] = useState({ completedUnits: '100', scrapUnits: '0', actualOverhead: '1400', isPartial: false, bypassQcGate: true });
+
+  const viewMode = viewModes.manufacturing || 'table';
+
+  const load = async () => {
+    try {
+      const [mRes, fRes, iRes] = await Promise.all([
+        apiFetch<{ orders: MoRow[] }>('/api/v1/manufacturing'),
+        apiFetch<{ formulations: { id: string; code: string; name_ar: string }[] }>('/api/v1/formulations'),
+        apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; item_type: string }[] }>('/api/v1/inventory'),
+      ]);
+      setOrders(mRes.orders || []);
+      setFormulas(fRes.formulations || []);
+      setWarehouses(iRes.warehouses || []);
+      const fgs = (iRes.items || []).filter((i) => i.item_type === 'finished_good');
+      const pks = (iRes.items || []).filter((i) => ['bottle', 'jar', 'jerrycan', 'cap', 'label', 'carton'].includes(i.item_type));
+      setFgItems(fgs);
+      setPackItems(pks);
+      if (fRes.formulations?.[0] && !newMo.formulationId) {
+        setNewMo((p) => ({
+          ...p,
+          formulationId: fRes.formulations[0].id,
+          finishedItemId: fgs[0]?.id || '',
+          warehouseId: iRes.warehouses?.[0]?.id || '',
+        }));
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Load failed', 'error');
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantSwitchCounter]);
+
+  const openDetail = async (id: string) => {
+    setSelectedId(id);
+    try {
+      const d = await apiFetch<typeof detail>(`/api/v1/manufacturing/${id}`);
+      setDetail(d);
+      if (d?.order) {
+        setCompForm({
+          completedUnits: String(Math.max(1, Number(d.order.planned_units) - Number(d.order.completed_units))),
+          scrapUnits: '0',
+          actualOverhead: String(Number(d.order.planned_overhead || 1400)),
+          isPartial: false,
+          bypassQcGate: true,
+        });
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  const runAction = async (action: string, extra: Record<string, unknown> = {}, successMsg?: string) => {
+    if (!selectedId) return;
+    try {
+      const res = await apiFetch<{ order?: { id: string }; id?: string }>(`/api/v1/manufacturing/${selectedId}`, {
+        method: 'POST',
+        body: JSON.stringify({ action, ...extra }),
+      });
+      toast(successMsg || `تم تنفيذ: ${action}`, 'success');
+      if (action === 'rework' && (res.order?.id || res.id)) {
+        await openDetail(String(res.order?.id || res.id));
+      } else {
+        await openDetail(selectedId);
+      }
+      void load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Action failed', 'error');
+    }
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch<{ order: { id: string; order_no: string }; shortages: unknown[] }>('/api/v1/manufacturing', {
+        method: 'POST',
+        body: JSON.stringify({
+          formulationId: newMo.formulationId,
+          finishedItemId: newMo.finishedItemId || undefined,
+          warehouseId: newMo.warehouseId,
+          plannedWeightKg: Number(newMo.plannedWeightKg),
+          unitWeightGrams: Number(newMo.unitWeightGrams),
+          plannedOverheadCost: Number(newMo.plannedOverheadCost),
+          notes: newMo.notes,
+          packaging: newMo.packaging.filter((p) => p.itemId).map((p) => ({ itemId: p.itemId, qtyPerUnit: Number(p.qtyPerUnit) })),
+        }),
+      });
+      const hasShort = (res.shortages || []).length > 0;
+      toast(
+        hasShort
+          ? `تم إنشاء المسودة ${res.order.order_no} — توجد نواقص قابلة للتحويل إلى طلب شراء (لم يُخصم المخزون!)`
+          : `تم إنشاء أمر التصنيع ${res.order.order_no} (مسودة — بدون خصم مخزون حتى الاعتماد والصرف الفعلي)`,
+        hasShort ? 'warning' : 'success'
+      );
+      setCreateOpen(false);
+      await load();
+      await openDetail(res.order.id);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const statusOrder = String(detail?.order?.status || '');
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title={locale === 'ar' ? 'التصنيع وأوامر الإنتاج (دورة الـ 19 خطوة)' : 'Manufacturing & Production Orders (19-Step Lifecycle)'}
+        subtitle={locale === 'ar' ? 'مسودة بدون خصم → فحص نواقص وتحويل لطلب شراء → اعتماد وحجز → صرف فعلي FEFO/FIFO → مراحل → جودة → استلام منتج نهائي → تحليل انحراف' : 'Draft (no deduction) → Stock check & PR → Approve & Reserve → Actual FEFO issue → Stages → QC → Receive FG → Variance'}
+        accentVar="var(--dept-manufacturing)"
+        icon={<Factory className="h-5 w-5" />}
+        actions={
+          <>
+            <ViewToggle sectionCode="manufacturing" />
+            <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+              <Plus className="h-4 w-4" /> أمر تصنيع جديد
+            </button>
+          </>
+        }
+      />
+
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {orders.map((mo) => {
+            const plannedTot = sumStr(mo.planned_raw_cost, mo.planned_pkg_cost, mo.planned_overhead);
+            return (
+              <div key={mo.id} className="bravo-card bravo-card-interactive p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-num text-sm font-extrabold">{mo.order_no} {mo.parent_mo_id && <span className="text-[10px] text-amber-400">(إعادة تشغيل)</span>}</div>
+                    <div className="text-xs font-bold mt-0.5">{mo.formula_name_ar}</div>
+                  </div>
+                  <StatusBadge status={mo.status} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <DeptBadge department={mo.department} />
+                  <span className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>تشغيلة: {mo.output_lot_number || '—'}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 rounded-xl p-2.5 text-center text-[11px]" style={{ background: 'var(--bg-elevated)' }}>
+                  <div><div className="text-[9px] opacity-60">الوزن</div><div className="font-num font-bold">{fmtNum(mo.planned_weight_kg, 0)} kg</div></div>
+                  <div><div className="text-[9px] opacity-60">الوحدات</div><div className="font-num font-bold">{mo.completed_units}/{mo.planned_units}</div></div>
+                  <div><div className="text-[9px] opacity-60">المخطط</div><div className="font-num font-bold text-amber-400">{fmtMoney(plannedTot)}</div></div>
+                </div>
+                <button type="button" onClick={() => void openDetail(mo.id)} className="bravo-btn bravo-btn-primary w-full rounded-xl py-2 text-xs">
+                  إدارة مراحل التصنيع
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <DataTable
+          rows={orders}
+          enablePrint
+          columns={[
+            { key: 'no', header: 'رقم الأمر', sortValue: (r) => r.order_no, render: (r) => <span className="font-num font-extrabold">{r.order_no}</span> },
+            { key: 'fm', header: 'التركيبة', render: (r) => <div><div className="font-bold">{r.formula_name_ar}</div><div className="text-[10px] font-num opacity-60">{r.formula_code} · v{r.version_no}</div></div> },
+            { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+            { key: 'wt', header: 'الوزن', align: 'end', render: (r) => <span className="font-num font-bold">{fmtNum(r.planned_weight_kg, 1)} kg</span> },
+            { key: 'un', header: 'المنجز / المخطط', align: 'center', render: (r) => <span className="font-num font-bold">{r.completed_units} / {r.planned_units}</span> },
+            { key: 'pl', header: 'التكلفة المخططة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(sumStr(r.planned_raw_cost, r.planned_pkg_cost, r.planned_overhead))}</span> },
+            {
+              key: 'ac', header: 'التكلفة الفعلية', align: 'end',
+              render: (r) => {
+                const actTot = sumStr(r.actual_raw_cost, r.actual_pkg_cost, r.actual_overhead);
+                return <span className="font-num font-bold text-amber-400">{actTot > 0 ? fmtMoney(actTot) : '—'}</span>;
+              },
+            },
+            { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'act', header: 'تشغيل', align: 'center',
+              render: (r) => (
+                <button type="button" onClick={() => void openDetail(r.id)} className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
+                  <Eye className="h-3.5 w-3.5" /> فتح
+                </button>
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {/* Detailed 19-Step Lifecycle Modal */}
+      <Modal
+        open={Boolean(selectedId && detail)}
+        onClose={() => { setSelectedId(null); setDetail(null); }}
+        title={detail ? `أمر التصنيع ${detail.order.order_no} — ${detail.order.formula_name_ar}` : ''}
+        subtitle={detail ? `تشغيلة: ${detail.order.output_lot_number || '—'} · الوزن: ${fmtNum(String(detail.order.planned_weight_kg), 1)} kg · الوحدات: ${detail.order.completed_units}/${detail.order.planned_units}` : ''}
+        maxWidth="max-w-5xl"
+      >
+        {detail && (
+          <div className="space-y-5 text-xs">
+            <div className="rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-2 no-print" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}>
+              <div className="flex items-center gap-2">
+                <StatusBadge status={statusOrder} />
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {statusOrder === 'draft' && 'قاعدة أمان: لم يُخصم أو يُحجز أي مخزون بعد.'}
+                  {(statusOrder === 'reserved' || statusOrder === 'approved') && 'المواد محجوزة — جاهزة للصرف الفعلي.'}
+                  {statusOrder === 'in_progress' && 'تم الصرف الفعلي (FEFO/FIFO) — قيد التشغيل.'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {statusOrder === 'draft' && (
+                  <button type="button" onClick={() => void runAction('approve_reserve', {}, 'تم اعتماد الأمر وحجز المواد في المخزون (دون خصم الرصيد الفعلي)!')} className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> 1. اعتماد وحجز المواد
+                  </button>
+                )}
+                {detail.shortages.length > 0 && statusOrder === 'draft' && (
+                  <button type="button" onClick={() => void runAction('convert_shortages_pr', {}, 'تم تحويل النواقص إلى طلب شراء (PR) آليًا!')} className="bravo-btn rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 px-3 py-1.5 font-bold inline-flex items-center gap-1">
+                    <ShoppingCart className="h-3.5 w-3.5" /> تحويل النواقص لطلب شراء
+                  </button>
+                )}
+                {(statusOrder === 'reserved' || statusOrder === 'approved') && (
+                  <button type="button" onClick={() => void runAction('issue_materials', {}, 'تم صرف المواد فعليًا من التشغيلات (FEFO/FIFO) وترحيل القيد المحاسبي!')} className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 inline-flex items-center gap-1">
+                    <Play className="h-3.5 w-3.5" /> 2. صرف المواد الفعلي (خصم)
+                  </button>
+                )}
+                {['in_progress', 'partial', 'qc_pending'].includes(statusOrder) && (
+                  <button type="button" onClick={() => setCompleteOpen(true)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-3 py-1.5 font-extrabold inline-flex items-center gap-1">
+                    <PackageCheck className="h-3.5 w-3.5" /> 3. إتمام واستلام المنتج النهائي
+                  </button>
+                )}
+                {statusOrder === 'completed' && (
+                  <button type="button" onClick={() => void runAction('rework', { reworkWeightKg: 10 }, 'تم فتح أمر إعادة تشغيل (Rework) مرتبط بالأمر الأصلي')} className="bravo-btn rounded-lg border px-3 py-1.5 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <RotateCcw className="h-3.5 w-3.5" /> أمر إعادة تشغيل
+                  </button>
+                )}
+                {!['completed', 'cancelled'].includes(statusOrder) && (
+                  <button type="button" onClick={() => void runAction('cancel', { reason: 'إلغاء إداري' }, 'تم إلغاء أمر التصنيع وتحرير جميع الحجوزات')} className="bravo-btn rounded-lg border border-rose-500/40 text-rose-400 px-3 py-1.5 font-bold inline-flex items-center gap-1">
+                    <XCircle className="h-3.5 w-3.5" /> إلغاء وتحرير الحجز
+                  </button>
+                )}
+                <button type="button" onClick={() => window.print()} className="bravo-btn rounded-lg border px-2.5 py-1.5 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <Printer className="h-3.5 w-3.5" /> طباعة التقرير
+                </button>
+              </div>
+            </div>
+
+            {detail.shortages.length > 0 && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2">
+                <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4" /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
+                </div>
+                {detail.shortages.map((s) => (
+                  <div key={s.item_id} className="flex justify-between border-t border-amber-500/20 pt-1.5">
+                    <span><strong>{s.item_code}</strong> — {s.item_name_ar}</span>
+                    <span className="font-num text-amber-200">
+                      مطلوب: {fmtNum(s.required_qty, 2)} · متاح: {fmtNum(s.free_stock, 2)} · <strong>عجز: {fmtNum(s.shortage_qty, 2)} {s.uom_code}</strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[10px] opacity-60">التكلفة المخططة</div>
+                <div className="font-num text-sm font-extrabold">{fmtMoney(detail.variance.plannedTotal)}</div>
+              </div>
+              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[10px] opacity-60">التكلفة الفعلية</div>
+                <div className="font-num text-sm font-extrabold text-amber-400">{fmtMoney(detail.variance.actualTotal)}</div>
+              </div>
+              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[10px] opacity-60">الانحراف (Variance)</div>
+                <div className={`font-num text-sm font-extrabold ${Number(detail.variance.varianceAmount) > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {fmtMoney(detail.variance.varianceAmount)} ({detail.variance.variancePct}%)
+                </div>
+              </div>
+              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[10px] opacity-60">حالة التكلفة</div>
+                <div className="font-bold mt-0.5"><StatusBadge status={detail.variance.status === 'unfavorable' ? 'warning' : 'approved'} label={detail.variance.status} /></div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-subtle)' }}>
+              <table className="w-full text-xs">
+                <thead style={{ background: 'var(--bg-elevated)' }}>
+                  <tr>
+                    <th className="px-3 py-2 text-start">الصنف</th>
+                    <th className="px-3 py-2 text-center">الدور</th>
+                    <th className="px-3 py-2 text-end">مطلوب</th>
+                    <th className="px-3 py-2 text-end">محجوز</th>
+                    <th className="px-3 py-2 text-end">مصروف فعلي</th>
+                    <th className="px-3 py-2 text-end">نقص</th>
+                    <th className="px-3 py-2 text-end">متوسط التكلفة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+                  {detail.materials.map((m) => (
+                    <tr key={m.id}>
+                      <td className="px-3 py-2 font-bold">{m.item_code} — {m.item_name_ar}</td>
+                      <td className="px-3 py-2 text-center"><span className="rounded px-1.5 py-0.5 text-[10px] bg-white/10">{m.material_role === 'packaging' ? 'تعبئة' : 'خام'}</span></td>
+                      <td className="px-3 py-2 text-end font-num">{fmtNum(m.required_qty, 3)} {m.uom_code}</td>
+                      <td className="px-3 py-2 text-end font-num text-amber-400">{fmtNum(m.reserved_qty, 3)}</td>
+                      <td className="px-3 py-2 text-end font-num text-emerald-400 font-bold">{fmtNum(m.issued_qty, 3)}</td>
+                      <td className="px-3 py-2 text-end font-num text-rose-400">{Number(m.shortage_qty) > 0 ? fmtNum(m.shortage_qty, 2) : '—'}</td>
+                      <td className="px-3 py-2 text-end font-num">{fmtMoney(Number(m.actual_unit_cost) > 0 ? m.actual_unit_cost : m.planned_unit_cost)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <h4 className="font-extrabold mb-2">مراحل التنفيذ</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {detail.stages.map((st) => (
+                  <div key={st.id} className="rounded-xl border p-3 flex items-center justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: st.status === 'done' ? 'rgba(16,185,129,0.4)' : 'var(--border-subtle)' }}>
+                    <div>
+                      <div className="font-bold">{st.stage_no}. {st.stage_name}</div>
+                      <StatusBadge status={st.status === 'done' ? 'completed' : st.status === 'running' ? 'in_progress' : st.status} label={st.status} />
+                    </div>
+                    {st.status !== 'done' && statusOrder !== 'cancelled' && (
+                      <button
+                        type="button"
+                        onClick={() => void runAction('update_stage', { stageId: st.id, status: st.status === 'pending' ? 'running' : 'done' }, `تم تحديث مرحلة: ${st.stage_name}`)}
+                        className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-bold"
+                        style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                      >
+                        {st.status === 'pending' ? 'بدء' : 'إنهاء'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={completeOpen} onClose={() => setCompleteOpen(false)} title="إتمام أمر التصنيع واستلام المنتج النهائي" maxWidth="max-w-md">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setCompleteOpen(false);
+            void runAction('complete', {
+              completedUnits: Number(compForm.completedUnits),
+              scrapUnits: Number(compForm.scrapUnits),
+              actualOverhead: Number(compForm.actualOverhead),
+              isPartial: compForm.isPartial,
+              bypassQcGate: compForm.bypassQcGate,
+            }, 'تم استلام المنتج النهائي في المخزون وترحيل القيد المحاسبي!');
+          }}
+          className="space-y-3 text-xs"
+        >
+          <div className="grid grid-cols-3 gap-2">
+            <div><label className="font-bold block mb-1">الوحدات السليمة</label><input type="number" required value={compForm.completedUnits} onChange={(e) => setCompForm({ ...compForm, completedUnits: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+            <div><label className="font-bold block mb-1">التالف (Scrap)</label><input type="number" value={compForm.scrapUnits} onChange={(e) => setCompForm({ ...compForm, scrapUnits: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+            <div><label className="font-bold block mb-1">تشغيل فعلي</label><input type="number" value={compForm.actualOverhead} onChange={(e) => setCompForm({ ...compForm, actualOverhead: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+          </div>
+          <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={compForm.isPartial} onChange={(e) => setCompForm({ ...compForm, isPartial: e.target.checked })} /> استلام جزئي</label>
+          <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={compForm.bypassQcGate} onChange={(e) => setCompForm({ ...compForm, bypassQcGate: e.target.checked })} /> استلام مباشر مع فتح شهادة جودة لاحقة</label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">اعتماد الاستلام والقيد</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="فتح أمر تصنيع جديد (مسودة — دون خصم مخزون)">
+        <form onSubmit={handleCreate} className="space-y-3 text-xs">
+          <div><label className="font-bold block mb-1">التركيبة المعتمدة</label><select value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">{formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar}</option>)}</select></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="font-bold block mb-1">المستودع</label><select required value={newMo.warehouseId} onChange={(e) => setNewMo({ ...newMo, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
+            <div><label className="font-bold block mb-1">المنتج النهائي</label><select value={newMo.finishedItemId} onChange={(e) => setNewMo({ ...newMo, finishedItemId: e.target.value })} className="bravo-input w-full px-3 py-2"><option value="">— اختياري —</option>{fgItems.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</select></div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div><label className="font-bold block mb-1">الوزن (kg)</label><input type="number" step="0.5" required value={newMo.plannedWeightKg} onChange={(e) => setNewMo({ ...newMo, plannedWeightKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">وزن الوحدة (g)</label><input type="number" step="1" required value={newMo.unitWeightGrams} onChange={(e) => setNewMo({ ...newMo, unitWeightGrams: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">تكلفة تشغيل مخططة</label><input type="number" value={newMo.plannedOverheadCost} onChange={(e) => setNewMo({ ...newMo, plannedOverheadCost: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+          </div>
+          <div className="space-y-1.5 rounded-xl border p-3" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex justify-between items-center">
+              <span className="font-bold">مواد التعبئة (اختياري)</span>
+              <button type="button" onClick={() => packItems[0] && setNewMo({ ...newMo, packaging: [...newMo.packaging, { itemId: packItems[0].id, qtyPerUnit: '1' }] })} className="text-sky-400 font-bold">+ عبوة/استيكر</button>
+            </div>
+            {newMo.packaging.map((pk, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2">
+                <select value={pk.itemId} onChange={(e) => { const a = [...newMo.packaging]; a[idx].itemId = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input col-span-8 px-2 py-1.5">{packItems.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}</select>
+                <input type="number" step="0.01" value={pk.qtyPerUnit} onChange={(e) => { const a = [...newMo.packaging]; a[idx].qtyPerUnit = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input font-num col-span-4 px-2 py-1.5" />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء مسودة وفحص المخزون</button></div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

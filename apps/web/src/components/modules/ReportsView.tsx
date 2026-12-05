@@ -1,0 +1,119 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { BarChart3, Download, Printer, FileSpreadsheet } from 'lucide-react';
+import { useApp } from '../AppContext';
+import { DataTable, DeptBadge, KpiCard, SectionHeader, StatusBadge } from '../ui';
+
+export function ReportsView() {
+  const { apiFetch, fmtMoney, fmtNum, tenantSwitchCounter, toast } = useApp();
+  const [data, setData] = useState<{
+    productProfit: { code: string; name_ar: string; department: string; qty_sold: string; total_revenue: string; avg_cost: string; margin_pct: string; total_profit: string }[];
+    rawConsumed: { code: string; name_ar: string; uom_code: string; total_qty: string; total_cost: string }[];
+    moVariance: { order_no: string; formula_name_ar: string; department: string; plannedTotal: string; actualTotal: string; varianceAmount: string; variancePct: string; status: string }[];
+    taxSummary: { outputVat: string; inputVat: string; netVatPayable: string };
+  } | null>(null);
+
+  useEffect(() => {
+    void apiFetch<typeof data>('/api/v1/reports').then(setData).catch((e) => toast(String(e), 'error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantSwitchCounter]);
+
+  const datasets = [
+    { key: 'inventory', label: 'تقرير تقييم المخزون' },
+    { key: 'formulas', label: 'دليل التركيبات والأسعار' },
+    { key: 'variance', label: 'انحراف تكاليف التصنيع' },
+    { key: 'products', label: 'ربحية المنتجات' },
+    { key: 'customers', label: 'العملاء والموردون' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title="التقارير التنفيذية والتحليلات والتصدير"
+        subtitle="ربحية المنتجات والأقسام · استهلاك الخامات · انحراف التصنيع · ملخص ضريبة VAT — تصدير فعلي Excel (.xls) وCSV وطباعة PDF"
+        icon={<BarChart3 className="h-5 w-5" />}
+        actions={
+          <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+            <Printer className="h-4 w-4" /> طباعة التقرير PDF
+          </button>
+        }
+      />
+
+      <div className="bravo-card p-4 space-y-3 no-print">
+        <h3 className="text-xs font-extrabold flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
+          <FileSpreadsheet className="h-4 w-4" /> مركز التصدير الفوري (Excel RTL &amp; UTF-8 CSV)
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {datasets.map((d) => (
+            <div key={d.key} className="rounded-xl border p-3 flex flex-col justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+              <span className="text-xs font-bold">{d.label}</span>
+              <div className="flex gap-1.5">
+                <a href={`/api/v1/reports/export?dataset=${d.key}&format=xls`} className="bravo-btn flex-1 text-center rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1">
+                  <Download className="h-3 w-3" /> XLS
+                </a>
+                <a href={`/api/v1/reports/export?dataset=${d.key}&format=csv`} className="bravo-btn flex-1 text-center rounded-lg border py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
+                  CSV
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {data && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <KpiCard label="ضريبة المخرجات (VAT مبيعات)" value={fmtMoney(data.taxSummary?.outputVat)} accent="#38BDF8" />
+            <KpiCard label="ضريبة المدخلات (VAT مشتريات)" value={fmtMoney(data.taxSummary?.inputVat)} accent="#10B981" />
+            <KpiCard label="صافي الضريبة المستحقة" value={fmtMoney(data.taxSummary?.netVatPayable)} accent="var(--accent)" />
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-extrabold">ربحية المنتجات والأقسام</h3>
+            <DataTable
+              rows={data.productProfit || []}
+              columns={[
+                { key: 'code', header: 'الكود', render: (r) => <span className="font-num font-bold">{r.code}</span> },
+                { key: 'name', header: 'المنتج', render: (r) => <span className="font-bold">{r.name_ar}</span> },
+                { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+                { key: 'qty', header: 'المباع', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.qty_sold, 0)}</span> },
+                { key: 'rev', header: 'الإيراد', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.total_revenue)}</span> },
+                { key: 'mrg', header: 'الهامش %', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.margin_pct, 1)}%</span> },
+                { key: 'prof', header: 'صافي الربح', align: 'end', render: (r) => <span className="font-num font-extrabold text-emerald-400">{fmtMoney(r.total_profit)}</span> },
+              ]}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <h3 className="text-sm font-extrabold">استهلاك المواد الخام في التصنيع</h3>
+              <DataTable
+                rows={data.rawConsumed || []}
+                columns={[
+                  { key: 'n', header: 'المادة', render: (r) => <span className="font-bold">{r.name_ar}</span> },
+                  { key: 'q', header: 'المستهلك', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.total_qty, 2)} {r.uom_code}</span> },
+                  { key: 'c', header: 'التكلفة', align: 'end', render: (r) => <span className="font-num font-bold text-amber-400">{fmtMoney(r.total_cost)}</span> },
+                ]}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-sm font-extrabold">انحراف التصنيع (المخطط مقابل الفعلي)</h3>
+              <DataTable
+                rows={data.moVariance || []}
+                columns={[
+                  { key: 'o', header: 'الأمر', render: (r) => <span className="font-num font-bold">{r.order_no}</span> },
+                  { key: 'p', header: 'مخطط', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.plannedTotal)}</span> },
+                  { key: 'a', header: 'فعلي', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.actualTotal)}</span> },
+                  { key: 'v', header: 'الانحراف', align: 'end', render: (r) => <span className={`font-num font-bold ${Number(r.varianceAmount) > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{fmtMoney(r.varianceAmount)} ({r.variancePct}%)</span> },
+                  { key: 's', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+                ]}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

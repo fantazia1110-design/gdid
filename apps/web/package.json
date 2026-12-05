@@ -1,0 +1,31 @@
+{
+  "name": "@bravo/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3000"
+  },
+  "dependencies": {
+    "@bravo/core": "*",
+    "@bravo/db": "*",
+    "@bravo/services": "*",
+    "@fontsource/cairo": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "@tailwindcss/postcss": "4.1.14",
+    "decimal.js": "10.6.0",
+    "lucide-react": "0.511.0",
+    "next": "15.5.9",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "recharts": "2.15.3",
+    "tailwindcss": "4.1.14",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.6",
+    "@types/react-dom": "19.1.5"
+  }
+}

@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+:root {
+  --font-cairo: 'Cairo';
+  --font-jakarta: 'Plus Jakarta Sans';
+  --font-mono: 'JetBrains Mono';
+  --bg-base: #080a10;
+  --bg-surface: #10141f;
+  --bg-elevated: #171c2b;
+  --bg-glass: rgba(16, 20, 31, 0.78);
+  --text-primary: #f3f5fa;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(212, 175, 55, 0.16);
+  --border-strong: rgba(212, 175, 55, 0.34);
+  --accent: #d4af37;
+  --accent-secondary: #38bdf8;
+  --accent-contrast: #080a10;
+  --radius-card: 14px;
+  --anim-ms: 220ms;
+  --glass-blur: 14px;
+  --shadow-elev: 0 14px 40px -16px rgba(0, 0, 0, 0.65);
+
+  /* Department Identities */
+  --dept-detergents: #2563eb;
+  --dept-cosmetics: #9333ea;
+  --dept-perfumes: #d97706;
+  --dept-inventory: #059669;
+  --dept-manufacturing: #e11d48;
+  --dept-accounting: #1e3a8a;
+}
+
+[data-theme="dark_luxury"] {
+  --bg-base: #080a10;
+  --bg-surface: #10141f;
+  --bg-elevated: #171c2b;
+  --bg-glass: rgba(16, 20, 31, 0.8);
+  --text-primary: #f3f5fa;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(212, 175, 55, 0.16);
+  --border-strong: rgba(212, 175, 55, 0.38);
+  --accent: #d4af37;
+  --accent-secondary: #38bdf8;
+  --accent-contrast: #090b10;
+}
+
+[data-theme="royal_purple"] {
+  --bg-base: #0b0714;
+  --bg-surface: #140e24;
+  --bg-elevated: #1e1535;
+  --bg-glass: rgba(20, 14, 36, 0.82);
+  --text-primary: #f5f3ff;
+  --text-muted: #a79ec4;
+  --border-subtle: rgba(168, 85, 247, 0.22);
+  --border-strong: rgba(192, 132, 252, 0.45);
+  --accent: #a855f7;
+  --accent-secondary: #e9c46a;
+  --accent-contrast: #ffffff;
+}
+
+[data-theme="professional_blue"] {
+  --bg-base: #060d1a;
+  --bg-surface: #0d182c;
+  --bg-elevated: #13233f;
+  --bg-glass: rgba(13, 24, 44, 0.82);
+  --text-primary: #eff6ff;
+  --text-muted: #93a8c7;
+  --border-subtle: rgba(59, 130, 246, 0.22);
+  --border-strong: rgba(96, 165, 250, 0.45);
+  --accent: #3b82f6;
+  --accent-secondary: #38bdf8;
+  --accent-contrast: #ffffff;
+}
+
+[data-theme="emerald"] {
+  --bg-base: #05110d;
+  --bg-surface: #0a1e17;
+  --bg-elevated: #112d23;
+  --bg-glass: rgba(10, 30, 23, 0.82);
+  --text-primary: #ecfdf5;
+  --text-muted: #8db8a6;
+  --border-subtle: rgba(16, 185, 129, 0.22);
+  --border-strong: rgba(52, 211, 153, 0.45);
+  --accent: #10b981;
+  --accent-secondary: #d4af37;
+  --accent-contrast: #03150e;
+}
+
+[data-theme="black_gold"] {
+  --bg-base: #040404;
+  --bg-surface: #0d0c0a;
+  --bg-elevated: #171410;
+  --bg-glass: rgba(13, 12, 10, 0.86);
+  --text-primary: #faf6ed;
+  --text-muted: #b2a48b;
+  --border-subtle: rgba(245, 196, 81, 0.24);
+  --border-strong: rgba(245, 196, 81, 0.5);
+  --accent: #f5c451;
+  --accent-secondary: #d97706;
+  --accent-contrast: #050505;
+}
+
+[data-theme="light_professional"] {
+  --bg-base: #f2f5fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e9eef7;
+  --bg-glass: rgba(255, 255, 255, 0.88);
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --border-subtle: rgba(15, 23, 42, 0.11);
+  --border-strong: rgba(29, 78, 216, 0.34);
+  --accent: #1d4ed8;
+  --accent-secondary: #b45309;
+  --accent-contrast: #ffffff;
+  --shadow-elev: 0 12px 32px -14px rgba(15, 23, 42, 0.14);
+}
+
+html, body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-cairo), var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-num {
+  font-family: var(--font-mono), var(--font-cairo), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.bravo-ambient {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 60%),
+    radial-gradient(ellipse 50% 40% at 88% 12%, color-mix(in srgb, var(--accent-secondary) 8%, transparent), transparent 60%);
+}
+
+[data-ambient="off"] .bravo-ambient {
+  background-image: none;
+}
+
+.bravo-card {
+  background: var(--bg-glass);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--shadow-elev);
+  transition: transform var(--anim-ms) ease, border-color var(--anim-ms) ease, box-shadow var(--anim-ms) ease;
+}
+
+[data-glass="off"] .bravo-card {
+  background: var(--bg-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-shadows="off"] .bravo-card {
+  box-shadow: none;
+}
+
+[data-hover="on"] .bravo-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+[data-glow="on"] .bravo-card-interactive:hover {
+  box-shadow: var(--shadow-elev), 0 0 28px -10px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.bravo-btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--anim-ms) ease, opacity var(--anim-ms) ease, background-color var(--anim-ms) ease, box-shadow var(--anim-ms) ease;
+}
+
+[data-press="on"] .bravo-btn:active {
+  transform: scale(0.97);
+}
+
+.bravo-btn-primary {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 78%, var(--accent-secondary)));
+  color: var(--accent-contrast);
+  font-weight: 700;
+}
+
+.bravo-btn-primary:hover {
+  opacity: 0.94;
+  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.bravo-input {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color var(--anim-ms) ease, box-shadow var(--anim-ms) ease;
+}
+
+.bravo-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.bravo-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-page-anim="on"] .bravo-page-enter {
+  animation: pageEnter var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.bravo-shimmer {
+  background: linear-gradient(90deg, var(--bg-elevated) 25%, color-mix(in srgb, var(--text-muted) 16%, var(--bg-elevated)) 50%, var(--bg-elevated) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+[data-shimmer="off"] .bravo-shimmer {
+  animation: none;
+}
+
+[data-zoom="on"] .bravo-img-zoom {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-zoom="on"] .bravo-img-zoom:hover {
+  transform: scale(1.05);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 30%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean Executive PDF / Print styling for invoices, formulas, MO sheets, reports, receipts */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt !important;
+  }
+  .no-print, nav, aside, header {
+    display: none !important;
+  }
+  .bravo-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    color: #0f172a !important;
+    break-inside: avoid;
+  }
+  .print-only {
+    display: block !important;
+  }
+  * {
+    color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@bravo/desktop",
+  "version": "2027.1.0",
+  "private": true,
+  "description": "BRAVO ERP 2027 — Windows Desktop App (Electron + NSIS Setup EXE + Local Encrypted SQLite + Auto-Updater)",
+  "main": "src/main.cjs",
+  "scripts": {
+    "dev": "electron .",
+    "build:win": "electron-builder --win nsis --x64 --config electron-builder.yml",
+    "build:win-all": "electron-builder --win nsis --x64 --arm64 --config electron-builder.yml",
+    "build:unpacked": "electron-builder --dir --config electron-builder.yml"
+  },
+  "dependencies": {
+    "electron-updater": "6.6.2"
+  },
+  "devDependencies": {
+    "electron": "35.2.0",
+    "electron-builder": "26.0.12"
+  }
+}

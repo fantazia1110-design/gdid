@@ -1,0 +1,32 @@
+{
+  "name": "bravo-erp-2027",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BRAVO ERP 2027 — Complete Industrial Manufacturing (Detergents, Cosmetics, Perfumes), Business Management & Multi-Tenant SaaS Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@bravo/web run dev",
+    "build": "npm --workspace=@bravo/web run build",
+    "start": "npm --workspace=@bravo/web run start",
+    "seed": "tsx packages/db/src/seed.ts",
+    "db:migrate": "tsx packages/db/src/migrate-cli.ts",
+    "typecheck": "tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/db/tsconfig.json && tsc --noEmit -p packages/services/tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "desktop:typecheck": "tsc --noEmit -p apps/desktop/tsconfig.json",
+    "mobile:typecheck": "tsc --noEmit -p apps/mobile/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.29",
+    "@types/pg": "8.15.2",
+    "tsx": "4.19.4",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  },
+  "engines": {
+    "node": ">=20.11.0 <25.0.0"
+  }
+}

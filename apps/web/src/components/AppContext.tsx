@@ -1,0 +1,600 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  formatCurrency,
+  formatNumber,
+  isRtlLocale,
+  t as translateKey,
+  type LocaleCode,
+  type NumeralStyle,
+  type ThemePresetId,
+} from '@bravo/core/client';
+import {
+  cacheApiResponse,
+  cacheLicenseSnapshot,
+  clearSyncedBrowserOps,
+  enqueueBrowserOp,
+  getOrCreateDeviceId,
+  loadOfflineQueue,
+  readCachedApiResponse,
+  saveOfflineQueue,
+  type BrowserOfflineOp,
+} from '@/lib/offline-client';
+
+export type NavSectionId =
+  | 'dashboard'
+  | 'formulations'
+  | 'costing'
+  | 'inventory'
+  | 'manufacturing'
+  | 'qc'
+  | 'purchasing'
+  | 'sales'
+  | 'pos'
+  | 'partners'
+  | 'accounting'
+  | 'reports'
+  | 'courses'
+  | 'control_plane'
+  | 'sync_center'
+  | 'update_center'
+  | 'settings';
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  fullName: string;
+  roleCode: string;
+  isSuperAdmin: boolean;
+  tenantSlug: string;
+  tenantId: string;
+  companyName: string;
+  baseCurrency: string;
+  language: string;
+  numeralStyle: string;
+}
+
+export interface LicenseSnapshot {
+  licenseKey: string;
+  saleType: 'monthly' | 'annual' | 'lifetime';
+  seatLimit: number;
+  usedSeats: number;
+  token: { payload: Record<string, unknown>; signatureB64: string };
+  verification: {
+    valid: boolean;
+    accessMode: string;
+    status: string;
+    daysUntilGraceExpiry: number;
+    daysUntilSubscriptionExpiry: number | null;
+    cloudUpdatesEntitled: boolean;
+    warnings: string[];
+    dataPreserved: boolean;
+  };
+}
+
+export interface ToastItem {
+  id: string;
+  kind: 'success' | 'error' | 'info' | 'warning';
+  message: string;
+}
+
+interface VisualConfig {
+  theme: ThemePresetId;
+  pageTransitions: boolean;
+  hoverEffects: boolean;
+  pressRipple: boolean;
+  glowEffects: boolean;
+  zoomPreview: boolean;
+  skeletonShimmer: boolean;
+  durationMs: number;
+  glassmorphism: boolean;
+  elevationShadows: boolean;
+  ambientGradients: boolean;
+  borderRadiusPx: number;
+  density: 'compact' | 'comfortable' | 'spacious';
+  maxWidth: string;
+  deptColors: {
+    detergents: string;
+    cosmetics: string;
+    perfumes: string;
+    inventory: string;
+    manufacturing: string;
+    accounting: string;
+  };
+}
+
+const DEFAULT_VISUAL: VisualConfig = {
+  theme: 'dark_luxury',
+  pageTransitions: true,
+  hoverEffects: true,
+  pressRipple: true,
+  glowEffects: true,
+  zoomPreview: true,
+  skeletonShimmer: true,
+  durationMs: 220,
+  glassmorphism: true,
+  elevationShadows: true,
+  ambientGradients: true,
+  borderRadiusPx: 14,
+  density: 'comfortable',
+  maxWidth: 'full',
+  deptColors: {
+    detergents: '#2563EB',
+    cosmetics: '#9333EA',
+    perfumes: '#D97706',
+    inventory: '#059669',
+    manufacturing: '#E11D48',
+    accounting: '#1E3A8A',
+  },
+};
+
+interface AppContextValue {
+  user: SessionUser | null;
+  license: LicenseSnapshot | null;
+  availableTenants: { id: string; slug: string; company_name: string; status: string }[];
+  authLoading: boolean;
+  activeSection: NavSectionId;
+  setActiveSection: (s: NavSectionId) => void;
+  locale: LocaleCode;
+  setLocale: (l: LocaleCode) => void;
+  rtl: boolean;
+  numeralStyle: NumeralStyle;
+  setNumeralStyle: (s: NumeralStyle) => void;
+  visual: VisualConfig;
+  setVisual: React.Dispatch<React.SetStateAction<VisualConfig>>;
+  setTheme: (preset: ThemePresetId) => void;
+  tr: (key: string) => string;
+  fmtNum: (v: string | number | null | undefined, decimals?: number) => string;
+  fmtMoney: (v: string | number | null | undefined, currency?: string, decimals?: number) => string;
+  isOnline: boolean;
+  simulatedOffline: boolean;
+  setSimulatedOffline: (v: boolean) => void;
+  offlineQueue: BrowserOfflineOp[];
+  enqueueOffline: (op: Omit<BrowserOfflineOp, 'operationId' | 'createdAtClient' | 'status' | 'retryCount'> & { operationId?: string }) => BrowserOfflineOp;
+  syncNow: () => Promise<void>;
+  clearSyncedQueue: () => void;
+  syncing: boolean;
+  viewModes: Record<string, 'table' | 'grid'>;
+  setSectionViewMode: (section: string, mode: 'table' | 'grid') => void;
+  toast: (message: string, kind?: ToastItem['kind']) => void;
+  toasts: ToastItem[];
+  dismissToast: (id: string) => void;
+  apiFetch: <T = unknown>(url: string, init?: RequestInit & { cacheKey?: string }) => Promise<T>;
+  refreshAuth: () => Promise<void>;
+  logoutUser: () => Promise<void>;
+  switchTenant: (slug: string) => Promise<void>;
+  tenantSwitchCounter: number;
+  lightboxImage: { src: string; caption?: string } | null;
+  setLightboxImage: (img: { src: string; caption?: string } | null) => void;
+  globalSearch: string;
+  setGlobalSearch: (q: string) => void;
+  applyServerSettingsMap: (values: Record<string, { value: unknown; enabled: boolean }>) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [license, setLicense] = useState<LicenseSnapshot | null>(null);
+  const [availableTenants, setAvailableTenants] = useState<{ id: string; slug: string; company_name: string; status: string }[]>([]);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
+  const [locale, setLocaleState] = useState<LocaleCode>('ar');
+  const [numeralStyle, setNumeralStyleState] = useState<NumeralStyle>('western');
+  const [visual, setVisual] = useState<VisualConfig>(DEFAULT_VISUAL);
+  const [browserOnline, setBrowserOnline] = useState(true);
+  const [simulatedOffline, setSimulatedOffline] = useState(false);
+  const [offlineQueue, setOfflineQueue] = useState<BrowserOfflineOp[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [viewModes, setViewModes] = useState<Record<string, 'table' | 'grid'>>({});
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [tenantSwitchCounter, setTenantSwitchCounter] = useState(0);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; caption?: string } | null>(null);
+  const [globalSearch, setGlobalSearch] = useState('');
+
+  const isOnline = browserOnline && !simulatedOffline;
+  const rtl = isRtlLocale(locale);
+
+  const toast = useCallback((message: string, kind: ToastItem['kind'] = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-4), { id, kind, message }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Apply CSS vars & HTML attributes for Theme, RTL/LTR, Animations, and Visual Effects
+  useEffect(() => {
+    const root = document.documentElement;
+    root.lang = locale;
+    root.dir = rtl ? 'rtl' : 'ltr';
+    root.setAttribute('data-theme', visual.theme);
+    root.setAttribute('data-page-anim', visual.pageTransitions ? 'on' : 'off');
+    root.setAttribute('data-hover', visual.hoverEffects ? 'on' : 'off');
+    root.setAttribute('data-press', visual.pressRipple ? 'on' : 'off');
+    root.setAttribute('data-glow', visual.glowEffects ? 'on' : 'off');
+    root.setAttribute('data-zoom', visual.zoomPreview ? 'on' : 'off');
+    root.setAttribute('data-shimmer', visual.skeletonShimmer ? 'on' : 'off');
+    root.setAttribute('data-glass', visual.glassmorphism ? 'on' : 'off');
+    root.setAttribute('data-shadows', visual.elevationShadows ? 'on' : 'off');
+    root.setAttribute('data-ambient', visual.ambientGradients ? 'on' : 'off');
+    root.style.setProperty('--anim-ms', `${visual.durationMs}ms`);
+    root.style.setProperty('--radius-card', `${visual.borderRadiusPx}px`);
+    root.style.setProperty('--dept-detergents', visual.deptColors.detergents);
+    root.style.setProperty('--dept-cosmetics', visual.deptColors.cosmetics);
+    root.style.setProperty('--dept-perfumes', visual.deptColors.perfumes);
+    root.style.setProperty('--dept-inventory', visual.deptColors.inventory);
+    root.style.setProperty('--dept-manufacturing', visual.deptColors.manufacturing);
+    root.style.setProperty('--dept-accounting', visual.deptColors.accounting);
+  }, [locale, rtl, visual]);
+
+  // Network listeners + initial queue load
+  useEffect(() => {
+    setBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    setOfflineQueue(loadOfflineQueue());
+    const savedTheme = localStorage.getItem('bravo_theme') as ThemePresetId | null;
+    if (savedTheme) setVisual((v) => ({ ...v, theme: savedTheme }));
+    const savedLoc = localStorage.getItem('bravo_locale') as LocaleCode | null;
+    if (savedLoc === 'ar' || savedLoc === 'en' || savedLoc === 'fr') setLocaleState(savedLoc);
+    const savedNum = localStorage.getItem('bravo_numerals') as NumeralStyle | null;
+    if (savedNum === 'western' || savedNum === 'arabic_indic') setNumeralStyleState(savedNum);
+    const savedViews = localStorage.getItem('bravo_view_modes');
+    if (savedViews) {
+      try { setViewModes(JSON.parse(savedViews)); } catch { /* ignore */ }
+    }
+
+    const onUp = () => setBrowserOnline(true);
+    const onDown = () => setBrowserOnline(false);
+    window.addEventListener('online', onUp);
+    window.addEventListener('offline', onDown);
+    return () => {
+      window.removeEventListener('online', onUp);
+      window.removeEventListener('offline', onDown);
+    };
+  }, []);
+
+  const setLocale = useCallback((l: LocaleCode) => {
+    setLocaleState(l);
+    localStorage.setItem('bravo_locale', l);
+  }, []);
+
+  const setNumeralStyle = useCallback((s: NumeralStyle) => {
+    setNumeralStyleState(s);
+    localStorage.setItem('bravo_numerals', s);
+  }, []);
+
+  const setTheme = useCallback((preset: ThemePresetId) => {
+    setVisual((v) => ({ ...v, theme: preset }));
+    localStorage.setItem('bravo_theme', preset);
+  }, []);
+
+  const applyServerSettingsMap = useCallback((values: Record<string, { value: unknown; enabled: boolean }>) => {
+    const getBool = (k: string, fb: boolean) => (values[k] ? values[k].enabled && Boolean(values[k].value) : fb);
+    const getVal = <T,>(k: string, fb: T): T => (values[k] && values[k].enabled ? (values[k].value as T) : fb);
+    setVisual((prev) => ({
+      ...prev,
+      theme: getVal('theme.preset', prev.theme),
+      pageTransitions: getBool('animation.pageTransitions', prev.pageTransitions),
+      hoverEffects: getBool('animation.hoverEffects', prev.hoverEffects),
+      pressRipple: getBool('animation.pressRipple', prev.pressRipple),
+      glowEffects: getBool('animation.glowEffects', prev.glowEffects),
+      zoomPreview: getBool('animation.zoomPreview', prev.zoomPreview),
+      skeletonShimmer: getBool('animation.skeletonShimmer', prev.skeletonShimmer),
+      durationMs: Number(getVal('animation.durationMs', prev.durationMs)),
+      glassmorphism: getBool('visual_effects.glassmorphism', prev.glassmorphism),
+      elevationShadows: getBool('visual_effects.elevationShadows', prev.elevationShadows),
+      ambientGradients: getBool('visual_effects.ambientGradients', prev.ambientGradients),
+      borderRadiusPx: Number(getVal('visual_effects.borderRadiusPx', prev.borderRadiusPx)),
+      density: getVal('layout.density', prev.density),
+      maxWidth: String(getVal('layout.maxWidth', prev.maxWidth)),
+      deptColors: {
+        detergents: String(getVal('theme.deptColorDetergents', prev.deptColors.detergents)),
+        cosmetics: String(getVal('theme.deptColorCosmetics', prev.deptColors.cosmetics)),
+        perfumes: String(getVal('theme.deptColorPerfumes', prev.deptColors.perfumes)),
+        inventory: String(getVal('theme.deptColorInventory', prev.deptColors.inventory)),
+        manufacturing: String(getVal('theme.deptColorManufacturing', prev.deptColors.manufacturing)),
+        accounting: String(getVal('theme.deptColorAccounting', prev.deptColors.accounting)),
+      },
+    }));
+  }, []);
+
+  const apiFetch = useCallback(
+    async <T = unknown,>(url: string, init?: RequestInit & { cacheKey?: string }): Promise<T> => {
+      const method = (init?.method || 'GET').toUpperCase();
+      const cacheKey = init?.cacheKey || (method === 'GET' ? url : undefined);
+
+      if (!isOnline && method === 'GET' && cacheKey) {
+        const cached = readCachedApiResponse<T>(cacheKey);
+        if (cached) return cached.data;
+        throw new Error(locale === 'ar' ? 'لا يوجد اتصال بالإنترنت ولا توجد نسخة مخبأة لهذه الصفحة بعد.' : 'Offline and no local cached snapshot yet.');
+      }
+
+      if (!isOnline && method !== 'GET') {
+        throw new Error(locale === 'ar' ? 'النظام في وضع Offline — تم حفظ التعديلات أو يمكنك إضافتها لقائمة المزامنة.' : 'Currently offline — queue operations via the Sync Center.');
+      }
+
+      const headers = new Headers(init?.headers);
+      if (init?.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+
+      const res = await fetch(url, { ...init, headers, credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) {
+          setUser(null);
+        }
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      if (method === 'GET' && cacheKey) {
+        cacheApiResponse(cacheKey, data);
+      }
+      return data as T;
+    },
+    [isOnline, locale]
+  );
+
+  const refreshAuth = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      const res = await fetch('/api/v1/auth', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+        setLicense(data.license);
+        setAvailableTenants(data.availableTenants || []);
+        cacheLicenseSnapshot(data.license);
+        // Load persisted tenant visual settings & user view prefs
+        const stRes = await fetch('/api/v1/settings', { credentials: 'include' });
+        if (stRes.ok) {
+          const stData = await stRes.json();
+          if (stData.values) applyServerSettingsMap(stData.values);
+          if (stData.viewPrefs) {
+            const vm: Record<string, 'table' | 'grid'> = {};
+            for (const [k, v] of Object.entries(stData.viewPrefs as Record<string, { viewMode: 'table' | 'grid' }>)) {
+              vm[k] = v.viewMode;
+            }
+            setViewModes((prev) => ({ ...prev, ...vm }));
+          }
+        }
+      } else {
+        setUser(null);
+      }
+    } catch {
+      // ignore if offline
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [applyServerSettingsMap]);
+
+  useEffect(() => {
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  const enqueueOffline = useCallback(
+    (op: Omit<BrowserOfflineOp, 'operationId' | 'createdAtClient' | 'status' | 'retryCount'> & { operationId?: string }) => {
+      const created = enqueueBrowserOp(op);
+      setOfflineQueue(loadOfflineQueue());
+      toast(
+        locale === 'ar'
+          ? `تم حفظ العملية في قائمة المزامنة المحلية (${created.operationId.slice(0, 8)})`
+          : `Queued offline operation (${created.operationId.slice(0, 8)})`,
+        'warning'
+      );
+      return created;
+    },
+    [locale, toast]
+  );
+
+  const syncNow = useCallback(async () => {
+    if (!isOnline || !user || syncing) return;
+    const queue = loadOfflineQueue();
+    const pending = queue.filter((q) => q.status === 'pending' || q.status === 'failed');
+    if (pending.length === 0) {
+      toast(locale === 'ar' ? 'جميع العمليات متزامنة بالفعل.' : 'Everything is already synced.', 'success');
+      return;
+    }
+    setSyncing(true);
+    try {
+      const deviceId = getOrCreateDeviceId();
+      const res = await fetch('/api/v1/sync', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId,
+          operations: pending.map((p) => ({
+            operationId: p.operationId,
+            entityType: p.entityType,
+            entityId: p.entityId,
+            action: p.action,
+            baseVersion: p.baseVersion,
+            payload: p.payload,
+            createdAtClient: p.createdAtClient,
+            safeThresholdWarning: p.safeThresholdWarning,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || 'Sync failed');
+
+      const mapRes = new Map<string, { status: string; message: string }>();
+      for (const r of data.results || []) {
+        mapRes.set(r.operationId, r);
+      }
+      const updated = queue.map((item) => {
+        const out = mapRes.get(item.operationId);
+        if (!out) return item;
+        if (out.status === 'applied' || out.status === 'duplicate_ignored') {
+          return { ...item, status: 'synced' as const, lastMessage: out.message };
+        }
+        if (out.status === 'conflict') {
+          return { ...item, status: 'conflict' as const, lastMessage: out.message };
+        }
+        return { ...item, status: 'failed' as const, retryCount: item.retryCount + 1, lastMessage: out.message };
+      });
+      saveOfflineQueue(updated);
+      setOfflineQueue(updated);
+      setTenantSwitchCounter((c) => c + 1);
+      toast(
+        locale === 'ar'
+          ? `اكتملت المزامنة: ${data.applied} مطبّقة | ${data.duplicates} مكررة تم تجاهلها | ${data.conflicts} تعارض`
+          : `Sync finished: ${data.applied} applied, ${data.duplicates} deduplicated, ${data.conflicts} conflict(s)`,
+        data.conflicts > 0 ? 'warning' : 'success'
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Sync error', 'error');
+    } finally {
+      setSyncing(false);
+    }
+  }, [isOnline, user, syncing, locale, toast]);
+
+  // Automatic synchronization when internet connection returns!
+  useEffect(() => {
+    if (isOnline && user) {
+      const pending = loadOfflineQueue().filter((q) => q.status === 'pending');
+      if (pending.length > 0) {
+        void syncNow();
+      }
+    }
+  }, [isOnline, user, syncNow]);
+
+  const clearSyncedQueue = useCallback(() => {
+    setOfflineQueue(clearSyncedBrowserOps());
+  }, []);
+
+  const setSectionViewMode = useCallback(
+    (section: string, mode: 'table' | 'grid') => {
+      setViewModes((prev) => {
+        const next = { ...prev, [section]: mode };
+        localStorage.setItem('bravo_view_modes', JSON.stringify(next));
+        return next;
+      });
+      if (isOnline && user) {
+        void fetch('/api/v1/settings', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'save_view_pref', sectionCode: section, viewMode: mode }),
+        }).catch(() => {});
+      }
+    },
+    [isOnline, user]
+  );
+
+  const logoutUser = useCallback(async () => {
+    await fetch('/api/v1/auth', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }),
+    }).catch(() => {});
+    setUser(null);
+    setLicense(null);
+  }, []);
+
+  const switchTenant = useCallback(
+    async (slug: string) => {
+      try {
+        const res = await apiFetch<{ tenant: { id: string; slug: string; company_name: string; base_currency: string }; license: LicenseSnapshot }>('/api/v1/auth', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'switch_tenant', tenantSlug: slug }),
+        });
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                tenantSlug: res.tenant.slug,
+                tenantId: res.tenant.id,
+                companyName: res.tenant.company_name,
+                baseCurrency: res.tenant.base_currency,
+              }
+            : null
+        );
+        setLicense(res.license);
+        setTenantSwitchCounter((c) => c + 1);
+        toast(
+          locale === 'ar'
+            ? `تم التبديل إلى قاعدة بيانات: ${res.tenant.company_name} (${res.tenant.slug})`
+            : `Switched to isolated database: ${res.tenant.company_name}`,
+          'success'
+        );
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'Switch failed', 'error');
+      }
+    },
+    [apiFetch, locale, toast]
+  );
+
+  const tr = useCallback((key: string) => translateKey(locale, key), [locale]);
+  const fmtNum = useCallback(
+    (v: string | number | null | undefined, decimals = 2) => formatNumber(v, { decimals, numeralStyle, locale }),
+    [numeralStyle, locale]
+  );
+  const fmtMoney = useCallback(
+    (v: string | number | null | undefined, currency?: string, decimals = 2) =>
+      formatCurrency(v, currency || user?.baseCurrency || 'EGP', { decimals, numeralStyle, locale }),
+    [numeralStyle, locale, user?.baseCurrency]
+  );
+
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        license,
+        availableTenants,
+        authLoading,
+        activeSection,
+        setActiveSection,
+        locale,
+        setLocale,
+        rtl,
+        numeralStyle,
+        setNumeralStyle,
+        visual,
+        setVisual,
+        setTheme,
+        tr,
+        fmtNum,
+        fmtMoney,
+        isOnline,
+        simulatedOffline,
+        setSimulatedOffline,
+        offlineQueue,
+        enqueueOffline,
+        syncNow,
+        clearSyncedQueue,
+        syncing,
+        viewModes,
+        setSectionViewMode,
+        toast,
+        toasts,
+        dismissToast,
+        apiFetch,
+        refreshAuth,
+        logoutUser,
+        switchTenant,
+        tenantSwitchCounter,
+        lightboxImage,
+        setLightboxImage,
+        globalSearch,
+        setGlobalSearch,
+        applyServerSettingsMap,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}

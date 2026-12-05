@@ -1,0 +1,301 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { RefreshCw, WifiOff, Wifi, ShieldCheck, AlertOctagon, PlusCircle, CheckCircle2 } from 'lucide-react';
+import { useApp } from '../AppContext';
+import { KpiCard, SectionHeader, StatusBadge } from '../ui';
+
+export function SyncCenterView() {
+  const {
+    apiFetch,
+    license,
+    isOnline,
+    simulatedOffline,
+    setSimulatedOffline,
+    offlineQueue,
+    enqueueOffline,
+    syncNow,
+    syncing,
+    toast,
+    tenantSwitchCounter,
+  } = useApp();
+
+  const [serverData, setServerData] = useState<{
+    summary: { totalOperations: number; pendingConflicts: number; duplicatesPrevented: number };
+    conflicts: {
+      id: string;
+      operation_id: string;
+      entity_type: string;
+      entity_id: string;
+      reason_code: string;
+      reason_message: string;
+      resolution_status: string;
+      created_at: string;
+    }[];
+    operations: {
+      operation_id: string;
+      device_id: string;
+      entity_type: string;
+      action: string;
+      status: string;
+      result_message: string;
+      processed_at: string;
+    }[];
+  } | null>(null);
+
+  const load = async () => {
+    try {
+      const res = await apiFetch<typeof serverData>('/api/v1/sync');
+      setServerData(res);
+    } catch {
+      // safe offline
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantSwitchCounter, offlineQueue.length]);
+
+  const queueTestAdjustment = () => {
+    enqueueOffline({
+      entityType: 'partner',
+      entityId: `offline-${Date.now()}`,
+      action: 'create',
+      baseVersion: 0,
+      label: 'عميل جديد (مضاف أثناء Offline)',
+      payload: {
+        code: `OFF-${String(Date.now()).slice(-4)}`,
+        kind: 'customer',
+        name: 'عميل مُضاف أثناء وضع Offline',
+        phone: '+201000000000',
+      },
+    });
+    toast('تم حفظ العملية في قائمة الانتظار المحلية (ستتزامن تلقائيًا عند الاتصال)', 'info');
+  };
+
+  const simulateVersionConflict = async () => {
+    try {
+      const inv = await apiFetch<{ items: { id: string; version: number }[] }>('/api/v1/inventory');
+      const first = inv.items[0];
+      if (!first) return;
+      const res = await apiFetch<{ conflicts: number }>('/api/v1/sync', {
+        method: 'POST',
+        body: JSON.stringify({
+          deviceId: 'demo-offline-tablet',
+          operations: [
+            {
+              operationId: `conflict-demo-${Date.now()}`,
+              entityType: 'item',
+              entityId: first.id,
+              action: 'update',
+              baseVersion: Math.max(0, first.version - 1),
+              payload: { nameAr: 'تعديل قديم متعارض' },
+              createdAtClient: new Date().toISOString(),
+            },
+          ],
+        }),
+      });
+      toast(`تم اكتشاف وتسجيل ${res.conflicts} تعارض صريح بدلاً من الكتابة العشوائية (No Naive LWW)!`, 'warning');
+      void load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  const resolveConflict = async (conflictId: string, resolution: 'kept_server' | 'accepted_local') => {
+    try {
+      await apiFetch('/api/v1/sync', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'resolve_conflict',
+          conflictId,
+          resolution,
+          notes: 'تم الحسم من مركز المزامنة',
+        }),
+      });
+      toast('تم حل التعارض وتوثيقه في سجل التدقيق', 'success');
+      void load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  const pendingLocal = offlineQueue.filter((q) => q.status === 'pending' || q.status === 'failed');
+  const payload = (license?.token?.payload || {}) as Record<string, unknown>;
+  const graceDays = Number(payload.offlineGraceDays ?? 15);
+  const cloudSyncEnabled = Boolean(payload.cloudSyncEnabled ?? true);
+  const updatesEnabled = Boolean(license?.verification?.cloudUpdatesEntitled ?? true);
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title="مركز العمل Offline والمزامنة الآمنة"
+        subtitle="SQLite محلي مشفّر AES-256-GCM · operation_id لمنع التكرار · رفض Last-Write-Wins العشوائي على المخزون والقيود والفواتير · ترخيص Ed25519 بمهلة 15 يومًا"
+        icon={<RefreshCw className="h-5 w-5" />}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setSimulatedOffline(!simulatedOffline)}
+              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              {isOnline ? (
+                <><WifiOff className="h-3.5 w-3.5 text-amber-400" /> محاكاة انقطاع الإنترنت</>
+              ) : (
+                <><Wifi className="h-3.5 w-3.5 text-emerald-400" /> إعادة الاتصال</>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={queueTestAdjustment}
+              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <PlusCircle className="h-3.5 w-3.5" /> إضافة عملية لقائمة الانتظار
+            </button>
+            <button
+              type="button"
+              onClick={() => void simulateVersionConflict()}
+              disabled={!isOnline}
+              className="bravo-btn rounded-xl border border-amber-500/40 text-amber-300 px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
+            >
+              <AlertOctagon className="h-3.5 w-3.5" /> اختبار كشف التعارض
+            </button>
+            <button
+              type="button"
+              onClick={() => void syncNow().then(load)}
+              disabled={!isOnline || syncing}
+              className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} /> مزامنة الآن ({pendingLocal.length})
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KpiCard label="حالة الاتصال" value={isOnline ? 'Online متصل' : 'Offline محلي'} accent={isOnline ? '#10B981' : '#F59E0B'} />
+        <KpiCard label="عمليات محلية معلّقة" value={String(pendingLocal.length)} sub={`إجمالي القائمة: ${offlineQueue.length}`} accent="#38BDF8" />
+        <KpiCard label="عمليات متزامنة بالسيرفر" value={String(serverData?.summary.totalOperations ?? 0)} sub={`تكرارات ممنوعة: ${serverData?.summary.duplicatesPrevented ?? 0}`} accent="#10B981" />
+        <KpiCard label="تعارضات تنتظر الحل" value={String(serverData?.summary.pendingConflicts ?? 0)} accent="#FB7185" />
+      </div>
+
+      {/* Signed Offline License Card */}
+      {license && (
+        <div className="bravo-card p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-center text-xs">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-emerald-400 font-extrabold">
+              <ShieldCheck className="h-4 w-4" /> ترخيص موقّع رقميًا (Ed25519)
+            </div>
+            <div className="font-num font-extrabold text-sm">{license.licenseKey}</div>
+            <div style={{ color: 'var(--text-muted)' }}>
+              النوع: {license.saleType} · المقاعد: {license.usedSeats}/{license.seatLimit}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <div className="font-bold">مهلة العمل دون إنترنت (Offline Grace)</div>
+            <div className="font-num text-xl font-extrabold" style={{ color: 'var(--accent)' }}>
+              {license.verification.daysUntilGraceExpiry} / {graceDays} يوم
+            </div>
+            <div className="text-[11px] opacity-70">حماية ضد التلاعب بساعة الجهاز مفعّلة</div>
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span>المزامنة السحابية:</span>
+              <StatusBadge status={cloudSyncEnabled ? 'active' : 'suspended'} label={cloudSyncEnabled ? 'مفعّل' : 'موقوف'} />
+            </div>
+            <div className="flex items-center justify-between">
+              <span>التحديثات التلقائية:</span>
+              <StatusBadge status={updatesEnabled ? 'active' : 'suspended'} label={updatesEnabled ? 'مفعّل' : 'موقوف'} />
+            </div>
+            <div className="text-[10px] opacity-65 pt-1">قاعدة أمان: لا تُحذف بيانات العميل مطلقًا عند انتهاء الترخيص.</div>
+          </div>
+        </div>
+      )}
+
+      {/* Explicit Conflict Resolution Panel */}
+      {serverData && serverData.conflicts.length > 0 && (
+        <div className="bravo-card p-5 space-y-3 border-rose-500/40 text-xs">
+          <h3 className="text-sm font-extrabold text-rose-300 flex items-center gap-2">
+            <AlertOctagon className="h-4 w-4" /> تعارضات المزامنة الصريحة ({serverData.conflicts.length})
+          </h3>
+          {serverData.conflicts.map((c) => (
+            <div
+              key={c.id}
+              className="rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="space-y-0.5">
+                <div className="font-bold">
+                  {c.entity_type} · <span className="font-num">{c.entity_id.slice(0, 12)}</span> · <StatusBadge status={c.resolution_status} />
+                </div>
+                <div className="text-amber-200">{c.reason_message}</div>
+                <div className="font-num text-[10px] opacity-60">كود السبب: {c.reason_code}</div>
+              </div>
+              {c.resolution_status === 'pending' ? (
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void resolveConflict(c.id, 'kept_server')}
+                    className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-3 py-1.5 font-bold"
+                  >
+                    اعتماد الخادم
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void resolveConflict(c.id, 'accepted_local')}
+                    className="bravo-btn rounded-lg border border-sky-500/40 text-sky-300 px-3 py-1.5 font-bold"
+                  >
+                    اعتماد نسخة الجهاز
+                  </button>
+                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-emerald-400 font-bold">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> محلول
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Local Queue + Server Log */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="bravo-card p-4 space-y-2">
+          <h4 className="font-extrabold">قائمة الانتظار المحلية (Browser Offline Queue)</h4>
+          {offlineQueue.length === 0 ? (
+            <p className="py-6 text-center opacity-60">القائمة فارغة — اضغط &quot;إضافة عملية لقائمة الانتظار&quot; للتجربة</p>
+          ) : (
+            offlineQueue.slice(0, 10).map((q) => (
+              <div key={q.operationId} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
+                <div>
+                  <span className="font-bold">{q.entityType}.{q.action}</span>
+                  <div className="font-num text-[10px] opacity-60">{q.label} · {q.operationId.slice(0, 14)}…</div>
+                </div>
+                <StatusBadge status={q.status === 'synced' ? 'approved' : q.status} label={q.status} />
+              </div>
+            ))
+          )}
+        </div>
+        <div className="bravo-card p-4 space-y-2">
+          <h4 className="font-extrabold">سجل المزامنة بالسيرفر (Idempotent Log)</h4>
+          {!serverData || serverData.operations.length === 0 ? (
+            <p className="py-6 text-center opacity-60">لا توجد عمليات مزامنة مسجلة بعد</p>
+          ) : (
+            serverData.operations.slice(0, 10).map((op) => (
+              <div key={op.operation_id} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
+                <div>
+                  <span className="font-bold">{op.entity_type}.{op.action}</span>
+                  <div className="font-num text-[10px] opacity-60">{op.device_id} · {op.result_message}</div>
+                </div>
+                <StatusBadge status={op.status === 'applied' ? 'approved' : op.status} label={op.status} />
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

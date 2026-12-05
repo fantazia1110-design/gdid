@@ -1,0 +1,526 @@
+import {
+  add,
+  createItemSchema,
+  div,
+  generateUuid,
+  minDec,
+  mul,
+  roundMoney,
+  roundQty,
+  sub,
+  toDec,
+} from '@bravo/core';
+import { getDbManager, type MultiTenantDbManager, type TenantConnection } from '@bravo/db';
+import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+
+export async function listInventory(
+  ctx: AuthContext,
+  filters?: { department?: string; itemType?: string; warehouseId?: string; search?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'inventory', 'view');
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  const warehouses = await conn.queryRaw('SELECT * FROM public.warehouses ORDER BY code ASC');
+  const rawItems = await conn.queryRaw<{
+    id: string; code: string; barcode: string; name_ar: string; name_en: string;
+    item_type: string; department: string; category_code: string; uom_code: string;
+    density_g_ml: string | null; allocation_policy: string; purchase_price: string;
+    avg_cost: string; sale_price: string; min_stock: string; max_stock: string;
+    default_warehouse_id: string | null; rack_location: string; image_url: string;
+    images_json: string; last_movement_at: string | null; version: number;
+    qty_on_hand: string; qty_reserved: string; qty_quarantined: string; nearest_expiry: string | null;
+  }>(`
+    SELECT i.*,
+      COALESCE((SELECT SUM(b.qty_on_hand) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0)::text AS qty_on_hand,
+      COALESCE((SELECT SUM(b.qty_reserved) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0)::text AS qty_reserved,
+      COALESCE((SELECT SUM(b.qty_on_hand) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'quarantined'), 0)::text AS qty_quarantined,
+      (SELECT MIN(b.expiry_date) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL)::text AS nearest_expiry
+    FROM public.items i
+    WHERE i.is_active = TRUE
+    ORDER BY i.code ASC
+  `);
+
+  const q = filters?.search?.trim().toLowerCase() ?? '';
+  const items = rawItems
+    .map((it) => {
+      const available = sub(it.qty_on_hand, it.qty_reserved);
+      const isLow = available.lt(toDec(it.min_stock));
+      const valuation = mul(it.qty_on_hand, it.avg_cost);
+      return {
+        ...it,
+        qty_available: roundQty(available, 4),
+        is_low_stock: isLow,
+        valuation: roundMoney(valuation, 4),
+      };
+    })
+    .filter((it) => {
+      if (filters?.department && filters.department !== 'all' && it.department !== filters.department) return false;
+      if (filters?.itemType && filters.itemType !== 'all' && it.item_type !== filters.itemType) return false;
+      if (q && !`${it.code} ${it.barcode} ${it.name_ar} ${it.name_en}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+  const batches = await conn.queryRaw(
+    `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy,
+            w.code AS warehouse_code, w.name_ar AS warehouse_name_ar
+     FROM public.stock_batches b
+     JOIN public.items i ON i.id = b.item_id
+     JOIN public.warehouses w ON w.id = b.warehouse_id
+     ORDER BY b.status ASC, b.expiry_date ASC NULLS LAST, b.received_date ASC`
+  );
+
+  const movements = await conn.queryRaw(
+    `SELECT m.*, i.code AS item_code, i.name_ar AS item_name_ar, i.uom_code, w.name_ar AS warehouse_name_ar, b.lot_number
+     FROM public.stock_movements m
+     JOIN public.items i ON i.id = m.item_id
+     JOIN public.warehouses w ON w.id = m.warehouse_id
+     LEFT JOIN public.stock_batches b ON b.id = m.batch_id
+     ORDER BY m.created_at DESC LIMIT 120`
+  );
+
+  const nowMs = Date.now();
+  const soonMs = nowMs + 45 * 86400000;
+  const lowStockAlerts = items.filter((i) => i.is_low_stock);
+  const expiryAlerts = (batches as { status: string; qty_on_hand: string; expiry_date: string | null }[]).filter(
+    (b) => b.status === 'available' && Number(b.qty_on_hand) > 0 && b.expiry_date && Date.parse(b.expiry_date) <= soonMs
+  );
+  const totalValuation = add(...items.map((i) => i.valuation));
+
+  return {
+    warehouses,
+    items,
+    batches,
+    movements,
+    lowStockAlerts,
+    expiryAlerts,
+    summary: {
+      totalItems: items.length,
+      lowStockCount: lowStockAlerts.length,
+      expiryAlertCount: expiryAlerts.length,
+      quarantinedBatches: (batches as { status: string }[]).filter((b) => b.status === 'quarantined').length,
+      totalValuation: roundMoney(totalValuation, 4),
+    },
+  };
+}
+
+export async function createWarehouse(
+  ctx: AuthContext,
+  input: { code: string; nameAr: string; nameEn: string; location?: string; managerName?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'inventory', 'create');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const id = generateUuid();
+  await conn.queryRaw(
+    `INSERT INTO public.warehouses (id, code, name_ar, name_en, location, manager_name) VALUES ($1,$2,$3,$4,$5,$6)`,
+    [id, input.code.trim().toUpperCase(), input.nameAr, input.nameEn, input.location ?? '', input.managerName ?? '']
+  );
+  await recordAudit(conn, ctx, { action: 'WAREHOUSE_CREATED', module: 'inventory', entityType: 'warehouse', entityId: id, after: input });
+  return { id, ...input };
+}
+
+export async function createItem(ctx: AuthContext, rawInput: unknown, manager: MultiTenantDbManager = getDbManager()) {
+  requirePerm(ctx, 'inventory', 'create');
+  const input = createItemSchema.parse(rawInput);
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  const dup = await conn.queryRaw('SELECT id FROM public.items WHERE code = $1', [input.code.trim().toUpperCase()]);
+  if (dup.length > 0) throw new DomainError('DUPLICATE_ITEM_CODE', `Item code '${input.code}' already exists.`, 409);
+
+  let whId = input.defaultWarehouseId;
+  if (!whId) {
+    const whs = await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses ORDER BY created_at ASC LIMIT 1');
+    whId = whs[0]?.id;
+  }
+
+  const density =
+    input.densityGPerMl !== undefined && input.densityGPerMl !== null && String(input.densityGPerMl).trim() !== ''
+      ? toDec(input.densityGPerMl).toFixed(6)
+      : null;
+
+  const id = generateUuid();
+  const code = input.code.trim().toUpperCase();
+  const buy = roundMoney(input.purchasePrice, 4);
+  const sell = roundMoney(input.salePrice, 4);
+  const defaultImg =
+    input.imageUrl ||
+    (input.department === 'detergents'
+      ? '/images/dept-detergents.png'
+      : input.department === 'cosmetics'
+        ? '/images/dept-cosmetics.png'
+        : input.department === 'perfumes'
+          ? '/images/dept-perfumes.png'
+          : '');
+
+  await conn.queryRaw(
+    `INSERT INTO public.items (id, code, barcode, name_ar, name_en, item_type, department, category_code, uom_code, density_g_ml, allocation_policy, purchase_price, avg_cost, sale_price, min_stock, max_stock, default_warehouse_id, rack_location, image_url, last_movement_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14,$15,$16,$17,$18,NOW())`,
+    [
+      id, code, input.barcode || `622${Date.now().toString().slice(-10)}`,
+      input.nameAr, input.nameEn, input.itemType, input.department, input.categoryCode,
+      input.uomCode, density, input.allocationPolicy, buy, sell,
+      roundQty(input.minStock, 4), roundQty(input.maxStock, 4), whId ?? null, input.rackLocation, defaultImg,
+    ]
+  );
+
+  if (toDec(input.initialQty).gt(0) && whId) {
+    await receiveBatchInternal(conn, {
+      itemId: id,
+      warehouseId: whId,
+      qty: input.initialQty,
+      unitCost: buy,
+      lotNumber: input.initialLot || `LOT-${code}-${Date.now().toString().slice(-4)}`,
+      expiryDate: input.initialExpiry ?? null,
+      movementType: 'in',
+      docType: 'initial_stock',
+      docId: id,
+      notes: 'رصيد أولي عند إنشاء الصنف',
+      createdBy: ctx.fullName,
+    });
+  }
+
+  await recordAudit(conn, ctx, { action: 'ITEM_CREATED', module: 'inventory', entityType: 'item', entityId: id, after: { code, nameAr: input.nameAr } });
+  return { id, code };
+}
+
+export async function receiveBatchInternal(
+  conn: TenantConnection,
+  input: {
+    itemId: string;
+    warehouseId: string;
+    qty: string | number;
+    unitCost: string | number;
+    lotNumber: string;
+    expiryDate?: string | null;
+    movementType: 'in' | 'mo_receipt' | 'transfer_in' | 'return' | 'adjustment';
+    docType: string;
+    docId: string;
+    notes?: string;
+    createdBy: string;
+    operationId?: string;
+  }
+): Promise<{ batchId: string; newAvgCost: string }> {
+  if (input.operationId) {
+    const dup = await conn.queryRaw<{ batch_id: string }>('SELECT batch_id FROM public.stock_movements WHERE operation_id = $1', [input.operationId]);
+    if (dup.length > 0) {
+      const item = await conn.queryRaw<{ avg_cost: string }>('SELECT avg_cost FROM public.items WHERE id = $1', [input.itemId]);
+      return { batchId: dup[0].batch_id, newAvgCost: item[0]?.avg_cost ?? '0.0000' };
+    }
+  }
+
+  const qtyDec = toDec(input.qty);
+  const costDec = toDec(input.unitCost);
+  if (qtyDec.lte(0)) throw new DomainError('INVALID_QTY', 'Received quantity must be > 0');
+
+  // Compute accurate moving weighted average cost before inserting new batch
+  const curStock = await conn.queryRaw<{ total_qty: string; avg_cost: string }>(
+    `SELECT COALESCE((SELECT SUM(qty_on_hand) FROM public.stock_batches WHERE item_id = i.id AND status = 'available'), 0)::text AS total_qty,
+            i.avg_cost::text
+     FROM public.items i WHERE i.id = $1`,
+    [input.itemId]
+  );
+  const oldQty = toDec(curStock[0]?.total_qty ?? 0);
+  const oldAvg = toDec(curStock[0]?.avg_cost ?? costDec);
+  const newTotalQty = add(oldQty, qtyDec);
+  const newAvg = newTotalQty.gt(0)
+    ? div(add(mul(oldQty, oldAvg), mul(qtyDec, costDec)), newTotalQty)
+    : costDec;
+
+  const batchId = generateUuid();
+  await conn.queryRaw(
+    `INSERT INTO public.stock_batches (id, item_id, warehouse_id, lot_number, received_date, expiry_date, qty_on_hand, qty_reserved, unit_cost, status, notes)
+     VALUES ($1,$2,$3,$4,NOW(),$5,$6,0,$7,'available',$8)`,
+    [batchId, input.itemId, input.warehouseId, input.lotNumber, input.expiryDate || null, roundQty(qtyDec, 4), roundMoney(costDec, 4), input.notes ?? '']
+  );
+
+  await conn.queryRaw(
+    `INSERT INTO public.stock_movements (id, movement_type, item_id, batch_id, warehouse_id, qty, unit_cost, total_cost, doc_type, doc_id, notes, created_by, operation_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [
+      generateUuid(), input.movementType, input.itemId, batchId, input.warehouseId,
+      roundQty(qtyDec, 4), roundMoney(costDec, 4), roundMoney(mul(qtyDec, costDec), 4),
+      input.docType, input.docId, input.notes ?? '', input.createdBy, input.operationId ?? null,
+    ]
+  );
+
+  await conn.queryRaw(
+    `UPDATE public.items SET avg_cost = $1, purchase_price = CASE WHEN $2 IN ('purchase_receipt','purchase_invoice') THEN $3 ELSE purchase_price END,
+       last_movement_at = NOW(), version = version + 1, updated_at = NOW() WHERE id = $4`,
+    [roundMoney(newAvg, 4), input.docType, roundMoney(costDec, 4), input.itemId]
+  );
+
+  return { batchId, newAvgCost: roundMoney(newAvg, 4) };
+}
+
+/**
+ * Queries strictly `available` (NEVER `quarantined`!) batches sorted by FIFO or FEFO policy.
+ */
+export async function selectBatchesByPolicy(
+  conn: TenantConnection,
+  itemId: string,
+  warehouseId?: string | null
+) {
+  const itemRows = await conn.queryRaw<{ allocation_policy: string; code: string; name_ar: string }>(
+    'SELECT allocation_policy, code, name_ar FROM public.items WHERE id = $1',
+    [itemId]
+  );
+  const policy = itemRows[0]?.allocation_policy === 'FIFO' ? 'FIFO' : 'FEFO';
+  const orderClause =
+    policy === 'FEFO'
+      ? 'ORDER BY expiry_date ASC NULLS LAST, received_date ASC, created_at ASC'
+      : 'ORDER BY received_date ASC, created_at ASC';
+
+  const params: unknown[] = [itemId];
+  const whFilter = warehouseId ? ' AND warehouse_id = $2' : '';
+  if (warehouseId) params.push(warehouseId);
+
+  const rows = await conn.queryRaw<{
+    id: string; warehouse_id: string; lot_number: string; expiry_date: string | null;
+    received_date: string; qty_on_hand: string; qty_reserved: string; unit_cost: string; status: string;
+  }>(
+    `SELECT id, warehouse_id, lot_number, expiry_date::text, received_date::text, qty_on_hand::text, qty_reserved::text, unit_cost::text, status
+     FROM public.stock_batches
+     WHERE item_id = $1 AND status = 'available' AND (qty_on_hand - qty_reserved) > 0 ${whFilter}
+     ${orderClause}`,
+    params
+  );
+
+  return { policy, itemCode: itemRows[0]?.code ?? '', itemName: itemRows[0]?.name_ar ?? '', batches: rows };
+}
+
+/**
+ * Allocates & deducts stock strictly following FIFO or FEFO.
+ * Excludes quarantined batches and respects reserved quantities.
+ */
+export async function issueStockByPolicyInternal(
+  conn: TenantConnection,
+  input: {
+    itemId: string;
+    warehouseId?: string | null;
+    qty: string | number;
+    movementType: 'out' | 'mo_issue' | 'transfer_out' | 'scrap' | 'adjustment';
+    docType: string;
+    docId: string;
+    notes?: string;
+    createdBy: string;
+    operationId?: string;
+    allowConsumeReservedForMoId?: string;
+  }
+): Promise<{ allocations: { batchId: string; lotNumber: string; qty: string; unitCost: string }[]; totalCost: string; weightedUnitCost: string }> {
+  if (input.operationId) {
+    const existing = await conn.queryRaw<{ batch_id: string; qty: string; unit_cost: string; total_cost: string }>(
+      'SELECT batch_id, qty::text, unit_cost::text, total_cost::text FROM public.stock_movements WHERE operation_id = $1',
+      [input.operationId]
+    );
+    if (existing.length > 0) {
+      const tCost = add(...existing.map((e) => e.total_cost));
+      const tQty = add(...existing.map((e) => e.qty));
+      return {
+        allocations: existing.map((e) => ({ batchId: e.batch_id, lotNumber: '', qty: e.qty, unitCost: e.unit_cost })),
+        totalCost: roundMoney(tCost, 4),
+        weightedUnitCost: tQty.gt(0) ? roundMoney(div(tCost, tQty), 4) : '0.0000',
+      };
+    }
+  }
+
+  let remaining = toDec(input.qty);
+  if (remaining.lte(0)) throw new DomainError('INVALID_QTY', 'Issue quantity must be > 0');
+
+  const allocations: { batchId: string; lotNumber: string; qty: string; unitCost: string }[] = [];
+  let totalCost = toDec(0);
+
+  // If issuing for an approved Manufacturing Order, consume its active reservations first
+  if (input.allowConsumeReservedForMoId) {
+    const resRows = await conn.queryRaw<{
+      id: string; batch_id: string; warehouse_id: string; qty_reserved: string; qty_issued: string; lot_number: string; unit_cost: string;
+    }>(
+      `SELECT r.id, r.batch_id, r.warehouse_id, r.qty_reserved::text, r.qty_issued::text, b.lot_number, b.unit_cost::text
+       FROM public.stock_reservations r
+       JOIN public.stock_batches b ON b.id = r.batch_id
+       WHERE r.mo_id = $1 AND r.item_id = $2 AND r.status = 'active' AND b.status = 'available'
+       ORDER BY r.created_at ASC`,
+      [input.allowConsumeReservedForMoId, input.itemId]
+    );
+
+    for (const r of resRows) {
+      if (remaining.lte(0)) break;
+      const availRes = sub(r.qty_reserved, r.qty_issued);
+      if (availRes.lte(0)) continue;
+      const take = minDec(remaining, availRes);
+
+      await conn.queryRaw(
+        `UPDATE public.stock_batches
+         SET qty_on_hand = qty_on_hand - $1,
+             qty_reserved = GREATEST(0, qty_reserved - $1),
+             status = CASE WHEN (qty_on_hand - $1) <= 0 THEN 'depleted' ELSE status END,
+             version = version + 1
+         WHERE id = $2`,
+        [roundQty(take, 4), r.batch_id]
+      );
+
+      const newIssued = add(r.qty_issued, take);
+      await conn.queryRaw(
+        `UPDATE public.stock_reservations
+         SET qty_issued = $1, status = CASE WHEN $1 >= qty_reserved THEN 'issued' ELSE 'active' END
+         WHERE id = $2`,
+        [roundQty(newIssued, 4), r.id]
+      );
+
+      const lineCost = mul(take, r.unit_cost);
+      totalCost = totalCost.plus(lineCost);
+      await conn.queryRaw(
+        `INSERT INTO public.stock_movements (id, movement_type, item_id, batch_id, warehouse_id, qty, unit_cost, total_cost, doc_type, doc_id, notes, created_by, operation_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          generateUuid(), input.movementType, input.itemId, r.batch_id, r.warehouse_id,
+          roundQty(take.neg(), 4), roundMoney(r.unit_cost, 4), roundMoney(lineCost, 4),
+          input.docType, input.docId, input.notes ?? '', input.createdBy,
+          input.operationId && remaining.eq(take) ? input.operationId : null,
+        ]
+      );
+      allocations.push({ batchId: r.batch_id, lotNumber: r.lot_number, qty: roundQty(take, 4), unitCost: r.unit_cost });
+      remaining = sub(remaining, take);
+    }
+  }
+
+  // Remaining quantity from unreserved available batches (strictly FIFO or FEFO, excluding quarantined!)
+  if (remaining.gt(0)) {
+    const { batches, itemCode } = await selectBatchesByPolicy(conn, input.itemId, input.warehouseId);
+    const totalAvail = add(...batches.map((b) => sub(b.qty_on_hand, b.qty_reserved)));
+    if (totalAvail.lt(remaining)) {
+      throw new DomainError(
+        'INSUFFICIENT_STOCK',
+        `Insufficient available stock for ${itemCode || input.itemId}: requested ${roundQty(remaining, 4)}, available ${roundQty(totalAvail, 4)} (quarantined & reserved stock excluded).`,
+        409,
+        { itemId: input.itemId, requested: roundQty(remaining, 4), available: roundQty(totalAvail, 4) }
+      );
+    }
+
+    for (let i = 0; i < batches.length && remaining.gt(0); i++) {
+      const b = batches[i];
+      const avail = sub(b.qty_on_hand, b.qty_reserved);
+      if (avail.lte(0)) continue;
+      const take = minDec(remaining, avail);
+
+      await conn.queryRaw(
+        `UPDATE public.stock_batches
+         SET qty_on_hand = qty_on_hand - $1,
+             status = CASE WHEN (qty_on_hand - $1) <= 0 THEN 'depleted' ELSE status END,
+             version = version + 1
+         WHERE id = $2`,
+        [roundQty(take, 4), b.id]
+      );
+
+      const lineCost = mul(take, b.unit_cost);
+      totalCost = totalCost.plus(lineCost);
+      const opKey = input.operationId ? (allocations.length === 0 ? input.operationId : `${input.operationId}:${i}`) : null;
+      await conn.queryRaw(
+        `INSERT INTO public.stock_movements (id, movement_type, item_id, batch_id, warehouse_id, qty, unit_cost, total_cost, doc_type, doc_id, notes, created_by, operation_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          generateUuid(), input.movementType, input.itemId, b.id, b.warehouse_id,
+          roundQty(take.neg(), 4), roundMoney(b.unit_cost, 4), roundMoney(lineCost, 4),
+          input.docType, input.docId, input.notes ?? '', input.createdBy, opKey,
+        ]
+      );
+      allocations.push({ batchId: b.id, lotNumber: b.lot_number, qty: roundQty(take, 4), unitCost: b.unit_cost });
+      remaining = sub(remaining, take);
+    }
+  }
+
+  await conn.queryRaw('UPDATE public.items SET last_movement_at = NOW(), version = version + 1 WHERE id = $1', [input.itemId]);
+  const totalQty = toDec(input.qty);
+  return {
+    allocations,
+    totalCost: roundMoney(totalCost, 4),
+    weightedUnitCost: roundMoney(div(totalCost, totalQty), 4),
+  };
+}
+
+export async function transferStock(
+  ctx: AuthContext,
+  input: { itemId: string; fromWarehouseId: string; toWarehouseId: string; qty: string | number; notes?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'inventory', 'issue');
+  if (input.fromWarehouseId === input.toWarehouseId) {
+    throw new DomainError('SAME_WAREHOUSE', 'Source and destination warehouses must be different.');
+  }
+  const conn = await openVerifiedTenant(ctx, manager);
+  const transferRef = `TRF-${Date.now().toString().slice(-6)}`;
+  const issued = await issueStockByPolicyInternal(conn, {
+    itemId: input.itemId,
+    warehouseId: input.fromWarehouseId,
+    qty: input.qty,
+    movementType: 'transfer_out',
+    docType: 'stock_transfer',
+    docId: transferRef,
+    notes: input.notes || 'تحويل مخزني صادر',
+    createdBy: ctx.fullName,
+  });
+
+  const received = await receiveBatchInternal(conn, {
+    itemId: input.itemId,
+    warehouseId: input.toWarehouseId,
+    qty: input.qty,
+    unitCost: issued.weightedUnitCost,
+    lotNumber: issued.allocations[0]?.lotNumber ? `${issued.allocations[0].lotNumber}-T` : `LOT-${transferRef}`,
+    movementType: 'transfer_in',
+    docType: 'stock_transfer',
+    docId: transferRef,
+    notes: input.notes || 'تحويل مخزني وارد',
+    createdBy: ctx.fullName,
+  });
+
+  await recordAudit(conn, ctx, {
+    action: 'STOCK_TRANSFERRED', module: 'inventory', entityType: 'stock_transfer', entityId: transferRef,
+    after: { ...input, totalCost: issued.totalCost, newBatchId: received.batchId },
+  });
+  return { transferRef, issued, received };
+}
+
+export async function adjustStock(
+  ctx: AuthContext,
+  input: { itemId: string; warehouseId: string; deltaQty: string | number; unitCost?: string | number; reason: string; lotNumber?: string; expiryDate?: string | null },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'inventory', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const delta = toDec(input.deltaQty);
+  if (delta.isZero()) throw new DomainError('ZERO_ADJUSTMENT', 'Adjustment delta cannot be 0.');
+
+  const adjId = `ADJ-${Date.now().toString().slice(-6)}`;
+  if (delta.gt(0)) {
+    const item = await conn.queryRaw<{ avg_cost: string }>('SELECT avg_cost::text FROM public.items WHERE id = $1', [input.itemId]);
+    const cost = input.unitCost !== undefined && Number(input.unitCost) > 0 ? input.unitCost : (item[0]?.avg_cost ?? '0');
+    const res = await receiveBatchInternal(conn, {
+      itemId: input.itemId,
+      warehouseId: input.warehouseId,
+      qty: delta.toString(),
+      unitCost: cost,
+      lotNumber: input.lotNumber || `LOT-${adjId}`,
+      expiryDate: input.expiryDate ?? null,
+      movementType: 'adjustment',
+      docType: 'stocktake_adjustment',
+      docId: adjId,
+      notes: input.reason,
+      createdBy: ctx.fullName,
+    });
+    await recordAudit(conn, ctx, { action: 'STOCK_ADJUSTED_IN', module: 'inventory', entityType: 'item', entityId: input.itemId, after: { adjId, delta: delta.toString(), reason: input.reason } });
+    return { adjId, direction: 'in', ...res };
+  } else {
+    const res = await issueStockByPolicyInternal(conn, {
+      itemId: input.itemId,
+      warehouseId: input.warehouseId,
+      qty: delta.abs().toString(),
+      movementType: 'adjustment',
+      docType: 'stocktake_adjustment',
+      docId: adjId,
+      notes: input.reason,
+      createdBy: ctx.fullName,
+    });
+    await recordAudit(conn, ctx, { action: 'STOCK_ADJUSTED_OUT', module: 'inventory', entityType: 'item', entityId: input.itemId, after: { adjId, delta: delta.toString(), reason: input.reason } });
+    return { adjId, direction: 'out', ...res };
+  }
+}

@@ -1,0 +1,154 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { GraduationCap, Plus, KeyRound, ShoppingBag } from 'lucide-react';
+import { useApp } from '../AppContext';
+import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge } from '../ui';
+
+interface CourseRow {
+  id: string; code: string; content_type: string; title_ar: string; title_en: string;
+  category: string; description: string; cover_url: string; price: string; currency_code: string;
+  lessons_count: number; buyers_count: string;
+}
+
+export function CoursesView() {
+  const { apiFetch, fmtMoney, toast, tenantSwitchCounter } = useApp();
+  const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [enrollments, setEnrollments] = useState<{ id: string; buyer_name: string; buyer_email: string; access_license_key: string; title_ar: string; content_type: string; amount_paid: string; status: string; enrolled_at: string }[]>([]);
+  const [sellTarget, setSellTarget] = useState<CourseRow | null>(null);
+  const [buyer, setBuyer] = useState({ buyerName: '', buyerEmail: '' });
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({ code: '', contentType: 'course', titleAr: '', titleEn: '', category: 'perfumes', price: '1800', description: '', lessonsCount: '18' });
+
+  const load = async () => {
+    try {
+      const res = await apiFetch<{ catalog: CourseRow[]; enrollments: typeof enrollments }>('/api/v1/courses');
+      setCourses(res.catalog || []);
+      setEnrollments(res.enrollments || []);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantSwitchCounter]);
+
+  const sellCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sellTarget) return;
+    try {
+      const res = await apiFetch<{ accessLicenseKey?: string; licenseKey?: string }>('/api/v1/courses', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'enroll', courseId: sellTarget.id, ...buyer, amountPaid: Number(sellTarget.price) }),
+      });
+      toast(`تم البيع وترحيل الإيراد! مفتاح الوصول الرقمي: ${res.accessLicenseKey || res.licenseKey || 'OK'}`, 'success');
+      setSellTarget(null);
+      setBuyer({ buyerName: '', buyerEmail: '' });
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const addCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/v1/courses', {
+        method: 'POST',
+        body: JSON.stringify({ ...form, price: Number(form.price), lessonsCount: Number(form.lessonsCount) }),
+      });
+      toast('تم نشر الدورة/الكتاب بنجاح', 'success');
+      setAddOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title="أكاديمية الدورات والكتب الصناعية الرقمية"
+        subtitle="قسم مستقل لبيع الكورسات والكتب العلمية · إصدار مفاتيح وصول رقمية مرخّصة · قيد إيرادات محاسبي تلقائي"
+        icon={<GraduationCap className="h-5 w-5" />}
+        actions={
+          <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+            <Plus className="h-4 w-4" /> دورة / كتاب جديد
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {courses.map((c) => (
+          <div key={c.id} className="bravo-card bravo-card-interactive overflow-hidden flex flex-col">
+            <div className="relative h-40 overflow-hidden">
+              <img src={c.cover_url || '/images/hero-lab.png'} alt={c.title_ar} className="h-full w-full object-cover bravo-img-zoom" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+              <div className="absolute top-3 start-3 flex gap-1.5">
+                <DeptBadge department={c.category} />
+                <span className="rounded-lg bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {c.content_type === 'book' ? 'كتاب PDF' : `دورة (${c.lessons_count} درس)`}
+                </span>
+              </div>
+              <div className="absolute bottom-3 inset-x-3 text-white font-extrabold text-sm">{c.title_ar}</div>
+            </div>
+            <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{c.description}</p>
+              <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span className="font-num text-base font-extrabold" style={{ color: 'var(--accent)' }}>{fmtMoney(c.price, c.currency_code)}</span>
+                <button type="button" onClick={() => setSellTarget(c)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1">
+                  <ShoppingBag className="h-3.5 w-3.5" /> بيع وإصدار ترخيص
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-extrabold flex items-center gap-1.5"><KeyRound className="h-4 w-4" style={{ color: 'var(--accent)' }} /> تراخيص الوصول الرقمية الصادرة ({enrollments.length})</h3>
+        <DataTable
+          rows={enrollments}
+          columns={[
+            { key: 'k', header: 'مفتاح الوصول', render: (r) => <span className="font-num font-bold text-amber-400">{r.access_license_key}</span> },
+            { key: 't', header: 'المحتوى', render: (r) => <span className="font-bold">{r.title_ar}</span> },
+            { key: 'b', header: 'المشتري', render: (r) => <div><div className="font-bold">{r.buyer_name}</div><div className="text-[10px] opacity-60">{r.buyer_email}</div></div> },
+            { key: 'a', header: 'المبلغ', align: 'end', render: (r) => <span className="font-num font-bold text-emerald-400">{fmtMoney(r.amount_paid)}</span> },
+            { key: 's', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+          ]}
+        />
+      </div>
+
+      <Modal open={Boolean(sellTarget)} onClose={() => setSellTarget(null)} title={`إصدار ترخيص: ${sellTarget?.title_ar}`} maxWidth="max-w-md">
+        <form onSubmit={sellCourse} className="space-y-3 text-xs">
+          <div><label className="font-bold block mb-1">اسم المشتري / المتدرب</label><input required value={buyer.buyerName} onChange={(e) => setBuyer({ ...buyer, buyerName: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+          <div><label className="font-bold block mb-1">البريد الإلكتروني</label><input type="email" dir="ltr" required value={buyer.buyerEmail} onChange={(e) => setBuyer({ ...buyer, buyerEmail: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تأكيد البيع ({sellTarget ? fmtMoney(sellTarget.price, sellTarget.currency_code) : ''})</button></div>
+        </form>
+      </Modal>
+
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة دورة أو كتاب صناعي" maxWidth="max-w-md">
+        <form onSubmit={addCourse} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2">
+            <input required dir="ltr" placeholder="CRS-005" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="bravo-input px-3 py-2" />
+            <select value={form.contentType} onChange={(e) => setForm({ ...form, contentType: e.target.value })} className="bravo-input px-3 py-2">
+              <option value="course">دورة تدريبية</option><option value="book">كتاب رقمي PDF</option><option value="bundle">باقة شاملة</option>
+            </select>
+          </div>
+          <input required placeholder="العنوان بالعربية" value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <input required dir="ltr" placeholder="English Title" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <div className="grid grid-cols-2 gap-2">
+            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="bravo-input px-3 py-2">
+              <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option>
+            </select>
+            <input type="number" required placeholder="السعر" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="bravo-input font-num px-3 py-2" />
+          </div>
+          <textarea placeholder="الوصف العلمي..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">نشر</button></div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

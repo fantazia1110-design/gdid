@@ -1,0 +1,448 @@
+import { add, createInvoiceSchema, div, generateUuid, mul, roundMoney, roundQty, sub, toDec } from '@bravo/core';
+import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
+import { DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { issueStockByPolicyInternal, receiveBatchInternal } from './inventory.service';
+import { postJournalEntryInternal } from './accounting.service';
+
+export async function listSalesAndInvoices(
+  ctx: AuthContext,
+  filters?: { invoiceType?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'sales', 'view');
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  const params: unknown[] = [];
+  const invoiceTypeFilter = filters?.invoiceType && filters.invoiceType !== 'all' ? filters.invoiceType : null;
+  const where = invoiceTypeFilter ? 'WHERE invoice_type = $1' : '';
+  if (invoiceTypeFilter) params.push(invoiceTypeFilter);
+
+  const invoices = await conn.queryRaw(
+    `SELECT * FROM public.invoices ${where} ORDER BY issued_at DESC, created_at DESC LIMIT 120`,
+    params
+  );
+  const invItems = await conn.queryRaw('SELECT * FROM public.invoice_items');
+  const byInv = new Map<string, unknown[]>();
+  for (const l of invItems as { invoice_id: string }[]) {
+    const arr = byInv.get(l.invoice_id) ?? [];
+    arr.push(l);
+    byInv.set(l.invoice_id, arr);
+  }
+  const orders = await conn.queryRaw(
+    `SELECT so.*, p.name AS customer_name FROM public.sales_orders so
+     LEFT JOIN public.partners p ON p.id = so.customer_id
+     ORDER BY so.created_at DESC LIMIT 60`
+  );
+  const payments = await conn.queryRaw(
+    `SELECT pay.*, p.name AS partner_name, i.invoice_no
+     FROM public.payments pay
+     LEFT JOIN public.partners p ON p.id = pay.partner_id
+     LEFT JOIN public.invoices i ON i.id = pay.invoice_id
+     ORDER BY pay.paid_at DESC LIMIT 80`
+  );
+  const shifts = await conn.queryRaw('SELECT * FROM public.pos_shifts ORDER BY opened_at DESC LIMIT 30');
+
+  return {
+    invoices: (invoices as { id: string }[]).map((i) => ({ ...i, items: byInv.get(i.id) ?? [] })),
+    orders: (orders as { items_json: string }[]).map((o) => ({ ...o, items: JSON.parse(o.items_json || '[]') })),
+    payments,
+    shifts,
+  };
+}
+
+/**
+ * Unified Invoice Engine supporting:
+ * `sales`, `purchase`, `sales_return`, `purchase_return`, `expense`, `credit_note`, `debit_note`.
+ * - Enforces idempotency via `operationId` (zero duplicate invoices on offline sync retry!)
+ * - Stores historical `exchangeRate` snapshot at transaction time
+ * - Applies FEFO/FIFO stock deduction or receipt
+ * - Auto-posts balanced Double-Entry Journal Entry
+ */
+export async function createInvoice(
+  ctx: AuthContext,
+  rawInput: unknown,
+  extra?: { shiftId?: string | null },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'sales', 'create');
+  const input = createInvoiceSchema.parse(rawInput);
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  // Strict idempotency check: never duplicate an invoice!
+  if (input.operationId) {
+    const existing = await conn.queryRaw<{ id: string; invoice_no: string; total: string }>(
+      'SELECT id, invoice_no, total::text FROM public.invoices WHERE operation_id = $1',
+      [input.operationId]
+    );
+    if (existing[0]) {
+      return { id: existing[0].id, invoiceNo: existing[0].invoice_no, total: existing[0].total, duplicate: true };
+    }
+  }
+
+  if (toDec(input.discountAmount).gt(0) && !ctx.isSuperAdmin && ctx.roleCode === 'employee') {
+    requirePerm(ctx, 'sales', 'discount');
+  }
+
+  // Resolve partner name
+  let partnerName = 'عميل نقدي مباشر (Walk-in)';
+  if (input.partnerId) {
+    const p = await conn.queryRaw<{ name: string }>('SELECT name FROM public.partners WHERE id = $1', [input.partnerId]);
+    if (p[0]) partnerName = p[0].name;
+  }
+
+  // Snapshot historical exchange rate used at transaction time
+  let fxRate = input.exchangeRate ? toDec(input.exchangeRate) : toDec(1);
+  if (!input.exchangeRate && input.currencyCode) {
+    const cRows = await conn.queryRaw<{ rate_to_base: string }>(
+      'SELECT rate_to_base::text FROM public.currencies WHERE code = $1',
+      [input.currencyCode.toUpperCase()]
+    );
+    if (cRows[0]) fxRate = toDec(cRows[0].rate_to_base);
+  }
+
+  let whId = input.warehouseId ?? null;
+  if (!whId) {
+    const pref = input.invoiceType.startsWith('sales') ? 'WH-FG' : 'WH-MAIN';
+    const w = await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses WHERE code = $1 LIMIT 1', [pref]);
+    const fallback = w[0] ? w : await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses LIMIT 1');
+    whId = fallback[0]?.id ?? null;
+  }
+
+  let subtotal = toDec(0);
+  const preparedLines = input.items.map((l) => {
+    const lt = mul(l.qty, l.unitPrice);
+    subtotal = subtotal.plus(lt);
+    return { ...l, lineTotal: roundMoney(lt, 4), unitCost: '0.0000' };
+  });
+
+  const discount = toDec(input.discountAmount);
+  const taxable = sub(subtotal, discount);
+  if (taxable.lt(0)) throw new DomainError('INVALID_DISCOUNT', 'Discount cannot exceed invoice subtotal.');
+  const taxAmt = mul(taxable, div(input.taxPct, 100));
+  const total = add(taxable, taxAmt);
+  const totalBase = mul(total, fxRate);
+  const paid = input.paymentMethod === 'credit' ? toDec(input.paidAmount) : (toDec(input.paidAmount).gt(0) ? toDec(input.paidAmount) : total);
+  const paidBase = mul(paid, fxRate);
+
+  const prefixMap: Record<string, string> = {
+    sales: 'INV-S',
+    purchase: 'INV-P',
+    sales_return: 'RET-S',
+    purchase_return: 'RET-P',
+    expense: 'EXP',
+    credit_note: 'CN',
+    debit_note: 'DN',
+  };
+  const invId = generateUuid();
+  const invNo = makeDocNumber(prefixMap[input.invoiceType] || 'INV');
+
+  // Stock side-effects via FIFO/FEFO
+  let totalCogsBase = toDec(0);
+  for (let i = 0; i < preparedLines.length; i++) {
+    const l = preparedLines[i];
+    if (!l.itemId || !whId) continue;
+
+    if (input.invoiceType === 'sales' || input.invoiceType === 'purchase_return') {
+      const issued = await issueStockByPolicyInternal(conn, {
+        itemId: l.itemId,
+        warehouseId: null, // allow finding stock across warehouses following FIFO/FEFO
+        qty: l.qty,
+        movementType: 'out',
+        docType: input.invoiceType,
+        docId: invNo,
+        notes: `${input.invoiceType} ${invNo}`,
+        createdBy: ctx.fullName,
+        operationId: input.operationId ? `${input.operationId}:stk:${i}` : undefined,
+      });
+      l.unitCost = issued.weightedUnitCost;
+      totalCogsBase = totalCogsBase.plus(issued.totalCost);
+    } else if (input.invoiceType === 'purchase' || input.invoiceType === 'sales_return') {
+      const baseCost = mul(l.unitPrice, fxRate);
+      await receiveBatchInternal(conn, {
+        itemId: l.itemId,
+        warehouseId: whId,
+        qty: l.qty,
+        unitCost: roundMoney(baseCost, 4),
+        lotNumber: l.lotNumber || `LOT-${invNo.slice(-5)}-${i + 1}`,
+        expiryDate: l.expiryDate ?? null,
+        movementType: input.invoiceType === 'sales_return' ? 'return' : 'in',
+        docType: input.invoiceType,
+        docId: invNo,
+        notes: `${input.invoiceType} ${invNo}`,
+        createdBy: ctx.fullName,
+        operationId: input.operationId ? `${input.operationId}:stk:${i}` : undefined,
+      });
+      l.unitCost = roundMoney(baseCost, 4);
+      totalCogsBase = totalCogsBase.plus(mul(l.qty, baseCost));
+    }
+  }
+
+  // Auto-post Balanced Double-Entry Journal (Base currency amounts!)
+  const baseTaxable = roundMoney(mul(taxable, fxRate), 4);
+  const baseTax = roundMoney(mul(taxAmt, fxRate), 4);
+  const cashAcc = input.paymentMethod === 'cash' ? (extra?.shiftId ? '1111' : '1110') : '1120';
+  const unpaidBase = sub(totalBase, paidBase);
+
+  const jeLines: { accountCode: string; partnerId?: string | null; description: string; debit: string; credit: string }[] = [];
+
+  if (input.invoiceType === 'sales' || input.invoiceType === 'debit_note') {
+    if (paidBase.gt(0)) jeLines.push({ accountCode: cashAcc, partnerId: input.partnerId, description: `تحصيل ${invNo}`, debit: roundMoney(paidBase, 4), credit: '0' });
+    if (unpaidBase.gt(0)) jeLines.push({ accountCode: '1130', partnerId: input.partnerId, description: `ذمة عميل ${partnerName}`, debit: roundMoney(unpaidBase, 4), credit: '0' });
+    jeLines.push({ accountCode: '4100', partnerId: input.partnerId, description: `إيراد مبيعات ${invNo}`, debit: '0', credit: baseTaxable });
+    if (toDec(baseTax).gt(0)) jeLines.push({ accountCode: '2120', description: 'ضريبة قيمة مضافة مخرجات', debit: '0', credit: baseTax });
+    if (totalCogsBase.gt(0)) {
+      jeLines.push({ accountCode: '5100', description: 'تكلفة بضاعة مباعة', debit: roundMoney(totalCogsBase, 4), credit: '0' });
+      jeLines.push({ accountCode: '1143', description: 'صرف من المخزون', debit: '0', credit: roundMoney(totalCogsBase, 4) });
+    }
+  } else if (input.invoiceType === 'sales_return' || input.invoiceType === 'credit_note') {
+    jeLines.push({ accountCode: '4200', partnerId: input.partnerId, description: `مردودات/إشعار دائن ${invNo}`, debit: baseTaxable, credit: '0' });
+    if (toDec(baseTax).gt(0)) jeLines.push({ accountCode: '2120', description: 'عكس ضريبة مبيعات', debit: baseTax, credit: '0' });
+    jeLines.push({ accountCode: paidBase.gt(0) ? cashAcc : '1130', partnerId: input.partnerId, description: `تسوية عميل ${partnerName}`, debit: '0', credit: roundMoney(totalBase, 4) });
+  } else if (input.invoiceType === 'purchase') {
+    jeLines.push({ accountCode: '1140', partnerId: input.partnerId, description: `مشتريات مخزون ${invNo}`, debit: baseTaxable, credit: '0' });
+    if (toDec(baseTax).gt(0)) jeLines.push({ accountCode: '1150', description: 'ضريبة مدخلات مشتريات', debit: baseTax, credit: '0' });
+    if (paidBase.gt(0)) jeLines.push({ accountCode: cashAcc, partnerId: input.partnerId, description: `سداد ${invNo}`, debit: '0', credit: roundMoney(paidBase, 4) });
+    if (unpaidBase.gt(0)) jeLines.push({ accountCode: '2110', partnerId: input.partnerId, description: `ذمة مورد ${partnerName}`, debit: '0', credit: roundMoney(unpaidBase, 4) });
+  } else if (input.invoiceType === 'purchase_return') {
+    jeLines.push({ accountCode: paidBase.gt(0) ? cashAcc : '2110', partnerId: input.partnerId, description: `مرتجع مشتريات ${invNo}`, debit: roundMoney(totalBase, 4), credit: '0' });
+    jeLines.push({ accountCode: '1140', partnerId: input.partnerId, description: 'تخفيض مخزون بالمرتجع', debit: '0', credit: baseTaxable });
+    if (toDec(baseTax).gt(0)) jeLines.push({ accountCode: '1150', description: 'عكس ضريبة مدخلات', debit: '0', credit: baseTax });
+  } else if (input.invoiceType === 'expense') {
+    jeLines.push({ accountCode: '5200', partnerId: input.partnerId, description: `مصروف ${invNo} — ${input.notes || preparedLines[0].description}`, debit: baseTaxable, credit: '0' });
+    if (toDec(baseTax).gt(0)) jeLines.push({ accountCode: '1150', description: 'ضريبة مدخلات مصروف', debit: baseTax, credit: '0' });
+    jeLines.push({ accountCode: paidBase.gt(0) ? cashAcc : '2130', description: `سداد مصروف ${invNo}`, debit: '0', credit: roundMoney(totalBase, 4) });
+  }
+
+  let journalEntryId: string | null = null;
+  if (jeLines.length >= 2 && totalBase.gt(0)) {
+    const je = await postJournalEntryInternal(conn, {
+      description: `قيد تلقائي — ${invNo} (${partnerName})`,
+      docType: input.invoiceType,
+      docId: invId,
+      currencyCode: input.currencyCode.toUpperCase(),
+      exchangeRate: fxRate.toFixed(6),
+      lines: jeLines,
+      createdBy: ctx.fullName,
+      operationId: input.operationId ? `${input.operationId}:je` : undefined,
+    });
+    journalEntryId = je.id;
+  }
+
+  const invStatus = paid.gte(total) ? 'paid' : paid.gt(0) ? 'partial' : 'posted';
+  await conn.queryRaw(
+    `INSERT INTO public.invoices (id, invoice_no, invoice_type, partner_id, partner_name, warehouse_id, shift_id, currency_code, exchange_rate, subtotal, discount, tax_pct, tax_amount, total, total_base, paid_amount, payment_method, status, journal_entry_id, notes, created_by, operation_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
+    [
+      invId, invNo, input.invoiceType, input.partnerId ?? null, partnerName, whId, extra?.shiftId ?? null,
+      input.currencyCode.toUpperCase(), fxRate.toFixed(6), roundMoney(subtotal, 4), roundMoney(discount, 4),
+      roundMoney(input.taxPct, 4), roundMoney(taxAmt, 4), roundMoney(total, 4), roundMoney(totalBase, 4),
+      roundMoney(paid, 4), input.paymentMethod, invStatus, journalEntryId, input.notes ?? '', ctx.fullName,
+      input.operationId ?? null,
+    ]
+  );
+
+  for (const l of preparedLines) {
+    await conn.queryRaw(
+      `INSERT INTO public.invoice_items (id, invoice_id, item_id, description, qty, uom_code, unit_price, unit_cost, line_total)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [generateUuid(), invId, l.itemId ?? null, l.description, roundQty(l.qty, 4), l.uomCode || 'pcs', roundMoney(l.unitPrice, 4), l.unitCost, l.lineTotal]
+    );
+  }
+
+  // Update partner balance for credit portion
+  if (input.partnerId && unpaidBase.gt(0)) {
+    const sign = input.invoiceType === 'sales' || input.invoiceType === 'debit_note' ? 1 : input.invoiceType === 'purchase' ? -1 : 0;
+    if (sign !== 0) {
+      await conn.queryRaw(
+        'UPDATE public.partners SET balance = balance + $1, version = version + 1 WHERE id = $2',
+        [roundMoney(mul(unpaidBase, sign), 4), input.partnerId]
+      );
+    }
+  }
+
+  // Record payment entry if paid > 0
+  if (paid.gt(0)) {
+    const dir = input.invoiceType === 'sales' || input.invoiceType === 'purchase_return' ? 'in' : 'out';
+    await conn.queryRaw(
+      `INSERT INTO public.payments (id, payment_no, partner_id, invoice_id, direction, amount, currency_code, exchange_rate, method, account_code, journal_entry_id, created_by, operation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [
+        generateUuid(), makeDocNumber('PAY'), input.partnerId ?? null, invId, dir, roundMoney(paid, 4),
+        input.currencyCode.toUpperCase(), fxRate.toFixed(6), input.paymentMethod === 'credit' ? 'cash' : input.paymentMethod,
+        cashAcc, journalEntryId, ctx.fullName, input.operationId ? `${input.operationId}:pay` : null,
+      ]
+    );
+  }
+
+  await recordAudit(conn, ctx, { action: 'INVOICE_CREATED', module: 'sales', entityType: 'invoice', entityId: invId, after: { invoiceNo: invNo, type: input.invoiceType, total: roundMoney(total, 4), currency: input.currencyCode, fxRate: fxRate.toFixed(6) } });
+
+  return {
+    id: invId,
+    invoiceNo: invNo,
+    invoiceType: input.invoiceType,
+    partnerName,
+    subtotal: roundMoney(subtotal, 4),
+    discount: roundMoney(discount, 4),
+    taxAmount: roundMoney(taxAmt, 4),
+    total: roundMoney(total, 4),
+    totalBase: roundMoney(totalBase, 4),
+    exchangeRate: fxRate.toFixed(6),
+    paidAmount: roundMoney(paid, 4),
+    status: invStatus,
+    journalEntryId,
+    items: preparedLines,
+    duplicate: false,
+  };
+}
+
+export async function recordStandalonePayment(
+  ctx: AuthContext,
+  input: { partnerId: string; invoiceId?: string | null; direction: 'in' | 'out'; amount: string | number; method: 'cash' | 'card' | 'bank_transfer'; notes?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'sales', 'create');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const amt = toDec(input.amount);
+  if (amt.lte(0)) throw new DomainError('INVALID_AMOUNT', 'Payment amount must be > 0.');
+  const cashAcc = input.method === 'cash' ? '1110' : '1120';
+  const payNo = makeDocNumber('PAY');
+
+  const lines = input.direction === 'in'
+    ? [
+        { accountCode: cashAcc, partnerId: input.partnerId, description: `تحصيل دفعة ${payNo}`, debit: roundMoney(amt, 4), credit: '0' },
+        { accountCode: '1130', partnerId: input.partnerId, description: 'تخفيض ذمة عميل', debit: '0', credit: roundMoney(amt, 4) },
+      ]
+    : [
+        { accountCode: '2110', partnerId: input.partnerId, description: `سداد مورد ${payNo}`, debit: roundMoney(amt, 4), credit: '0' },
+        { accountCode: cashAcc, partnerId: input.partnerId, description: 'خروج نقدية/بنك', debit: '0', credit: roundMoney(amt, 4) },
+      ];
+  const je = await postJournalEntryInternal(conn, { description: `سند ${input.direction === 'in' ? 'قبض' : 'صرف'} ${payNo}`, docType: 'payment', docId: payNo, lines, createdBy: ctx.fullName });
+
+  const id = generateUuid();
+  await conn.queryRaw(
+    `INSERT INTO public.payments (id, payment_no, partner_id, invoice_id, direction, amount, method, account_code, journal_entry_id, notes, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [id, payNo, input.partnerId, input.invoiceId ?? null, input.direction, roundMoney(amt, 4), input.method, cashAcc, je.id, input.notes ?? '', ctx.fullName]
+  );
+
+  // Direction 'in' reduces customer receivable balance; 'out' increases (reduces negative) supplier payable balance
+  const delta = input.direction === 'in' ? amt.neg() : amt;
+  await conn.queryRaw('UPDATE public.partners SET balance = balance + $1, version = version + 1 WHERE id = $2', [roundMoney(delta, 4), input.partnerId]);
+
+  if (input.invoiceId) {
+    await conn.queryRaw(
+      `UPDATE public.invoices
+       SET paid_amount = LEAST(total, paid_amount + $1),
+           status = CASE WHEN paid_amount + $1 >= total THEN 'paid' ELSE 'partial' END
+       WHERE id = $2`,
+      [roundMoney(amt, 4), input.invoiceId]
+    );
+  }
+  return { id, paymentNo: payNo, journalEntryNo: je.entryNo };
+}
+
+export async function createSalesOrderOrQuote(
+  ctx: AuthContext,
+  input: { orderKind: 'quote' | 'order'; customerId?: string | null; shippingAddress?: string; trackingNo?: string; items: { itemId?: string; description: string; qty: number; unitPrice: number }[]; notes?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'sales', 'create');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const total = add(...input.items.map((i) => mul(i.qty, i.unitPrice)));
+  const id = generateUuid();
+  const orderNo = makeDocNumber(input.orderKind === 'quote' ? 'QT' : 'SO');
+  await conn.queryRaw(
+    `INSERT INTO public.sales_orders (id, order_no, order_kind, customer_id, total, status, shipping_address, tracking_no, items_json, notes, created_by)
+     VALUES ($1,$2,$3,$4,$5,'open',$6,$7,$8,$9,$10)`,
+    [id, orderNo, input.orderKind, input.customerId ?? null, roundMoney(total, 4), input.shippingAddress ?? '', input.trackingNo ?? '', JSON.stringify(input.items), input.notes ?? '', ctx.fullName]
+  );
+  return { id, orderNo, total: roundMoney(total, 4) };
+}
+
+// POS / Cashier Shift Management & Fast Checkout
+export async function openPosShift(ctx: AuthContext, openingCash: string | number, manager: MultiTenantDbManager = getDbManager()) {
+  requirePerm(ctx, 'pos', 'create');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const open = await conn.queryRaw<{ id: string; shift_no: string }>(`SELECT id, shift_no FROM public.pos_shifts WHERE status = 'open' LIMIT 1`);
+  if (open[0]) return open[0];
+  const id = generateUuid();
+  const shiftNo = makeDocNumber('SHF');
+  const floatAmt = roundMoney(openingCash, 4);
+  await conn.queryRaw(
+    `INSERT INTO public.pos_shifts (id, shift_no, cashier_id, cashier_name, opening_cash, expected_cash, status)
+     VALUES ($1,$2,$3,$4,$5,$5,'open')`,
+    [id, shiftNo, ctx.userId, ctx.fullName, floatAmt]
+  );
+  return { id, shift_no: shiftNo, opening_cash: floatAmt, status: 'open' };
+}
+
+export async function closePosShift(
+  ctx: AuthContext,
+  shiftId: string,
+  countedCash: string | number,
+  notes?: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'pos', 'create');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ expected_cash: string; status: string }>('SELECT expected_cash::text, status FROM public.pos_shifts WHERE id = $1', [shiftId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Shift not found', 404);
+  if (rows[0].status === 'closed') throw new DomainError('ALREADY_CLOSED', 'Shift already closed', 409);
+  const variance = sub(countedCash, rows[0].expected_cash);
+  await conn.queryRaw(
+    `UPDATE public.pos_shifts SET counted_cash = $1, variance = $2, status = 'closed', closed_at = NOW(), notes = $3 WHERE id = $4`,
+    [roundMoney(countedCash, 4), roundMoney(variance, 4), notes ?? '', shiftId]
+  );
+  await recordAudit(conn, ctx, { action: 'POS_SHIFT_CLOSED', module: 'pos', entityType: 'pos_shift', entityId: shiftId, after: { expected: rows[0].expected_cash, counted: countedCash, variance: roundMoney(variance, 4) } });
+  return { shiftId, expectedCash: rows[0].expected_cash, countedCash: roundMoney(countedCash, 4), variance: roundMoney(variance, 4) };
+}
+
+export async function posCheckout(
+  ctx: AuthContext,
+  input: {
+    partnerId?: string | null;
+    paymentMethod: 'cash' | 'card' | 'bank_transfer';
+    discountAmount?: number | string;
+    taxPct?: number | string;
+    operationId?: string;
+    items: { itemId: string; description: string; qty: number; unitPrice: number }[];
+  },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'pos', 'create');
+  const conn = await openVerifiedTenant(ctx, manager);
+  let shiftRows = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.pos_shifts WHERE status = 'open' ORDER BY opened_at DESC LIMIT 1`);
+  if (!shiftRows[0]) {
+    const opened = await openPosShift(ctx, 0, manager);
+    shiftRows = [{ id: opened.id }];
+  }
+  const shiftId = shiftRows[0].id;
+
+  const invoice = await createInvoice(
+    ctx,
+    {
+      invoiceType: 'sales',
+      partnerId: input.partnerId ?? null,
+      currencyCode: 'EGP',
+      discountAmount: input.discountAmount ?? 0,
+      taxPct: input.taxPct ?? 14,
+      paymentMethod: input.paymentMethod,
+      operationId: input.operationId,
+      notes: 'فاتورة نقطة بيع كاشير (POS)',
+      items: input.items.map((i) => ({ ...i, uomCode: 'pcs' })),
+    },
+    { shiftId },
+    manager
+  );
+
+  if (!invoice.duplicate) {
+    const col = input.paymentMethod === 'cash' ? 'cash_sales' : input.paymentMethod === 'card' ? 'card_sales' : 'transfer_sales';
+    const expInc = input.paymentMethod === 'cash' ? invoice.total : '0';
+    await conn.queryRaw(
+      `UPDATE public.pos_shifts SET ${col} = ${col} + $1, expected_cash = expected_cash + $2, invoice_count = invoice_count + 1 WHERE id = $3`,
+      [invoice.total, expInc, shiftId]
+    );
+  }
+
+  return { invoice, shiftId };
+}

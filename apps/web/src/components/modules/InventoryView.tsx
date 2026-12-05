@@ -1,0 +1,470 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Boxes, Plus, ArrowLeftRight, SlidersHorizontal, Download, Warehouse, Scale, AlertTriangle, Upload } from 'lucide-react';
+import { useApp } from '../AppContext';
+import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
+
+interface InvItem {
+  id: string; code: string; barcode: string; name_ar: string; name_en: string;
+  item_type: string; department: string; uom_code: string; density_g_ml: string | null;
+  allocation_policy: string; purchase_price: string; avg_cost: string; sale_price: string;
+  min_stock: string; max_stock: string; rack_location: string; image_url: string;
+  qty_on_hand: string; qty_reserved: string; qty_available: string; qty_quarantined: string;
+  valuation: string; is_low_stock: boolean; nearest_expiry: string | null; version: number;
+}
+
+export function InventoryView() {
+  const { apiFetch, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter, globalSearch } = useApp();
+  const [tab, setTab] = useState<'items' | 'batches' | 'movements' | 'converter'>('items');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [data, setData] = useState<{
+    warehouses: { id: string; code: string; name_ar: string; location: string; manager_name: string }[];
+    items: InvItem[];
+    batches: { id: string; lot_number: string; item_code: string; item_name_ar: string; warehouse_name_ar: string; qty_on_hand: string; qty_reserved: string; unit_cost: string; expiry_date: string | null; status: string; allocation_policy: string }[];
+    movements: { id: string; movement_type: string; item_code: string; item_name_ar: string; warehouse_name_ar: string; lot_number: string | null; qty: string; unit_cost: string; total_cost: string; doc_type: string; doc_id: string; notes: string; created_by: string; created_at: string }[];
+    summary: { totalItems: number; lowStockCount: number; expiryAlertCount: number; quarantinedBatches: number; totalValuation: string };
+  } | null>(null);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [whOpen, setWhOpen] = useState(false);
+  const [trfOpen, setTrfOpen] = useState(false);
+  const [adjOpen, setAdjOpen] = useState(false);
+
+  const [itemForm, setItemForm] = useState({
+    code: '', nameAr: '', nameEn: '', itemType: 'raw_material', department: 'detergents',
+    uomCode: 'kg', densityGPerMl: '1.00', allocationPolicy: 'FEFO',
+    purchasePrice: '50', salePrice: '0', minStock: '25', maxStock: '500', rackLocation: 'A-10',
+    initialQty: '100', initialLot: '', initialExpiry: '',
+  });
+  const [whForm, setWhForm] = useState({ code: '', nameAr: '', nameEn: '', location: '', managerName: '' });
+  const [trfForm, setTrfForm] = useState({ itemId: '', fromWarehouseId: '', toWarehouseId: '', qty: '10', notes: '' });
+  const [adjForm, setAdjForm] = useState({ itemId: '', warehouseId: '', deltaQty: '10', reason: 'تسوية جرد فعلي' });
+
+  // Density-aware Unit Converter state
+  const [conv, setConv] = useState({ value: '1000', fromUnit: 'g', toUnit: 'ml', densityGPerMl: '' });
+  const [convResult, setConvResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const viewMode = viewModes.inventory || 'table';
+
+  const load = async () => {
+    try {
+      const res = await apiFetch<typeof data>(
+        `/api/v1/inventory?department=${deptFilter}&itemType=${typeFilter}&search=${encodeURIComponent(globalSearch)}`
+      );
+      setData(res);
+      if (res?.items[0] && !trfForm.itemId) {
+        setTrfForm((p) => ({
+          ...p,
+          itemId: res.items[0].id,
+          fromWarehouseId: res.warehouses[0]?.id || '',
+          toWarehouseId: res.warehouses[1]?.id || res.warehouses[0]?.id || '',
+        }));
+        setAdjForm((p) => ({ ...p, itemId: res.items[0].id, warehouseId: res.warehouses[0]?.id || '' }));
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Error', 'error');
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deptFilter, typeFilter, tenantSwitchCounter, globalSearch]);
+
+  const submitItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/v1/inventory', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...itemForm,
+          densityGPerMl: itemForm.densityGPerMl ? Number(itemForm.densityGPerMl) : null,
+          initialExpiry: itemForm.initialExpiry || null,
+        }),
+      });
+      toast('تم إضافة الصنف ورصيده الأولي بنجاح', 'success');
+      setAddOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const submitWarehouse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'create_warehouse', ...whForm }) });
+      toast('تم إنشاء المستودع الجديد', 'success');
+      setWhOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const submitTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'transfer', ...trfForm }) });
+      toast('تم تنفيذ التحويل المخزني بنجاح', 'success');
+      setTrfOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const submitAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'adjust', ...adjForm }) });
+      toast('تم تسجيل تسوية الجرد في دفتر الحركات', 'success');
+      setAdjOpen(false);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const runConvert = async () => {
+    try {
+      const res = await apiFetch<{ formatted: string; usedDensity: string | null }>('/api/v1/inventory', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'convert_unit', ...conv, densityGPerMl: conv.densityGPerMl || null }),
+      });
+      setConvResult({
+        ok: true,
+        text: `${conv.value} ${conv.fromUnit} = ${res.formatted} ${conv.toUnit}${res.usedDensity ? ` (كثافة ${res.usedDensity} g/ml)` : ''}`,
+      });
+    } catch (err) {
+      setConvResult({ ok: false, text: err instanceof Error ? err.message : 'Error' });
+    }
+  };
+
+  const handleImageUpload = (itemId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        await apiFetch('/api/v1/media', {
+          method: 'POST',
+          body: JSON.stringify({
+            entityType: 'item',
+            entityId: itemId,
+            fileName: file.name,
+            mimeType: file.type,
+            dataUrl: String(reader.result),
+            isPrimary: true,
+          }),
+        });
+        toast('تم رفع وحفظ صورة الصنف بنجاح', 'success');
+        void load();
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'Upload failed', 'error');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title={locale === 'ar' ? 'المواد الخام والمخزون والتشغيلات' : 'Materials, Inventory & Lot Tracking'}
+        subtitle={locale === 'ar' ? 'مستودعات متعددة · FIFO وFEFO · حجز أوامر التصنيع · عزل الجودة · سجل حركات غير قابل للتعديل' : 'Multi-warehouse · FIFO/FEFO · MO reservations · QC quarantine · immutable movement ledger'}
+        accentVar="var(--dept-inventory)"
+        icon={<Boxes className="h-5 w-5" />}
+        actions={
+          <>
+            <ViewToggle sectionCode="inventory" />
+            <a href="/api/v1/reports/export?dataset=inventory&format=xls" className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <Download className="h-3.5 w-3.5" /> Excel
+            </a>
+            <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <Warehouse className="h-3.5 w-3.5" /> مستودع
+            </button>
+            <button type="button" onClick={() => setTrfOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <ArrowLeftRight className="h-3.5 w-3.5" /> تحويل
+            </button>
+            <button type="button" onClick={() => setAdjOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <SlidersHorizontal className="h-3.5 w-3.5" /> جرد/تسوية
+            </button>
+            <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+              <Plus className="h-4 w-4" /> صنف جديد
+            </button>
+          </>
+        }
+      />
+
+      {data && (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <KpiCard label="إجمالي تقييم المخزون" value={fmtMoney(data.summary.totalValuation)} accent="var(--dept-inventory)" />
+          <KpiCard label="عدد الأصناف النشطة" value={fmtNum(data.summary.totalItems, 0)} sub={`${data.warehouses.length} مستودعات`} accent="#38BDF8" />
+          <KpiCard label="تنبيهات النواقص" value={fmtNum(data.summary.lowStockCount, 0)} accent="#F59E0B" />
+          <KpiCard label="قرب انتهاء الصلاحية" value={fmtNum(data.summary.expiryAlertCount, 0)} accent="#FB7185" />
+          <KpiCard label="تشغيلات معزولة (QC)" value={fmtNum(data.summary.quarantinedBatches, 0)} accent="#E11D48" />
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: 'items', label: `الأصناف (${data?.items.length ?? 0})` },
+            { id: 'batches', label: `التشغيلات واللوتات (${data?.batches.length ?? 0})` },
+            { id: 'movements', label: `سجل الحركات (${data?.movements.length ?? 0})` },
+            { id: 'converter', label: 'محرك تحويل الوحدات والكثافة' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id as typeof tab)}
+              className={`bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold border ${tab === t.id ? 'bravo-btn-primary border-transparent' : ''}`}
+              style={tab === t.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'items' && (
+          <div className="flex flex-wrap gap-2">
+            <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
+              <option value="all">كل الأقسام</option>
+              <option value="detergents">المنظفات</option>
+              <option value="cosmetics">التجميل</option>
+              <option value="perfumes">العطور</option>
+              <option value="general">عام</option>
+            </select>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
+              <option value="all">كل الأنواع</option>
+              <option value="raw_material">مواد خام</option>
+              <option value="chemical">كيماويات</option>
+              <option value="oil">زيوت</option>
+              <option value="fragrance">عطور مركزة</option>
+              <option value="bottle">عبوات وزجاجات</option>
+              <option value="label">استيكرات</option>
+              <option value="carton">كراتين</option>
+              <option value="finished_good">منتجات نهائية</option>
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Tab Content */}
+      {tab === 'items' && data && (
+        viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            {data.items.map((it) => (
+              <div key={it.id} className="bravo-card bravo-card-interactive p-3.5 flex flex-col gap-2.5">
+                <div className="flex items-start gap-3">
+                  <ZoomableThumb src={it.image_url} alt={it.name_ar} className="h-14 w-14" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-num text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{it.code}</span>
+                      <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-white/10">{it.allocation_policy}</span>
+                    </div>
+                    <div className="text-xs font-extrabold line-clamp-2 mt-0.5">{locale === 'ar' ? it.name_ar : it.name_en}</div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <DeptBadge department={it.department} />
+                  {it.is_low_stock && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400">
+                      <AlertTriangle className="h-3 w-3" /> نقص
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-center rounded-xl p-2 text-[11px]" style={{ background: 'var(--bg-elevated)' }}>
+                  <div><div className="text-[9px] opacity-60">فعلي</div><div className="font-num font-bold">{fmtNum(it.qty_on_hand, 1)}</div></div>
+                  <div><div className="text-[9px] opacity-60">محجوز</div><div className="font-num font-bold text-amber-400">{fmtNum(it.qty_reserved, 1)}</div></div>
+                  <div><div className="text-[9px] opacity-60">متاح</div><div className="font-num font-bold text-emerald-400">{fmtNum(it.qty_available, 1)}</div></div>
+                </div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span style={{ color: 'var(--text-muted)' }}>متوسط: <strong className="font-num text-white">{fmtMoney(it.avg_cost)}</strong></span>
+                  <label className="cursor-pointer inline-flex items-center gap-1 text-sky-400 hover:underline font-bold">
+                    <Upload className="h-3 w-3" /> صورة
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(it.id, e.target.files[0])} />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <DataTable
+            rows={data.items}
+            enablePrint
+            columns={[
+              { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url} alt={r.name_ar} /> },
+              { key: 'code', header: 'الكود / باركود', sortValue: (r) => r.code, render: (r) => <div><div className="font-num font-bold">{r.code}</div><div className="font-num text-[10px] opacity-60">{r.barcode}</div></div> },
+              { key: 'name', header: 'الصنف', sortValue: (r) => r.name_ar, render: (r) => <div><div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div><div className="text-[10px] opacity-60">{r.item_type} · رف: {r.rack_location || '—'}</div></div> },
+              { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+              { key: 'pol', header: 'السياسة', align: 'center', render: (r) => <span className="font-num text-[11px] font-bold rounded-md px-2 py-0.5 bg-white/10">{r.allocation_policy}</span> },
+              { key: 'onhand', header: 'الفعلي', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)} {r.uom_code}</span> },
+              { key: 'res', header: 'محجوز MO', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
+              { key: 'avail', header: 'المتاح', align: 'end', sortValue: (r) => Number(r.qty_available), render: (r) => <span className={`font-num font-extrabold ${r.is_low_stock ? 'text-rose-400' : 'text-emerald-400'}`}>{fmtNum(r.qty_available, 2)}</span> },
+              { key: 'cost', header: 'متوسط التكلفة', align: 'end', sortValue: (r) => Number(r.avg_cost), render: (r) => <span className="font-num">{fmtMoney(r.avg_cost)}</span> },
+              { key: 'val', header: 'القيمة', align: 'end', sortValue: (r) => Number(r.valuation), render: (r) => <span className="font-num font-bold">{fmtMoney(r.valuation)}</span> },
+              { key: 'dens', header: 'الكثافة', align: 'center', defaultVisible: false, render: (r) => <span className="font-num">{r.density_g_ml ? Number(r.density_g_ml).toFixed(3) : '—'}</span> },
+            ]}
+          />
+        )
+      )}
+
+      {tab === 'batches' && data && (
+        <DataTable
+          rows={data.batches}
+          columns={[
+            { key: 'lot', header: 'رقم التشغيلة', sortValue: (r) => r.lot_number, render: (r) => <span className="font-num font-bold">{r.lot_number}</span> },
+            { key: 'item', header: 'الصنف', render: (r) => <div><div className="font-bold">{r.item_name_ar}</div><div className="font-num text-[10px] opacity-60">{r.item_code}</div></div> },
+            { key: 'wh', header: 'المستودع', render: (r) => r.warehouse_name_ar },
+            { key: 'qty', header: 'الرصيد', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)}</span> },
+            { key: 'res', header: 'المحجوز', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
+            { key: 'cost', header: 'تكلفة الوحدة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.unit_cost)}</span> },
+            { key: 'exp', header: 'الصلاحية', render: (r) => <span className="font-num">{r.expiry_date ? String(r.expiry_date).slice(0, 10) : 'غير محدد'}</span> },
+            { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+          ]}
+        />
+      )}
+
+      {tab === 'movements' && data && (
+        <DataTable
+          rows={data.movements}
+          columns={[
+            { key: 'dt', header: 'التاريخ', render: (r) => <span className="font-num text-[11px]">{String(r.created_at).slice(0, 16).replace('T', ' ')}</span> },
+            { key: 'type', header: 'النوع', render: (r) => <StatusBadge status={r.movement_type === 'in' || r.movement_type === 'mo_receipt' ? 'approved' : r.movement_type === 'reserve' ? 'pending' : 'posted'} label={r.movement_type} /> },
+            { key: 'item', header: 'الصنف', render: (r) => <span className="font-bold">{r.item_name_ar}</span> },
+            { key: 'wh', header: 'المستودع / اللوت', render: (r) => <span className="text-[11px]">{r.warehouse_name_ar} · {r.lot_number || '—'}</span> },
+            { key: 'qty', header: 'الكمية', align: 'end', render: (r) => <span className={`font-num font-bold ${Number(r.qty) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{Number(r.qty) >= 0 ? '+' : ''}{fmtNum(r.qty, 2)}</span> },
+            { key: 'tot', header: 'إجمالي التكلفة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.total_cost)}</span> },
+            { key: 'doc', header: 'المستند', render: (r) => <span className="font-num text-[11px]">{r.doc_type}: {r.doc_id}</span> },
+            { key: 'usr', header: 'المستخدم', render: (r) => r.created_by },
+          ]}
+        />
+      )}
+
+      {tab === 'converter' && (
+        <div className="bravo-card p-6 max-w-2xl space-y-4 text-xs">
+          <div className="flex items-center gap-2 font-extrabold text-sm">
+            <Scale className="h-5 w-5" style={{ color: 'var(--accent)' }} />
+            محرك وحدات القياس الدقيق (يرفض التحويل بين الكتلة والحجم دون كثافة!)
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="font-bold block mb-1">القيمة</label>
+              <input type="number" step="0.01" value={conv.value} onChange={(e) => setConv({ ...conv, value: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">من وحدة</label>
+              <select value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2">
+                {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">إلى وحدة</label>
+              <select value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2">
+                {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">الكثافة g/ml</label>
+              <input type="number" step="0.001" placeholder="مثلاً 0.805" value={conv.densityGPerMl} onChange={(e) => setConv({ ...conv, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+            </div>
+          </div>
+          <button type="button" onClick={() => void runConvert()} className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2.5">
+            تحويل دقيق
+          </button>
+          {convResult && (
+            <div className={`rounded-xl border p-3.5 font-bold ${convResult.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/40 bg-rose-500/10 text-rose-300'}`}>
+              {convResult.text}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modals */}
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة صنف جديد للمخزون">
+        <form onSubmit={submitItem} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div><label className="font-bold block mb-1">الكود</label><input required dir="ltr" value={itemForm.code} onChange={(e) => setItemForm({ ...itemForm, code: e.target.value })} className="bravo-input w-full px-3 py-2" placeholder="RM-NEW-01" /></div>
+            <div>
+              <label className="font-bold block mb-1">النوع</label>
+              <select value={itemForm.itemType} onChange={(e) => setItemForm({ ...itemForm, itemType: e.target.value })} className="bravo-input w-full px-3 py-2">
+                <option value="raw_material">مادة خام</option><option value="chemical">مادة كيميائية</option><option value="oil">زيت</option><option value="fragrance">عطر مركز</option>
+                <option value="bottle">زجاجة/عبوة</option><option value="jar">برطمان</option><option value="jerrycan">جركن</option><option value="cap">غطاء</option>
+                <option value="label">استيكر</option><option value="carton">كرتونة</option><option value="finished_good">منتج نهائي</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">القسم</label>
+              <select value={itemForm.department} onChange={(e) => setItemForm({ ...itemForm, department: e.target.value })} className="bravo-input w-full px-3 py-2">
+                <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option><option value="general">عام</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label className="font-bold block mb-1">الاسم بالعربية</label><input required value={itemForm.nameAr} onChange={(e) => setItemForm({ ...itemForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">الاسم بالإنجليزية</label><input required dir="ltr" value={itemForm.nameEn} onChange={(e) => setItemForm({ ...itemForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="font-bold block mb-1">الوحدة</label>
+              <select value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2">
+                {['kg', 'g', 'l', 'ml', 'pcs', 'pack', 'carton'].map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <div><label className="font-bold block mb-1">الكثافة g/ml</label><input type="number" step="0.001" value={itemForm.densityGPerMl} onChange={(e) => setItemForm({ ...itemForm, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div>
+              <label className="font-bold block mb-1">السياسة</label>
+              <select value={itemForm.allocationPolicy} onChange={(e) => setItemForm({ ...itemForm, allocationPolicy: e.target.value })} className="bravo-input w-full px-3 py-2">
+                <option value="FEFO">FEFO (الأقرب انتهاءً)</option><option value="FIFO">FIFO (الوارد أولاً)</option>
+              </select>
+            </div>
+            <div><label className="font-bold block mb-1">موقع الرف</label><input value={itemForm.rackLocation} onChange={(e) => setItemForm({ ...itemForm, rackLocation: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div><label className="font-bold block mb-1">سعر الشراء</label><input type="number" step="0.01" value={itemForm.purchasePrice} onChange={(e) => setItemForm({ ...itemForm, purchasePrice: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">سعر البيع</label><input type="number" step="0.01" value={itemForm.salePrice} onChange={(e) => setItemForm({ ...itemForm, salePrice: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">الحد الأدنى</label><input type="number" step="1" value={itemForm.minStock} onChange={(e) => setItemForm({ ...itemForm, minStock: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">رصيد أولي</label><input type="number" step="0.1" value={itemForm.initialQty} onChange={(e) => setItemForm({ ...itemForm, initialQty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn rounded-xl border px-4 py-2 font-bold" style={{ borderColor: 'var(--border-subtle)' }}>إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ الصنف</button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={whOpen} onClose={() => setWhOpen(false)} title="إنشاء مستودع جديد" maxWidth="max-w-md">
+        <form onSubmit={submitWarehouse} className="space-y-3 text-xs">
+          <input required dir="ltr" placeholder="WH-COLD" value={whForm.code} onChange={(e) => setWhForm({ ...whForm, code: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <input required placeholder="الاسم بالعربية (مثلاً: مخزن التبريد والتعتيق)" value={whForm.nameAr} onChange={(e) => setWhForm({ ...whForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <input required dir="ltr" placeholder="English Name" value={whForm.nameEn} onChange={(e) => setWhForm({ ...whForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <input placeholder="الموقع" value={whForm.location} onChange={(e) => setWhForm({ ...whForm, location: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <input placeholder="أمين المستودع" value={whForm.managerName} onChange={(e) => setWhForm({ ...whForm, managerName: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء</button></div>
+        </form>
+      </Modal>
+
+      <Modal open={trfOpen} onClose={() => setTrfOpen(false)} title="تحويل مخزني بين المستودعات" maxWidth="max-w-md">
+        <form onSubmit={submitTransfer} className="space-y-3 text-xs">
+          <div><label className="font-bold block mb-1">الصنف</label><select value={trfForm.itemId} onChange={(e) => setTrfForm({ ...trfForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar} ({fmtNum(i.qty_available, 1)})</option>)}</select></div>
+          <div><label className="font-bold block mb-1">من مستودع</label><select value={trfForm.fromWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, fromWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">إلى مستودع</label><select value={trfForm.toWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, toWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.01" required value={trfForm.qty} onChange={(e) => setTrfForm({ ...trfForm, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تنفيذ التحويل</button></div>
+        </form>
+      </Modal>
+
+      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="تسوية جرد مخزني (+ وارد / - منصرف)" maxWidth="max-w-md">
+        <form onSubmit={submitAdjust} className="space-y-3 text-xs">
+          <div><label className="font-bold block mb-1">الصنف</label><select value={adjForm.itemId} onChange={(e) => setAdjForm({ ...adjForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">المستودع</label><select value={adjForm.warehouseId} onChange={(e) => setAdjForm({ ...adjForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">فارق الكمية (+ أو -)</label><input type="number" step="0.01" required value={adjForm.deltaQty} onChange={(e) => setAdjForm({ ...adjForm, deltaQty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+          <div><label className="font-bold block mb-1">السبب الموثق</label><input required value={adjForm.reason} onChange={(e) => setAdjForm({ ...adjForm, reason: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">اعتماد التسوية</button></div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
