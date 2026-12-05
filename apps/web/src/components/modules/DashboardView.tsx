@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   TrendingUp,
   Wallet,
@@ -16,18 +16,21 @@ import {
   ArrowUpLeft,
   CheckCircle2,
   Receipt,
+  PieChart as PieChartIcon,
+  Crown,
+  Copy,
+  Check,
+  Users,
+  Clock,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  PieChart,
-  Pie,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Cell,
 } from 'recharts';
 import { useApp } from '../AppContext';
 import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge } from '../ui';
@@ -154,6 +157,19 @@ export function DashboardView() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [chartView, setChartView] = useState<'rev_profit' | 'rev_cogs'>('rev_profit');
+  const [mixMetric, setMixMetric] = useState<'revenue' | 'profit'>('revenue');
+  const [hoveredDept, setHoveredDept] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState(false);
+
+  const copyLicenseKey = (key: string) => {
+    try {
+      void navigator.clipboard?.writeText(key);
+    } catch {
+      // ignore in restricted iframe
+    }
+    setCopiedKey(true);
+    window.setTimeout(() => setCopiedKey(false), 1800);
+  };
 
   const isAr = locale === 'ar';
 
@@ -196,19 +212,41 @@ export function DashboardView() {
   }, [data?.trend]);
 
   const donutData = useMemo(() => {
+    const gradients: Record<string, { from: string; to: string }> = {
+      perfumes: { from: '#fde68a', to: '#d97706' },
+      cosmetics: { from: '#e9d5ff', to: '#9333ea' },
+      detergents: { from: '#7dd3fc', to: '#0284c7' },
+    };
     const raw = DEPT_META.map((m) => {
       const match = data?.salesByDept.find((s) => s.department === m.code);
+      const revenue = Math.max(0, Number(match?.revenue ?? 0));
+      const profit = Math.max(0, Number(match?.profit ?? 0));
+      const margin = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
+      const g = gradients[m.code] || { from: m.hex, to: m.hex };
       return {
         code: m.code,
         name: isAr ? m.titleAr : m.titleEn,
-        value: Math.max(0, Number(match?.revenue ?? 0)),
-        profit: Number(match?.profit ?? 0),
+        shortName: isAr ? m.titleAr.replace(/^قسم\s+/, '') : m.titleEn,
+        img: m.img,
+        revenue,
+        profit,
+        margin,
+        value: mixMetric === 'revenue' ? revenue : profit,
         color: m.hex,
+        gradFrom: g.from,
+        gradTo: g.to,
       };
-    });
+    }).sort((a, b) => b.value - a.value);
     const sum = raw.reduce((a, b) => a + b.value, 0);
     return { items: raw, total: sum };
-  }, [data?.salesByDept, isAr]);
+  }, [data?.salesByDept, isAr, mixMetric]);
+
+  const activeSlice = useMemo(
+    () => donutData.items.find((i) => i.code === hoveredDept) || null,
+    [donutData.items, hoveredDept]
+  );
+
+  const fmtCompactMoney = (val: number) => fmtMoney(val, undefined, Math.abs(val % 1) < 0.005 ? 0 : 2);
 
   const marginPct = useMemo(() => {
     if (!data) return null;
@@ -500,9 +538,9 @@ export function DashboardView() {
             </div>
           </div>
 
-          {/* Analytics Bento Row: Interactive Area Chart + Division Donut Ring */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <SpotlightCard className="p-5 sm:p-6 lg:col-span-8 flex flex-col">
+          {/* Analytics Bento Row: Interactive Area Chart + Luxury Division Mix & License */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <SpotlightCard className="p-5 sm:p-6 lg:col-span-7 flex flex-col">
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
                 <div>
                   <h3 className="text-sm font-extrabold">
@@ -526,7 +564,7 @@ export function DashboardView() {
                 />
               </div>
 
-              <div className="relative z-10 h-64 w-full" dir="ltr">
+              <div className="relative z-10 flex-1 min-h-[300px] w-full" dir="ltr">
                 {data.trend.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data.trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
@@ -598,108 +636,411 @@ export function DashboardView() {
               </div>
             </SpotlightCard>
 
-            {/* Division Mix Donut Ring + Ed25519 License Widget */}
-            <SpotlightCard className="p-5 sm:p-6 lg:col-span-4 flex flex-col justify-between gap-4">
-              <div className="relative z-10">
-                <h3 className="text-sm font-extrabold">
-                  {isAr ? 'توزيع المبيعات حسب القسم' : 'Division Revenue Mix'}
-                </h3>
-                <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  {isAr ? 'حصة كل قطاع صناعي من الإيرادات' : 'Share of each industrial line'}
-                </p>
+            {/* Elevated Interactive Division Revenue Mix + Prestigious License Pass */}
+            <SpotlightCard
+              spotColor={activeSlice?.color || 'var(--accent)'}
+              className="p-5 sm:p-6 lg:col-span-5 flex flex-col justify-between gap-5"
+            >
+              {/* Soft Ambient Corner Halo reacting to hovered division */}
+              <div
+                className="pointer-events-none absolute -top-16 -end-16 h-48 w-48 rounded-full opacity-20 blur-3xl transition-colors duration-500"
+                style={{ background: activeSlice?.color || 'var(--accent)' }}
+              />
 
-                <div className="relative h-40 w-full mt-3" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={
-                          donutData.total > 0
-                            ? donutData.items
-                            : [{ name: 'Empty', value: 1, color: 'rgba(148,163,184,0.18)' }]
-                        }
-                        dataKey="value"
-                        innerRadius={48}
-                        outerRadius={66}
-                        paddingAngle={donutData.total > 0 ? 4 : 0}
-                        stroke="none"
-                      >
-                        {(donutData.total > 0
-                          ? donutData.items
-                          : [{ color: 'rgba(148,163,184,0.18)' }]
-                        ).map((entry, idx) => (
-                          <Cell key={idx} fill={entry.color} />
+              <div className="relative z-10 space-y-4">
+                {/* Header + Revenue/Profit Toggle */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                      style={{
+                        background: 'color-mix(in srgb, var(--accent) 14%, var(--bg-elevated))',
+                        borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <PieChartIcon className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold tracking-tight truncate">
+                        {isAr ? 'توزيع المبيعات حسب القسم' : 'Division Sales Mix'}
+                      </h3>
+                      <p className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                        {mixMetric === 'revenue'
+                          ? isAr
+                            ? 'حصة كل قطاع صناعي من الإيرادات'
+                            : 'Revenue share by industrial line'
+                          : isAr
+                            ? 'حصة كل قطاع صناعي من صافي الربح'
+                            : 'Net profit share by industrial line'}
+                      </p>
+                    </div>
+                  </div>
+                  <SegmentedTabs
+                    layoutId="dash-mix-metric"
+                    size="sm"
+                    value={mixMetric}
+                    onChange={(v) => setMixMetric(v as 'revenue' | 'profit')}
+                    options={[
+                      { id: 'revenue', label: isAr ? 'إيرادات' : 'Sales' },
+                      { id: 'profit', label: isAr ? 'أرباح' : 'Profit' },
+                    ]}
+                  />
+                </div>
+
+                {/* Precision Horological SVG Donut Ring + Live Hover Center Readout */}
+                <div className="relative flex items-center justify-center py-1">
+                  {/* Soft Radial Core Glow synced to active slice */}
+                  <div
+                    className="pointer-events-none absolute h-36 w-36 rounded-full opacity-20 blur-2xl transition-all duration-300"
+                    style={{ background: activeSlice ? activeSlice.color : 'var(--accent)' }}
+                  />
+                  <div className="relative h-[212px] w-[212px]">
+                    <svg viewBox="0 0 220 220" className="h-full w-full overflow-visible">
+                      <defs>
+                        {donutData.items.map((item) => (
+                          <linearGradient
+                            key={item.code}
+                            id={`mix-grad-${item.code}`}
+                            x1="0%"
+                            y1="0%"
+                            x2="100%"
+                            y2="100%"
+                          >
+                            <stop offset="0%" stopColor={item.gradFrom} />
+                            <stop offset="100%" stopColor={item.gradTo} />
+                          </linearGradient>
                         ))}
-                      </Pie>
-                      {donutData.total > 0 && (
-                        <Tooltip
-                          contentStyle={{
-                            background: 'rgba(11,14,22,0.95)',
-                            border: '1px solid rgba(255,255,255,0.14)',
-                            borderRadius: 12,
-                            fontSize: 11,
-                            color: '#fff',
-                          }}
-                        />
-                      )}
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-[9.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                      {isAr ? 'الإجمالي' : 'Total'}
-                    </span>
-                    <span className="font-num text-xs font-extrabold mt-0.5">
-                      {fmtMoney(donutData.total)}
-                    </span>
+                        <filter id="mix-glow" x="-25%" y="-25%" width="150%" height="150%">
+                          <feGaussianBlur stdDeviation="3.5" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                      </defs>
+
+                      {/* Recessed circular track */}
+                      <circle
+                        cx="110"
+                        cy="110"
+                        r="82"
+                        fill="none"
+                        stroke="rgba(148,163,184,0.10)"
+                        strokeWidth="18"
+                      />
+                      {/* Delicate inner compass ring */}
+                      <circle
+                        cx="110"
+                        cy="110"
+                        r="64"
+                        fill="none"
+                        stroke="rgba(148,163,184,0.22)"
+                        strokeWidth="1"
+                        strokeDasharray="2 5"
+                      />
+                      {/* Outer subtle hairline bezel */}
+                      <circle
+                        cx="110"
+                        cy="110"
+                        r="97"
+                        fill="none"
+                        stroke="rgba(148,163,184,0.09)"
+                        strokeWidth="1"
+                      />
+
+                      {/* Animated Gradient Arc Segments */}
+                      {(() => {
+                        const r = 82;
+                        const C = 2 * Math.PI * r;
+                        const nonZero = donutData.items.filter((x) => x.value > 0);
+                        const gap = nonZero.length > 1 ? 24 : 0;
+                        let cumRatio = 0;
+
+                        return donutData.items.map((item) => {
+                          if (donutData.total <= 0 || item.value <= 0) return null;
+                          const ratio = item.value / donutData.total;
+                          const segLen = Math.max(4, ratio * C - gap);
+                          const startAngle = -90 + cumRatio * 360 + (nonZero.length > 1 ? (gap / 2 / C) * 360 : 0);
+                          cumRatio += ratio;
+                          const isActive = hoveredDept === item.code;
+                          const isDimmed = hoveredDept !== null && !isActive;
+
+                          return (
+                            <motion.circle
+                              key={`${mixMetric}-${item.code}`}
+                              cx="110"
+                              cy="110"
+                              r={r}
+                              fill="none"
+                              stroke={`url(#mix-grad-${item.code})`}
+                              strokeLinecap="round"
+                              transform={`rotate(${startAngle} 110 110)`}
+                              initial={{ strokeDasharray: `0 ${C}`, opacity: 0.4 }}
+                              animate={{
+                                strokeDasharray: `${segLen} ${C}`,
+                                strokeWidth: isActive ? 22 : 16,
+                                opacity: isDimmed ? 0.26 : 1,
+                              }}
+                              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                              filter={isActive ? 'url(#mix-glow)' : undefined}
+                              className="cursor-pointer"
+                              onMouseEnter={() => setHoveredDept(item.code)}
+                              onMouseLeave={() => setHoveredDept(null)}
+                              onClick={() => openDivision(item.code)}
+                            />
+                          );
+                        });
+                      })()}
+                    </svg>
+
+                    {/* Clean Spacious Center Dial Readout */}
+                    <div className="pointer-events-none absolute inset-[42px] flex flex-col items-center justify-center text-center rounded-full">
+                      <AnimatePresence mode="wait">
+                        {activeSlice ? (
+                          <motion.div
+                            key={activeSlice.code}
+                            initial={{ opacity: 0, scale: 0.92 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.92 }}
+                            transition={{ duration: 0.16 }}
+                            className="flex flex-col items-center gap-0.5 px-1"
+                          >
+                            <span
+                              className="text-[10.5px] font-extrabold truncate max-w-[116px]"
+                              style={{ color: activeSlice.color }}
+                            >
+                              {activeSlice.shortName}
+                            </span>
+                            <span className="font-num text-[26px] font-extrabold leading-none tracking-tight">
+                              {donutData.total > 0 ? Math.round((activeSlice.value / donutData.total) * 100) : 0}%
+                            </span>
+                            <span className="font-num text-[10.5px] font-bold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                              {fmtCompactMoney(activeSlice.value)}
+                            </span>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key={`total-${mixMetric}`}
+                            initial={{ opacity: 0, scale: 0.94 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.94 }}
+                            transition={{ duration: 0.16 }}
+                            className="flex flex-col items-center gap-0.5 px-1"
+                          >
+                            <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                              {mixMetric === 'revenue'
+                                ? isAr
+                                  ? 'إجمالي الإيرادات'
+                                  : 'Total Sales'
+                                : isAr
+                                  ? 'إجمالي الأرباح'
+                                  : 'Total Profit'}
+                            </span>
+                            <span className="font-num text-[21px] font-extrabold leading-tight tracking-tight">
+                              {fmtNum(donutData.total, Math.abs(donutData.total % 1) < 0.005 ? 0 : 2)}
+                            </span>
+                            <span
+                              className="rounded-full border px-2 py-[1px] text-[9.5px] font-extrabold mt-0.5"
+                              style={{
+                                background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+                                borderColor: 'color-mix(in srgb, var(--accent) 28%, transparent)',
+                                color: 'var(--accent)',
+                              }}
+                            >
+                              {user?.baseCurrency === 'EGP' && isAr ? 'ج.م' : user?.baseCurrency}
+                            </span>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-1.5 mt-1">
-                  {donutData.items.map((item) => {
+                {/* Ranked Interactive Division Breakdown Tiles */}
+                <div className="space-y-2">
+                  {donutData.items.map((item, idx) => {
                     const pct = donutData.total > 0 ? Math.round((item.value / donutData.total) * 100) : 0;
+                    const isActive = hoveredDept === item.code;
+                    const isLeader = idx === 0 && item.value > 0;
                     return (
-                      <div key={item.code} className="flex items-center justify-between text-[11px]">
-                        <span className="inline-flex items-center gap-2 font-bold truncate">
-                          <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: item.color }} />
-                          <span className="truncate">{item.name}</span>
-                        </span>
-                        <span className="font-num font-bold shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                          {pct}% · {fmtMoney(item.value)}
-                        </span>
-                      </div>
+                      <button
+                        key={item.code}
+                        type="button"
+                        onMouseEnter={() => setHoveredDept(item.code)}
+                        onMouseLeave={() => setHoveredDept(null)}
+                        onClick={() => openDivision(item.code)}
+                        className="group w-full text-start rounded-2xl border p-2.5 sm:p-3 transition-all duration-200 cursor-pointer space-y-2"
+                        style={{
+                          background: isActive
+                            ? `color-mix(in srgb, ${item.color} 11%, var(--bg-elevated))`
+                            : 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)',
+                          borderColor: isActive
+                            ? `color-mix(in srgb, ${item.color} 55%, transparent)`
+                            : 'var(--border-subtle)',
+                          transform: isActive ? 'translateY(-1px)' : undefined,
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {/* Crisp Mini Studio Photo Avatar */}
+                            <div
+                              className="h-9 w-9 rounded-xl overflow-hidden shrink-0 border bg-black"
+                              style={{
+                                borderColor: `color-mix(in srgb, ${item.color} 55%, transparent)`,
+                                boxShadow: isActive ? `0 0 12px -2px ${item.color}` : undefined,
+                              }}
+                            >
+                              <img src={item.img} alt={item.name} className="h-full w-full object-cover bravo-img-zoom" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-extrabold truncate">{item.name}</span>
+                                {isLeader && (
+                                  <span
+                                    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[9px] font-extrabold shrink-0"
+                                    style={{
+                                      background: `color-mix(in srgb, ${item.color} 18%, transparent)`,
+                                      color: item.color,
+                                    }}
+                                  >
+                                    <Crown className="h-2.5 w-2.5" />
+                                    {isAr ? 'الأعلى' : 'Top'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] font-num mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                                {isAr ? `هامش الربح ${item.margin}%` : `${item.margin}% margin`}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-end">
+                              <div className="font-num text-xs font-extrabold leading-tight">
+                                {fmtCompactMoney(item.value)}
+                              </div>
+                            </div>
+                            <span
+                              className="font-num min-w-[42px] text-center rounded-lg px-2 py-1 text-[11px] font-extrabold border"
+                              style={{
+                                background: `color-mix(in srgb, ${item.color} 14%, transparent)`,
+                                borderColor: `color-mix(in srgb, ${item.color} 32%, transparent)`,
+                                color: item.color,
+                              }}
+                            >
+                              {pct}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Smooth Animated Gradient Share Meter */}
+                        <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
+                          <motion.div
+                            key={`bar-${mixMetric}-${item.code}`}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${Math.max(item.value > 0 ? 4 : 0, pct)}%` }}
+                            transition={{ duration: 0.55, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                            className="h-full rounded-full"
+                            style={{
+                              background: `linear-gradient(90deg, ${item.gradTo}, ${item.gradFrom})`,
+                              boxShadow: isActive ? `0 0 10px ${item.color}` : undefined,
+                            }}
+                          />
+                        </div>
+                      </button>
                     );
                   })}
                 </div>
               </div>
 
+              {/* Redesigned Prestigious Ed25519 License Security Pass */}
               {license && (
                 <div
-                  className="relative z-10 rounded-2xl border p-3.5 text-xs space-y-2"
+                  className="relative z-10 overflow-hidden rounded-2xl border p-4 space-y-3"
                   style={{
-                    background: 'color-mix(in srgb, var(--bg-elevated) 80%, transparent)',
-                    borderColor: 'var(--border-subtle)',
+                    background:
+                      'linear-gradient(135deg, color-mix(in srgb, #10b981 9%, var(--bg-elevated)), color-mix(in srgb, var(--accent) 8%, var(--bg-surface)))',
+                    borderColor: 'color-mix(in srgb, #10b981 28%, var(--border-subtle))',
                   }}
                 >
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px"
+                    style={{
+                      background: 'linear-gradient(90deg, transparent, rgba(16,185,129,0.6), color-mix(in srgb, var(--accent) 55%, transparent), transparent)',
+                    }}
+                  />
+
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-                      <span className="font-num font-extrabold text-[11px] truncate">{license.licenseKey}</span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400">
+                        <ShieldCheck className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
+                          {isAr ? 'ترخيص موثّق · Ed25519' : 'Verified · Ed25519'}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => copyLicenseKey(license.licenseKey)}
+                          className="inline-flex items-center gap-1.5 font-num font-extrabold text-[11.5px] truncate hover:opacity-80 cursor-pointer mt-0.5"
+                          title={isAr ? 'نسخ مفتاح الترخيص' : 'Copy license key'}
+                        >
+                          <span className="truncate">{license.licenseKey}</span>
+                          {copiedKey ? (
+                            <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Copy className="h-3 w-3 opacity-45 shrink-0" />
+                          )}
+                        </button>
+                      </div>
                     </div>
-                    <StatusBadge status="active" label={`${license.verification.daysUntilGraceExpiry}d`} />
-                  </div>
-                  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${seatPct}%`,
-                        background: 'linear-gradient(90deg, var(--accent), #10b981)',
-                      }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    <span>{tr(license.saleType)}</span>
-                    <span className="font-num font-bold">
-                      {license.usedSeats}/{license.seatLimit} {isAr ? 'مقعد مرخّص' : 'seats'}
+
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10.5px] font-num font-extrabold text-emerald-300 shrink-0">
+                      <Clock className="h-3 w-3" />
+                      {license.verification.daysUntilGraceExpiry} {isAr ? 'يوم' : 'd'}
                     </span>
+                  </div>
+
+                  {/* Seat Usage Meter & Plan Metadata */}
+                  <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+                        {isAr ? `باقة ${tr(license.saleType)}` : `${tr(license.saleType)} plan`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-num font-extrabold">
+                        <Users className="h-3 w-3 opacity-60" />
+                        <span>{license.usedSeats}</span>
+                        <span className="opacity-40">/</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{license.seatLimit}</span>
+                        <span className="text-[10px] font-semibold ms-0.5" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'مقعد' : 'seats'}
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="h-2 rounded-full overflow-hidden p-[1px]" style={{ background: 'var(--surface-pill)' }}>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${seatPct}%` }}
+                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                        className="h-full rounded-full"
+                        style={{
+                          background: 'linear-gradient(90deg, var(--accent), #10b981)',
+                          boxShadow: '0 0 10px rgba(16, 185, 129, 0.45)',
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                      <span>{isAr ? 'مهلة العمل Offline النشطة' : 'Active offline grace'}</span>
+                      <span className="font-num font-semibold">
+                        {isAr
+                          ? `متبقي ${Math.max(0, license.seatLimit - license.usedSeats)} مقعد`
+                          : `${Math.max(0, license.seatLimit - license.usedSeats)} remaining`}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
