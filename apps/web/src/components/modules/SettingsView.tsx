@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Sliders, Users, DatabaseBackup, Globe, ShieldCheck, RotateCcw, Plus, CheckCircle2, History } from 'lucide-react';
+import { RotateCcw, Plus } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import {
   LUXURY_THEMES,
   SETTINGS_ENGINES,
@@ -202,7 +203,7 @@ export function SettingsView() {
       <SectionHeader
         title="محرك الإعدادات المركزي (10 محركات) والأمان والمستخدمين"
         subtitle="التخطيط · الثيمات الـ 6 · الحركات · المؤثرات البصرية · الجداول · الوسائط · اللغات · العملات · الصلاحيات RBAC · النسخ الاحتياطي المشفر AES-256-GCM"
-        icon={<Sliders className="h-5 w-5" />}
+        icon={<Icon3D name="settings" className="h-7 w-7" />}
       />
 
       <SegmentedTabs
@@ -210,11 +211,11 @@ export function SettingsView() {
         value={section}
         onChange={(v) => setSection(v as typeof section)}
         options={[
-          { id: 'engines', label: 'محركات الإعدادات (10)', icon: <Sliders className="h-3.5 w-3.5" /> },
-          { id: 'users', label: 'المستخدمون والمقاعد وRBAC', icon: <Users className="h-3.5 w-3.5" /> },
-          { id: 'backups', label: 'النسخ الاحتياطي المشفر', icon: <DatabaseBackup className="h-3.5 w-3.5" /> },
-          { id: 'fx', label: 'العملات والدول والوحدات', icon: <Globe className="h-3.5 w-3.5" /> },
-          { id: 'audit', label: 'سجل التدقيق (Audit Log)', icon: <History className="h-3.5 w-3.5" /> },
+          { id: 'engines', label: 'محركات الإعدادات (10)', icon: <Icon3D name="settings" className="h-4 w-4" glow={false} /> },
+          { id: 'users', label: 'المستخدمون والمقاعد وRBAC', icon: <Icon3D name="partners" className="h-4 w-4" glow={false} /> },
+          { id: 'backups', label: 'النسخ الاحتياطي المشفر', icon: <Icon3D name="backup" className="h-4 w-4" glow={false} /> },
+          { id: 'fx', label: 'العملات والدول والوحدات', icon: <Icon3D name="globe" className="h-4 w-4" glow={false} /> },
+          { id: 'audit', label: 'سجل التدقيق (Audit Log)', icon: <Icon3D name="history" className="h-4 w-4" glow={false} /> },
         ]}
       />
 
@@ -301,7 +302,7 @@ export function SettingsView() {
                         <div className="text-xs font-extrabold truncate">
                           {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
                         </div>
-                        {active && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />}
+                        {active && <Icon3D name="toast_success" className="h-4 w-4" glow={false} />}
                       </div>
                     </button>
                   );
@@ -396,7 +397,7 @@ export function SettingsView() {
         <div className="space-y-4">
           <div className="bravo-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
-              <ShieldCheck className="h-5 w-5 text-emerald-400" />
+              <Icon3D name="shield" className="h-6 w-6" />
               <div>
                 <div className="font-extrabold">حماية المقاعد المدفوعة (Hard Seat Cap)</div>
                 {seatStats && (
@@ -436,7 +437,7 @@ export function SettingsView() {
           <div className="flex flex-wrap justify-between items-center gap-2">
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>نسخة مستقلة لكل شركة مشفّرة بـ AES-256-GCM مع تحقق سلامة SHA-256 — تُؤخذ تلقائيًا قبل أي Migration.</p>
             <button type="button" onClick={() => void createBackup()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <DatabaseBackup className="h-4 w-4" /> إنشاء نسخة مشفرة الآن
+              <Icon3D name="backup" className="h-4 w-4" /> إنشاء نسخة مشفرة الآن
             </button>
           </div>
           <DataTable
@@ -446,7 +447,7 @@ export function SettingsView() {
               { key: 'sz', header: 'الحجم', align: 'end', render: (r) => <span className="font-num">{(Number(r.size_bytes || 0) / 1024).toFixed(1)} KB</span> },
               { key: 'sh', header: 'SHA-256', render: (r) => <span className="font-num text-[10px] opacity-65">{String(r.sha256 || '').slice(0, 20)}…</span> },
               { key: 'rs', header: 'الوصف / السبب', render: (r) => r.label || r.trigger_type || 'manual' },
-              { key: 'v', header: 'التحقق', align: 'center', render: (r) => r.status === 'verified' ? <span className="text-emerald-400 font-bold text-xs inline-flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> موثّقة</span> : <StatusBadge status={r.status || 'pending'} /> },
+              { key: 'v', header: 'التحقق', align: 'center', render: (r) => r.status === 'verified' ? <span className="text-emerald-400 font-bold text-xs inline-flex items-center gap-1"><Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} /> موثّقة</span> : <StatusBadge status={r.status || 'pending'} /> },
               {
                 key: 'a', header: 'فحص الاستعادة', align: 'center',
                 render: (r) => (

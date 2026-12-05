@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ClipboardCheck, Plus, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -98,7 +99,7 @@ export function QcView() {
         title="مراقبة الجودة وعزل التشغيلات (QC)"
         subtitle="فحص الوارد · فحص أثناء التشغيل · فحص المنتج النهائي — عزل تلقائي (Quarantine) عند رفض أي تشغيلة"
         accentVar="var(--dept-detergents)"
-        icon={<ClipboardCheck className="h-5 w-5" />}
+        icon={<Icon3D name="qc" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
             <Plus className="h-4 w-4" /> فحص جودة جديد
@@ -129,10 +130,10 @@ export function QcView() {
             render: (r) => (
               <div className="inline-flex gap-1.5">
                 <button type="button" onClick={() => void decide(r.id, 'approved')} className="bravo-btn rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> اعتماد
+                  <Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} /> اعتماد
                 </button>
                 <button type="button" onClick={() => void decide(r.id, 'rejected')} className="bravo-btn rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/35 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
-                  <ShieldAlert className="h-3 w-3" /> رفض وعزل
+                  <Icon3D name="toast_error" className="h-3.5 w-3.5" glow={false} /> رفض وعزل
                 </button>
               </div>
             ),

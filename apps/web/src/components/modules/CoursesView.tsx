@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { GraduationCap, Plus, KeyRound, ShoppingBag } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -72,7 +73,7 @@ export function CoursesView() {
       <SectionHeader
         title="أكاديمية الدورات والكتب الصناعية الرقمية"
         subtitle="قسم مستقل لبيع الكورسات والكتب العلمية · إصدار مفاتيح وصول رقمية مرخّصة · قيد إيرادات محاسبي تلقائي"
-        icon={<GraduationCap className="h-5 w-5" />}
+        icon={<Icon3D name="courses" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
             <Plus className="h-4 w-4" /> دورة / كتاب جديد
@@ -99,7 +100,7 @@ export function CoursesView() {
               <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <span className="font-num text-base font-extrabold" style={{ color: 'var(--accent)' }}>{fmtMoney(c.price, c.currency_code)}</span>
                 <button type="button" onClick={() => setSellTarget(c)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1">
-                  <ShoppingBag className="h-3.5 w-3.5" /> بيع وإصدار ترخيص
+                  <Icon3D name="purchasing" className="h-4 w-4" /> بيع وإصدار ترخيص
                 </button>
               </div>
             </div>
@@ -108,7 +109,7 @@ export function CoursesView() {
       </div>
 
       <div className="space-y-2">
-        <h3 className="text-sm font-extrabold flex items-center gap-1.5"><KeyRound className="h-4 w-4" style={{ color: 'var(--accent)' }} /> تراخيص الوصول الرقمية الصادرة ({enrollments.length})</h3>
+        <h3 className="text-sm font-extrabold flex items-center gap-1.5"><Icon3D name="shield" className="h-5 w-5" /> تراخيص الوصول الرقمية الصادرة ({enrollments.length})</h3>
         <DataTable
           rows={enrollments}
           columns={[

@@ -3,25 +3,15 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  ShieldCheck,
-  Database,
-  WifiOff,
-  FlaskConical,
-  Lock,
-  Mail,
-  Building2,
   ArrowLeft,
   ArrowRight,
-  Globe,
   Eye,
   EyeOff,
-  Crown,
-  Factory,
-  Sparkles,
   Loader2,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { BravoLogo, SpotlightCard } from './ui';
+import { Icon3D } from './Icons3D';
 
 const SANDBOX_ACCOUNTS = [
   {
@@ -32,7 +22,7 @@ const SANDBOX_ACCOUNTS = [
     email: 'owner@bravo-erp.com',
     slug: '',
     color: '#e5b94c',
-    icon: <Crown className="h-4 w-4" />,
+    icon: <Icon3D name="control_plane" className="h-5 w-5" />,
   },
   {
     labelAr: 'مدير برافو إيليت',
@@ -42,7 +32,7 @@ const SANDBOX_ACCOUNTS = [
     email: 'admin@bravo-elite.com',
     slug: 'bravo-elite',
     color: '#38bdf8',
-    icon: <Building2 className="h-4 w-4" />,
+    icon: <Icon3D name="building" className="h-5 w-5" />,
   },
   {
     labelAr: 'مدير التصنيع',
@@ -52,7 +42,7 @@ const SANDBOX_ACCOUNTS = [
     email: 'production@bravo-elite.com',
     slug: 'bravo-elite',
     color: '#fb7185',
-    icon: <Factory className="h-4 w-4" />,
+    icon: <Icon3D name="manufacturing" className="h-5 w-5" />,
   },
   {
     labelAr: 'دار الأناقة للعطور',
@@ -62,7 +52,7 @@ const SANDBOX_ACCOUNTS = [
     email: 'director@elegance-maison.sa',
     slug: 'elegance-maison',
     color: '#c084fc',
-    icon: <Sparkles className="h-4 w-4" />,
+    icon: <Icon3D name="perfumes" className="h-5 w-5" />,
   },
 ];
 
@@ -190,7 +180,7 @@ export function LoginScreen() {
           </div>
 
           <div className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-black/50 p-1 backdrop-blur-xl">
-            <Globe className="h-3.5 w-3.5 text-slate-300 mx-1.5" />
+            <Icon3D name="globe" className="h-4 w-4 mx-1" />
             {(['ar', 'en', 'fr'] as const).map((l) => (
               <button
                 key={l}
@@ -270,15 +260,15 @@ export function LoginScreen() {
           {/* Architectural Trust Footer */}
           <div className="hidden lg:flex flex-wrap items-center gap-6 pt-3 border-t border-white/15 text-[11px] font-semibold text-slate-200/80">
             <span className="inline-flex items-center gap-2">
-              <Database className="h-3.5 w-3.5 text-amber-300" />
+              <Icon3D name="database" className="h-4 w-4" />
               {locale === 'ar' ? 'PostgreSQL معزول لكل عميل' : 'Isolated PostgreSQL / Tenant'}
             </span>
             <span className="inline-flex items-center gap-2">
-              <WifiOff className="h-3.5 w-3.5 text-sky-300" />
+              <Icon3D name="offline" className="h-4 w-4" />
               {locale === 'ar' ? 'Offline 15 يوم · Ed25519' : '15-Day Offline · Ed25519'}
             </span>
             <span className="inline-flex items-center gap-2">
-              <FlaskConical className="h-3.5 w-3.5 text-purple-300" />
+              <Icon3D name="formulations" className="h-4 w-4" />
               {locale === 'ar' ? 'دقة محاسبية NUMERIC' : 'Exact NUMERIC Math'}
             </span>
           </div>
@@ -308,7 +298,7 @@ export function LoginScreen() {
                 color: 'var(--accent)',
               }}
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <Icon3D name="shield" className="h-4 w-4" />
               <span>{locale === 'ar' ? 'بوابة الدخول المشفّرة · scrypt + HMAC' : 'Encrypted Portal · scrypt + HMAC'}</span>
             </div>
             <h2 className="text-2xl sm:text-[28px] font-extrabold tracking-tight">
@@ -335,7 +325,7 @@ export function LoginScreen() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  <Mail className="h-3.5 w-3.5 opacity-70" />
+                  <Icon3D name="mail" className="h-4 w-4" />
                   {locale === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}
                 </label>
                 <input
@@ -351,7 +341,7 @@ export function LoginScreen() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  <Lock className="h-3.5 w-3.5 opacity-70" />
+                  <Icon3D name="lock" className="h-4 w-4" />
                   {locale === 'ar' ? 'كلمة المرور' : 'Password'}
                 </label>
                 <div className="relative">
@@ -377,7 +367,7 @@ export function LoginScreen() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-                  <Building2 className="h-3.5 w-3.5 opacity-70" />
+                  <Icon3D name="building" className="h-4 w-4" />
                   {locale === 'ar' ? 'كود الشركة (اختياري — يُكتشف تلقائيًا)' : 'Company Slug (optional)'}
                 </label>
                 <input

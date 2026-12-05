@@ -3,25 +3,17 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  LayoutGrid,
-  Table2,
   X,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  CheckCircle2,
-  AlertTriangle,
-  Info,
-  XCircle,
-  Columns3,
-  Printer,
   ZoomIn,
   ChevronLeft,
   ChevronRight,
-  Inbox,
   ArrowUpLeft,
 } from 'lucide-react';
 import { useApp } from './AppContext';
+import { Icon3D, type Icon3DName } from './Icons3D';
 
 /**
  * Bespoke geometric BRAVO Atelier monogram (hexagonal crystal flacon & precision axis).
@@ -29,30 +21,38 @@ import { useApp } from './AppContext';
 export function BravoLogo({ className = 'h-6 w-6' }: { className?: string }) {
   const gradId = useId();
   return (
-    <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
+    <svg
+      viewBox="0 0 36 36"
+      fill="none"
+      className={`bravo-icon-3d shrink-0 ${className}`}
+      style={{ filter: 'drop-shadow(0 5px 10px rgba(245,158,11,0.38))' }}
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id={gradId} x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--accent-bright)" />
-          <stop offset="52%" stopColor="var(--accent)" />
-          <stop offset="100%" stopColor="var(--accent-deep)" />
+          <stop offset="0%" stopColor="#fef08a" />
+          <stop offset="48%" stopColor="#f59e0b" />
+          <stop offset="100%" stopColor="#b45309" />
+        </linearGradient>
+        <linearGradient id={`${gradId}-bg`} x1="6" y1="3" x2="30" y2="33" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="55%" stopColor="#1e1b4b" />
+          <stop offset="100%" stopColor="#0f172a" />
+        </linearGradient>
+        <linearGradient id={`${gradId}-hi`} x1="18" y1="2" x2="18" y2="19" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
       </defs>
+      <path d="M18 3.5L31 11V27L18 34.5L5 27V11L18 3.5Z" fill="#78350f" fillOpacity="0.65" />
+      <path d="M18 2L31 9.5V25.5L18 33L5 25.5V9.5L18 2Z" fill={`url(#${gradId}-bg)`} stroke={`url(#${gradId})`} strokeWidth="2.1" />
+      <path d="M18 3.2L29.6 10V17.5L18 14L6.4 17.5V10L18 3.2Z" fill={`url(#${gradId}-hi)`} />
+      <path d="M18 6.8L26.6 11.8V23.2L18 28.2L9.4 23.2V11.8L18 6.8Z" stroke={`url(#${gradId})`} strokeOpacity="0.48" strokeWidth="1" />
       <path
-        d="M18 2.5L31 10V26L18 33.5L5 26V10L18 2.5Z"
-        stroke={`url(#${gradId})`}
-        strokeWidth="1.9"
-        fill="color-mix(in srgb, var(--accent) 10%, transparent)"
-      />
-      <path
-        d="M18 7.2L26.5 12.1V23.9L18 28.8L9.5 23.9V12.1L18 7.2Z"
-        stroke={`url(#${gradId})`}
-        strokeOpacity="0.45"
-        strokeWidth="1"
-      />
-      <path
-        d="M14.5 11.5H20.2C22.2 11.5 23.4 12.6 23.4 14.3C23.4 15.6 22.6 16.5 21.3 16.9C22.9 17.3 23.9 18.4 23.9 20.1C23.9 22.1 22.4 23.5 20.1 23.5H14.5V11.5ZM17.1 16H19.6C20.4 16 20.9 15.5 20.9 14.8C20.9 14.1 20.4 13.6 19.6 13.6H17.1V16ZM17.1 21.3H19.9C20.8 21.3 21.4 20.8 21.4 19.9C21.4 19.1 20.8 18.6 19.9 18.6H17.1V21.3Z"
+        d="M14.3 11.2H20.1C22.2 11.2 23.4 12.3 23.4 14.1C23.4 15.4 22.6 16.3 21.3 16.7C23 17.1 24 18.2 24 19.9C24 22 22.4 23.4 20 23.4H14.3V11.2ZM17 15.8H19.6C20.4 15.8 20.9 15.3 20.9 14.5C20.9 13.8 20.4 13.3 19.6 13.3H17V15.8ZM17 21.2H19.8C20.8 21.2 21.4 20.7 21.4 19.7C21.4 18.9 20.8 18.4 19.8 18.4H17V21.2Z"
         fill={`url(#${gradId})`}
       />
+      <circle cx="26.5" cy="9.5" r="1.4" fill="#fef08a" />
     </svg>
   );
 }
@@ -464,10 +464,10 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 
 export function DeptBadge({ department }: { department: string }) {
   const { tr } = useApp();
-  const map: Record<string, { color: string; label: string }> = {
-    detergents: { color: 'var(--dept-detergents)', label: tr('detergents') },
-    cosmetics: { color: 'var(--dept-cosmetics)', label: tr('cosmetics') },
-    perfumes: { color: 'var(--dept-perfumes)', label: tr('perfumes') },
+  const map: Record<string, { color: string; label: string; icon?: Icon3DName }> = {
+    detergents: { color: 'var(--dept-detergents)', label: tr('detergents'), icon: 'detergents' },
+    cosmetics: { color: 'var(--dept-cosmetics)', label: tr('cosmetics'), icon: 'cosmetics' },
+    perfumes: { color: 'var(--dept-perfumes)', label: tr('perfumes'), icon: 'perfumes' },
     general: { color: '#64748b', label: 'عام' },
   };
   const info = map[department] || map.general;
@@ -480,7 +480,11 @@ export function DeptBadge({ department }: { department: string }) {
         color: info.color,
       }}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: info.color }} />
+      {info.icon ? (
+        <Icon3D name={info.icon} className="h-3.5 w-3.5" glow={false} />
+      ) : (
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: info.color }} />
+      )}
       {info.label}
     </span>
   );
@@ -518,7 +522,7 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
-              {m === 'table' ? <Table2 className="h-3.5 w-3.5" /> : <LayoutGrid className="h-3.5 w-3.5" />}
+              <Icon3D name={m === 'table' ? 'table' : 'grid'} className="h-4 w-4" glow={false} />
               <span className="hidden sm:inline">{tr(m === 'table' ? 'tableView' : 'gridView')}</span>
             </span>
           </button>
@@ -682,7 +686,7 @@ export function DataTable<T extends object>({
           className="flex h-12 w-12 items-center justify-center rounded-2xl border"
           style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
         >
-          <Inbox className="h-5 w-5" />
+          <Icon3D name="inbox" className="h-8 w-8" />
         </div>
         <p className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>
           {emptyText}
@@ -721,7 +725,7 @@ export function DataTable<T extends object>({
               onClick={() => window.print()}
               className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
             >
-              <Printer className="h-3.5 w-3.5" /> طباعة
+              <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة
             </button>
           )}
           <button
@@ -729,7 +733,7 @@ export function DataTable<T extends object>({
             onClick={() => setShowColMenu((v) => !v)}
             className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
           >
-            <Columns3 className="h-3.5 w-3.5" /> الأعمدة
+            <Icon3D name="columns" className="h-4 w-4" glow={false} /> الأعمدة
           </button>
           <AnimatePresence>
             {showColMenu && (
@@ -954,10 +958,10 @@ export function SkeletonGrid({ count = 4 }: { count?: number }) {
 export function ToastContainer() {
   const { toasts, dismissToast } = useApp();
   const tone = {
-    success: { color: '#10b981', icon: <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" /> },
-    error: { color: '#f43f5e', icon: <XCircle className="h-4 w-4 text-rose-400 shrink-0" /> },
-    warning: { color: '#f59e0b', icon: <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" /> },
-    info: { color: '#38bdf8', icon: <Info className="h-4 w-4 text-sky-400 shrink-0" /> },
+    success: { color: '#10b981', icon: <Icon3D name="toast_success" className="h-5 w-5" /> },
+    error: { color: '#f43f5e', icon: <Icon3D name="toast_error" className="h-5 w-5" /> },
+    warning: { color: '#f59e0b', icon: <Icon3D name="toast_warning" className="h-5 w-5" /> },
+    info: { color: '#38bdf8', icon: <Icon3D name="toast_info" className="h-5 w-5" /> },
   };
   return (
     <div className="fixed bottom-20 md:bottom-6 end-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print">

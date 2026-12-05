@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Boxes, Plus, ArrowLeftRight, SlidersHorizontal, Download, Warehouse, Scale, AlertTriangle, Upload } from 'lucide-react';
+import { Plus, ArrowLeftRight, SlidersHorizontal } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
 
@@ -173,15 +174,15 @@ export function InventoryView() {
         title={locale === 'ar' ? 'المواد الخام والمخزون والتشغيلات' : 'Materials, Inventory & Lot Tracking'}
         subtitle={locale === 'ar' ? 'مستودعات متعددة · FIFO وFEFO · حجز أوامر التصنيع · عزل الجودة · سجل حركات غير قابل للتعديل' : 'Multi-warehouse · FIFO/FEFO · MO reservations · QC quarantine · immutable movement ledger'}
         accentVar="var(--dept-inventory)"
-        icon={<Boxes className="h-5 w-5" />}
+        icon={<Icon3D name="inventory" className="h-7 w-7" />}
         actions={
           <>
             <ViewToggle sectionCode="inventory" />
             <button type="button" onClick={() => void downloadExport('inventory', 'xls')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Download className="h-3.5 w-3.5" /> Excel
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel
             </button>
             <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Warehouse className="h-3.5 w-3.5" /> مستودع
+              <Icon3D name="warehouse" className="h-4 w-4" glow={false} /> مستودع
             </button>
             <button type="button" onClick={() => setTrfOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
               <ArrowLeftRight className="h-3.5 w-3.5" /> تحويل
@@ -264,7 +265,7 @@ export function InventoryView() {
                   <DeptBadge department={it.department} />
                   {it.is_low_stock && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400">
-                      <AlertTriangle className="h-3 w-3" /> نقص
+                      <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} /> نقص
                     </span>
                   )}
                 </div>
@@ -276,7 +277,7 @@ export function InventoryView() {
                 <div className="flex items-center justify-between text-[11px]">
                   <span style={{ color: 'var(--text-muted)' }}>متوسط: <strong className="font-num text-white">{fmtMoney(it.avg_cost)}</strong></span>
                   <label className="cursor-pointer inline-flex items-center gap-1 text-sky-400 hover:underline font-bold">
-                    <Upload className="h-3 w-3" /> صورة
+                    <Icon3D name="upload" className="h-3.5 w-3.5" glow={false} /> صورة
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(it.id, e.target.files[0])} />
                   </label>
                 </div>
@@ -339,7 +340,7 @@ export function InventoryView() {
       {tab === 'converter' && (
         <div className="bravo-card p-6 max-w-2xl space-y-4 text-xs">
           <div className="flex items-center gap-2 font-extrabold text-sm">
-            <Scale className="h-5 w-5" style={{ color: 'var(--accent)' }} />
+            <Icon3D name="scale" className="h-6 w-6" />
             محرك وحدات القياس الدقيق (يرفض التحويل بين الكتلة والحجم دون كثافة!)
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

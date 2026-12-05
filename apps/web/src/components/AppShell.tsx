@@ -3,34 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  LayoutDashboard,
-  FlaskConical,
-  Calculator,
-  Boxes,
-  Factory,
-  ClipboardCheck,
-  ShoppingBag,
-  Receipt,
-  ScanBarcode,
-  Users,
-  BookOpen,
-  BarChart3,
-  GraduationCap,
-  Crown,
   RefreshCw,
-  DownloadCloud,
-  Sliders,
-  Wifi,
-  WifiOff,
-  LogOut,
-  Search,
-  Palette,
   Menu,
   X,
   PanelLeftClose,
   PanelLeftOpen,
-  ShieldCheck,
-  Building2,
   MoreHorizontal,
   Command,
   Check,
@@ -40,6 +17,7 @@ import {
 import { LUXURY_THEMES } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
 import { BravoLogo } from './ui';
+import { Icon3D } from './Icons3D';
 
 interface NavItem {
   id: NavSectionId;
@@ -52,25 +30,25 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', labelKey: 'dashboard', keywords: 'home kpi overview لوحة القيادة الرئيسية', icon: <LayoutDashboard className="h-[18px] w-[18px]" />, group: 'core' },
-  { id: 'formulations', labelKey: 'formulations', keywords: 'formula recipe perfumes cosmetics detergents تركيبات عطور تجميل منظفات', icon: <FlaskConical className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-cosmetics)' },
-  { id: 'costing', labelKey: 'costing', keywords: 'price calculator margin تكاليف تسعير حاسبة', icon: <Calculator className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-perfumes)' },
-  { id: 'inventory', labelKey: 'inventory', keywords: 'stock raw material warehouse batch fifo fefo مخزون خامات مستودع', icon: <Boxes className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-inventory)' },
-  { id: 'manufacturing', labelKey: 'manufacturing', keywords: 'production mo factory work order تصنيع إنتاج أوامر', icon: <Factory className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-manufacturing)' },
-  { id: 'qc', labelKey: 'qc', keywords: 'quality inspection lab quarantine جودة فحص معمل', icon: <ClipboardCheck className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-detergents)' },
+  { id: 'dashboard', labelKey: 'dashboard', keywords: 'home kpi overview لوحة القيادة الرئيسية', icon: <Icon3D name="dashboard" className="h-[22px] w-[22px]" />, group: 'core' },
+  { id: 'formulations', labelKey: 'formulations', keywords: 'formula recipe perfumes cosmetics detergents تركيبات عطور تجميل منظفات', icon: <Icon3D name="formulations" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-cosmetics)' },
+  { id: 'costing', labelKey: 'costing', keywords: 'price calculator margin تكاليف تسعير حاسبة', icon: <Icon3D name="costing" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-perfumes)' },
+  { id: 'inventory', labelKey: 'inventory', keywords: 'stock raw material warehouse batch fifo fefo مخزون خامات مستودع', icon: <Icon3D name="inventory" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-inventory)' },
+  { id: 'manufacturing', labelKey: 'manufacturing', keywords: 'production mo factory work order تصنيع إنتاج أوامر', icon: <Icon3D name="manufacturing" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-manufacturing)' },
+  { id: 'qc', labelKey: 'qc', keywords: 'quality inspection lab quarantine جودة فحص معمل', icon: <Icon3D name="qc" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-detergents)' },
 
-  { id: 'purchasing', labelKey: 'purchasing', keywords: 'po rfq supplier buy مشتريات موردين طلب شراء', icon: <ShoppingBag className="h-[18px] w-[18px]" />, group: 'trade' },
-  { id: 'sales', labelKey: 'sales', keywords: 'invoice order return vat مبيعات فواتير', icon: <Receipt className="h-[18px] w-[18px]" />, group: 'trade' },
-  { id: 'pos', labelKey: 'pos', keywords: 'cashier checkout barcode shift نقطة البيع كاشير', icon: <ScanBarcode className="h-[18px] w-[18px]" />, group: 'trade', accent: '#10b981' },
-  { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Users className="h-[18px] w-[18px]" />, group: 'trade' },
-  { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <BookOpen className="h-[18px] w-[18px]" />, group: 'trade', accent: 'var(--dept-accounting)' },
-  { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <BarChart3 className="h-[18px] w-[18px]" />, group: 'trade' },
-  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <GraduationCap className="h-[18px] w-[18px]" />, group: 'trade', accent: '#f59e0b' },
+  { id: 'purchasing', labelKey: 'purchasing', keywords: 'po rfq supplier buy مشتريات موردين طلب شراء', icon: <Icon3D name="purchasing" className="h-[22px] w-[22px]" />, group: 'trade' },
+  { id: 'sales', labelKey: 'sales', keywords: 'invoice order return vat مبيعات فواتير', icon: <Icon3D name="sales" className="h-[22px] w-[22px]" />, group: 'trade' },
+  { id: 'pos', labelKey: 'pos', keywords: 'cashier checkout barcode shift نقطة البيع كاشير', icon: <Icon3D name="pos" className="h-[22px] w-[22px]" />, group: 'trade', accent: '#10b981' },
+  { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Icon3D name="partners" className="h-[22px] w-[22px]" />, group: 'trade' },
+  { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <Icon3D name="accounting" className="h-[22px] w-[22px]" />, group: 'trade', accent: 'var(--dept-accounting)' },
+  { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <Icon3D name="reports" className="h-[22px] w-[22px]" />, group: 'trade' },
+  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <Icon3D name="courses" className="h-[22px] w-[22px]" />, group: 'trade', accent: '#f59e0b' },
 
-  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Crown className="h-[18px] w-[18px]" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
-  { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <RefreshCw className="h-[18px] w-[18px]" />, group: 'platform' },
-  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <DownloadCloud className="h-[18px] w-[18px]" />, group: 'platform', superAdminOnly: true },
-  { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Sliders className="h-[18px] w-[18px]" />, group: 'platform' },
+  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Icon3D name="control_plane" className="h-[22px] w-[22px]" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
+  { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <Icon3D name="sync_center" className="h-[22px] w-[22px]" />, group: 'platform' },
+  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <Icon3D name="update_center" className="h-[22px] w-[22px]" />, group: 'platform', superAdminOnly: true },
+  { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Icon3D name="settings" className="h-[22px] w-[22px]" />, group: 'platform' },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -334,7 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-400 truncate">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <Icon3D name="shield" className="h-4 w-4" />
                   {tr(license.saleType)}
                 </span>
                 <span className="font-num font-bold text-[10px]" style={{ color: 'var(--text-secondary)' }}>
@@ -385,7 +363,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title={tr('logout')}
               className={`${collapsed ? 'hidden' : 'hidden lg:flex'} rounded-xl p-1.5 text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer`}
             >
-              <LogOut className="h-4 w-4" />
+              <Icon3D name="logout" className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -419,13 +397,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {/* Desktop Current Section Pill */}
             <div className="hidden sm:flex items-center gap-2 min-w-0">
-              <span
-                className="h-2 w-2 rounded-full shrink-0"
-                style={{
-                  background: currentItem?.accent || 'var(--accent)',
-                  boxShadow: `0 0 10px ${currentItem?.accent || 'var(--accent)'}`,
-                }}
-              />
+              <span className="shrink-0">{currentItem?.icon}</span>
               <span className="text-sm font-extrabold truncate">{tr(currentItem?.labelKey || 'dashboard')}</span>
             </div>
 
@@ -440,7 +412,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   borderColor: 'var(--border-subtle)',
                 }}
               >
-                <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                <Icon3D name="building" className="h-4 w-4" />
                 <select
                   value={user.tenantSlug}
                   onChange={(e) => void switchTenant(e.target.value)}
@@ -461,7 +433,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="hidden md:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold truncate max-w-[220px]"
                 style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}
               >
-                <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                <Icon3D name="building" className="h-4 w-4" />
                 <span className="truncate">{user?.companyName}</span>
               </div>
             )}
@@ -482,7 +454,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Search className="h-3.5 w-3.5 shrink-0" />
+              <Icon3D name="search" className="h-4 w-4" />
               <span className="truncate">
                 {locale === 'ar' ? 'انتقل لأي قسم أو ابحث...' : 'Jump to any module or search...'}
               </span>
@@ -506,7 +478,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="xl:hidden bravo-btn bravo-btn-ghost rounded-xl p-2"
               aria-label="Quick command"
             >
-              <Search className="h-4 w-4" />
+              <Icon3D name="search" className="h-4 w-4" />
             </button>
 
             {/* Live Connectivity Toggle Pill */}
@@ -521,13 +493,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               title={locale === 'ar' ? 'انقر لمحاكاة وضع العمل دون إنترنت' : 'Toggle Offline simulation'}
             >
-              <span
-                className={`h-2 w-2 rounded-full ${isOnline ? 'bravo-pulse-dot' : ''}`}
-                style={{ background: 'currentColor', color: 'currentColor' }}
-              />
+              <Icon3D name={isOnline ? 'online' : 'offline'} className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{isOnline ? tr('online') : tr('offline')}</span>
-              {!isOnline && <WifiOff className="h-3 w-3 sm:hidden" />}
-              {isOnline && <Wifi className="h-3 w-3 sm:hidden" />}
             </button>
 
             {pendingCount > 0 && isOnline && (
@@ -574,7 +541,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 aria-label="Theme Picker"
               >
-                <Palette className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                <Icon3D name="palette" className="h-5 w-5" />
               </button>
               <AnimatePresence>
                 {themeMenuOpen && (
@@ -646,7 +613,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <div className="px-4 sm:px-8 py-2.5 text-xs font-bold text-amber-300 flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
-                  <WifiOff className="h-4 w-4 shrink-0" />
+                  <Icon3D name="offline" className="h-4 w-4" />
                   {locale === 'ar'
                     ? `وضع Offline نشط — تُعرض البيانات المخبّأة وتُحفظ التعديلات في قائمة المزامنة (مهلة الترخيص: ${graceDays} يوم).`
                     : `Offline Mode active — reading local cache & queuing operations (${graceDays}d license grace).`}
@@ -796,7 +763,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="rounded-xl p-2 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                   title={tr('logout')}
                 >
-                  <LogOut className="h-4 w-4" />
+                  <Icon3D name="logout" className="h-4 w-4" />
                 </button>
               </div>
             </motion.div>
@@ -831,7 +798,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="flex items-center gap-3 px-4 py-3.5 border-b"
                 style={{ borderColor: 'var(--border-subtle)' }}
               >
-                <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                <Icon3D name="search" className="h-5 w-5" />
                 <input
                   autoFocus
                   type="text"

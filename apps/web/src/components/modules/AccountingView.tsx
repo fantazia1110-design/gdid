@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Plus, RotateCcw, CheckCircle2, Lock, Unlock, Printer, Layers } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
 
@@ -122,7 +123,7 @@ export function AccountingView() {
         title="النظام المحاسبي المتكامل (القيد المزدوج)"
         subtitle="الوضعان المبسط والمتقدم · دليل حسابات شجري · قيود مرحّلة غير قابلة للتعديل (عكس موثق فقط) · ميزان المراجعة · قائمة الدخل · الميزانية العمومية"
         accentVar="var(--dept-accounting)"
-        icon={<BookOpen className="h-5 w-5" />}
+        icon={<Icon3D name="accounting" className="h-7 w-7" />}
         actions={
           <>
             <SegmentedTabs
@@ -136,7 +137,7 @@ export function AccountingView() {
               ]}
             />
             <button type="button" onClick={() => window.print()} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Printer className="h-3.5 w-3.5" /> طباعة
+              <Icon3D name="printer" className="h-4 w-4" /> طباعة
             </button>
             <button type="button" onClick={() => setJOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
               <Plus className="h-4 w-4" /> قيد يومية جديد
@@ -239,7 +240,7 @@ export function AccountingView() {
         <div className="bravo-card p-5 space-y-3 text-xs">
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-extrabold">ميزان المراجعة (Trial Balance)</h3>
-            <span className="inline-flex items-center gap-1 text-emerald-400 font-bold"><CheckCircle2 className="h-4 w-4" /> {data.trialBalance.isBalanced ? 'متوازن رياضيًا' : 'غير متوازن'}</span>
+            <span className="inline-flex items-center gap-1 text-emerald-400 font-bold"><Icon3D name="toast_success" className="h-4 w-4" /> {data.trialBalance.isBalanced ? 'متوازن رياضيًا' : 'غير متوازن'}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -320,7 +321,7 @@ export function AccountingView() {
       {data && tab === 'periods' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
           <div className="bravo-card p-4 space-y-3">
-            <h4 className="font-extrabold flex items-center gap-1.5"><Layers className="h-4 w-4" /> مراكز التكلفة الصناعية</h4>
+            <h4 className="font-extrabold flex items-center gap-1.5"><Icon3D name="layers" className="h-4 w-4" /> مراكز التكلفة الصناعية</h4>
             {(data.costCenters || []).map((cc) => (
               <div key={cc.id} className="rounded-xl border p-3 flex justify-between items-center" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                 <span className="font-bold"><span className="font-num text-amber-400">{cc.code}</span> — {cc.name_ar}</span>
@@ -329,7 +330,7 @@ export function AccountingView() {
             ))}
           </div>
           <div className="bravo-card p-4 space-y-3">
-            <h4 className="font-extrabold flex items-center gap-1.5"><Lock className="h-4 w-4" /> الفترات المالية والإقفال</h4>
+            <h4 className="font-extrabold flex items-center gap-1.5"><Icon3D name="lock" className="h-4 w-4" /> الفترات المالية والإقفال</h4>
             {(data.fiscalPeriods || []).map((p) => (
               <div key={p.id} className="rounded-xl border p-3 flex items-center justify-between" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                 <div>
@@ -339,7 +340,7 @@ export function AccountingView() {
                 <div className="flex items-center gap-2">
                   <StatusBadge status={p.status} />
                   <button type="button" onClick={() => void togglePeriod(p.id, p.status === 'open')} className="bravo-btn rounded-lg border px-2.5 py-1 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-                    {p.status === 'open' ? <><Lock className="h-3 w-3 text-rose-400" /> إقفال</> : <><Unlock className="h-3 w-3 text-emerald-400" /> فتح</>}
+                    {p.status === 'open' ? <><Icon3D name="lock" className="h-3.5 w-3.5" glow={false} /> إقفال</> : <><Icon3D name="unlock" className="h-3.5 w-3.5" glow={false} /> فتح</>}
                   </button>
                 </div>
               </div>

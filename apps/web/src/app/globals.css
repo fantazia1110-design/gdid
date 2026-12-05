@@ -590,6 +590,17 @@ input[type="checkbox"] {
 }
 
 /* Executive Print / PDF Output */
+/* 3D Colorful SVG Icons — silky depth lift & specular pop on hover */
+.bravo-icon-3d {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+  transform-origin: center;
+  will-change: transform;
+}
+.group:hover .bravo-icon-3d,
+button:hover > .bravo-icon-3d {
+  transform: translateY(-1.5px) scale(1.09) rotate(-2deg);
+}
+
 @media print {
   body {
     background: #ffffff !important;

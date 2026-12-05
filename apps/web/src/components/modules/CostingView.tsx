@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, Save, RefreshCw, Plus, Trash2, Printer } from 'lucide-react';
+import { RefreshCw, Plus, Trash2 } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
 import { calculateCosting, type CostingEngineInput, type CostingEngineOutput } from '@bravo/core/client';
 import { useApp } from '../AppContext';
@@ -160,17 +161,17 @@ export function CostingView() {
         title={locale === 'ar' ? 'حاسبة التكاليف الصناعية المتقدمة (Costing Engine)' : 'Advanced Industrial Costing Engine'}
         subtitle={locale === 'ar' ? 'دقة Decimal.js كاملة — فصل التكلفة المخططة عن الفعلية، 14 مؤشر ربحية، ومقارنة السيناريوهات' : 'Decimal.js precision · 14 cost & profit metrics · live inventory prices · scenario comparator'}
         accentVar="var(--dept-perfumes)"
-        icon={<Calculator className="h-5 w-5" />}
+        icon={<Icon3D name="costing" className="h-7 w-7" />}
         actions={
           <>
             <button type="button" onClick={() => window.print()} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Printer className="h-3.5 w-3.5" /> طباعة PDF
+              <Icon3D name="printer" className="h-4 w-4" /> طباعة PDF
             </button>
             <button type="button" disabled={saving} onClick={() => void pullLiveAndSave(false)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-strong)' }}>
               <RefreshCw className="h-3.5 w-3.5" /> جلب أسعار المخزون
             </button>
             <button type="button" disabled={saving} onClick={() => void pullLiveAndSave(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <Save className="h-3.5 w-3.5" /> حفظ السيناريو
+              <Icon3D name="save" className="h-4 w-4" glow={false} /> حفظ السيناريو
             </button>
           </>
         }

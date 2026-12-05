@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ShoppingBag, Plus, PackageCheck, Star } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -117,7 +118,7 @@ export function PurchasingView() {
       <SectionHeader
         title="المشتريات والموردون وسلسلة الإمداد"
         subtitle="طلبات شراء (من التصنيع أو يدوية) · مقارنة عروض أسعار · أوامر شراء · استلام مخزني آلي مع QC وسجل تاريخ الأسعار"
-        icon={<ShoppingBag className="h-5 w-5" />}
+        icon={<Icon3D name="purchasing" className="h-7 w-7" />}
         actions={
           <>
             <button type="button" onClick={() => setQuoteOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--border-subtle)' }}>+ عرض سعر مورد</button>
@@ -153,7 +154,7 @@ export function PurchasingView() {
               key: 'act', header: 'إجراء', align: 'center',
               render: (r) => r.status !== 'received' ? (
                 <button type="button" onClick={() => void receivePo(r.id)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
-                  <PackageCheck className="h-3.5 w-3.5" /> استلام + فاتورة + QC
+                  <Icon3D name="package_check" className="h-4 w-4" glow={false} /> استلام + فاتورة + QC
                 </button>
               ) : <span className="text-[11px] text-emerald-400 font-bold">تم الاستلام ✓</span>,
             },
@@ -179,7 +180,7 @@ export function PurchasingView() {
           columns={[
             { key: 'no', header: 'رقم العرض', render: (r) => <span className="font-num font-bold">{r.quote_no}</span> },
             { key: 'sup', header: 'المورد', render: (r) => <span className="font-bold">{r.supplier_name}</span> },
-            { key: 'rat', header: 'التقييم', align: 'center', render: (r) => <span className="inline-flex items-center gap-1 font-num text-amber-400"><Star className="h-3 w-3 fill-amber-400" /> {Number(r.supplier_rating || 5).toFixed(1)}</span> },
+            { key: 'rat', header: 'التقييم', align: 'center', render: (r) => <span className="inline-flex items-center gap-1 font-num text-amber-400"><Icon3D name="star" className="h-3.5 w-3.5" glow={false} /> {Number(r.supplier_rating || 5).toFixed(1)}</span> },
             { key: 'pr', header: 'الإجمالي', align: 'end', sortValue: (r) => Number(r.total_amount), render: (r) => <span className="font-num font-bold text-amber-400">{fmtMoney(r.total_amount, r.currency_code)}</span> },
             { key: 'lt', header: 'التوريد (يوم)', align: 'center', render: (r) => <span className="font-num">{r.lead_time_days} يوم</span> },
             { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },

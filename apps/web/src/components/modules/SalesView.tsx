@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Receipt, Plus, Printer, RotateCcw, Banknote, Eye } from 'lucide-react';
+import { Plus, RotateCcw, Eye } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -154,7 +155,7 @@ export function SalesView() {
       <SectionHeader
         title="المبيعات ونظام الفواتير الموحد (7 أنواع)"
         subtitle="فواتير بيع · ضريبية · إيصالات POS · عروض أسعار · مرتجعات · فواتير شراء — طباعة PDF رسمية وترحيل محاسبي تلقائي"
-        icon={<Receipt className="h-5 w-5" />}
+        icon={<Icon3D name="sales" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
             <Plus className="h-4 w-4" /> فاتورة / عرض سعر جديد
@@ -192,7 +193,7 @@ export function SalesView() {
                   </button>
                   {['sales', 'tax_invoice'].includes(r.invoice_type) && rem > 0.01 && r.partner_id && (
                     <button type="button" onClick={() => void collect(r)} title="تحصيل" className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 p-1.5">
-                      <Banknote className="h-3.5 w-3.5" />
+                      <Icon3D name="cash" className="h-4 w-4" glow={false} />
                     </button>
                   )}
                   {['sales', 'tax_invoice', 'pos'].includes(r.invoice_type) && r.status !== 'cancelled' && (
@@ -258,7 +259,7 @@ export function SalesView() {
             </div>
             <div className="flex justify-end no-print">
               <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2 inline-flex items-center gap-1.5">
-                <Printer className="h-4 w-4" /> طباعة / حفظ PDF
+                <Icon3D name="printer" className="h-4 w-4" /> طباعة / حفظ PDF
               </button>
             </div>
           </div>

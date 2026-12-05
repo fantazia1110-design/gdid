@@ -2,18 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  FlaskConical,
   Plus,
-  Scale,
-  GitCompare,
-  Printer,
-  ShieldAlert,
-  Thermometer,
-  Clock,
   Eye,
   Trash2,
-  FolderPlus,
 } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
 import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
@@ -234,7 +227,7 @@ export function FormulationsView() {
         title={locale === 'ar' ? 'الأقسام الصناعية ومحرك التركيبات' : 'Industrial Divisions & Formulation Engine'}
         subtitle={locale === 'ar' ? 'المنظفات · مستحضرات التجميل · العطور — تكبير تلقائي للدفعات، كثافة الوزن/الحجم، وإدارة الإصدارات' : 'Detergents · Cosmetics · Perfumes — auto-scaling, density-aware mass↔volume, version diff'}
         accentVar="var(--dept-cosmetics)"
-        icon={<FlaskConical className="h-5 w-5" />}
+        icon={<Icon3D name="formulations" className="h-7 w-7" />}
         actions={
           <>
             <ViewToggle sectionCode="formulations" />
@@ -244,7 +237,7 @@ export function FormulationsView() {
               className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-white/5"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <FolderPlus className="h-3.5 w-3.5" />
+              <Icon3D name="folder_plus" className="h-4 w-4" glow={false} />
               {locale === 'ar' ? 'تصنيف فرعي' : 'Add Category'}
             </button>
             <button
@@ -335,7 +328,7 @@ export function FormulationsView() {
                   onClick={() => void openDetail(f.id)}
                   className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 text-xs flex items-center justify-center gap-1.5"
                 >
-                  <Scale className="h-3.5 w-3.5" />
+                  <Icon3D name="scale" className="h-4 w-4" glow={false} />
                   {locale === 'ar' ? 'فتح التركيبة والتكبير والإصدارات' : 'Open, Scale & Versions'}
                 </button>
               </div>
@@ -396,7 +389,7 @@ export function FormulationsView() {
             <div className="rounded-xl border p-4 space-y-3 no-print" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
-                  <Scale className="h-4 w-4" />
+                  <Icon3D name="scale" className="h-5 w-5" />
                   {locale === 'ar' ? 'تغيير حجم التركيبة تلقائيًا مع الحفاظ على دقة النسب:' : 'Auto-Scale Batch Size (exact Decimal.js ratios):'}
                 </span>
                 <div className="flex items-center gap-2">
@@ -418,7 +411,7 @@ export function FormulationsView() {
                     className="bravo-btn rounded-lg border px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1 hover:bg-white/10"
                     style={{ borderColor: 'var(--border-subtle)' }}
                   >
-                    <Printer className="h-3.5 w-3.5" /> طباعة PDF
+                    <Icon3D name="printer" className="h-4 w-4" /> طباعة PDF
                   </button>
                 </div>
               </div>
@@ -536,9 +529,9 @@ export function FormulationsView() {
                     <div className="font-bold">{st.step_no}. {st.title}</div>
                     <p style={{ color: 'var(--text-muted)' }}>{st.instruction}</p>
                     <div className="flex flex-wrap gap-3 text-[10px] font-num pt-1 text-sky-400">
-                      <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {st.stirring_minutes} دقيقة</span>
+                      <span className="inline-flex items-center gap-1"><Icon3D name="clock" className="h-3.5 w-3.5" glow={false} /> {st.stirring_minutes} دقيقة</span>
                       <span>{st.stirring_rpm} RPM</span>
-                      <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3" /> {st.temperature_c}°C</span>
+                      <span className="inline-flex items-center gap-1"><Icon3D name="thermometer" className="h-3.5 w-3.5" glow={false} /> {st.temperature_c}°C</span>
                       {st.equipment && <span>{st.equipment}</span>}
                     </div>
                   </div>
@@ -547,7 +540,7 @@ export function FormulationsView() {
               <div className="space-y-3">
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs space-y-1">
                   <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
-                    <ShieldAlert className="h-4 w-4" /> احتياطات السلامة
+                    <Icon3D name="alert" className="h-4 w-4" /> احتياطات السلامة
                   </div>
                   <p className="text-amber-100/90 leading-relaxed">{detFormula.safety_precautions || '—'}</p>
                 </div>
@@ -563,7 +556,7 @@ export function FormulationsView() {
             <div className="rounded-xl border p-4 space-y-3" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-extrabold flex items-center gap-1.5">
-                  <GitCompare className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                  <Icon3D name="compare" className="h-5 w-5" />
                   سجل الإصدارات ({detVersions.length})
                 </h4>
                 {detVersions.length >= 2 && (

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Crown, Plus, Database, Users, PauseCircle, PlayCircle, RefreshCw, AlertTriangle, ArrowRightLeft } from 'lucide-react';
+import { Plus, PauseCircle, PlayCircle, RefreshCw, ArrowRightLeft } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, KpiCard, Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -92,7 +93,7 @@ export function ControlPlaneView() {
         title="لوحة مالك المنصة — التحكم المركزي (SaaS Control Plane)"
         subtitle="إدارة الشركات · إنشاء قواعد PostgreSQL مستقلة لكل عميل (schema: public) · الباقات الشهرية والسنوية ومدى الحياة · المقاعد · التراخيص الموقّعة Ed25519"
         accentVar="var(--accent)"
-        icon={<Crown className="h-5 w-5" />}
+        icon={<Icon3D name="control_plane" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setProvOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
             <Plus className="h-4 w-4" /> إنشاء شركة + قاعدة معزولة
@@ -103,16 +104,16 @@ export function ControlPlaneView() {
       {data && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <KpiCard label="إجمالي الشركات (قواعد DB)" value={String(data.kpis.totalTenants)} sub={`${data.kpis.activeTenants} نشط · ${data.kpis.totalDevices} جهاز`} icon={<Database className="h-4 w-4" />} accent="var(--accent)" />
-            <KpiCard label="المقاعد المباعة / المستخدمة" value={`${data.kpis.usedSeats} / ${data.kpis.totalLicensedSeats}`} sub="حماية hard cap نشطة" icon={<Users className="h-4 w-4" />} accent="#38BDF8" />
-            <KpiCard label="تنبيهات قرب الانتهاء" value={String(data.kpis.expiringSoon)} sub="خلال 30 يومًا" icon={<AlertTriangle className="h-4 w-4" />} accent="#F59E0B" />
+            <KpiCard label="إجمالي الشركات (قواعد DB)" value={String(data.kpis.totalTenants)} sub={`${data.kpis.activeTenants} نشط · ${data.kpis.totalDevices} جهاز`} icon={<Icon3D name="database" className="h-6 w-6" />} accent="var(--accent)" />
+            <KpiCard label="المقاعد المباعة / المستخدمة" value={`${data.kpis.usedSeats} / ${data.kpis.totalLicensedSeats}`} sub="حماية hard cap نشطة" icon={<Icon3D name="partners" className="h-6 w-6" />} accent="#38BDF8" />
+            <KpiCard label="تنبيهات قرب الانتهاء" value={String(data.kpis.expiringSoon)} sub="خلال 30 يومًا" icon={<Icon3D name="alert" className="h-6 w-6" />} accent="#F59E0B" />
             <KpiCard label="إجمالي التحصيلات (SaaS)" value={fmtMoney(data.kpis.totalRevenueUsd, 'USD')} accent="#10B981" />
           </div>
 
           {(data.expiryAlerts || []).length > 0 && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs space-y-1">
               <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
-                <AlertTriangle className="h-4 w-4" /> اشتراكات تقترب من الانتهاء (لا يتم حذف البيانات مطلقًا عند الانتهاء!)
+                <Icon3D name="alert" className="h-5 w-5" /> اشتراكات تقترب من الانتهاء (لا يتم حذف البيانات مطلقًا عند الانتهاء!)
               </div>
               {data.expiryAlerts.map((t) => (
                 <div key={t.tenantId} className="flex items-center justify-between pt-1">

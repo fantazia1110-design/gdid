@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, WifiOff, Wifi, ShieldCheck, AlertOctagon, PlusCircle, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, PlusCircle } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { KpiCard, SectionHeader, StatusBadge } from '../ui';
 
@@ -132,7 +133,7 @@ export function SyncCenterView() {
       <SectionHeader
         title="مركز العمل Offline والمزامنة الآمنة"
         subtitle="SQLite محلي مشفّر AES-256-GCM · operation_id لمنع التكرار · رفض Last-Write-Wins العشوائي على المخزون والقيود والفواتير · ترخيص Ed25519 بمهلة 15 يومًا"
-        icon={<RefreshCw className="h-5 w-5" />}
+        icon={<Icon3D name="sync_center" className="h-7 w-7" />}
         actions={
           <>
             <button
@@ -142,9 +143,9 @@ export function SyncCenterView() {
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               {isOnline ? (
-                <><WifiOff className="h-3.5 w-3.5 text-amber-400" /> محاكاة انقطاع الإنترنت</>
+                <><Icon3D name="offline" className="h-4 w-4" /> محاكاة انقطاع الإنترنت</>
               ) : (
-                <><Wifi className="h-3.5 w-3.5 text-emerald-400" /> إعادة الاتصال</>
+                <><Icon3D name="online" className="h-4 w-4" /> إعادة الاتصال</>
               )}
             </button>
             <button
@@ -161,7 +162,7 @@ export function SyncCenterView() {
               disabled={!isOnline}
               className="bravo-btn rounded-xl border border-amber-500/40 text-amber-300 px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
             >
-              <AlertOctagon className="h-3.5 w-3.5" /> اختبار كشف التعارض
+              <Icon3D name="alert" className="h-4 w-4" /> اختبار كشف التعارض
             </button>
             <button
               type="button"
@@ -187,7 +188,7 @@ export function SyncCenterView() {
         <div className="bravo-card p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-center text-xs">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-emerald-400 font-extrabold">
-              <ShieldCheck className="h-4 w-4" /> ترخيص موقّع رقميًا (Ed25519)
+              <Icon3D name="shield" className="h-5 w-5" /> ترخيص موقّع رقميًا (Ed25519)
             </div>
             <div className="font-num font-extrabold text-sm">{license.licenseKey}</div>
             <div style={{ color: 'var(--text-muted)' }}>
@@ -219,7 +220,7 @@ export function SyncCenterView() {
       {serverData && serverData.conflicts.length > 0 && (
         <div className="bravo-card p-5 space-y-3 border-rose-500/40 text-xs">
           <h3 className="text-sm font-extrabold text-rose-300 flex items-center gap-2">
-            <AlertOctagon className="h-4 w-4" /> تعارضات المزامنة الصريحة ({serverData.conflicts.length})
+            <Icon3D name="alert" className="h-5 w-5" /> تعارضات المزامنة الصريحة ({serverData.conflicts.length})
           </h3>
           {serverData.conflicts.map((c) => (
             <div
@@ -253,7 +254,7 @@ export function SyncCenterView() {
                 </div>
               ) : (
                 <span className="inline-flex items-center gap-1 text-emerald-400 font-bold">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> محلول
+                  <Icon3D name="toast_success" className="h-4 w-4" glow={false} /> محلول
                 </span>
               )}
             </div>

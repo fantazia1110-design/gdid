@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { DownloadCloud, Plus, ShieldCheck, Pause, RotateCcw, DatabaseBackup, Rocket } from 'lucide-react';
+import { Plus, Pause, RotateCcw } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -71,7 +72,7 @@ export function UpdateCenterView() {
       <SectionHeader
         title="مركز التحديثات والإصدارات (Update Center)"
         subtitle="إصدارات Windows EXE / Android / iOS / Web · توقيع رقمي Ed25519 + SHA-256 · طرح تدريجي · Canary · إيقاف/تراجع · نسخة احتياطية إلزامية قبل أي Migration"
-        icon={<DownloadCloud className="h-5 w-5" />}
+        icon={<Icon3D name="update_center" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
             <Plus className="h-4 w-4" /> إصدار جديد
@@ -94,7 +95,7 @@ export function UpdateCenterView() {
                       <StatusBadge status={r.channel} />
                       {r.signatureValid && (
                         <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-[10px] font-bold">
-                          <ShieldCheck className="h-3 w-3" /> Ed25519 Verified
+                          <Icon3D name="shield" className="h-3.5 w-3.5" glow={false} /> Ed25519 Verified
                         </span>
                       )}
                       {r.db_migration_version > 0 && (
@@ -109,7 +110,7 @@ export function UpdateCenterView() {
                   <div className="flex flex-wrap gap-1.5">
                     {['draft', 'paused'].includes(r.status) && (
                       <button type="button" onClick={() => void act({ action: 'start_rollout', releaseId: r.id, rolloutPercent: 50, targetMode: 'all' }, `بدأ الطرح التدريجي 50% للإصدار v${r.version}!`)} className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 inline-flex items-center gap-1">
-                        <Rocket className="h-3.5 w-3.5" /> بدء الطرح التدريجي
+                        <Icon3D name="rocket" className="h-4 w-4" glow={false} /> بدء الطرح التدريجي
                       </button>
                     )}
                     {r.status === 'rolling_out' && (
@@ -123,7 +124,7 @@ export function UpdateCenterView() {
                       </button>
                     )}
                     <button type="button" onClick={() => void act({ action: 'run_safe_migration', releaseId: r.id, targetMode: 'canary' }, `تم أخذ نسخة احتياطية مشفّرة إلزامية ثم ترقية قواعد Canary للإصدار v${r.version}!`)} className="bravo-btn rounded-lg border border-sky-500/40 text-sky-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
-                      <DatabaseBackup className="h-3 w-3" /> Backup + Migrate
+                      <Icon3D name="backup" className="h-3.5 w-3.5" glow={false} /> Backup + Migrate
                     </button>
                   </div>
                 </div>

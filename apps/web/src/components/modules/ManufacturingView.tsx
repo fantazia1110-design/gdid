@@ -2,18 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Factory,
   Plus,
-  CheckCircle2,
-  PackageCheck,
-  AlertTriangle,
-  ShoppingCart,
-  Printer,
   Play,
-  XCircle,
   RotateCcw,
   Eye,
 } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, ViewToggle } from '../ui';
 
@@ -166,7 +160,7 @@ export function ManufacturingView() {
         title={locale === 'ar' ? 'التصنيع وأوامر الإنتاج (دورة الـ 19 خطوة)' : 'Manufacturing & Production Orders (19-Step Lifecycle)'}
         subtitle={locale === 'ar' ? 'مسودة بدون خصم → فحص نواقص وتحويل لطلب شراء → اعتماد وحجز → صرف فعلي FEFO/FIFO → مراحل → جودة → استلام منتج نهائي → تحليل انحراف' : 'Draft (no deduction) → Stock check & PR → Approve & Reserve → Actual FEFO issue → Stages → QC → Receive FG → Variance'}
         accentVar="var(--dept-manufacturing)"
-        icon={<Factory className="h-5 w-5" />}
+        icon={<Icon3D name="manufacturing" className="h-7 w-7" />}
         actions={
           <>
             <ViewToggle sectionCode="manufacturing" />
@@ -259,12 +253,12 @@ export function ManufacturingView() {
               <div className="flex flex-wrap gap-1.5">
                 {statusOrder === 'draft' && (
                   <button type="button" onClick={() => void runAction('approve_reserve', {}, 'تم اعتماد الأمر وحجز المواد في المخزون (دون خصم الرصيد الفعلي)!')} className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 inline-flex items-center gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> 1. اعتماد وحجز المواد
+                    <Icon3D name="toast_success" className="h-4 w-4" glow={false} /> 1. اعتماد وحجز المواد
                   </button>
                 )}
                 {detail.shortages.length > 0 && statusOrder === 'draft' && (
                   <button type="button" onClick={() => void runAction('convert_shortages_pr', {}, 'تم تحويل النواقص إلى طلب شراء (PR) آليًا!')} className="bravo-btn rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 px-3 py-1.5 font-bold inline-flex items-center gap-1">
-                    <ShoppingCart className="h-3.5 w-3.5" /> تحويل النواقص لطلب شراء
+                    <Icon3D name="cart" className="h-4 w-4" glow={false} /> تحويل النواقص لطلب شراء
                   </button>
                 )}
                 {(statusOrder === 'reserved' || statusOrder === 'approved') && (
@@ -274,7 +268,7 @@ export function ManufacturingView() {
                 )}
                 {['in_progress', 'partial', 'qc_pending'].includes(statusOrder) && (
                   <button type="button" onClick={() => setCompleteOpen(true)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-3 py-1.5 font-extrabold inline-flex items-center gap-1">
-                    <PackageCheck className="h-3.5 w-3.5" /> 3. إتمام واستلام المنتج النهائي
+                    <Icon3D name="package_check" className="h-4 w-4" glow={false} /> 3. إتمام واستلام المنتج النهائي
                   </button>
                 )}
                 {statusOrder === 'completed' && (
@@ -284,11 +278,11 @@ export function ManufacturingView() {
                 )}
                 {!['completed', 'cancelled'].includes(statusOrder) && (
                   <button type="button" onClick={() => void runAction('cancel', { reason: 'إلغاء إداري' }, 'تم إلغاء أمر التصنيع وتحرير جميع الحجوزات')} className="bravo-btn rounded-lg border border-rose-500/40 text-rose-400 px-3 py-1.5 font-bold inline-flex items-center gap-1">
-                    <XCircle className="h-3.5 w-3.5" /> إلغاء وتحرير الحجز
+                    <Icon3D name="toast_error" className="h-4 w-4" glow={false} /> إلغاء وتحرير الحجز
                   </button>
                 )}
                 <button type="button" onClick={() => window.print()} className="bravo-btn rounded-lg border px-2.5 py-1.5 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <Printer className="h-3.5 w-3.5" /> طباعة التقرير
+                  <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة التقرير
                 </button>
               </div>
             </div>
@@ -296,7 +290,7 @@ export function ManufacturingView() {
             {detail.shortages.length > 0 && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2">
                 <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
-                  <AlertTriangle className="h-4 w-4" /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
+                  <Icon3D name="alert" className="h-5 w-5" /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
                 </div>
                 {detail.shortages.map((s) => (
                   <div key={s.item_id} className="flex justify-between border-t border-amber-500/20 pt-1.5">

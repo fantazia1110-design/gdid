@@ -3,19 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ScanBarcode,
   Trash2,
-  Printer,
-  CreditCard,
-  Banknote,
-  Landmark,
-  Lock,
-  Unlock,
   Plus,
   Minus,
-  ShoppingCart,
-  Search,
 } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DeptBadge, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
 
@@ -175,7 +167,7 @@ export function PosView() {
         subtitle="مسح باركود · سلة لمسية سريعة · نقدي/بطاقة/تحويل · طباعة فورية · إدارة ومطابقة الورديات"
         kicker="Point of Sale · Live GL"
         accentVar="#10b981"
-        icon={<ScanBarcode className="h-5 w-5" />}
+        icon={<Icon3D name="pos" className="h-7 w-7" />}
         actions={
           activeShift ? (
             <button
@@ -186,7 +178,7 @@ export function PosView() {
               }}
               className="bravo-btn rounded-xl border border-rose-500/35 bg-rose-500/12 text-rose-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <Lock className="h-3.5 w-3.5" /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
+              <Icon3D name="lock" className="h-4 w-4" /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
             </button>
           ) : (
             <button
@@ -197,7 +189,7 @@ export function PosView() {
               }}
               className="bravo-btn rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <Unlock className="h-3.5 w-3.5" /> فتح وردية كاشير
+              <Icon3D name="unlock" className="h-4 w-4" /> فتح وردية كاشير
             </button>
           )
         }
@@ -208,7 +200,7 @@ export function PosView() {
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <form onSubmit={handleBarcode} className="flex gap-2 flex-1">
               <div className="relative flex-1">
-                <Search className="h-4 w-4 absolute start-3.5 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none" />
+                <Icon3D name="search" className="h-4 w-4 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
@@ -300,7 +292,7 @@ export function PosView() {
           <div className="relative z-10 space-y-3.5">
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
               <span className="text-sm font-extrabold inline-flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                <Icon3D name="cart" className="h-5 w-5" />
                 سلة المشتريات
                 <span
                   className="font-num rounded-full px-2 py-0.5 text-[10px] font-extrabold"
@@ -322,7 +314,7 @@ export function PosView() {
 
             {cart.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-center" style={{ color: 'var(--text-muted)' }}>
-                <ShoppingCart className="h-8 w-8 opacity-25" />
+                <Icon3D name="cart" className="h-10 w-10 opacity-70" />
                 <p className="text-xs font-medium">اضغط على أي منتج أو امسح الباركود</p>
               </div>
             ) : (
@@ -422,9 +414,9 @@ export function PosView() {
               value={payMethod}
               onChange={(v) => setPayMethod(v as typeof payMethod)}
               options={[
-                { id: 'cash', label: 'نقدي', icon: <Banknote className="h-3.5 w-3.5" /> },
-                { id: 'card', label: 'بطاقة', icon: <CreditCard className="h-3.5 w-3.5" /> },
-                { id: 'transfer', label: 'تحويل', icon: <Landmark className="h-3.5 w-3.5" /> },
+                  { id: 'cash', label: 'نقدي', icon: <Icon3D name="cash" className="h-4 w-4" glow={false} /> },
+                  { id: 'card', label: 'بطاقة', icon: <Icon3D name="card" className="h-4 w-4" glow={false} /> },
+                  { id: 'transfer', label: 'تحويل', icon: <Icon3D name="bank" className="h-4 w-4" glow={false} /> },
               ]}
             />
 
@@ -490,7 +482,7 @@ export function PosView() {
               onClick={() => window.print()}
               className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5 no-print"
             >
-              <Printer className="h-4 w-4" /> طباعة الإيصال
+              <Icon3D name="printer" className="h-4 w-4" /> طباعة الإيصال
             </button>
           </div>
         )}

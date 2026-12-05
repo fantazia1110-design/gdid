@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Download, Printer, FileSpreadsheet } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, KpiCard, SectionHeader, StatusBadge } from '../ui';
 
@@ -32,17 +32,17 @@ export function ReportsView() {
       <SectionHeader
         title="التقارير التنفيذية والتحليلات والتصدير"
         subtitle="ربحية المنتجات والأقسام · استهلاك الخامات · انحراف التصنيع · ملخص ضريبة VAT — تصدير فعلي Excel (.xls) وCSV وطباعة PDF"
-        icon={<BarChart3 className="h-5 w-5" />}
+        icon={<Icon3D name="reports" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-            <Printer className="h-4 w-4" /> طباعة التقرير PDF
+            <Icon3D name="printer" className="h-4 w-4" /> طباعة التقرير PDF
           </button>
         }
       />
 
       <div className="bravo-card p-4 space-y-3 no-print">
         <h3 className="text-xs font-extrabold flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
-          <FileSpreadsheet className="h-4 w-4" /> مركز التصدير الفوري (Excel RTL &amp; UTF-8 CSV)
+          <Icon3D name="table" className="h-5 w-5" /> مركز التصدير الفوري (Excel RTL &amp; UTF-8 CSV)
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           {datasets.map((d) => (
@@ -50,7 +50,7 @@ export function ReportsView() {
               <span className="text-xs font-bold">{d.label}</span>
               <div className="flex gap-1.5">
                 <button type="button" onClick={() => void downloadExport(d.key, 'xls')} className="bravo-btn flex-1 text-center rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1">
-                  <Download className="h-3 w-3" /> XLS
+                  <Icon3D name="download" className="h-3.5 w-3.5" glow={false} /> XLS
                 </button>
                 <button type="button" onClick={() => void downloadExport(d.key, 'csv')} className="bravo-btn flex-1 text-center rounded-lg border py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
                   CSV

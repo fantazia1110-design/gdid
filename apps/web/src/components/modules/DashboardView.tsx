@@ -3,25 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  TrendingUp,
-  Wallet,
-  Boxes,
-  AlertTriangle,
-  ClipboardCheck,
-  Factory,
-  LayoutDashboard,
-  ShieldCheck,
-  UserCheck,
-  Building2,
   ArrowUpLeft,
-  CheckCircle2,
-  Receipt,
-  PieChart as PieChartIcon,
-  Crown,
   Copy,
   Check,
-  Users,
-  Clock,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -34,6 +18,7 @@ import {
 } from 'recharts';
 import { useApp } from '../AppContext';
 import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge } from '../ui';
+import { Icon3D } from '../Icons3D';
 
 interface DashboardData {
   kpis: {
@@ -320,7 +305,7 @@ export function DashboardView() {
           <span
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-black/55 backdrop-blur-md text-amber-300"
           >
-            <LayoutDashboard className="h-4 w-4" />
+            <Icon3D name="dashboard" className="h-5 w-5" />
           </span>
           <div className="leading-tight">
             <div className="text-[11px] font-bold tracking-wide text-amber-300">
@@ -339,14 +324,14 @@ export function DashboardView() {
               {isAr ? `أهلاً، ${displayName}` : `Welcome, ${displayName}`}
             </h1>
             <p className="text-xs sm:text-[13px] text-slate-200/90 flex items-center gap-1.5 font-medium">
-              <Building2 className="h-3.5 w-3.5 text-amber-300/90 shrink-0" />
+              <Icon3D name="building" className="h-4 w-4" />
               <span className="truncate">{user?.companyName}</span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
             <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/30 bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white">
-              <UserCheck className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <Icon3D name="user_role" className="h-4 w-4" />
               <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
               <span className="h-3 w-px bg-white/20" />
               <span className="font-medium text-amber-200/90">{isAr ? roleInfo.scopeAr : roleInfo.scopeEn}</span>
@@ -374,7 +359,7 @@ export function DashboardView() {
                   ? `التكاليف والمصروفات: ${fmtMoney(data.kpis.totalExpenses)}`
                   : `COGS & Expenses: ${fmtMoney(data.kpis.totalExpenses)}`
               }
-              icon={<TrendingUp className="h-4 w-4" />}
+              icon={<Icon3D name="revenue" className="h-6 w-6" />}
               accent="#10b981"
               badge={isAr ? 'حيّ · GL' : 'Live GL'}
               sparkline={sparks.rev}
@@ -393,7 +378,7 @@ export function DashboardView() {
                     ? 'مراجعة القيود المحاسبية'
                     : 'Check Ledger'
               }
-              icon={<CheckCircle2 className="h-4 w-4" />}
+              icon={<Icon3D name="profit" className="h-6 w-6" />}
               accent="var(--accent)"
               badge={marginPct ? `${marginPct}%` : isAr ? 'متوازن' : 'Balanced'}
               sparkline={sparks.prof}
@@ -404,7 +389,7 @@ export function DashboardView() {
               label={isAr ? 'السيولة النقدية والبنوك' : 'Cash & Bank Liquidity'}
               value={fmtMoney(data.kpis.cashBalance)}
               sub={isAr ? 'الخزينة + الكاشير + الحساب البنكي' : 'Treasury + POS Drawer + Bank'}
-              icon={<Wallet className="h-4 w-4" />}
+              icon={<Icon3D name="wallet" className="h-6 w-6" />}
               accent="#38bdf8"
               badge={user?.baseCurrency}
               sparkline={sparks.cash}
@@ -419,7 +404,7 @@ export function DashboardView() {
                   ? `${fmtNum(data.kpis.totalItems, 0)} صنف مسجّل · ${fmtNum(data.kpis.lowStockCount, 0)} نواقص`
                   : `${data.kpis.totalItems} SKUs · ${data.kpis.lowStockCount} low stock`
               }
-              icon={<Boxes className="h-4 w-4" />}
+              icon={<Icon3D name="inventory" className="h-6 w-6" />}
               accent="#14b8a6"
               badge={data.kpis.lowStockCount > 0 ? `${data.kpis.lowStockCount} !` : 'OK'}
               sparkline={sparks.inv}
@@ -497,7 +482,7 @@ export function DashboardView() {
                         className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white backdrop-blur-md border border-white/20"
                         style={{ background: `color-mix(in srgb, ${d.hex} 32%, rgba(0,0,0,0.55))` }}
                       >
-                        <span className="h-2 w-2 rounded-full" style={{ background: d.hex, boxShadow: `0 0 8px ${d.hex}` }} />
+                        <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} className="h-4 w-4" />
                         {isAr ? d.titleAr : d.titleEn}
                       </span>
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-white transition-transform duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black">
@@ -542,15 +527,26 @@ export function DashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <SpotlightCard className="p-5 sm:p-6 lg:col-span-7 flex flex-col">
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                <div>
-                  <h3 className="text-sm font-extrabold">
-                    {isAr ? 'الأداء المالي واتجاه التدفقات' : 'Revenue, COGS & Profit Flow'}
-                  </h3>
-                  <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {isAr
-                      ? 'مستخرج مباشرة من الفواتير المعتمدة وقيود الأستاذ العام'
-                      : 'Computed live from posted invoices & general ledger'}
-                  </p>
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                    style={{
+                      background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 20%, var(--bg-elevated)), var(--bg-surface))',
+                      borderColor: 'color-mix(in srgb, var(--accent) 34%, transparent)',
+                    }}
+                  >
+                    <Icon3D name="revenue" className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-extrabold">
+                      {isAr ? 'الأداء المالي واتجاه التدفقات' : 'Revenue, COGS & Profit Flow'}
+                    </h3>
+                    <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      {isAr
+                        ? 'مستخرج مباشرة من الفواتير المعتمدة وقيود الأستاذ العام'
+                        : 'Computed live from posted invoices & general ledger'}
+                    </p>
+                  </div>
                 </div>
                 <SegmentedTabs
                   layoutId="dash-chart-tabs"
@@ -629,7 +625,7 @@ export function DashboardView() {
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-                    <TrendingUp className="h-7 w-7 opacity-35" />
+                    <Icon3D name="revenue" className="h-9 w-9 opacity-75" />
                     <span>{isAr ? 'أنشئ أول فاتورة مبيعات لعرض المنحنى الحي' : 'Create a sales invoice to populate the chart'}</span>
                   </div>
                 )}
@@ -659,7 +655,7 @@ export function DashboardView() {
                         color: 'var(--accent)',
                       }}
                     >
-                      <PieChartIcon className="h-[18px] w-[18px]" />
+                      <Icon3D name="pie" className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
                       <h3 className="text-sm font-extrabold tracking-tight truncate">
@@ -904,7 +900,7 @@ export function DashboardView() {
                                       color: item.color,
                                     }}
                                   >
-                                    <Crown className="h-2.5 w-2.5" />
+                                    <Icon3D name="control_plane" className="h-3.5 w-3.5" glow={false} />
                                     {isAr ? 'الأعلى' : 'Top'}
                                   </span>
                                 )}
@@ -974,7 +970,7 @@ export function DashboardView() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400">
-                        <ShieldCheck className="h-4 w-4" />
+                        <Icon3D name="shield" className="h-5 w-5" />
                       </span>
                       <div className="min-w-0">
                         <div className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
@@ -997,7 +993,7 @@ export function DashboardView() {
                     </div>
 
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10.5px] font-num font-extrabold text-emerald-300 shrink-0">
-                      <Clock className="h-3 w-3" />
+                      <Icon3D name="clock" className="h-3.5 w-3.5" glow={false} />
                       {license.verification.daysUntilGraceExpiry} {isAr ? 'يوم' : 'd'}
                     </span>
                   </div>
@@ -1010,7 +1006,7 @@ export function DashboardView() {
                         {isAr ? `باقة ${tr(license.saleType)}` : `${tr(license.saleType)} plan`}
                       </span>
                       <span className="inline-flex items-center gap-1 font-num font-extrabold">
-                        <Users className="h-3 w-3 opacity-60" />
+                        <Icon3D name="partners" className="h-3.5 w-3.5" glow={false} />
                         <span>{license.usedSeats}</span>
                         <span className="opacity-40">/</span>
                         <span style={{ color: 'var(--text-muted)' }}>{license.seatLimit}</span>
@@ -1060,7 +1056,7 @@ export function DashboardView() {
                       color: 'var(--dept-manufacturing)',
                     }}
                   >
-                    <Factory className="h-3.5 w-3.5" />
+                    <Icon3D name="manufacturing" className="h-4 w-4" />
                   </span>
                   {isAr ? 'خط التصنيع والأوامر' : 'Manufacturing Pipeline'}
                 </h3>
@@ -1131,7 +1127,7 @@ export function DashboardView() {
               <div className="relative z-10 flex items-center justify-between">
                 <h3 className="text-sm font-extrabold flex items-center gap-2">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
-                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <Icon3D name="alert" className="h-4 w-4" />
                   </span>
                   {isAr ? 'رادار النواقص والصلاحية' : 'Stock & Expiry Radar'}
                 </h3>
@@ -1140,7 +1136,7 @@ export function DashboardView() {
                   onClick={() => setActiveSection('qc')}
                   className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[10.5px] font-num font-bold text-amber-400 cursor-pointer"
                 >
-                  <ClipboardCheck className="h-3 w-3" /> QC: {data.kpis.pendingQcCount}
+                  <Icon3D name="qc" className="h-3.5 w-3.5" glow={false} /> QC: {data.kpis.pendingQcCount}
                 </button>
               </div>
               <div className="relative z-10 space-y-2 max-h-72 overflow-y-auto">
@@ -1179,7 +1175,7 @@ export function DashboardView() {
                 {data.lowStockItems.length === 0 && data.expiryAlerts.length === 0 && (
                   <div className="py-10 flex flex-col items-center justify-center gap-2 text-center">
                     <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
-                      <CheckCircle2 className="h-5 w-5" />
+                      <Icon3D name="toast_success" className="h-6 w-6" />
                     </span>
                     <p className="text-xs font-extrabold text-emerald-400">
                       {isAr ? 'جميع الأرصدة والصلاحيات آمنة' : 'All stock & lots within safe thresholds'}
@@ -1200,7 +1196,7 @@ export function DashboardView() {
                       color: 'var(--accent)',
                     }}
                   >
-                    <Receipt className="h-3.5 w-3.5" />
+                    <Icon3D name="sales" className="h-4 w-4" />
                   </span>
                   {isAr ? 'أحدث الفواتير المعتمدة' : 'Recent Invoices'}
                 </h3>

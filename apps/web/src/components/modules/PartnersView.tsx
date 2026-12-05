@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Users, Plus, FileText, Star, Printer, Download } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
 
@@ -67,11 +68,11 @@ export function PartnersView() {
       <SectionHeader
         title="العملاء والموردون وكشوف الحساب"
         subtitle="إدارة الحدود الائتمانية · الأرصدة الحية · تقييم الموردين · كشوف حساب تفصيلية قابلة للطباعة"
-        icon={<Users className="h-5 w-5" />}
+        icon={<Icon3D name="partners" className="h-7 w-7" />}
         actions={
           <>
             <button type="button" onClick={() => void downloadExport('customers', 'xls')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Download className="h-3.5 w-3.5" /> Excel
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel
             </button>
             <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
               <Plus className="h-4 w-4" /> عميل / مورد جديد
@@ -97,12 +98,12 @@ export function PartnersView() {
           { key: 'kind', header: 'النوع', render: (r) => <StatusBadge status={r.partner_type === 'customer' ? 'approved' : 'posted'} label={r.partner_type === 'customer' ? 'عميل' : r.partner_type === 'supplier' ? 'مورد' : 'مزدوج'} /> },
           { key: 'lim', header: 'الحد الائتماني', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.credit_limit)}</span> },
           { key: 'bal', header: 'الرصيد الحالي', align: 'end', sortValue: (r) => Number(r.balance), render: (r) => <span className="font-num font-extrabold text-amber-400">{fmtMoney(r.balance)}</span> },
-          { key: 'rat', header: 'التقييم', align: 'center', render: (r) => <span className="inline-flex items-center gap-1 font-num text-xs text-amber-400"><Star className="h-3 w-3 fill-amber-400" /> {Number(r.rating || 5).toFixed(1)}</span> },
+          { key: 'rat', header: 'التقييم', align: 'center', render: (r) => <span className="inline-flex items-center gap-1 font-num text-xs text-amber-400"><Icon3D name="star" className="h-3.5 w-3.5" glow={false} /> {Number(r.rating || 5).toFixed(1)}</span> },
           {
             key: 'act', header: 'كشف حساب', align: 'center',
             render: (r) => (
               <button type="button" onClick={() => void openStatement(r.id)} className="bravo-btn rounded-lg border px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
-                <FileText className="h-3.5 w-3.5" /> كشف
+                <Icon3D name="file_text" className="h-4 w-4" glow={false} /> كشف
               </button>
             ),
           },
@@ -140,7 +141,7 @@ export function PartnersView() {
             </div>
             <div className="flex justify-end no-print">
               <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 inline-flex items-center gap-1.5">
-                <Printer className="h-3.5 w-3.5" /> طباعة كشف الحساب
+                <Icon3D name="printer" className="h-4 w-4" /> طباعة كشف الحساب
               </button>
             </div>
           </div>
