@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createCustomCategory, createFormulation, listFormulations } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  const department = req.nextUrl.searchParams.get('department') ?? undefined;
+  const department = extractDepartmentScope(req);
   const search = req.nextUrl.searchParams.get('search') ?? undefined;
   return NextResponse.json(await listFormulations(ctx, { department, search }));
 });
@@ -12,6 +12,8 @@ export const GET = withApi(async (req) => {
 export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const body = await req.json();
+  const scope = extractDepartmentScope(req);
+  if (scope && !body?.department) body.department = scope;
   if (body?.action === 'add_category') {
     return NextResponse.json(await createCustomCategory(ctx, body), { status: 201 });
   }

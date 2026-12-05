@@ -6,11 +6,12 @@ import {
   listPurchasing,
   receivePurchaseOrder,
 } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  return NextResponse.json(await listPurchasing(ctx));
+  const department = extractDepartmentScope(req);
+  return NextResponse.json(await listPurchasing(ctx, undefined, department));
 });
 
 export const POST = withApi(async (req) => {

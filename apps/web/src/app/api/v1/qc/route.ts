@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createQcInspection, decideQcInspection, listQcInspections } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  return NextResponse.json({ inspections: await listQcInspections(ctx) });
+  const department = extractDepartmentScope(req);
+  return NextResponse.json({ inspections: await listQcInspections(ctx, undefined, department) });
 });
 
 export const POST = withApi(async (req) => {

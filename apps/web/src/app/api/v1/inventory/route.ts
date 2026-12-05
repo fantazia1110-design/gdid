@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import { adjustStock, createItem, createWarehouse, listInventory, transferStock } from '@bravo/services';
 import { convertUnit } from '@bravo/core';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const sp = req.nextUrl.searchParams;
   return NextResponse.json(
     await listInventory(ctx, {
-      department: sp.get('department') ?? undefined,
+      department: extractDepartmentScope(req),
       itemType: sp.get('itemType') ?? undefined,
       warehouseId: sp.get('warehouseId') ?? undefined,
       search: sp.get('search') ?? undefined,

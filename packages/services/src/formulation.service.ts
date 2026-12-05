@@ -19,7 +19,11 @@ export async function listFormulations(
   requirePerm(ctx, 'formulations', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
 
-  const categories = await conn.queryRaw('SELECT * FROM public.categories ORDER BY department, is_custom, code');
+  const dep = filters?.department && filters.department !== 'all' ? filters.department : null;
+  const categories = await conn.queryRaw(
+    `SELECT * FROM public.categories ${dep ? 'WHERE department = $1' : ''} ORDER BY department, is_custom, code`,
+    dep ? [dep] : []
+  );
   const rows = await conn.queryRaw<{
     id: string; code: string; name_ar: string; name_en: string; department: string;
     subcategory: string; description: string; image_url: string; base_batch_size_kg: string;

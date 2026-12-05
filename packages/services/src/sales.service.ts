@@ -6,45 +6,68 @@ import { postJournalEntryInternal } from './accounting.service';
 
 export async function listSalesAndInvoices(
   ctx: AuthContext,
-  filters?: { invoiceType?: string },
+  filters?: { invoiceType?: string; department?: string },
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'sales', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = filters?.department && filters.department !== 'all' ? filters.department : null;
 
   const params: unknown[] = [];
   const invoiceTypeFilter = filters?.invoiceType && filters.invoiceType !== 'all' ? filters.invoiceType : null;
   const where = invoiceTypeFilter ? 'WHERE invoice_type = $1' : '';
   if (invoiceTypeFilter) params.push(invoiceTypeFilter);
 
-  const invoices = await conn.queryRaw(
+  const invoices = await conn.queryRaw<{ id: string }>(
     `SELECT * FROM public.invoices ${where} ORDER BY issued_at DESC, created_at DESC LIMIT 120`,
     params
   );
-  const invItems = await conn.queryRaw('SELECT * FROM public.invoice_items');
+  const invItems = await conn.queryRaw<{ invoice_id: string; item_department: string | null }>(
+    `SELECT ii.*, i.department AS item_department
+     FROM public.invoice_items ii
+     LEFT JOIN public.items i ON i.id = ii.item_id
+     ${dep ? 'WHERE i.department = $1' : ''}`,
+    dep ? [dep] : []
+  );
   const byInv = new Map<string, unknown[]>();
-  for (const l of invItems as { invoice_id: string }[]) {
+  for (const l of invItems) {
     const arr = byInv.get(l.invoice_id) ?? [];
     arr.push(l);
     byInv.set(l.invoice_id, arr);
   }
-  const orders = await conn.queryRaw(
+  const scopedInvoices = invoices
+    .map((i) => ({ ...i, items: byInv.get(i.id) ?? [] }))
+    .filter((i) => (!dep ? true : i.items.length > 0));
+  const allowedInvIds = new Set(scopedInvoices.map((i) => i.id));
+
+  const deptItemIds = dep
+    ? new Set(
+        (await conn.queryRaw<{ id: string }>('SELECT id FROM public.items WHERE department = $1', [dep])).map((r) => r.id)
+      )
+    : null;
+
+  const rawOrders = await conn.queryRaw<{ items_json: string }>(
     `SELECT so.*, p.name AS customer_name FROM public.sales_orders so
      LEFT JOIN public.partners p ON p.id = so.customer_id
      ORDER BY so.created_at DESC LIMIT 60`
   );
-  const payments = await conn.queryRaw(
+  const orders = rawOrders
+    .map((o) => ({ ...o, items: JSON.parse(o.items_json || '[]') as { itemId?: string; item_id?: string }[] }))
+    .filter((o) => (!dep ? true : o.items.some((x) => deptItemIds?.has(x.itemId || x.item_id || ''))));
+
+  const rawPayments = await conn.queryRaw<{ invoice_id: string | null }>(
     `SELECT pay.*, p.name AS partner_name, i.invoice_no
      FROM public.payments pay
      LEFT JOIN public.partners p ON p.id = pay.partner_id
      LEFT JOIN public.invoices i ON i.id = pay.invoice_id
      ORDER BY pay.paid_at DESC LIMIT 80`
   );
+  const payments = dep ? rawPayments.filter((p) => p.invoice_id && allowedInvIds.has(p.invoice_id)) : rawPayments;
   const shifts = await conn.queryRaw('SELECT * FROM public.pos_shifts ORDER BY opened_at DESC LIMIT 30');
 
   return {
-    invoices: (invoices as { id: string }[]).map((i) => ({ ...i, items: byInv.get(i.id) ?? [] })),
-    orders: (orders as { items_json: string }[]).map((o) => ({ ...o, items: JSON.parse(o.items_json || '[]') })),
+    invoices: scopedInvoices,
+    orders,
     payments,
     shifts,
   };

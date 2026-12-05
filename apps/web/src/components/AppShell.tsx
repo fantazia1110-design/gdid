@@ -18,6 +18,7 @@ import { LUXURY_THEMES } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
 import { BravoLogo } from './ui';
 import { Icon3D } from './Icons3D';
+import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 
 interface NavItem {
   id: NavSectionId;
@@ -58,6 +59,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     availableTenants,
     activeSection,
     setActiveSection,
+    activeWorld,
+    enterWorld,
+    exitToWorldSelector,
     locale,
     setLocale,
     numeralStyle,
@@ -80,9 +84,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [worldMenuOpen, setWorldMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
   const themeRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
 
   const visibleNav = useMemo(
     () => NAV_ITEMS.filter((i) => !i.superAdminOnly || user?.isSuperAdmin),
@@ -102,12 +109,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       } else if (e.key === 'Escape') {
         setCmdOpen(false);
         setThemeMenuOpen(false);
+        setWorldMenuOpen(false);
         setDrawerOpen(false);
       }
     };
     const onPointer = (e: MouseEvent) => {
       if (themeRef.current && !themeRef.current.contains(e.target as Node)) {
         setThemeMenuOpen(false);
+      }
+      if (worldRef.current && !worldRef.current.contains(e.target as Node)) {
+        setWorldMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -296,6 +307,104 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
+        {/* Active Industrial World Card & Quick Switch */}
+        {worldCfg && (
+          <div className="px-3 pt-3 pb-1">
+            {collapsed ? (
+              <button
+                type="button"
+                onClick={exitToWorldSelector}
+                title={locale === 'ar' ? `${worldCfg.worldTitleAr} — العودة للشاشات الثلاث` : `${worldCfg.worldTitleEn} — All 3 Worlds`}
+                className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border transition-transform hover:scale-105 cursor-pointer"
+                style={{
+                  background: `color-mix(in srgb, ${worldCfg.hex} 18%, var(--bg-elevated))`,
+                  borderColor: `color-mix(in srgb, ${worldCfg.hex} 50%, transparent)`,
+                  boxShadow: `0 8px 20px -10px ${worldCfg.glow}`,
+                }}
+              >
+                <Icon3D name={worldCfg.icon} className="h-6 w-6" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={exitToWorldSelector}
+                  title={locale === 'ar' ? 'العودة للشاشات الثلاث' : 'Back to 3 Worlds'}
+                  className="lg:hidden mx-auto flex h-11 w-11 items-center justify-center rounded-xl border cursor-pointer"
+                  style={{
+                    background: `color-mix(in srgb, ${worldCfg.hex} 18%, var(--bg-elevated))`,
+                    borderColor: `color-mix(in srgb, ${worldCfg.hex} 50%, transparent)`,
+                  }}
+                >
+                  <Icon3D name={worldCfg.icon} className="h-6 w-6" />
+                </button>
+                <div
+                  className="hidden lg:block relative overflow-hidden rounded-2xl border p-2.5 space-y-2"
+                  style={{
+                    background: `linear-gradient(135deg, color-mix(in srgb, ${worldCfg.hex} 15%, var(--bg-elevated)), var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${worldCfg.hex} 40%, var(--border-subtle))`,
+                    boxShadow: `0 12px 28px -18px ${worldCfg.glow}`,
+                  }}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className="h-9 w-9 shrink-0 rounded-xl overflow-hidden border bg-black relative"
+                      style={{ borderColor: `color-mix(in srgb, ${worldCfg.hex} 55%, transparent)` }}
+                    >
+                      <img src={worldCfg.img} alt={worldCfg.worldTitleAr} className="h-full w-full object-cover" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1">
+                        <Icon3D name={worldCfg.icon} className="h-3.5 w-3.5 shrink-0" glow={false} />
+                        <span className="text-[11.5px] font-extrabold truncate" style={{ color: worldCfg.hexBright }}>
+                          {getWorldTitle(worldCfg.id, locale)}
+                        </span>
+                      </div>
+                      <div className="text-[9.5px] font-bold truncate" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar' ? `بيانات ${worldCfg.shortAr} فقط · ${worldCfg.costCenter}` : `${worldCfg.shortEn} only · ${worldCfg.costCenter}`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {WORLD_LIST.map((w) => {
+                      const isCur = w.id === worldCfg.id;
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => !isCur && enterWorld(w.id, activeSection)}
+                          title={getWorldTitle(w.id, locale)}
+                          className="flex-1 flex items-center justify-center rounded-lg border py-1 transition-all cursor-pointer"
+                          style={{
+                            background: isCur ? `color-mix(in srgb, ${w.hex} 24%, var(--bg-surface))` : 'color-mix(in srgb, var(--bg-surface) 65%, transparent)',
+                            borderColor: isCur ? w.hex : 'var(--border-subtle)',
+                            opacity: isCur ? 1 : 0.65,
+                          }}
+                        >
+                          <Icon3D name={w.icon} className="h-4 w-4" glow={false} />
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={exitToWorldSelector}
+                      title={locale === 'ar' ? 'العودة للشاشات الثلاث' : 'All 3 Worlds'}
+                      className="rounded-lg border px-2 py-1 text-[9.5px] font-extrabold hover:opacity-100 transition-opacity cursor-pointer whitespace-nowrap"
+                      style={{
+                        background: 'var(--surface-pill)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {locale === 'ar' ? '3 شاشات' : '3 Worlds'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Navigation Links */}
         <div className="hidden lg:flex flex-col flex-1 min-h-0">{renderNavButtons(collapsed, 'desktop')}</div>
         <div className="flex lg:hidden flex-col flex-1 min-h-0">{renderNavButtons(true, 'tablet')}</div>
@@ -395,8 +504,94 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="truncate">BRAVO <span className="bravo-text-gradient">2027</span></span>
             </div>
 
+            {/* Active World Instant Switcher Pill */}
+            {worldCfg && (
+              <div ref={worldRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setWorldMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11.5px] font-extrabold transition-all cursor-pointer"
+                  style={{
+                    background: `color-mix(in srgb, ${worldCfg.hex} 14%, var(--bg-elevated))`,
+                    borderColor: `color-mix(in srgb, ${worldCfg.hex} 46%, transparent)`,
+                    color: worldCfg.hexBright,
+                    boxShadow: `0 6px 18px -12px ${worldCfg.glow}`,
+                  }}
+                >
+                  <Icon3D name={worldCfg.icon} className="h-4 w-4 shrink-0" glow={false} />
+                  <span className="truncate max-w-[115px] sm:max-w-[155px]">
+                    {getWorldTitle(worldCfg.id, locale)}
+                  </span>
+                  <ChevronDown className="h-3 w-3 opacity-70 shrink-0" />
+                </button>
+                <AnimatePresence>
+                  {worldMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                      transition={{ duration: 0.16 }}
+                      className="absolute start-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl backdrop-blur-2xl z-50 space-y-1"
+                      style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+                    >
+                      <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar' ? 'تبديل العالم الصناعي' : 'Switch Industrial World'}
+                      </div>
+                      {WORLD_LIST.map((w) => {
+                        const isCur = w.id === worldCfg.id;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => {
+                              setWorldMenuOpen(false);
+                              if (!isCur) enterWorld(w.id, activeSection);
+                            }}
+                            className="w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start transition-all cursor-pointer"
+                            style={{
+                              background: isCur ? `color-mix(in srgb, ${w.hex} 16%, var(--bg-elevated))` : 'transparent',
+                              borderColor: isCur ? `color-mix(in srgb, ${w.hex} 45%, transparent)` : 'transparent',
+                            }}
+                          >
+                            <Icon3D name={w.icon} className="h-6 w-6 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-extrabold truncate" style={{ color: isCur ? w.hexBright : 'var(--text-primary)' }}>
+                                {getWorldTitle(w.id, locale)}
+                              </div>
+                              <div className="text-[9.5px] font-num" style={{ color: 'var(--text-muted)' }}>
+                                {locale === 'ar' ? `${w.shortAr} فقط · ${w.costCenter}` : `${w.shortEn} only · ${w.costCenter}`}
+                              </div>
+                            </div>
+                            {isCur && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: w.hex }} />}
+                          </button>
+                        );
+                      })}
+                      <div className="pt-1 mt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWorldMenuOpen(false);
+                            exitToWorldSelector();
+                          }}
+                          className="w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-extrabold transition-colors hover:brightness-110 cursor-pointer"
+                          style={{
+                            background: 'var(--surface-pill)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <Icon3D name="grid" className="h-3.5 w-3.5" glow={false} />
+                          <span>{locale === 'ar' ? 'عرض الشاشات الثلاث الرئيسية' : 'Open 3-World Gateway'}</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
             {/* Desktop Current Section Pill */}
-            <div className="hidden sm:flex items-center gap-2 min-w-0">
+            <div className="hidden lg:flex items-center gap-2 min-w-0">
               <span className="shrink-0">{currentItem?.icon}</span>
               <span className="text-sm font-extrabold truncate">{tr(currentItem?.labelKey || 'dashboard')}</span>
             </div>
@@ -728,6 +923,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+              {worldCfg && (
+                <div className="p-3 border-b space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="flex items-center justify-between text-[10px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
+                    <span>{locale === 'ar' ? 'العالم النشط' : 'Active World'}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        exitToWorldSelector();
+                      }}
+                      className="font-bold underline cursor-pointer"
+                      style={{ color: worldCfg.hexBright }}
+                    >
+                      {locale === 'ar' ? 'الشاشات الثلاث' : 'All 3 Screens'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {WORLD_LIST.map((w) => {
+                      const isCur = w.id === worldCfg.id;
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => {
+                            setDrawerOpen(false);
+                            if (!isCur) enterWorld(w.id, activeSection);
+                          }}
+                          className="flex flex-col items-center gap-1 rounded-xl border p-2 text-[9.5px] font-extrabold cursor-pointer"
+                          style={{
+                            background: isCur ? `color-mix(in srgb, ${w.hex} 18%, var(--bg-elevated))` : 'var(--surface-pill)',
+                            borderColor: isCur ? w.hex : 'var(--border-subtle)',
+                            color: isCur ? w.hexBright : 'var(--text-secondary)',
+                          }}
+                        >
+                          <Icon3D name={w.icon} className="h-5 w-5" glow={false} />
+                          <span className="truncate max-w-full">{getWorldShort(w.id, locale)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {user?.isSuperAdmin && availableTenants.length > 0 && (
                 <div className="p-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                   <select

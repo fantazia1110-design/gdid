@@ -19,10 +19,12 @@ import { postJournalEntryInternal } from './accounting.service';
 
 export async function listManufacturingOrders(
   ctx: AuthContext,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  department?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = department && department !== 'all' ? department : null;
   const orders = await conn.queryRaw(
     `SELECT mo.*, f.code AS formula_code, f.name_ar AS formula_name_ar, f.name_en AS formula_name_en,
             fv.version_no, w.name_ar AS warehouse_name_ar,
@@ -32,7 +34,9 @@ export async function listManufacturingOrders(
      JOIN public.formulation_versions fv ON fv.id = mo.version_id
      JOIN public.warehouses w ON w.id = mo.warehouse_id
      LEFT JOIN public.items fi ON fi.id = mo.finished_item_id
-     ORDER BY mo.created_at DESC`
+     ${dep ? 'WHERE mo.department = $1' : ''}
+     ORDER BY mo.created_at DESC`,
+    dep ? [dep] : []
   );
   return orders;
 }

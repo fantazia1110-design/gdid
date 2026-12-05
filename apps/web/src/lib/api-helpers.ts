@@ -7,6 +7,25 @@ import { DomainError, verifySession, type AuthContext } from '@bravo/services';
 
 export const SESSION_COOKIE_NAME = 'bravo_session';
 export const SESSION_HEADER_NAME = 'x-bravo-session';
+export const WORLD_HEADER_NAME = 'x-bravo-world';
+
+export type IndustrialWorldCode = 'detergents' | 'cosmetics' | 'perfumes';
+const VALID_WORLDS = new Set<string>(['detergents', 'cosmetics', 'perfumes']);
+
+/**
+ * Resolves active industrial world scope (`detergents` | `cosmetics` | `perfumes`).
+ * Honors explicit `?scope=all` bypass (used exclusively by the 3-World Gateway).
+ * When `X-Bravo-World` is set, accidental `?department=all` from views never leaks other worlds.
+ */
+export function extractDepartmentScope(req: NextRequest): IndustrialWorldCode | undefined {
+  const sp = req.nextUrl.searchParams;
+  if (sp.get('scope') === 'all') return undefined;
+  const hDept = req.headers.get(WORLD_HEADER_NAME)?.trim().toLowerCase();
+  if (hDept && VALID_WORLDS.has(hDept)) return hDept as IndustrialWorldCode;
+  const qDept = sp.get('department')?.trim().toLowerCase();
+  if (qDept && VALID_WORLDS.has(qDept)) return qDept as IndustrialWorldCode;
+  return undefined;
+}
 
 // Simple in-memory sliding-window Rate Limiter per IP + route bucket
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();

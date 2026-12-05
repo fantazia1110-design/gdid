@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { Icon3D, type Icon3DName } from './Icons3D';
+import { WORLD_MAP } from '@/lib/worlds';
 
 /**
  * Bespoke geometric BRAVO Atelier monogram (hexagonal crystal flacon & precision axis).
@@ -248,7 +249,10 @@ export function SectionHeader({
   icon?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
-  const color = accentVar || 'var(--accent)';
+  const { activeWorld, locale, activeSection } = useApp();
+  const isGlobalSys = ['control_plane', 'sync_center', 'update_center', 'settings'].includes(activeSection);
+  const wCfg = activeWorld && !isGlobalSys ? WORLD_MAP[activeWorld] : null;
+  const color = accentVar || wCfg?.hex || 'var(--accent)';
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -281,9 +285,24 @@ export function SectionHeader({
               {kicker}
             </div>
           )}
-          <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-tight">
-            {title}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-tight">
+              {title}
+            </h1>
+            {wCfg && (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap"
+                style={{
+                  background: `color-mix(in srgb, ${wCfg.hex} 13%, transparent)`,
+                  borderColor: `color-mix(in srgb, ${wCfg.hex} 38%, transparent)`,
+                  color: wCfg.hexBright,
+                }}
+              >
+                <Icon3D name={wCfg.icon} className="h-3.5 w-3.5" glow={false} />
+                <span>{locale === 'ar' ? `${wCfg.shortAr} فقط` : `${wCfg.shortEn} only`}</span>
+              </span>
+            )}
+          </div>
           {subtitle && (
             <p className="text-xs sm:text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-muted)' }}>
               {subtitle}

@@ -16,9 +16,9 @@ interface InvItem {
 }
 
 export function InventoryView() {
-  const { apiFetch, downloadExport, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter, globalSearch } = useApp();
+  const { apiFetch, downloadExport, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter, globalSearch, activeWorld } = useApp();
   const [tab, setTab] = useState<'items' | 'batches' | 'movements' | 'converter'>('items');
-  const [deptFilter, setDeptFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState(activeWorld || 'all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [data, setData] = useState<{
     warehouses: { id: string; code: string; name_ar: string; location: string; manager_name: string }[];
@@ -34,7 +34,7 @@ export function InventoryView() {
   const [adjOpen, setAdjOpen] = useState(false);
 
   const [itemForm, setItemForm] = useState({
-    code: '', nameAr: '', nameEn: '', itemType: 'raw_material', department: 'detergents',
+    code: '', nameAr: '', nameEn: '', itemType: 'raw_material', department: (activeWorld || 'detergents') as string,
     uomCode: 'kg', densityGPerMl: '1.00', allocationPolicy: 'FEFO',
     purchasePrice: '50', salePrice: '0', minStock: '25', maxStock: '500', rackLocation: 'A-10',
     initialQty: '100', initialLot: '', initialExpiry: '',
@@ -223,13 +223,15 @@ export function InventoryView() {
 
         {tab === 'items' && (
           <div className="flex flex-wrap gap-2">
-            <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
-              <option value="all">كل الأقسام</option>
-              <option value="detergents">المنظفات</option>
-              <option value="cosmetics">التجميل</option>
-              <option value="perfumes">العطور</option>
-              <option value="general">عام</option>
-            </select>
+            {!activeWorld && (
+              <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
+                <option value="all">كل الأقسام</option>
+                <option value="detergents">المنظفات</option>
+                <option value="cosmetics">التجميل</option>
+                <option value="perfumes">العطور</option>
+                <option value="general">عام</option>
+              </select>
+            )}
             <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
               <option value="all">كل الأنواع</option>
               <option value="raw_material">مواد خام</option>

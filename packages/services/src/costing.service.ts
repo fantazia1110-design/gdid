@@ -44,22 +44,39 @@ export async function runCostingCalculation(
   return { scenarioId, input: normalizedInput, result };
 }
 
-export async function listCostingScenarios(ctx: AuthContext, manager: MultiTenantDbManager = getDbManager()) {
+export async function listCostingScenarios(
+  ctx: AuthContext,
+  manager: MultiTenantDbManager = getDbManager(),
+  department?: string
+) {
   requirePerm(ctx, 'costing', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = department && department !== 'all' ? department : null;
   const rows = await conn.queryRaw<{
-    id: string; name: string; formulation_id: string | null; input_json: string; result_json: string; created_by: string; created_at: string;
-  }>('SELECT * FROM public.costing_scenarios ORDER BY created_at DESC LIMIT 50');
+    id: string; name: string; formulation_id: string | null; input_json: string; result_json: string;
+    created_by: string; created_at: string; formula_department: string | null;
+  }>(`
+    SELECT cs.*, f.department AS formula_department
+    FROM public.costing_scenarios cs
+    LEFT JOIN public.formulations f ON f.id = cs.formulation_id
+    ORDER BY cs.created_at DESC LIMIT 50
+  `);
 
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    formulationId: r.formulation_id,
-    input: JSON.parse(r.input_json),
-    result: JSON.parse(r.result_json),
-    createdBy: r.created_by,
-    createdAt: r.created_at,
-  }));
+  return rows
+    .map((r) => {
+      const input = JSON.parse(r.input_json);
+      return {
+        id: r.id,
+        name: r.name,
+        formulationId: r.formulation_id,
+        department: r.formula_department || input?.department || null,
+        input,
+        result: JSON.parse(r.result_json),
+        createdBy: r.created_by,
+        createdAt: r.created_at,
+      };
+    })
+    .filter((r) => (!dep ? true : r.department === dep));
 }
 
 export async function deleteCostingScenario(ctx: AuthContext, id: string, manager: MultiTenantDbManager = getDbManager()) {

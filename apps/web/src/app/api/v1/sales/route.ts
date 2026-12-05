@@ -8,12 +8,13 @@ import {
   posCheckout,
   recordStandalonePayment,
 } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const invoiceType = req.nextUrl.searchParams.get('invoiceType') ?? undefined;
-  return NextResponse.json(await listSalesAndInvoices(ctx, { invoiceType }));
+  const department = extractDepartmentScope(req);
+  return NextResponse.json(await listSalesAndInvoices(ctx, { invoiceType, department }));
 });
 
 export const POST = withApi(async (req) => {

@@ -13,13 +13,13 @@ interface CourseRow {
 }
 
 export function CoursesView() {
-  const { apiFetch, fmtMoney, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, fmtMoney, toast, tenantSwitchCounter, activeWorld } = useApp();
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [enrollments, setEnrollments] = useState<{ id: string; buyer_name: string; buyer_email: string; access_license_key: string; title_ar: string; content_type: string; amount_paid: string; status: string; enrolled_at: string }[]>([]);
   const [sellTarget, setSellTarget] = useState<CourseRow | null>(null);
   const [buyer, setBuyer] = useState({ buyerName: '', buyerEmail: '' });
   const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState({ code: '', contentType: 'course', titleAr: '', titleEn: '', category: 'perfumes', price: '1800', description: '', lessonsCount: '18' });
+  const [form, setForm] = useState({ code: '', contentType: 'course', titleAr: '', titleEn: '', category: (activeWorld || 'perfumes') as string, price: '1800', description: '', lessonsCount: '18' });
 
   const load = async () => {
     try {

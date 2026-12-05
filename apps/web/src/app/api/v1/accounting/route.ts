@@ -7,14 +7,15 @@ import {
   reverseJournalEntry,
   toggleFiscalPeriod,
 } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const modeParam = req.nextUrl.searchParams.get('mode');
   const mode = modeParam === 'simplified' || modeParam === 'full' ? modeParam : undefined;
   const accountCode = req.nextUrl.searchParams.get('accountCode') ?? undefined;
-  return NextResponse.json(await getAccountingOverview(ctx, { mode, accountCode }));
+  const department = extractDepartmentScope(req);
+  return NextResponse.json(await getAccountingOverview(ctx, { mode, accountCode, department }));
 });
 
 export const POST = withApi(async (req) => {

@@ -3,21 +3,29 @@ import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { postJournalEntryInternal } from './accounting.service';
 
-export async function listCoursesAndBooks(ctx: AuthContext, manager: MultiTenantDbManager = getDbManager()) {
+export async function listCoursesAndBooks(
+  ctx: AuthContext,
+  manager: MultiTenantDbManager = getDbManager(),
+  department?: string
+) {
   requirePerm(ctx, 'courses', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = department && department !== 'all' ? department.toLowerCase() : null;
   const catalog = await conn.queryRaw(`
     SELECT c.*,
       (SELECT COUNT(*)::text FROM public.course_enrollments e WHERE e.course_id = c.id AND e.status = 'active') AS buyers_count,
       COALESCE((SELECT SUM(e.amount_paid) FROM public.course_enrollments e WHERE e.course_id = c.id AND e.status = 'active'), 0)::text AS total_sales
-    FROM public.courses c ORDER BY c.created_at DESC
-  `);
+    FROM public.courses c
+    ${dep ? 'WHERE LOWER(c.category) = $1' : ''}
+    ORDER BY c.created_at DESC
+  `, dep ? [dep] : []);
   const enrollments = await conn.queryRaw(`
-    SELECT e.*, c.code AS course_code, c.title_ar, c.content_type
+    SELECT e.*, c.code AS course_code, c.title_ar, c.content_type, c.category
     FROM public.course_enrollments e
     JOIN public.courses c ON c.id = e.course_id
+    ${dep ? 'WHERE LOWER(c.category) = $1' : ''}
     ORDER BY e.enrolled_at DESC LIMIT 80
-  `);
+  `, dep ? [dep] : []);
   return { catalog, enrollments };
 }
 

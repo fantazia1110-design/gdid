@@ -39,8 +39,8 @@ interface ItemOption {
 }
 
 export function FormulationsView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment } = useApp();
-  const [deptFilter, setDeptFilter] = useState<string>(focusDepartment || 'all');
+  const { apiFetch, locale, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld } = useApp();
+  const [deptFilter, setDeptFilter] = useState<string>(activeWorld || focusDepartment || 'all');
 
   useEffect(() => {
     if (focusDepartment && focusDepartment !== deptFilter) {
@@ -67,8 +67,8 @@ export function FormulationsView() {
     code: '',
     nameAr: '',
     nameEn: '',
-    department: 'detergents' as 'detergents' | 'cosmetics' | 'perfumes',
-    subcategory: 'dish_liquid',
+    department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes',
+    subcategory: activeWorld === 'cosmetics' ? 'serum' : activeWorld === 'perfumes' ? 'edp' : 'dish_liquid',
     baseBatchSizeKg: '100',
     densityGPerMl: '1.03',
     description: '',
@@ -86,7 +86,7 @@ export function FormulationsView() {
 
   // Custom Category Modal
   const [catOpen, setCatOpen] = useState(false);
-  const [newCat, setNewCat] = useState({ code: '', department: 'detergents' as 'detergents' | 'cosmetics' | 'perfumes', nameAr: '', nameEn: '' });
+  const [newCat, setNewCat] = useState({ code: '', department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes', nameAr: '', nameEn: '' });
 
   const viewMode = viewModes.formulations || 'grid';
 
@@ -252,19 +252,23 @@ export function FormulationsView() {
         }
       />
 
-      {/* Department Filter Tabs + Search */}
+      {/* Department Filter Tabs (locked inside dedicated world) + Search */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <SegmentedTabs
-          layoutId="formulations-dept-tabs"
-          value={deptFilter}
-          onChange={setDeptFilter}
-          options={[
-            { id: 'all', label: tr('all'), color: 'var(--accent)' },
-            { id: 'detergents', label: tr('detergents'), color: 'var(--dept-detergents)' },
-            { id: 'cosmetics', label: tr('cosmetics'), color: 'var(--dept-cosmetics)' },
-            { id: 'perfumes', label: tr('perfumes'), color: 'var(--dept-perfumes)' },
-          ]}
-        />
+        {activeWorld ? (
+          <DeptBadge department={activeWorld} />
+        ) : (
+          <SegmentedTabs
+            layoutId="formulations-dept-tabs"
+            value={deptFilter}
+            onChange={setDeptFilter}
+            options={[
+              { id: 'all', label: tr('all'), color: 'var(--accent)' },
+              { id: 'detergents', label: tr('detergents'), color: 'var(--dept-detergents)' },
+              { id: 'cosmetics', label: tr('cosmetics'), color: 'var(--dept-cosmetics)' },
+              { id: 'perfumes', label: tr('perfumes'), color: 'var(--dept-perfumes)' },
+            ]}
+          />
+        )}
         <div className="flex gap-2">
           <input
             type="text"

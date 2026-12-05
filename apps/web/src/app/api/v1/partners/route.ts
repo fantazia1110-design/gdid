@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createPartner, getPartnerStatement, listPartners } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
@@ -9,7 +9,8 @@ export const GET = withApi(async (req) => {
     return NextResponse.json(await getPartnerStatement(ctx, statementFor));
   }
   const type = req.nextUrl.searchParams.get('type') ?? undefined;
-  return NextResponse.json({ partners: await listPartners(ctx, type) });
+  const department = extractDepartmentScope(req);
+  return NextResponse.json({ partners: await listPartners(ctx, type, undefined, department) });
 });
 
 export const POST = withApi(async (req) => {

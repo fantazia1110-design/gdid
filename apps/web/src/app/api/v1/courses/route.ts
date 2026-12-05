@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createCourseOrBook, enrollCourseBuyer, listCoursesAndBooks } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  return NextResponse.json(await listCoursesAndBooks(ctx));
+  const department = extractDepartmentScope(req);
+  return NextResponse.json(await listCoursesAndBooks(ctx, undefined, department));
 });
 
 export const POST = withApi(async (req) => {
@@ -13,5 +14,7 @@ export const POST = withApi(async (req) => {
   if (body?.action === 'enroll') {
     return NextResponse.json(await enrollCourseBuyer(ctx, body), { status: 201 });
   }
+  const scope = extractDepartmentScope(req);
+  if (scope && !body?.category) body.category = scope;
   return NextResponse.json(await createCourseOrBook(ctx, body), { status: 201 });
 });

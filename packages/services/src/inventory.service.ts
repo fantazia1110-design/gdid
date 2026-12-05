@@ -61,22 +61,28 @@ export async function listInventory(
       return true;
     });
 
+  const dep = filters?.department && filters.department !== 'all' ? filters.department : null;
+
   const batches = await conn.queryRaw(
-    `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy,
+    `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy, i.department,
             w.code AS warehouse_code, w.name_ar AS warehouse_name_ar
      FROM public.stock_batches b
      JOIN public.items i ON i.id = b.item_id
      JOIN public.warehouses w ON w.id = b.warehouse_id
-     ORDER BY b.status ASC, b.expiry_date ASC NULLS LAST, b.received_date ASC`
+     ${dep ? 'WHERE i.department = $1' : ''}
+     ORDER BY b.status ASC, b.expiry_date ASC NULLS LAST, b.received_date ASC`,
+    dep ? [dep] : []
   );
 
   const movements = await conn.queryRaw(
-    `SELECT m.*, i.code AS item_code, i.name_ar AS item_name_ar, i.uom_code, w.name_ar AS warehouse_name_ar, b.lot_number
+    `SELECT m.*, i.code AS item_code, i.name_ar AS item_name_ar, i.uom_code, i.department, w.name_ar AS warehouse_name_ar, b.lot_number
      FROM public.stock_movements m
      JOIN public.items i ON i.id = m.item_id
      JOIN public.warehouses w ON w.id = m.warehouse_id
      LEFT JOIN public.stock_batches b ON b.id = m.batch_id
-     ORDER BY m.created_at DESC LIMIT 120`
+     ${dep ? 'WHERE i.department = $1' : ''}
+     ORDER BY m.created_at DESC LIMIT 120`,
+    dep ? [dep] : []
   );
 
   const nowMs = Date.now();

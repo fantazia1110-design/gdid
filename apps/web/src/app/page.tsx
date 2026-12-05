@@ -4,6 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { AppProvider, useApp } from '../components/AppContext';
 import { LoginScreen } from '../components/LoginScreen';
+import { WorldSelectorScreen } from '../components/WorldSelectorScreen';
 import { AppShell } from '../components/AppShell';
 import { BravoLogo, ImageLightbox, ToastContainer } from '../components/ui';
 import { DashboardView } from '../components/modules/DashboardView';
@@ -25,7 +26,7 @@ import { UpdateCenterView } from '../components/modules/UpdateCenterView';
 import { SettingsView } from '../components/modules/SettingsView';
 
 function BravoWorkspace() {
-  const { user, authLoading, activeSection } = useApp();
+  const { user, authLoading, activeSection, activeWorld } = useApp();
 
   if (authLoading) {
     return (
@@ -65,6 +66,15 @@ function BravoWorkspace() {
     return (
       <>
         <LoginScreen />
+        <ToastContainer />
+      </>
+    );
+  }
+
+  if (!activeWorld) {
+    return (
+      <>
+        <WorldSelectorScreen />
         <ToastContainer />
       </>
     );
@@ -113,7 +123,11 @@ function BravoWorkspace() {
 
   return (
     <>
-      <AppShell>{renderSection()}</AppShell>
+      <AppShell>
+        <div key={`${activeWorld}:${activeSection}`} className="bravo-page-enter">
+          {renderSection()}
+        </div>
+      </AppShell>
       <ToastContainer />
       <ImageLightbox />
     </>

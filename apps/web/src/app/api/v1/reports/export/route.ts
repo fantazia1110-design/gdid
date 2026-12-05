@@ -1,19 +1,21 @@
 import { NextResponse } from 'next/server';
 import { buildExcelSpreadsheetXml, buildUtf8Csv, getFullReportsSuite, listInventory } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const format = req.nextUrl.searchParams.get('format') === 'csv' ? 'csv' : 'xls';
   const dataset = req.nextUrl.searchParams.get('dataset') || 'products';
+  const department = extractDepartmentScope(req);
+  const suffix = department ? `_${department}` : '';
 
-  let title = 'BRAVO_Report';
+  let title = `BRAVO_Report${suffix}`;
   let headers: string[] = [];
   let rows: (string | number | null)[][] = [];
 
   if (dataset === 'inventory') {
-    const inv = await listInventory(ctx);
-    title = 'Inventory_Valuation';
+    const inv = await listInventory(ctx, { department });
+    title = `Inventory_Valuation${suffix}`;
     headers = ['الكود', 'الاسم', 'النوع', 'القسم', 'الوحدة', 'الرصيد الفعلي', 'المحجوز', 'المتاح', 'متوسط التكلفة', 'القيمة الإجمالية'];
     rows = inv.items.map((i) => [
       i.code, i.name_ar, i.item_type, i.department, i.uom_code,
@@ -21,9 +23,9 @@ export const GET = withApi(async (req) => {
       Number(i.avg_cost), Number(i.valuation),
     ]);
   } else {
-    const rep = await getFullReportsSuite(ctx);
+    const rep = await getFullReportsSuite(ctx, { department });
     if (dataset === 'formulas') {
-      title = 'Formula_Costs';
+      title = `Formula_Costs${suffix}`;
       headers = ['الكود', 'التركيبة', 'القسم', 'الإصدار', 'حجم التشغيلة (كجم)', 'تكلفة الكيلو', 'تكلفة اللتر'];
       rows = rep.formulaCosts.map((f) => [
         f.code, f.name_ar, f.department, f.current_version, Number(f.base_batch_size_kg), Number(f.cost_per_kg), f.cost_per_liter ? Number(f.cost_per_liter) : '',

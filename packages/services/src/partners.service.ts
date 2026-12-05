@@ -5,13 +5,50 @@ import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthCon
 export async function listPartners(
   ctx: AuthContext,
   partnerType?: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  department?: string
 ) {
   requirePerm(ctx, 'partners', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
-  const rows = await conn.queryRaw<{ partner_type: string }>('SELECT * FROM public.partners WHERE is_active = TRUE ORDER BY code ASC');
+  const dep = department && department !== 'all' ? department : null;
+  let rows = await conn.queryRaw<{ id: string; partner_type: string }>(
+    'SELECT * FROM public.partners WHERE is_active = TRUE ORDER BY code ASC'
+  );
   if (partnerType && partnerType !== 'all') {
-    return rows.filter((r) => r.partner_type === partnerType || r.partner_type === 'both');
+    rows = rows.filter((r) => r.partner_type === partnerType || r.partner_type === 'both');
+  }
+  if (dep) {
+    const [anyActivity, deptActivity] = await Promise.all([
+      conn.queryRaw<{ partner_id: string }>(`
+        SELECT DISTINCT inv.partner_id FROM public.invoices inv
+        JOIN public.invoice_items ii ON ii.invoice_id = inv.id
+        WHERE inv.partner_id IS NOT NULL
+        UNION
+        SELECT DISTINCT po.supplier_id AS partner_id FROM public.purchase_orders po
+        JOIN public.po_items pi ON pi.po_id = po.id
+        UNION
+        SELECT DISTINCT sph.supplier_id AS partner_id FROM public.supplier_price_history sph
+      `),
+      conn.queryRaw<{ partner_id: string }>(`
+        SELECT DISTINCT inv.partner_id FROM public.invoices inv
+        JOIN public.invoice_items ii ON ii.invoice_id = inv.id
+        JOIN public.items i ON i.id = ii.item_id
+        WHERE inv.partner_id IS NOT NULL AND i.department = $1
+        UNION
+        SELECT DISTINCT po.supplier_id AS partner_id FROM public.purchase_orders po
+        JOIN public.po_items pi ON pi.po_id = po.id
+        JOIN public.items i ON i.id = pi.item_id
+        WHERE i.department = $1
+        UNION
+        SELECT DISTINCT sph.supplier_id AS partner_id FROM public.supplier_price_history sph
+        JOIN public.items i ON i.id = sph.item_id
+        WHERE i.department = $1
+      `, [dep]),
+    ]);
+    const hasAny = new Set(anyActivity.map((r) => r.partner_id));
+    const inDept = new Set(deptActivity.map((r) => r.partner_id));
+    // Include partners tied to this world's items/invoices/POs, PLUS brand-new partners with zero activity yet
+    rows = rows.filter((r) => inDept.has(r.id) || !hasAny.has(r.id));
   }
   return rows;
 }

@@ -219,13 +219,20 @@ export async function createAccount(
   return { id, code: input.code.trim(), level, normalBalance };
 }
 
+const DEPT_COST_CENTER: Record<string, string> = {
+  detergents: 'CC-DET',
+  cosmetics: 'CC-COS',
+  perfumes: 'CC-PER',
+};
+
 export async function getAccountingOverview(
   ctx: AuthContext,
-  options?: { mode?: 'simplified' | 'full'; accountCode?: string },
+  options?: { mode?: 'simplified' | 'full'; accountCode?: string; department?: string },
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'accounting', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  const cc = options?.department ? DEPT_COST_CENTER[options.department] ?? null : null;
 
   const modeSetting = await conn.queryRaw<{ value_json: string }>(
     `SELECT value_json FROM public.settings WHERE engine = 'permissions_workflow' AND key = 'accountingMode' AND section_scope = 'global'`
@@ -239,11 +246,11 @@ export async function getAccountingOverview(
     sum_debit: string; sum_credit: string;
   }>(`
     SELECT a.*,
-      COALESCE((SELECT SUM(jl.debit) FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id WHERE jl.account_code = a.code), 0)::text AS sum_debit,
-      COALESCE((SELECT SUM(jl.credit) FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id WHERE jl.account_code = a.code), 0)::text AS sum_credit
+      COALESCE((SELECT SUM(jl.debit) FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id WHERE jl.account_code = a.code ${cc ? 'AND jl.cost_center_code = $1' : ''}), 0)::text AS sum_debit,
+      COALESCE((SELECT SUM(jl.credit) FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id WHERE jl.account_code = a.code ${cc ? 'AND jl.cost_center_code = $1' : ''}), 0)::text AS sum_credit
     FROM public.accounts a
     ORDER BY a.code ASC
-  `);
+  `, cc ? [cc] : []);
 
   const trialBalance = accounts
     .filter((a) => !a.is_group && (toDec(a.sum_debit).gt(0) || toDec(a.sum_credit).gt(0)))
@@ -282,27 +289,41 @@ export async function getAccountingOverview(
   // Cash Flow summary (accounts 1110, 1111, 1120)
   const cashRows = await conn.queryRaw<{ inflow: string; outflow: string }>(
     `SELECT COALESCE(SUM(debit),0)::text AS inflow, COALESCE(SUM(credit),0)::text AS outflow
-     FROM public.journal_lines WHERE account_code IN ('1110','1111','1120')`
+     FROM public.journal_lines WHERE account_code IN ('1110','1111','1120') ${cc ? 'AND cost_center_code = $1' : ''}`,
+    cc ? [cc] : []
   );
   const cashIn = toDec(cashRows[0]?.inflow ?? 0);
   const cashOut = toDec(cashRows[0]?.outflow ?? 0);
 
-  const journals = await conn.queryRaw(
+  const journals = await conn.queryRaw<{ id: string }>(
     `SELECT * FROM public.journal_entries ORDER BY entry_date DESC, created_at DESC LIMIT 80`
   );
-  const journalLinesAll = await conn.queryRaw(
+  const journalLinesAll = await conn.queryRaw<{ entry_id: string; debit: string; credit: string }>(
     `SELECT jl.*, a.name_ar AS account_name_ar, a.name_en AS account_name_en
      FROM public.journal_lines jl
      LEFT JOIN public.accounts a ON a.code = jl.account_code
-     ORDER BY jl.id ASC`
+     ${cc ? 'WHERE jl.cost_center_code = $1' : ''}
+     ORDER BY jl.id ASC`,
+    cc ? [cc] : []
   );
-  const linesByEntry = new Map<string, unknown[]>();
-  for (const l of journalLinesAll as { entry_id: string }[]) {
+  const linesByEntry = new Map<string, { entry_id: string; debit: string; credit: string }[]>();
+  for (const l of journalLinesAll) {
     const arr = linesByEntry.get(l.entry_id) ?? [];
     arr.push(l);
     linesByEntry.set(l.entry_id, arr);
   }
-  const enrichedJournals = (journals as { id: string }[]).map((j) => ({ ...j, lines: linesByEntry.get(j.id) ?? [] }));
+  const enrichedJournals = journals
+    .map((j) => {
+      const lines = linesByEntry.get(j.id) ?? [];
+      if (!cc) return { ...j, lines };
+      return {
+        ...j,
+        total_debit: roundMoney(add(...lines.map((l) => l.debit)), 4),
+        total_credit: roundMoney(add(...lines.map((l) => l.credit)), 4),
+        lines,
+      };
+    })
+    .filter((j) => (!cc ? true : j.lines.length > 0));
 
   // General Ledger for selected account
   const ledgerAccount = options?.accountCode || '1110';
@@ -312,9 +333,9 @@ export async function getAccountingOverview(
     `SELECT je.entry_no, je.entry_date::text, jl.description, jl.debit::text, jl.credit::text, jl.cost_center_code, je.status
      FROM public.journal_lines jl
      JOIN public.journal_entries je ON je.id = jl.entry_id
-     WHERE jl.account_code = $1
+     WHERE jl.account_code = $1 ${cc ? 'AND jl.cost_center_code = $2' : ''}
      ORDER BY je.entry_date ASC, je.created_at ASC`,
-    [ledgerAccount]
+    cc ? [ledgerAccount, cc] : [ledgerAccount]
   );
 
   const accInfo = accounts.find((a) => a.code === ledgerAccount);
@@ -326,7 +347,10 @@ export async function getAccountingOverview(
     return { ...l, running_balance: roundMoney(running, 4) };
   });
 
-  const costCenters = await conn.queryRaw('SELECT * FROM public.cost_centers ORDER BY code ASC');
+  const costCenters = await conn.queryRaw(
+    `SELECT * FROM public.cost_centers ${cc ? 'WHERE code = $1' : ''} ORDER BY code ASC`,
+    cc ? [cc] : []
+  );
   const fiscalPeriods = await conn.queryRaw('SELECT * FROM public.fiscal_periods ORDER BY start_date DESC');
 
   return {

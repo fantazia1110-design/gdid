@@ -21,6 +21,7 @@ import {
   saveOfflineQueue,
   type BrowserOfflineOp,
 } from '@/lib/offline-client';
+import { getWorldTitle, isValidWorld, type IndustrialWorld } from '@/lib/worlds';
 
 export type NavSectionId =
   | 'dashboard'
@@ -136,6 +137,10 @@ interface AppContextValue {
   authLoading: boolean;
   activeSection: NavSectionId;
   setActiveSection: (s: NavSectionId) => void;
+  activeWorld: IndustrialWorld | null;
+  enterWorld: (world: IndustrialWorld, section?: NavSectionId) => void;
+  exitToWorldSelector: () => void;
+  worldSwitchCounter: number;
   locale: LocaleCode;
   setLocale: (l: LocaleCode) => void;
   rtl: boolean;
@@ -160,7 +165,7 @@ interface AppContextValue {
   toast: (message: string, kind?: ToastItem['kind']) => void;
   toasts: ToastItem[];
   dismissToast: (id: string) => void;
-  apiFetch: <T = unknown>(url: string, init?: RequestInit & { cacheKey?: string }) => Promise<T>;
+  apiFetch: <T = unknown>(url: string, init?: RequestInit & { cacheKey?: string; skipWorldScope?: boolean }) => Promise<T>;
   downloadExport: (dataset: string, format: 'xls' | 'csv') => Promise<void>;
   completeLogin: (payload: {
     token?: string;
@@ -182,7 +187,9 @@ interface AppContextValue {
 }
 
 const SESSION_TOKEN_STORAGE_KEY = 'bravo_session_token_v1';
+const ACTIVE_WORLD_STORAGE_KEY = 'bravo_active_world_v1';
 const SESSION_HEADER_NAME = 'X-Bravo-Session';
+const WORLD_HEADER_NAME = 'X-Bravo-World';
 
 function readSafeStorage(kind: 'local' | 'session', key: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -208,11 +215,14 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const authTokenRef = useRef<string | null>(null);
+  const activeWorldRef = useRef<IndustrialWorld | null>(null);
   const loginGenRef = useRef(0);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [license, setLicense] = useState<LicenseSnapshot | null>(null);
   const [availableTenants, setAvailableTenants] = useState<{ id: string; slug: string; company_name: string; status: string }[]>([]);
   const [authLoading, setAuthLoading] = useState(true);
+  const [activeWorld, setActiveWorldState] = useState<IndustrialWorld | null>(null);
+  const [worldSwitchCounter, setWorldSwitchCounter] = useState(0);
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
   const [locale, setLocaleState] = useState<LocaleCode>('ar');
   const [numeralStyle, setNumeralStyleState] = useState<NumeralStyle>('western');
@@ -249,6 +259,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.lang = locale;
     root.dir = rtl ? 'rtl' : 'ltr';
     root.setAttribute('data-theme', visual.theme);
+    root.setAttribute('data-world', activeWorld || 'hub');
     root.setAttribute('data-page-anim', visual.pageTransitions ? 'on' : 'off');
     root.setAttribute('data-hover', visual.hoverEffects ? 'on' : 'off');
     root.setAttribute('data-press', visual.pressRipple ? 'on' : 'off');
@@ -266,7 +277,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--dept-inventory', visual.deptColors.inventory);
     root.style.setProperty('--dept-manufacturing', visual.deptColors.manufacturing);
     root.style.setProperty('--dept-accounting', visual.deptColors.accounting);
-  }, [locale, rtl, visual]);
+  }, [activeWorld, locale, rtl, visual]);
 
   // Network listeners + initial queue load
   useEffect(() => {
@@ -339,9 +350,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const apiFetch = useCallback(
-    async <T = unknown,>(url: string, init?: RequestInit & { cacheKey?: string }): Promise<T> => {
+    async <T = unknown,>(url: string, init?: RequestInit & { cacheKey?: string; skipWorldScope?: boolean }): Promise<T> => {
       const method = (init?.method || 'GET').toUpperCase();
-      const cacheKey = init?.cacheKey || (method === 'GET' ? url : undefined);
+      const currentWorld = init?.skipWorldScope ? null : activeWorldRef.current;
+      const rawCacheKey = init?.cacheKey || (method === 'GET' ? url : undefined);
+      const cacheKey = rawCacheKey && currentWorld ? `${currentWorld}:${rawCacheKey}` : rawCacheKey;
 
       if (!isOnline && method === 'GET' && cacheKey) {
         const cached = readCachedApiResponse<T>(cacheKey);
@@ -362,8 +375,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authTokenRef.current = token;
         headers.set(SESSION_HEADER_NAME, token);
       }
+      if (currentWorld && !headers.has(WORLD_HEADER_NAME)) {
+        headers.set(WORLD_HEADER_NAME, currentWorld);
+      }
 
-      const res = await fetch(url, { ...init, headers, credentials: 'include' });
+      const { cacheKey: _ck, skipWorldScope: _sw, ...fetchInit } = init || {};
+      const res = await fetch(url, { ...fetchInit, headers, credentials: 'include' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || `HTTP ${res.status}`;
@@ -426,6 +443,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authTokenRef.current = payload.token;
         writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, payload.token);
       }
+      // Always show the 3-World Selection Gateway immediately after logging in
+      activeWorldRef.current = null;
+      writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, null);
+      setActiveWorldState(null);
+      setFocusDepartment('all');
+      setActiveSection('dashboard');
+
       setUser(payload.user);
       setLicense(payload.license);
       if (payload.availableTenants) {
@@ -438,14 +462,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [hydrateTenantSettings]
   );
 
+  const enterWorld = useCallback(
+    (world: IndustrialWorld, section?: NavSectionId) => {
+      activeWorldRef.current = world;
+      setActiveWorldState(world);
+      setFocusDepartment(world);
+      setActiveSection(section ?? 'dashboard');
+      setWorldSwitchCounter((c) => c + 1);
+      if (user?.tenantSlug) {
+        writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, `${user.tenantSlug}:${world}`);
+      }
+      toast(
+        locale === 'ar'
+          ? `تم الدخول إلى ${getWorldTitle(world, locale)} — جميع الأقسام والبيانات مخصصة لهذا القطاع فقط`
+          : `Entered ${getWorldTitle(world, locale)} — all modules scoped exclusively`,
+        'info'
+      );
+    },
+    [locale, toast, user?.tenantSlug]
+  );
+
+  const exitToWorldSelector = useCallback(() => {
+    activeWorldRef.current = null;
+    writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, null);
+    setActiveWorldState(null);
+    setFocusDepartment('all');
+    setActiveSection('dashboard');
+  }, []);
+
   const downloadExport = useCallback(
     async (dataset: string, format: 'xls' | 'csv') => {
       try {
         const headers: Record<string, string> = {};
         const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
         if (tok) headers[SESSION_HEADER_NAME] = tok;
+        const w = activeWorldRef.current;
+        if (w) headers[WORLD_HEADER_NAME] = w;
+        const deptQ = w ? `&department=${encodeURIComponent(w)}` : '';
         const res = await fetch(
-          `/api/v1/reports/export?dataset=${encodeURIComponent(dataset)}&format=${encodeURIComponent(format)}`,
+          `/api/v1/reports/export?dataset=${encodeURIComponent(dataset)}&format=${encodeURIComponent(format)}${deptQ}`,
           { credentials: 'include', headers }
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -453,7 +508,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `BRAVO_${dataset}_${user?.tenantSlug || 'report'}.${format}`;
+        a.download = `BRAVO_${dataset}${w ? `_${w}` : ''}_${user?.tenantSlug || 'report'}.${format}`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -483,6 +538,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user);
         setLicense(data.license);
         setAvailableTenants(data.availableTenants || []);
+        const savedWorld = readSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY);
+        if (savedWorld && data.user?.tenantSlug && savedWorld.startsWith(`${data.user.tenantSlug}:`)) {
+          const w = savedWorld.slice(data.user.tenantSlug.length + 1);
+          if (isValidWorld(w)) {
+            activeWorldRef.current = w;
+            setActiveWorldState(w);
+            setFocusDepartment(w);
+          }
+        }
         cacheLicenseSnapshot(data.license);
         await hydrateTenantSettings(tok);
       } else {
@@ -632,7 +696,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
     authTokenRef.current = null;
+    activeWorldRef.current = null;
     writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, null);
+    writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, null);
+    setActiveWorldState(null);
+    setFocusDepartment('all');
     setUser(null);
     setLicense(null);
     setAvailableTenants([]);
@@ -657,6 +725,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : null
         );
         setLicense(res.license);
+        if (activeWorldRef.current) {
+          writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, `${res.tenant.slug}:${activeWorldRef.current}`);
+        }
         setTenantSwitchCounter((c) => c + 1);
         toast(
           locale === 'ar'
@@ -691,6 +762,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authLoading,
         activeSection,
         setActiveSection,
+        activeWorld,
+        enterWorld,
+        exitToWorldSelector,
+        worldSwitchCounter,
         locale,
         setLocale,
         rtl,

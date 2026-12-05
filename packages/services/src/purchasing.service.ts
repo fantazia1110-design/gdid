@@ -4,47 +4,93 @@ import { DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePer
 import { receiveBatchInternal } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
 
-export async function listPurchasing(ctx: AuthContext, manager: MultiTenantDbManager = getDbManager()) {
+export async function listPurchasing(
+  ctx: AuthContext,
+  manager: MultiTenantDbManager = getDbManager(),
+  department?: string
+) {
   requirePerm(ctx, 'purchasing', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = department && department !== 'all' ? department : null;
 
-  const requests = await conn.queryRaw(
-    `SELECT pr.*, mo.order_no AS source_mo_no FROM public.purchase_requests pr
+  const deptItemIds = dep
+    ? new Set(
+        (await conn.queryRaw<{ id: string }>('SELECT id FROM public.items WHERE department = $1', [dep])).map((r) => r.id)
+      )
+    : null;
+
+  const rawRequests = await conn.queryRaw<{
+    id: string; source_mo_id: string | null; source_mo_dept: string | null; items_json: string;
+  }>(
+    `SELECT pr.*, mo.order_no AS source_mo_no, mo.department AS source_mo_dept FROM public.purchase_requests pr
      LEFT JOIN public.manufacturing_orders mo ON mo.id = pr.source_mo_id
      ORDER BY pr.created_at DESC`
   );
-  const quotes = await conn.queryRaw(
+  const requests = dep
+    ? rawRequests.filter((pr) => {
+        if (pr.source_mo_dept) return pr.source_mo_dept === dep;
+        try {
+          const arr = JSON.parse(pr.items_json || '[]') as { itemId?: string; item_id?: string }[];
+          if (arr.length === 0) return false;
+          return arr.some((x) => deptItemIds?.has(x.itemId || x.item_id || ''));
+        } catch {
+          return false;
+        }
+      })
+    : rawRequests;
+
+  const allowedReqIds = new Set(requests.map((r) => r.id));
+
+  const rawQuotes = await conn.queryRaw<{ id: string; request_id: string | null; items_json?: string }>(
     `SELECT sq.*, p.name AS supplier_name, p.rating AS supplier_rating, pr.request_no
      FROM public.supplier_quotes sq
      JOIN public.partners p ON p.id = sq.supplier_id
      LEFT JOIN public.purchase_requests pr ON pr.id = sq.request_id
      ORDER BY sq.created_at DESC`
   );
-  const orders = await conn.queryRaw(
+  const quotes = dep
+    ? rawQuotes.filter((q) => {
+        if (q.request_id && allowedReqIds.has(q.request_id)) return true;
+        try {
+          const arr = JSON.parse(q.items_json || '[]') as { itemId?: string; item_id?: string }[];
+          return arr.some((x) => deptItemIds?.has(x.itemId || x.item_id || ''));
+        } catch {
+          return false;
+        }
+      })
+    : rawQuotes;
+
+  const orders = await conn.queryRaw<{ id: string }>(
     `SELECT po.*, p.name AS supplier_name, w.name_ar AS warehouse_name_ar
      FROM public.purchase_orders po
      JOIN public.partners p ON p.id = po.supplier_id
      JOIN public.warehouses w ON w.id = po.warehouse_id
      ORDER BY po.created_at DESC`
   );
-  const poLines = await conn.queryRaw(
-    `SELECT pi.*, i.code AS item_code, i.name_ar AS item_name_ar
-     FROM public.po_items pi JOIN public.items i ON i.id = pi.item_id`
+  const poLines = await conn.queryRaw<{ po_id: string; department: string }>(
+    `SELECT pi.*, i.code AS item_code, i.name_ar AS item_name_ar, i.department
+     FROM public.po_items pi JOIN public.items i ON i.id = pi.item_id
+     ${dep ? 'WHERE i.department = $1' : ''}`,
+    dep ? [dep] : []
   );
   const byPo = new Map<string, unknown[]>();
-  for (const l of poLines as { po_id: string }[]) {
+  for (const l of poLines) {
     const arr = byPo.get(l.po_id) ?? [];
     arr.push(l);
     byPo.set(l.po_id, arr);
   }
-  const enrichedOrders = (orders as { id: string }[]).map((o) => ({ ...o, items: byPo.get(o.id) ?? [] }));
+  const enrichedOrders = orders
+    .map((o) => ({ ...o, items: byPo.get(o.id) ?? [] }))
+    .filter((o) => (!dep ? true : o.items.length > 0));
 
   const priceHistory = await conn.queryRaw(
-    `SELECT sph.*, p.name AS supplier_name, i.code AS item_code, i.name_ar AS item_name_ar
+    `SELECT sph.*, p.name AS supplier_name, i.code AS item_code, i.name_ar AS item_name_ar, i.department
      FROM public.supplier_price_history sph
      JOIN public.partners p ON p.id = sph.supplier_id
      JOIN public.items i ON i.id = sph.item_id
-     ORDER BY sph.recorded_at DESC LIMIT 80`
+     ${dep ? 'WHERE i.department = $1' : ''}
+     ORDER BY sph.recorded_at DESC LIMIT 80`,
+    dep ? [dep] : []
   );
 
   return {

@@ -18,7 +18,8 @@ import {
 } from 'recharts';
 import { useApp } from '../AppContext';
 import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge } from '../ui';
-import { Icon3D } from '../Icons3D';
+import { Icon3D, type Icon3DName } from '../Icons3D';
+import { WORLD_MAP, getWorldTitle } from '@/lib/worlds';
 
 interface DashboardData {
   kpis: {
@@ -35,6 +36,7 @@ interface DashboardData {
     balanceSheetOk: boolean;
   };
   salesByDept: { department: string; revenue: number; cost: number; profit: number }[];
+  salesByProduct?: { code: string; name_ar: string; qty: number; revenue: number; cost: number; profit: number }[];
   trend: { day: string; revenue: number; cogs: number; profit: number }[];
   recentInvoices: {
     id: string;
@@ -135,9 +137,12 @@ export function DashboardView() {
     fmtNum,
     setActiveSection,
     setFocusDepartment,
+    activeWorld,
+    worldSwitchCounter,
     tenantSwitchCounter,
     tr,
   } = useApp();
+  const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -176,7 +181,7 @@ export function DashboardView() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantSwitchCounter]);
+  }, [tenantSwitchCounter, worldSwitchCounter, activeWorld]);
 
   const sparks = useMemo(() => {
     const t = data?.trend || [];
@@ -202,6 +207,93 @@ export function DashboardView() {
       cosmetics: { from: '#e9d5ff', to: '#9333ea' },
       detergents: { from: '#7dd3fc', to: '#0284c7' },
     };
+
+    // Inside a dedicated Industrial World, NEVER show the other 2 worlds!
+    if (activeWorld && worldCfg) {
+      const wSale = data?.salesByDept.find((s) => s.department === activeWorld);
+      const totalRevenue = Math.max(0, Number(wSale?.revenue ?? 0));
+      const totalCost = Math.max(0, Number(wSale?.cost ?? 0));
+      const totalProfit = Math.max(0, Number(wSale?.profit ?? Math.max(0, totalRevenue - totalCost)));
+      const avgMargin = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : '0.0';
+      const prods = (data?.salesByProduct || []).filter((p) => Number(p.revenue) > 0);
+      const palette = [
+        { color: worldCfg.hex, from: worldCfg.hexBright, to: worldCfg.hexDeep },
+        { color: '#10b981', from: '#6ee7b7', to: '#047857' },
+        { color: '#f59e0b', from: '#fde68a', to: '#b45309' },
+        { color: '#fb7185', from: '#fda4af', to: '#be123c' },
+        { color: '#60a5fa', from: '#bfdbfe', to: '#1d4ed8' },
+      ];
+
+      if (prods.length >= 2) {
+        const items = prods
+          .map((p, idx) => {
+            const pal = palette[idx % palette.length];
+            const rev = Math.max(0, Number(p.revenue));
+            const prof = Math.max(0, Number(p.profit));
+            const margin = rev > 0 ? Math.round((prof / rev) * 100) : 0;
+            return {
+              code: p.code,
+              icon: worldCfg.icon as Icon3DName,
+              name: p.name_ar,
+              shortName: p.name_ar.slice(0, 18),
+              img: worldCfg.img,
+              revenue: rev,
+              profit: prof,
+              margin,
+              value: mixMetric === 'revenue' ? rev : prof,
+              color: pal.color,
+              gradFrom: pal.from,
+              gradTo: pal.to,
+              subNote: isAr ? `${fmtNum(p.qty, 0)} وحدة مباعة` : `${fmtNum(p.qty, 0)} sold`,
+              targetSection: 'sales' as const,
+            };
+          })
+          .sort((a, b) => b.value - a.value);
+        const sum = items.reduce((a, b) => a + b.value, 0);
+        return { items, total: sum, totalRevenue, totalProfit, avgMargin, mode: 'products' as const };
+      }
+
+      // Single-product or cost-structure breakdown inside this world (Net Profit vs COGS)
+      const topProd = prods[0];
+      const items = [
+        {
+          code: 'profit_share',
+          icon: 'profit' as Icon3DName,
+          name: isAr ? 'صافي ربح القطاع' : 'Division Net Profit',
+          shortName: isAr ? 'صافي الربح' : 'Net Profit',
+          img: worldCfg.img,
+          revenue: totalRevenue,
+          profit: totalProfit,
+          margin: totalRevenue > 0 ? Math.round((totalProfit / totalRevenue) * 100) : 0,
+          value: totalProfit,
+          color: '#10b981',
+          gradFrom: '#6ee7b7',
+          gradTo: '#047857',
+          subNote: topProd ? topProd.name_ar : getWorldTitle(activeWorld, locale),
+          targetSection: 'sales' as const,
+        },
+        {
+          code: 'cogs_share',
+          icon: 'costing' as Icon3DName,
+          name: isAr ? 'تكلفة البضاعة المباعة (COGS)' : 'Cost of Goods Sold',
+          shortName: isAr ? 'التكلفة' : 'COGS',
+          img: worldCfg.img,
+          revenue: totalRevenue,
+          profit: totalCost,
+          margin: totalRevenue > 0 ? Math.round((totalCost / totalRevenue) * 100) : 0,
+          value: mixMetric === 'revenue' ? totalCost : 0,
+          color: worldCfg.hex,
+          gradFrom: worldCfg.hexBright,
+          gradTo: worldCfg.hexDeep,
+          subNote: isAr ? `مركز تكلفة ${worldCfg.costCenter}` : `Cost center ${worldCfg.costCenter}`,
+          targetSection: 'costing' as const,
+        },
+      ].filter((x) => (mixMetric === 'profit' ? x.code === 'profit_share' : true));
+
+      const sum = mixMetric === 'revenue' ? totalRevenue : totalProfit;
+      return { items, total: sum, totalRevenue, totalProfit, avgMargin, mode: 'structure' as const };
+    }
+
     const raw = DEPT_META.map((m) => {
       const match = data?.salesByDept.find((s) => s.department === m.code);
       const revenue = Math.max(0, Number(match?.revenue ?? 0));
@@ -210,6 +302,7 @@ export function DashboardView() {
       const g = gradients[m.code] || { from: m.hex, to: m.hex };
       return {
         code: m.code,
+        icon: m.code as Icon3DName,
         name: isAr ? m.titleAr : m.titleEn,
         shortName: isAr ? m.titleAr.replace(/^قسم\s+/, '') : m.titleEn,
         img: m.img,
@@ -220,14 +313,16 @@ export function DashboardView() {
         color: m.hex,
         gradFrom: g.from,
         gradTo: g.to,
+        subNote: '',
+        targetSection: 'formulations' as const,
       };
     }).sort((a, b) => b.value - a.value);
     const sum = raw.reduce((a, b) => a + b.value, 0);
     const totalRevenue = raw.reduce((a, b) => a + b.revenue, 0);
     const totalProfit = raw.reduce((a, b) => a + b.profit, 0);
     const avgMargin = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : '0.0';
-    return { items: raw, total: sum, totalRevenue, totalProfit, avgMargin };
-  }, [data?.salesByDept, isAr, mixMetric]);
+    return { items: raw, total: sum, totalRevenue, totalProfit, avgMargin, mode: 'divisions' as const };
+  }, [activeWorld, data?.salesByDept, data?.salesByProduct, fmtNum, isAr, locale, mixMetric, worldCfg]);
 
   const activeSlice = useMemo(
     () => donutData.items.find((i) => i.code === hoveredDept) || null,
@@ -298,10 +393,10 @@ export function DashboardView() {
           boxShadow: '0 24px 56px -26px rgba(0,0,0,0.72)',
         }}
       >
-        {/* Crisp Full-Opacity Lab Studio Photography */}
+        {/* Crisp Full-Opacity World Studio Photography */}
         <img
-          src="/images/hero-lab.png"
-          alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
+          src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
+          alt={worldCfg ? worldCfg.worldTitleEn : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
 
@@ -327,19 +422,38 @@ export function DashboardView() {
           }}
         />
 
-        {/* Top: Clear Section Identity */}
-        <div className="relative z-10 flex items-center gap-2.5 max-w-xl">
+        {/* Top: Clear Section & World Identity (Zero Buttons) */}
+        <div className="relative z-10 flex items-center gap-3 max-w-xl">
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-black/55 backdrop-blur-md text-amber-300"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-black/55 backdrop-blur-md shadow-lg"
+            style={{
+              borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, transparent)` : 'rgba(252,211,77,0.35)',
+              boxShadow: worldCfg ? `0 8px 24px -10px ${worldCfg.glow}` : undefined,
+            }}
           >
-            <Icon3D name="dashboard" className="h-5 w-5" />
+            <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} className="h-6 w-6" />
           </span>
           <div className="leading-tight">
-            <div className="text-[11px] font-bold tracking-wide text-amber-300">
-              {isAr ? 'القسم الحالي' : 'Current Section'}
+            <div
+              className="text-[11px] font-bold tracking-wide"
+              style={{ color: worldCfg ? worldCfg.hexBright : '#fcd34d' }}
+            >
+              {worldCfg
+                ? isAr
+                  ? `شاشة ${worldCfg.num} · ${worldCfg.shortAr} فقط (${worldCfg.costCenter})`
+                  : `Screen ${worldCfg.num} · ${worldCfg.shortEn} only (${worldCfg.costCenter})`
+                : isAr
+                  ? 'القسم الحالي'
+                  : 'Current Section'}
             </div>
-            <div className="text-base sm:text-lg font-extrabold text-white tracking-tight">
-              {isAr ? 'لوحة القيادة التنفيذية' : 'Executive Dashboard'}
+            <div className="text-base sm:text-xl font-extrabold text-white tracking-tight">
+              {worldCfg
+                ? isAr
+                  ? `لوحة قيادة ${worldCfg.worldTitleAr}`
+                  : `${worldCfg.worldTitleEn} Dashboard`
+                : isAr
+                  ? 'لوحة القيادة التنفيذية'
+                  : 'Executive Dashboard'}
             </div>
           </div>
         </div>
@@ -439,7 +553,8 @@ export function DashboardView() {
             />
           </div>
 
-          {/* 3 Tall Luminous Studio Division Gallery Cards */}
+          {/* 3 Tall Luminous Studio Division Gallery Cards (shown only in unfiltered view) */}
+          {!activeWorld && (
           <div className="space-y-3">
             <div className="flex items-center justify-between px-0.5">
               <div>
@@ -549,6 +664,7 @@ export function DashboardView() {
               })}
             </div>
           </div>
+          )}
 
           {/* Analytics Bento Row: Interactive Area Chart + Luxury Division Mix & License */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
@@ -685,16 +801,30 @@ export function DashboardView() {
                     </span>
                     <div className="min-w-0">
                       <h3 className="text-sm sm:text-[15px] font-extrabold tracking-tight leading-snug">
-                        {isAr ? 'توزيع المبيعات حسب القسم' : 'Division Sales Mix'}
+                        {worldCfg
+                          ? isAr
+                            ? `تحليل مبيعات ${worldCfg.worldTitleAr}`
+                            : `${worldCfg.shortEn} Sales & Margin`
+                          : isAr
+                            ? 'توزيع المبيعات حسب القسم'
+                            : 'Division Sales Mix'}
                       </h3>
                       <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-muted)' }}>
-                        {mixMetric === 'revenue'
-                          ? isAr
-                            ? 'حصة كل قطاع صناعي من إجمالي الإيرادات'
-                            : 'Revenue share by industrial line'
-                          : isAr
-                            ? 'حصة كل قطاع صناعي من صافي الأرباح'
-                            : 'Net profit share by industrial line'}
+                        {worldCfg
+                          ? donutData.mode === 'products'
+                            ? isAr
+                              ? `حصة منتجات ${worldCfg.shortAr} فقط`
+                              : `${worldCfg.shortEn} product share only`
+                            : isAr
+                              ? `هيكل الإيراد والربح والتكلفة لـ${worldCfg.shortAr} فقط`
+                              : `Profit vs COGS structure for ${worldCfg.shortEn}`
+                          : mixMetric === 'revenue'
+                            ? isAr
+                              ? 'حصة كل قطاع صناعي من إجمالي الإيرادات'
+                              : 'Revenue share by industrial line'
+                            : isAr
+                              ? 'حصة كل قطاع صناعي من صافي الأرباح'
+                              : 'Net profit share by industrial line'}
                       </p>
                     </div>
                   </div>
@@ -879,7 +1009,7 @@ export function DashboardView() {
                               className="cursor-pointer"
                               onMouseEnter={() => setHoveredDept(item.code)}
                               onMouseLeave={() => setHoveredDept(null)}
-                              onClick={() => openDivision(item.code)}
+                              onClick={() => (activeWorld ? setActiveSection(item.targetSection) : openDivision(item.code))}
                             />
                           );
                         });
@@ -899,7 +1029,7 @@ export function DashboardView() {
                             className="flex flex-col items-center gap-0.5 px-1"
                           >
                             <Icon3D
-                              name={activeSlice.code as 'perfumes' | 'cosmetics' | 'detergents'}
+                              name={activeSlice.icon}
                               className="h-4 w-4 mb-0.5"
                             />
                             <span
@@ -967,7 +1097,7 @@ export function DashboardView() {
                           type="button"
                           onMouseEnter={() => setHoveredDept(item.code)}
                           onMouseLeave={() => setHoveredDept(null)}
-                          onClick={() => openDivision(item.code)}
+                          onClick={() => (activeWorld ? setActiveSection(item.targetSection) : openDivision(item.code))}
                           className="inline-flex items-center gap-1.5 font-bold transition-opacity cursor-pointer"
                           style={{
                             opacity: hoveredDept && !active ? 0.42 : 1,
@@ -993,14 +1123,14 @@ export function DashboardView() {
                   {donutData.items.map((item, idx) => {
                     const pct = donutData.total > 0 ? Math.round((item.value / donutData.total) * 100) : 0;
                     const isActive = hoveredDept === item.code;
-                    const isLeader = idx === 0 && item.value > 0;
+                    const isLeader = donutData.mode !== 'structure' && idx === 0 && item.value > 0;
                     return (
                       <button
                         key={item.code}
                         type="button"
                         onMouseEnter={() => setHoveredDept(item.code)}
                         onMouseLeave={() => setHoveredDept(null)}
-                        onClick={() => openDivision(item.code)}
+                        onClick={() => (activeWorld ? setActiveSection(item.targetSection) : openDivision(item.code))}
                         className="group relative overflow-hidden w-full text-start rounded-2xl border p-3 transition-all duration-200 cursor-pointer space-y-2.5"
                         style={{
                           background: isActive
@@ -1044,7 +1174,7 @@ export function DashboardView() {
                             <div className="min-w-0 space-y-0.5">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <Icon3D
-                                  name={item.code as 'perfumes' | 'cosmetics' | 'detergents'}
+                                  name={item.icon}
                                   className="h-3.5 w-3.5 shrink-0"
                                   glow={false}
                                 />
@@ -1064,19 +1194,27 @@ export function DashboardView() {
                                 )}
                               </div>
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
-                                <span className="text-emerald-400/90 font-bold">
-                                  {isAr ? `هامش ${item.margin}%` : `${item.margin}% margin`}
-                                </span>
-                                <span className="opacity-35">·</span>
-                                <span>
-                                  {mixMetric === 'revenue'
-                                    ? isAr
-                                      ? `ربح ${fmtNum(item.profit, 0)}`
-                                      : `Profit ${fmtNum(item.profit, 0)}`
-                                    : isAr
-                                      ? `مبيعات ${fmtNum(item.revenue, 0)}`
-                                      : `Sales ${fmtNum(item.revenue, 0)}`}
-                                </span>
+                                {donutData.mode === 'structure' ? (
+                                  <span className="truncate max-w-[180px]">{item.subNote}</span>
+                                ) : (
+                                  <>
+                                    <span className="text-emerald-400/90 font-bold">
+                                      {isAr ? `هامش ${item.margin}%` : `${item.margin}% margin`}
+                                    </span>
+                                    <span className="opacity-35">·</span>
+                                    <span>
+                                      {item.subNote
+                                        ? item.subNote
+                                        : mixMetric === 'revenue'
+                                          ? isAr
+                                            ? `ربح ${fmtNum(item.profit, 0)}`
+                                            : `Profit ${fmtNum(item.profit, 0)}`
+                                          : isAr
+                                            ? `مبيعات ${fmtNum(item.revenue, 0)}`
+                                            : `Sales ${fmtNum(item.revenue, 0)}`}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
