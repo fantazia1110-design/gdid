@@ -20,6 +20,7 @@ import {
   RefreshCw,
   DownloadCloud,
   Sliders,
+  Wifi,
   WifiOff,
   LogOut,
   Search,
@@ -28,66 +29,49 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  ShieldCheck,
   Building2,
   MoreHorizontal,
   Command,
   Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Sun,
-  Moon,
   ArrowUpLeft,
-  ShieldCheck,
+  ChevronDown,
 } from 'lucide-react';
 import { LUXURY_THEMES } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
-import { BravoLogo, CodeTag } from './ui';
-
-type NavGroupId = 'overview' | 'production' | 'commerce' | 'system';
+import { BravoLogo } from './ui';
 
 interface NavItem {
   id: NavSectionId;
   labelKey: string;
   keywords: string;
   icon: React.ReactNode;
-  group: NavGroupId;
+  group: 'core' | 'trade' | 'platform';
+  accent?: string;
   superAdminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  // 1. Overview
-  { id: 'dashboard', labelKey: 'dashboard', keywords: 'home kpi overview لوحة القيادة الرئيسية', icon: <LayoutDashboard className="h-[16px] w-[16px]" />, group: 'overview' },
-  { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <BarChart3 className="h-[16px] w-[16px]" />, group: 'overview' },
+  { id: 'dashboard', labelKey: 'dashboard', keywords: 'home kpi overview لوحة القيادة الرئيسية', icon: <LayoutDashboard className="h-[18px] w-[18px]" />, group: 'core' },
+  { id: 'formulations', labelKey: 'formulations', keywords: 'formula recipe perfumes cosmetics detergents تركيبات عطور تجميل منظفات', icon: <FlaskConical className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-cosmetics)' },
+  { id: 'costing', labelKey: 'costing', keywords: 'price calculator margin تكاليف تسعير حاسبة', icon: <Calculator className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-perfumes)' },
+  { id: 'inventory', labelKey: 'inventory', keywords: 'stock raw material warehouse batch fifo fefo مخزون خامات مستودع', icon: <Boxes className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-inventory)' },
+  { id: 'manufacturing', labelKey: 'manufacturing', keywords: 'production mo factory work order تصنيع إنتاج أوامر', icon: <Factory className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-manufacturing)' },
+  { id: 'qc', labelKey: 'qc', keywords: 'quality inspection lab quarantine جودة فحص معمل', icon: <ClipboardCheck className="h-[18px] w-[18px]" />, group: 'core', accent: 'var(--dept-detergents)' },
 
-  // 2. Lab & Factory
-  { id: 'formulations', labelKey: 'formulations', keywords: 'formula recipe perfumes cosmetics detergents تركيبات عطور تجميل منظفات', icon: <FlaskConical className="h-[16px] w-[16px]" />, group: 'production' },
-  { id: 'costing', labelKey: 'costing', keywords: 'price calculator margin تكاليف تسعير حاسبة', icon: <Calculator className="h-[16px] w-[16px]" />, group: 'production' },
-  { id: 'manufacturing', labelKey: 'manufacturing', keywords: 'production mo factory work order تصنيع إنتاج أوامر', icon: <Factory className="h-[16px] w-[16px]" />, group: 'production' },
-  { id: 'qc', labelKey: 'qc', keywords: 'quality inspection lab quarantine جودة فحص معمل', icon: <ClipboardCheck className="h-[16px] w-[16px]" />, group: 'production' },
-  { id: 'inventory', labelKey: 'inventory', keywords: 'stock raw material warehouse batch fifo fefo مخزون خامات مستودع', icon: <Boxes className="h-[16px] w-[16px]" />, group: 'production' },
+  { id: 'purchasing', labelKey: 'purchasing', keywords: 'po rfq supplier buy مشتريات موردين طلب شراء', icon: <ShoppingBag className="h-[18px] w-[18px]" />, group: 'trade' },
+  { id: 'sales', labelKey: 'sales', keywords: 'invoice order return vat مبيعات فواتير', icon: <Receipt className="h-[18px] w-[18px]" />, group: 'trade' },
+  { id: 'pos', labelKey: 'pos', keywords: 'cashier checkout barcode shift نقطة البيع كاشير', icon: <ScanBarcode className="h-[18px] w-[18px]" />, group: 'trade', accent: '#10b981' },
+  { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Users className="h-[18px] w-[18px]" />, group: 'trade' },
+  { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <BookOpen className="h-[18px] w-[18px]" />, group: 'trade', accent: 'var(--dept-accounting)' },
+  { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <BarChart3 className="h-[18px] w-[18px]" />, group: 'trade' },
+  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <GraduationCap className="h-[18px] w-[18px]" />, group: 'trade', accent: '#f59e0b' },
 
-  // 3. Commerce & Finance
-  { id: 'pos', labelKey: 'pos', keywords: 'cashier checkout barcode shift نقطة البيع كاشير', icon: <ScanBarcode className="h-[16px] w-[16px]" />, group: 'commerce' },
-  { id: 'sales', labelKey: 'sales', keywords: 'invoice order return vat مبيعات فواتير', icon: <Receipt className="h-[16px] w-[16px]" />, group: 'commerce' },
-  { id: 'purchasing', labelKey: 'purchasing', keywords: 'po rfq supplier buy مشتريات موردين طلب شراء', icon: <ShoppingBag className="h-[16px] w-[16px]" />, group: 'commerce' },
-  { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Users className="h-[16px] w-[16px]" />, group: 'commerce' },
-  { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <BookOpen className="h-[16px] w-[16px]" />, group: 'commerce' },
-  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <GraduationCap className="h-[16px] w-[16px]" />, group: 'commerce' },
-
-  // 4. System & SaaS
-  { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <RefreshCw className="h-[16px] w-[16px]" />, group: 'system' },
-  { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Sliders className="h-[16px] w-[16px]" />, group: 'system' },
-  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Crown className="h-[16px] w-[16px]" />, group: 'system', superAdminOnly: true },
-  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <DownloadCloud className="h-[16px] w-[16px]" />, group: 'system', superAdminOnly: true },
+  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Crown className="h-[18px] w-[18px]" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
+  { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <RefreshCw className="h-[18px] w-[18px]" />, group: 'platform' },
+  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <DownloadCloud className="h-[18px] w-[18px]" />, group: 'platform', superAdminOnly: true },
+  { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Sliders className="h-[18px] w-[18px]" />, group: 'platform' },
 ];
-
-const GROUP_LABELS: Record<NavGroupId, { ar: string; en: string; fr: string }> = {
-  overview: { ar: 'نظرة عامة', en: 'Overview', fr: 'Aperçu' },
-  production: { ar: 'المختبر والتصنيع', en: 'Lab & Factory', fr: 'Labo & Usine' },
-  commerce: { ar: 'التجارة والمالية', en: 'Commerce & Finance', fr: 'Commerce & Finance' },
-  system: { ar: 'النظام والمنصة', en: 'System', fr: 'Système' },
-};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
@@ -98,7 +82,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setActiveSection,
     locale,
     setLocale,
-    rtl,
     numeralStyle,
     setNumeralStyle,
     visual,
@@ -123,24 +106,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [cmdQuery, setCmdQuery] = useState('');
   const themeRef = useRef<HTMLDivElement>(null);
 
-  const isLightTheme = visual.theme === 'light_professional' || visual.theme === 'professional_blue';
-
   const visibleNav = useMemo(
     () => NAV_ITEMS.filter((i) => !i.superAdminOnly || user?.isSuperAdmin),
     [user?.isSuperAdmin]
   );
   const currentItem = visibleNav.find((n) => n.id === activeSection) || visibleNav[0];
-  const currentGroupLabel =
-    locale === 'ar'
-      ? GROUP_LABELS[currentItem.group].ar
-      : locale === 'fr'
-        ? GROUP_LABELS[currentItem.group].fr
-        : GROUP_LABELS[currentItem.group].en;
-
   const pendingCount = offlineQueue.filter((q) => q.status === 'pending' || q.status === 'failed').length;
   const conflictCount = offlineQueue.filter((q) => q.status === 'conflict').length;
-  const graceDays = license?.verification.daysUntilGraceExpiry ?? 15;
 
+  // Ctrl+K / ⌘K Command Palette & outside-click theme menu close
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -174,30 +148,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }, [cmdQuery, visibleNav, tr]);
 
-  const groupOrder: NavGroupId[] = ['overview', 'production', 'commerce', 'system'];
-  const mobileTabs: NavSectionId[] = ['dashboard', 'formulations', 'inventory', 'pos'];
+  const groups: { key: 'core' | 'trade' | 'platform'; label: string }[] = [
+    { key: 'core', label: tr('groupCore') },
+    { key: 'trade', label: tr('groupTrade') },
+    { key: 'platform', label: tr('groupPlatform') },
+  ];
 
-  const renderNavList = (compact: boolean, scope: string, closeOnClick = false) => (
-    <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-4">
-      {groupOrder.map((gId) => {
-        const items = visibleNav.filter((i) => i.group === gId);
+  const mobileTabs: NavSectionId[] = ['dashboard', 'formulations', 'inventory', 'pos'];
+  const graceDays = license?.verification.daysUntilGraceExpiry ?? 15;
+  const gracePct = Math.max(8, Math.min(100, Math.round((graceDays / 15) * 100)));
+
+  const renderNavButtons = (compact: boolean, scope: string, closeOnClick = false) => (
+    <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      {groups.map((grp) => {
+        const items = visibleNav.filter((i) => i.group === grp.key);
         if (items.length === 0) return null;
-        const gLabel =
-          locale === 'ar' ? GROUP_LABELS[gId].ar : locale === 'fr' ? GROUP_LABELS[gId].fr : GROUP_LABELS[gId].en;
         return (
-          <div key={gId} className="space-y-0.5">
+          <div key={grp.key} className="space-y-1">
             {!compact ? (
               <div
-                className="px-2.5 pb-1 text-[10.5px] font-semibold tracking-[0.04em]"
-                style={{ color: 'var(--text-muted)' }}
+                className="px-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em]"
+                style={{ color: 'color-mix(in srgb, var(--text-muted) 72%, transparent)' }}
               >
-                {gLabel}
+                {grp.label}
               </div>
             ) : (
-              <div className="mx-auto my-2 h-px w-5" style={{ background: 'var(--border-medium)' }} />
+              <div className="mx-auto mb-2 h-px w-6" style={{ background: 'var(--border-subtle)' }} />
             )}
             {items.map((item) => {
               const active = activeSection === item.id;
+              const accent = item.accent || 'var(--accent)';
               return (
                 <button
                   key={item.id}
@@ -208,45 +188,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     if (closeOnClick) setDrawerOpen(false);
                   }}
                   className={`group relative w-full flex items-center ${
-                    compact ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-[7px]'
-                  } rounded-[8px] text-[12.5px] transition-colors cursor-pointer`}
+                    compact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
+                  } rounded-xl text-[13px] font-bold transition-colors cursor-pointer`}
                   style={{
-                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    fontWeight: active ? 600 : 500,
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
                   }}
                 >
                   {active && (
                     <motion.span
-                      layoutId={`rail-active-${scope}`}
-                      transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                      className="absolute inset-0 rounded-[8px] border"
+                      layoutId={`nav-pill-${scope}`}
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-xl border"
                       style={{
-                        background: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.045)',
+                        background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 18%, transparent), color-mix(in srgb, ${accent} 5%, transparent))`,
+                        borderColor: `color-mix(in srgb, ${accent} 32%, transparent)`,
+                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 20px -12px color-mix(in srgb, ${accent} 70%, transparent)`,
                       }}
+                    />
+                  )}
+                  {active && !compact && (
+                    <motion.span
+                      layoutId={`nav-bar-${scope}`}
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute start-0 top-2 bottom-2 w-[3px] rounded-full"
+                      style={{ background: accent, boxShadow: `0 0 10px ${accent}` }}
                     />
                   )}
                   {!active && (
                     <span
-                      className="absolute inset-0 rounded-[8px] opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"
                       style={{ background: 'var(--surface-hover)' }}
                     />
                   )}
                   <span
-                    className="relative z-10 shrink-0 transition-colors"
-                    style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
+                    className="relative z-10 shrink-0 transition-transform duration-200 group-hover:scale-110"
+                    style={{ color: active ? accent : undefined }}
                   >
                     {item.icon}
                   </span>
-                  {!compact && <span className="relative z-10 truncate flex-1 text-start">{tr(item.labelKey)}</span>}
+                  {!compact && (
+                    <span className="relative z-10 truncate flex-1 text-start group-hover:text-[var(--text-primary)] transition-colors">
+                      {tr(item.labelKey)}
+                    </span>
+                  )}
                   {!compact && item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0) && (
                     <span
-                      className="relative z-10 font-num rounded-[4px] px-1.5 py-[1px] text-[10px] font-bold"
-                      style={{
-                        background: conflictCount > 0 ? '#be123c' : '#b45309',
-                        color: '#ffffff',
-                      }}
+                      className={`relative z-10 font-num rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                        conflictCount > 0 ? 'bg-rose-500 text-white' : 'bg-amber-400 text-black'
+                      }`}
                     >
                       {pendingCount + conflictCount}
                     </span>
@@ -261,126 +250,132 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const containerMaxClass =
-    visual.maxWidth === '1440' ? 'max-w-[1360px]' : visual.maxWidth === '1920' ? 'max-w-[1800px]' : 'max-w-[2400px]';
+    visual.maxWidth === '1440' ? 'max-w-[1440px]' : visual.maxWidth === '1920' ? 'max-w-[1920px]' : 'max-w-[2560px]';
 
   return (
-    <div className="min-h-screen flex" style={{ background: 'var(--bg-base)' }}>
-      {/* Outer Flat Architectural Navigation Rail (No heavy border box wall!) */}
+    <div className="min-h-screen bravo-ambient flex">
+      {/* Desktop Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
       <aside
-        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen transition-[width] duration-200 ease-out z-30 no-print ${
-          collapsed ? 'w-[64px]' : 'w-[64px] lg:w-[248px]'
+        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
+          collapsed ? 'w-[78px]' : 'w-[78px] lg:w-[276px]'
         }`}
-        style={{ background: 'var(--bg-base)' }}
+        style={{
+          background: 'var(--bg-glass-strong)',
+          borderColor: 'var(--border-subtle)',
+        }}
       >
-        {/* Brand Row + Workspace Switcher */}
-        <div className="px-3 pt-3.5 pb-2 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveSection('dashboard')}
-              className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+        {/* Brand Identity Header */}
+        <div
+          className="h-[68px] flex items-center justify-between px-3.5 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <button
+            type="button"
+            onClick={() => setActiveSection('dashboard')}
+            className="flex items-center gap-3 min-w-0 cursor-pointer group"
+          >
+            <div
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105"
+              style={{
+                background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, var(--bg-elevated)), var(--bg-surface))',
+                borderColor: 'var(--border-strong)',
+                boxShadow: '0 8px 22px -12px color-mix(in srgb, var(--accent) 75%, transparent)',
+              }}
             >
-              <BravoLogo className="h-7 w-7 shrink-0" />
-              <div className={`${collapsed ? 'hidden' : 'hidden lg:flex'} items-baseline gap-1.5 min-w-0`}>
-                <span className="font-display text-[15px] font-extrabold tracking-[-0.03em]">BRAVO</span>
-                <span className="font-code text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                  2027
-                </span>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCollapsed((v) => !v)}
-              className="hidden lg:flex rounded-[6px] p-1.5 hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
-              style={{ color: 'var(--text-muted)' }}
-              aria-label="Toggle sidebar"
-            >
-              {collapsed ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="lg:hidden rounded-[6px] p-1.5 hover:bg-[var(--surface-hover)] cursor-pointer"
-              style={{ color: 'var(--text-muted)' }}
-              aria-label="Open drawer"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Embedded Tenant Workspace Switcher (like Linear / Notion) */}
-          {!collapsed && (
-            <div className="hidden lg:block">
-              {user?.isSuperAdmin && availableTenants.length > 0 ? (
-                <div
-                  className="relative flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5"
-                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-                  <select
-                    value={user.tenantSlug}
-                    onChange={(e) => void switchTenant(e.target.value)}
-                    className="w-full bg-transparent text-[11.5px] font-semibold outline-none truncate cursor-pointer appearance-none pe-4"
-                    style={{ color: 'var(--text-primary)' }}
-                    aria-label="Active company"
-                  >
-                    {availableTenants.map((t) => (
-                      <option key={t.slug} value={t.slug}>
-                        {t.company_name.slice(0, 26)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="h-3 w-3 opacity-50 absolute end-2 pointer-events-none" />
-                </div>
-              ) : (
-                <div
-                  className="flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 text-[11.5px] font-semibold truncate"
-                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-                  <span className="truncate">{user?.companyName}</span>
-                </div>
-              )}
+              <BravoLogo className="h-6 w-6" />
             </div>
-          )}
+            <div className={`${collapsed ? 'hidden' : 'hidden lg:block'} text-start min-w-0`}>
+              <div className="text-[15px] font-extrabold tracking-tight truncate leading-tight">
+                BRAVO <span className="bravo-text-gradient">ERP</span>
+              </div>
+              <div
+                className="text-[9.5px] font-bold tracking-[0.2em] uppercase mt-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                ATELIER · 2027
+              </div>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed((v) => !v)}
+            className="hidden lg:flex rounded-xl p-1.5 transition-colors cursor-pointer"
+            style={{ color: 'var(--text-muted)' }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+            aria-label="Toggle sidebar"
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="lg:hidden rounded-xl p-1.5 transition-colors cursor-pointer"
+            style={{ color: 'var(--text-muted)' }}
+            aria-label="Expand tablet menu"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
         </div>
 
         {/* Navigation Links */}
-        <div className="hidden lg:flex flex-col flex-1 min-h-0">{renderNavList(collapsed, 'desktop')}</div>
-        <div className="flex lg:hidden flex-col flex-1 min-h-0">{renderNavList(true, 'tablet')}</div>
+        <div className="hidden lg:flex flex-col flex-1 min-h-0">{renderNavButtons(collapsed, 'desktop')}</div>
+        <div className="flex lg:hidden flex-col flex-1 min-h-0">{renderNavButtons(true, 'tablet')}</div>
 
-        {/* Quiet Bottom Account + License Bar */}
-        <div className="p-2.5 space-y-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        {/* Sidebar Footer: License Meter + User Chip */}
+        <div className="p-3 border-t space-y-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
           {!collapsed && license && (
             <div
-              className="hidden lg:flex items-center justify-between px-2.5 py-1.5 rounded-[7px] text-[10.5px]"
-              style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+              className="hidden lg:block rounded-2xl p-3 text-[11px] border space-y-2"
+              style={{
+                background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
+                borderColor: 'var(--border-subtle)',
+              }}
             >
-              <span className="inline-flex items-center gap-1.5 font-medium truncate">
-                <ShieldCheck className="h-3 w-3 shrink-0" style={{ color: 'var(--accent)' }} />
-                <span>{tr(license.saleType)}</span>
-              </span>
-              <span className="font-code text-[10px] shrink-0">
-                {license.usedSeats}/{license.seatLimit} · {graceDays}d
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-400 truncate">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  {tr(license.saleType)}
+                </span>
+                <span className="font-num font-bold text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                  {graceDays} {tr('days')}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${gracePct}%`,
+                    background: 'linear-gradient(90deg, #10b981, var(--accent))',
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                <span>Ed25519 Signed</span>
+                <span className="font-num">{license.usedSeats}/{license.seatLimit} {locale === 'ar' ? 'مقعد' : 'seats'}</span>
+              </div>
             </div>
           )}
 
-          <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2 px-1.5 py-1'}`}>
+          <div
+            className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5 px-2 py-1.5'} rounded-2xl transition-colors`}
+            style={collapsed ? undefined : { background: 'var(--surface-pill)' }}
+          >
             <div
-              className="h-7 w-7 shrink-0 rounded-[7px] flex items-center justify-center text-[10.5px] font-display font-bold"
+              className="h-9 w-9 shrink-0 rounded-xl flex items-center justify-center text-xs font-extrabold border"
               style={{
-                background: 'var(--btn-primary-bg)',
-                color: 'var(--btn-primary-fg)',
+                background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, transparent), color-mix(in srgb, var(--accent-secondary) 16%, transparent))',
+                borderColor: 'color-mix(in srgb, var(--accent) 40%, transparent)',
+                color: 'var(--accent)',
               }}
             >
               {(user?.fullName || 'U').slice(0, 2).toUpperCase()}
             </div>
             {!collapsed && (
-              <div className="hidden lg:block min-w-0 flex-1 leading-tight">
-                <div className="text-[11.5px] font-semibold truncate">{user?.fullName}</div>
-                <div className="font-code text-[9.5px] truncate" style={{ color: 'var(--text-muted)' }}>
-                  {user?.roleCode}
+              <div className="hidden lg:block min-w-0 flex-1">
+                <div className="text-xs font-extrabold truncate">{user?.fullName}</div>
+                <div className="text-[10px] truncate font-num" style={{ color: 'var(--text-muted)' }}>
+                  {user?.roleCode} · {user?.tenantSlug}
                 </div>
               </div>
             )}
@@ -388,290 +383,313 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={logoutUser}
               title={tr('logout')}
-              className={`${collapsed ? 'hidden' : 'hidden lg:flex'} rounded-[6px] p-1.5 hover:bg-[var(--surface-hover)] transition-colors cursor-pointer`}
-              style={{ color: 'var(--text-muted)' }}
+              className={`${collapsed ? 'hidden' : 'hidden lg:flex'} rounded-xl p-1.5 text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer`}
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
       </aside>
 
-      {/* Inset Floating Porcelain Workspace Sheet */}
-      <div className="flex-1 min-w-0 flex flex-col lg:p-2.5 lg:ps-0">
-        <div className="flex-1 flex flex-col min-w-0 bravo-sheet lg:rounded-[16px] overflow-x-clip">
-          {/* Calm 56px Minimalist Top Header */}
-          <header
-            className="sticky top-0 z-20 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-7 border-b no-print lg:rounded-t-[16px]"
-            style={{
-              background: 'var(--bg-glass)',
-              backdropFilter: 'blur(10px)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            {/* Start: Mobile menu + Minimalist Breadcrumb */}
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="sm:hidden bravo-btn bravo-btn-ghost rounded-[7px] p-1.5"
-                aria-label="Open menu"
-              >
-                <Menu className="h-4 w-4" />
-              </button>
+      {/* Main Content Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Glass Executive Top Bar */}
+        <header
+          className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
+          style={{
+            background: 'color-mix(in srgb, var(--bg-surface) 78%, transparent)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          {/* Start: Menu trigger + Breadcrumb / Tenant Switcher */}
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl p-2"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
-              <div className="sm:hidden flex items-center gap-2 font-display font-bold text-sm truncate">
-                <BravoLogo className="h-6 w-6 shrink-0" />
-                <span className="truncate">{tr(currentItem.labelKey)}</span>
-              </div>
-
-              <nav className="hidden sm:flex items-center gap-1.5 text-[12px] min-w-0">
-                <span className="truncate" style={{ color: 'var(--text-muted)' }}>
-                  {currentGroupLabel}
-                </span>
-                {rtl ? (
-                  <ChevronLeft className="h-3.5 w-3.5 opacity-40 shrink-0" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5 opacity-40 shrink-0" />
-                )}
-                <span className="font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                  {tr(currentItem.labelKey)}
-                </span>
-              </nav>
+            <div className="sm:hidden flex items-center gap-2 font-extrabold text-sm truncate">
+              <BravoLogo className="h-6 w-6 shrink-0" />
+              <span className="truncate">BRAVO <span className="bravo-text-gradient">2027</span></span>
             </div>
 
-            {/* Center: Clean Flat Quick Jump Command Bar */}
+            {/* Desktop Current Section Pill */}
+            <div className="hidden sm:flex items-center gap-2 min-w-0">
+              <span
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{
+                  background: currentItem?.accent || 'var(--accent)',
+                  boxShadow: `0 0 10px ${currentItem?.accent || 'var(--accent)'}`,
+                }}
+              />
+              <span className="text-sm font-extrabold truncate">{tr(currentItem?.labelKey || 'dashboard')}</span>
+            </div>
+
+            <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-medium)' }} />
+
+            {/* Tenant Database Switcher */}
+            {user?.isSuperAdmin && availableTenants.length > 0 ? (
+              <div
+                className="hidden md:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 transition-colors"
+                style={{
+                  background: 'var(--surface-pill)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                <select
+                  value={user.tenantSlug}
+                  onChange={(e) => void switchTenant(e.target.value)}
+                  className="bg-transparent text-xs font-bold outline-none max-w-[190px] truncate cursor-pointer appearance-none pe-1"
+                  style={{ color: 'var(--text-primary)' }}
+                  aria-label="Active Tenant Database"
+                >
+                  {availableTenants.map((t) => (
+                    <option key={t.slug} value={t.slug} style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
+                      {t.company_name.slice(0, 26)} ({t.slug})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="h-3 w-3 opacity-55 shrink-0 pointer-events-none" />
+              </div>
+            ) : (
+              <div
+                className="hidden md:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold truncate max-w-[220px]"
+                style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                <span className="truncate">{user?.companyName}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Center: Interactive Command Palette Trigger (⌘K) */}
+          <button
+            type="button"
+            onClick={() => {
+              setCmdOpen(true);
+              setCmdQuery('');
+            }}
+            className="hidden xl:flex items-center justify-between gap-3 rounded-2xl border px-4 py-2 w-80 text-xs transition-all cursor-pointer"
+            style={{
+              background: 'color-mix(in srgb, var(--bg-elevated) 70%, transparent)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {locale === 'ar' ? 'انتقل لأي قسم أو ابحث...' : 'Jump to any module or search...'}
+              </span>
+            </span>
+            <kbd
+              className="font-num inline-flex items-center gap-0.5 rounded-lg border px-1.5 py-0.5 text-[10px] font-bold shrink-0"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+            >
+              <Command className="h-2.5 w-2.5" />K
+            </kbd>
+          </button>
+
+          {/* End: Compact Controls */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setCmdOpen(true);
                 setCmdQuery('');
               }}
-              className="hidden md:flex items-center justify-between gap-3 rounded-[8px] border px-3 py-1.5 w-64 xl:w-80 text-[12px] transition-colors cursor-pointer hover:border-[var(--border-medium)]"
-              style={{
-                background: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-muted)',
-              }}
+              className="xl:hidden bravo-btn bravo-btn-ghost rounded-xl p-2"
+              aria-label="Quick command"
             >
-              <span className="inline-flex items-center gap-2 truncate">
-                <Search className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                <span className="truncate">
-                  {locale === 'ar' ? 'انتقال سريع أو بحث...' : 'Quick jump or search...'}
-                </span>
-              </span>
-              <kbd
-                className="font-code inline-flex items-center gap-0.5 rounded-[4px] border px-1.5 py-[1px] text-[10px] shrink-0"
-                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-              >
-                <Command className="h-2.5 w-2.5" />K
-              </kbd>
+              <Search className="h-4 w-4" />
             </button>
 
-            {/* End: Compact Crisp Controls */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setCmdOpen(true);
-                  setCmdQuery('');
-                }}
-                className="md:hidden bravo-btn bravo-btn-ghost rounded-[7px] p-1.5"
-                aria-label="Search"
-              >
-                <Search className="h-4 w-4" />
-              </button>
+            {/* Live Connectivity Toggle Pill */}
+            <button
+              type="button"
+              onClick={() => setSimulatedOffline(!simulatedOffline)}
+              className="bravo-btn inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold"
+              style={{
+                background: isOnline ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.14)',
+                borderColor: isOnline ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.45)',
+                color: isOnline ? '#10b981' : '#f59e0b',
+              }}
+              title={locale === 'ar' ? 'انقر لمحاكاة وضع العمل دون إنترنت' : 'Toggle Offline simulation'}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${isOnline ? 'bravo-pulse-dot' : ''}`}
+                style={{ background: 'currentColor', color: 'currentColor' }}
+              />
+              <span className="hidden sm:inline">{isOnline ? tr('online') : tr('offline')}</span>
+              {!isOnline && <WifiOff className="h-3 w-3 sm:hidden" />}
+              {isOnline && <Wifi className="h-3 w-3 sm:hidden" />}
+            </button>
 
-              {/* Flat Status Indicator */}
+            {pendingCount > 0 && isOnline && (
               <button
                 type="button"
-                onClick={() => setSimulatedOffline(!simulatedOffline)}
-                className="bravo-btn inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-[11px] font-semibold"
+                onClick={() => void syncNow()}
+                disabled={syncing}
+                className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                <span className="font-num">{pendingCount}</span>
+              </button>
+            )}
+
+            {/* Numeral Format Toggle */}
+            <button
+              type="button"
+              onClick={() => setNumeralStyle(numeralStyle === 'western' ? 'arabic_indic' : 'western')}
+              className="hidden md:inline-flex bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+              style={{ color: 'var(--text-secondary)' }}
+              title="123 / ١٢٣"
+            >
+              {numeralStyle === 'western' ? '123' : '١٢٣'}
+            </button>
+
+            {/* Language Switcher */}
+            <button
+              type="button"
+              onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
+              className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold uppercase"
+              title="AR / EN / FR"
+            >
+              {locale}
+            </button>
+
+            {/* Luxury Theme Studio Popover */}
+            <div ref={themeRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setThemeMenuOpen((v) => !v)}
+                className="bravo-btn bravo-btn-ghost rounded-xl p-2 inline-flex items-center gap-1.5"
                 style={{
-                  background: isOnline ? 'var(--bg-elevated)' : 'rgba(180, 83, 9, 0.1)',
-                  borderColor: isOnline ? 'var(--border-subtle)' : 'rgba(180, 83, 9, 0.35)',
-                  color: isOnline ? 'var(--text-secondary)' : '#b45309',
+                  borderColor: themeMenuOpen ? 'var(--accent)' : undefined,
                 }}
-                title={locale === 'ar' ? 'انقر لمحاكاة العمل بدون إنترنت' : 'Toggle Offline simulation'}
+                aria-label="Theme Picker"
               >
-                <span
-                  className={`h-[6px] w-[6px] rounded-[1.5px] ${isOnline ? 'bravo-dot-live' : ''}`}
-                  style={{ background: isOnline ? '#0f766e' : '#b45309' }}
-                />
-                <span className="hidden sm:inline">{isOnline ? tr('online') : 'Offline'}</span>
+                <Palette className="h-4 w-4" style={{ color: 'var(--accent)' }} />
               </button>
-
-              {pendingCount > 0 && isOnline && (
-                <button
-                  type="button"
-                  onClick={() => void syncNow()}
-                  disabled={syncing}
-                  className="bravo-btn bravo-btn-accent inline-flex items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11px]"
-                >
-                  <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
-                  <span className="font-num">{pendingCount}</span>
-                </button>
-              )}
-
-              <span className="hidden sm:block h-4 w-px mx-0.5" style={{ background: 'var(--border-subtle)' }} />
-
-              {/* Numerals 123 / ١٢٣ */}
-              <button
-                type="button"
-                onClick={() => setNumeralStyle(numeralStyle === 'western' ? 'arabic_indic' : 'western')}
-                className="hidden sm:inline-flex bravo-btn rounded-[7px] px-2 py-1 text-[11px] font-semibold hover:bg-[var(--surface-hover)]"
-                style={{ color: 'var(--text-secondary)' }}
-                title={locale === 'ar' ? 'تبديل شكل الأرقام (123 / ١٢٣)' : 'Switch numeral style'}
-              >
-                {numeralStyle === 'western' ? '123' : '١٢٣'}
-              </button>
-
-              {/* Language AR / EN / FR */}
-              <button
-                type="button"
-                onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-                className="bravo-btn rounded-[7px] px-2 py-1 text-[11px] font-code font-semibold uppercase hover:bg-[var(--surface-hover)]"
-                style={{ color: 'var(--text-secondary)' }}
-                title="Language: AR / EN / FR"
-              >
-                {locale}
-              </button>
-
-              {/* 1-Click Light / Dark Switch */}
-              <button
-                type="button"
-                onClick={() => setTheme(isLightTheme ? 'dark_luxury' : 'light_professional')}
-                className="bravo-btn rounded-[7px] p-1.5 hover:bg-[var(--surface-hover)]"
-                style={{ color: 'var(--text-secondary)' }}
-                title={isLightTheme ? (locale === 'ar' ? 'الوضع الداكن' : 'Dark mode') : (locale === 'ar' ? 'الوضع الفاتح' : 'Light mode')}
-              >
-                {isLightTheme ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-              </button>
-
-              {/* 6-Theme Palette Popover */}
-              <div ref={themeRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setThemeMenuOpen((v) => !v)}
-                  className="bravo-btn bravo-btn-ghost rounded-[7px] p-1.5"
-                  aria-label="Theme palettes"
-                >
-                  <Palette className="h-3.5 w-3.5" />
-                </button>
-                <AnimatePresence>
-                  {themeMenuOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                      transition={{ duration: 0.14 }}
-                      className="absolute top-10 end-0 z-50 w-60 rounded-[12px] border p-2 space-y-0.5"
-                      style={{
-                        background: 'var(--bg-surface)',
-                        borderColor: 'var(--border-medium)',
-                        boxShadow: 'var(--shadow-pop)',
-                      }}
-                    >
-                      <div
-                        className="px-2.5 py-1.5 text-[10.5px] font-semibold flex items-center justify-between"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <span>{locale === 'ar' ? 'لوحات الألوان (6)' : 'Color Palettes (6)'}</span>
-                        <span className="font-code text-[9.5px]">{isLightTheme ? 'LIGHT' : 'DARK'}</span>
-                      </div>
-                      {LUXURY_THEMES.map((th) => {
-                        const active = visual.theme === th.id;
-                        return (
-                          <button
-                            key={th.id}
-                            type="button"
-                            onClick={() => {
-                              setTheme(th.id);
-                              setThemeMenuOpen(false);
-                            }}
-                            className="w-full flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--surface-hover)]"
-                            style={active ? { background: 'var(--surface-active)', fontWeight: 600 } : undefined}
-                          >
-                            <span className="inline-flex items-center gap-2 truncate">
-                              <span
-                                className="h-3.5 w-3.5 rounded-[4px] border shrink-0"
-                                style={{
-                                  background: th.previewSwatches[0],
-                                  borderColor: 'var(--border-medium)',
-                                  boxShadow: `inset -5px 0 0 ${th.previewSwatches[2]}`,
-                                }}
-                              />
-                              <span className="truncate">
-                                {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
-                              </span>
-                            </span>
-                            {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />}
-                          </button>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-          </header>
-
-          {/* Quiet Offline Banner */}
-          <AnimatePresence>
-            {!isOnline && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden border-b no-print"
-                style={{ background: 'rgba(180, 83, 9, 0.08)', borderColor: 'rgba(180, 83, 9, 0.25)' }}
-              >
-                <div className="px-4 sm:px-7 py-2 text-[12px] font-medium flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <WifiOff className="h-3.5 w-3.5 shrink-0" style={{ color: '#b45309' }} />
-                    {locale === 'ar'
-                      ? `وضع العمل دون اتصال (Offline) — تُحفظ التعديلات محليًا في قائمة المزامنة (مهلة الترخيص: ${graceDays} يوم).`
-                      : `Offline mode — reading local cache & queuing operations (${graceDays}d license grace).`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSimulatedOffline(false)}
-                    className="bravo-btn bravo-btn-primary rounded-[6px] px-2.5 py-1 text-[11px]"
+              <AnimatePresence>
+                {themeMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    className="absolute top-12 end-0 z-50 w-64 rounded-2xl border p-3 shadow-2xl space-y-1.5 backdrop-blur-2xl"
+                    style={{
+                      background: 'var(--bg-glass-strong)',
+                      borderColor: 'var(--border-medium)',
+                    }}
                   >
-                    {locale === 'ar' ? 'إعادة الاتصال' : 'Reconnect'}
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Main Workspace Canvas */}
-          <main
-            className={`flex-1 w-full mx-auto ${containerMaxClass} px-4 sm:px-6 lg:px-8 py-6 pb-24 sm:pb-10`}
-          >
-            {visual.pageTransitions ? (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeSection}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {children}
-                </motion.div>
+                    <div
+                      className="px-2 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] flex items-center justify-between"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      <span>{locale === 'ar' ? 'استوديو الثيمات (6)' : 'Theme Studio (6)'}</span>
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+                    </div>
+                    {LUXURY_THEMES.map((th) => {
+                      const active = visual.theme === th.id;
+                      return (
+                        <button
+                          key={th.id}
+                          type="button"
+                          onClick={() => {
+                            setTheme(th.id);
+                            setThemeMenuOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all cursor-pointer border"
+                          style={{
+                            background: active ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'transparent',
+                            borderColor: active ? 'var(--accent)' : 'transparent',
+                          }}
+                        >
+                          <span className="inline-flex items-center gap-2 truncate">
+                            {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />}
+                            <span className="truncate">{locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}</span>
+                          </span>
+                          <span className="flex items-center -space-x-1 rtl:space-x-reverse shrink-0">
+                            {th.previewSwatches.map((hex, i) => (
+                              <span
+                                key={i}
+                                className="h-4 w-4 rounded-full border border-white/25 shadow-sm"
+                                style={{ background: hex }}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
               </AnimatePresence>
-            ) : (
-              <div>{children}</div>
-            )}
-          </main>
-        </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Active Offline Notification Strip */}
+        <AnimatePresence>
+          {!isOnline && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden border-b border-amber-500/30 bg-amber-500/12 no-print"
+            >
+              <div className="px-4 sm:px-8 py-2.5 text-xs font-bold text-amber-300 flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <WifiOff className="h-4 w-4 shrink-0" />
+                  {locale === 'ar'
+                    ? `وضع Offline نشط — تُعرض البيانات المخبّأة وتُحفظ التعديلات في قائمة المزامنة (مهلة الترخيص: ${graceDays} يوم).`
+                    : `Offline Mode active — reading local cache & queuing operations (${graceDays}d license grace).`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSimulatedOffline(false)}
+                  className="bravo-btn rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-black"
+                >
+                  {locale === 'ar' ? 'استعادة الاتصال' : 'Reconnect'}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Main Workspace Canvas with Silky Page Transition */}
+        <main className={`flex-1 w-full mx-auto ${containerMaxClass} px-4 sm:px-6 lg:px-8 py-6 sm:py-7 pb-24 sm:pb-10`}>
+          {visual.pageTransitions ? (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeSection}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: Math.max(0.14, visual.durationMs / 1000), ease: [0.22, 1, 0.36, 1] }}
+              >
+                {children}
+              </motion.div>
+            </AnimatePresence>
+          ) : (
+            <div>{children}</div>
+          )}
+        </main>
       </div>
 
-      {/* Mobile Clean Flat Bottom Bar (<640px) */}
+      {/* Mobile Floating Bottom Dock (<640px) */}
       <nav
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 h-15 border-t grid grid-cols-5 items-center px-1 no-print"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border backdrop-blur-2xl grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
+        style={{
+          background: 'var(--bg-glass-strong)',
+          borderColor: 'var(--border-medium)',
+        }}
       >
         {mobileTabs.map((id) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
@@ -681,54 +699,64 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={id}
               type="button"
               onClick={() => setActiveSection(id)}
-              className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-semibold min-w-0 cursor-pointer"
+              className="relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold min-w-0 rounded-xl cursor-pointer"
               style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
             >
-              {item.icon}
-              <span className="truncate max-w-full px-0.5">{tr(item.labelKey)}</span>
+              {active && (
+                <motion.span
+                  layoutId="mobile-dock-pill"
+                  transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                  className="absolute inset-0.5 rounded-xl"
+                  style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}
+                />
+              )}
+              <span className="relative z-10">{item.icon}</span>
+              <span className="relative z-10 truncate max-w-full px-0.5">{tr(item.labelKey)}</span>
             </button>
           );
         })}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-semibold cursor-pointer"
+          className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold cursor-pointer"
           style={{ color: drawerOpen ? 'var(--accent)' : 'var(--text-muted)' }}
         >
-          <MoreHorizontal className="h-[16px] w-[16px]" />
+          <MoreHorizontal className="h-[18px] w-[18px]" />
           <span>{tr('more')}</span>
         </button>
       </nav>
 
-      {/* Slide-Out Drawer (Mobile & Tablet) */}
+      {/* Animated Slide-Out Drawer (Mobile & Tablet) */}
       <AnimatePresence>
         {drawerOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex no-print"
+            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex no-print"
             onClick={() => setDrawerOpen(false)}
           >
             <motion.div
-              initial={{ x: rtl ? '100%' : '-100%' }}
+              initial={{ x: locale === 'ar' ? '100%' : '-100%' }}
               animate={{ x: 0 }}
-              exit={{ x: rtl ? '100%' : '-100%' }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="w-[280px] max-w-[85vw] h-full flex flex-col border-e"
-              style={{ background: 'var(--bg-base)', borderColor: 'var(--border-medium)', boxShadow: 'var(--shadow-pop)' }}
+              exit={{ x: locale === 'ar' ? '100%' : '-100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              className="w-[300px] max-w-[86vw] h-full flex flex-col border-e shadow-2xl"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-medium)' }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="h-14 flex items-center justify-between px-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div className="flex items-center gap-2 font-display font-bold text-sm">
-                  <BravoLogo className="h-6 w-6" />
-                  <span>BRAVO</span>
-                  <CodeTag>2027</CodeTag>
+              <div
+                className="h-16 flex items-center justify-between px-4 border-b"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <div className="flex items-center gap-2.5 font-extrabold text-sm">
+                  <BravoLogo className="h-7 w-7" />
+                  <span>BRAVO <span className="bravo-text-gradient">ERP 2027</span></span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="rounded-[6px] p-1.5 hover:bg-[var(--surface-hover)] cursor-pointer"
+                  className="bravo-btn bravo-btn-ghost rounded-xl p-1.5"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -741,29 +769,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       void switchTenant(e.target.value);
                       setDrawerOpen(false);
                     }}
-                    className="bravo-input w-full px-2.5 py-2 text-xs font-semibold"
+                    className="bravo-input w-full px-3 py-2 text-xs font-bold"
                   >
                     {availableTenants.map((t) => (
                       <option key={t.slug} value={t.slug}>
-                        {t.company_name.slice(0, 26)} ({t.slug})
+                        {t.company_name.slice(0, 24)} ({t.slug})
                       </option>
                     ))}
                   </select>
                 </div>
               )}
-              {renderNavList(false, 'drawer', true)}
-              <div className="p-3 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
+              {renderNavButtons(false, 'drawer', true)}
+              <div
+                className="p-3.5 border-t flex items-center justify-between gap-2"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
                 <div className="text-xs truncate">
-                  <div className="font-semibold truncate">{user?.fullName}</div>
-                  <div className="font-code text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  <div className="font-extrabold truncate">{user?.fullName}</div>
+                  <div className="text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
                     {user?.email}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={logoutUser}
-                  className="rounded-[6px] p-2 hover:bg-[var(--surface-hover)] cursor-pointer"
-                  style={{ color: '#be123c' }}
+                  className="rounded-xl p-2 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
                   title={tr('logout')}
                 >
                   <LogOut className="h-4 w-4" />
@@ -774,31 +804,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
-      {/* Crisp Command Palette (Ctrl+K / ⌘K) */}
+      {/* Spotlight Command Palette (⌘K / Ctrl+K) */}
       <AnimatePresence>
         {cmdOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[65] flex items-start justify-center bg-black/45 backdrop-blur-[2px] pt-[11vh] px-4 no-print"
+            className="fixed inset-0 z-[65] flex items-start justify-center bg-black/70 backdrop-blur-md pt-[10vh] px-4 no-print"
             onClick={() => setCmdOpen(false)}
           >
             <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              initial={{ opacity: 0, y: -16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.98 }}
-              transition={{ duration: 0.14 }}
-              className="w-full max-w-lg rounded-[12px] border overflow-hidden"
+              exit={{ opacity: 0, y: -10, scale: 0.97 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="w-full max-w-xl rounded-2xl border overflow-hidden shadow-2xl"
               style={{
-                background: 'var(--bg-surface)',
+                background: 'var(--bg-glass-strong)',
                 borderColor: 'var(--border-medium)',
-                boxShadow: 'var(--shadow-pop)',
+                boxShadow: '0 30px 90px -12px rgba(0,0,0,0.85), 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent)',
               }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center gap-2.5 px-4 py-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+              <div
+                className="flex items-center gap-3 px-4 py-3.5 border-b"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
                 <input
                   autoFocus
                   type="text"
@@ -813,8 +846,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setCmdOpen(false);
                     }
                   }}
-                  placeholder={locale === 'ar' ? 'ابحث عن قسم أو كود صنف...' : 'Jump to module or filter...'}
-                  className="flex-1 bg-transparent text-[13px] outline-none"
+                  placeholder={locale === 'ar' ? 'اكتب اسم القسم أو كود الصنف / التركيبة...' : 'Type a module name, SKU, or formula...'}
+                  className="flex-1 bg-transparent text-sm outline-none font-medium"
                 />
                 {globalSearch && (
                   <button
@@ -823,15 +856,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setCmdQuery('');
                       setGlobalSearch('');
                     }}
-                    className="text-[11px] font-medium px-2 py-0.5 rounded-[5px] cursor-pointer"
-                    style={{ background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
+                    className="text-[11px] font-bold px-2 py-0.5 rounded-lg"
+                    style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
                   >
-                    {locale === 'ar' ? 'مسح' : 'Clear'}
+                    مسح
                   </button>
                 )}
-                <CodeTag>ESC</CodeTag>
+                <kbd
+                  className="font-num text-[10px] px-1.5 py-0.5 rounded-md border"
+                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                >
+                  ESC
+                </kbd>
               </div>
-              <div className="max-h-[50vh] overflow-y-auto p-1.5">
+              <div className="max-h-[52vh] overflow-y-auto p-2 space-y-0.5">
                 {cmdMatches.map((item) => (
                   <button
                     key={item.id}
@@ -840,29 +878,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setActiveSection(item.id);
                       setCmdOpen(false);
                     }}
-                    className="w-full flex items-center justify-between gap-3 rounded-[7px] px-3 py-2 text-[12.5px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+                    className="w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer"
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span style={{ color: 'var(--text-muted)' }}>{item.icon}</span>
-                      <span className="truncate">{tr(item.labelKey)}</span>
-                      <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                        · {locale === 'ar' ? GROUP_LABELS[item.group].ar : GROUP_LABELS[item.group].en}
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="flex h-8 w-8 items-center justify-center rounded-lg shrink-0"
+                        style={{
+                          background: `color-mix(in srgb, ${item.accent || 'var(--accent)'} 14%, transparent)`,
+                          color: item.accent || 'var(--accent)',
+                        }}
+                      >
+                        {item.icon}
                       </span>
+                      <span className="truncate">{tr(item.labelKey)}</span>
                     </span>
-                    <ArrowUpLeft className="h-3.5 w-3.5 opacity-35 shrink-0" />
+                    <ArrowUpLeft className="h-3.5 w-3.5 opacity-45 shrink-0" />
                   </button>
                 ))}
                 {cmdMatches.length === 0 && (
                   <div className="py-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {locale === 'ar' ? `تم تطبيق التصفية "${cmdQuery}"` : `Filter "${cmdQuery}" applied`}
+                    {locale === 'ar'
+                      ? `تم تطبيق البحث العام "${cmdQuery}" داخل الجداول`
+                      : `Global filter "${cmdQuery}" applied to active view`}
                   </div>
                 )}
               </div>
               <div
-                className="px-4 py-2 border-t flex items-center justify-between text-[10.5px]"
-                style={{ borderColor: 'var(--border-subtle)', background: 'var(--table-head)', color: 'var(--text-muted)' }}
+                className="px-4 py-2.5 border-t flex items-center justify-between text-[10px] font-medium"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
               >
-                <span>{locale === 'ar' ? 'Enter للانتقال السريع' : 'Press Enter to open'}</span>
+                <span>{locale === 'ar' ? 'اضغط Enter للانتقال السريع' : 'Press Enter to jump'}</span>
                 <div className="flex items-center gap-1.5">
                   {LUXURY_THEMES.map((th) => (
                     <button
@@ -870,11 +917,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       type="button"
                       title={th.nameAr}
                       onClick={() => setTheme(th.id)}
-                      className="h-4 w-4 rounded-[4px] border cursor-pointer transition-transform hover:scale-110"
+                      className="h-4 w-4 rounded-full border cursor-pointer transition-transform hover:scale-125"
                       style={{
-                        background: th.previewSwatches[0],
-                        borderColor: visual.theme === th.id ? 'var(--text-primary)' : 'var(--border-medium)',
-                        boxShadow: `inset -6px 0 0 ${th.previewSwatches[2]}`,
+                        background: th.previewSwatches[1] || th.previewSwatches[0],
+                        borderColor: visual.theme === th.id ? '#fff' : 'rgba(255,255,255,0.2)',
                       }}
                     />
                   ))}

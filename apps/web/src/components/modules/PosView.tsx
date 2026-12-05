@@ -17,7 +17,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useApp } from '../AppContext';
-import { CodeTag, DeptBadge, Modal, MoneyDisplay, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
+import { DeptBadge, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
 
 interface PosProduct {
   id: string;
@@ -169,13 +169,13 @@ export function PosView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <SectionHeader
-        title="نقطة البيع الفورية"
-        subtitle="مسح الباركود · سلة لمسية سريعة · نقدي / بطاقة / تحويل · إيصال طباعة · مطابقة الورديات"
-        kicker="POS / Terminal"
-        accentVar="#0f766e"
-        icon={<ScanBarcode className="h-4 w-4" />}
+        title="نقطة البيع الفورية (POS)"
+        subtitle="مسح باركود · سلة لمسية سريعة · نقدي/بطاقة/تحويل · طباعة فورية · إدارة ومطابقة الورديات"
+        kicker="Point of Sale · Live GL"
+        accentVar="#10b981"
+        icon={<ScanBarcode className="h-5 w-5" />}
         actions={
           activeShift ? (
             <button
@@ -184,10 +184,9 @@ export function PosView() {
                 setCashVal(String(Number(activeShift.expected_cash)));
                 setShiftModal('close');
               }}
-              className="bravo-btn bravo-btn-ghost rounded-[8px] px-3 py-2 text-[12px] inline-flex items-center gap-1.5"
-              style={{ borderColor: 'rgba(190,18,60,0.35)', color: '#be123c' }}
+              className="bravo-btn rounded-xl border border-rose-500/35 bg-rose-500/12 text-rose-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <Lock className="h-3.5 w-3.5" /> إغلاق {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
+              <Lock className="h-3.5 w-3.5" /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
             </button>
           ) : (
             <button
@@ -196,7 +195,7 @@ export function PosView() {
                 setCashVal('2000');
                 setShiftModal('open');
               }}
-              className="bravo-btn bravo-btn-accent rounded-[8px] px-3.5 py-2 text-[12px] inline-flex items-center gap-1.5"
+              className="bravo-btn rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
             >
               <Unlock className="h-3.5 w-3.5" /> فتح وردية كاشير
             </button>
@@ -204,20 +203,20 @@ export function PosView() {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <form onSubmit={handleBarcode} className="flex gap-2 flex-1">
               <div className="relative flex-1">
-                <Search className="h-3.5 w-3.5 absolute start-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none" />
+                <Search className="h-4 w-4 absolute start-3.5 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none" />
                 <input
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   placeholder="امسح الباركود أو ابحث بالاسم / الكود واضغط Enter..."
-                  className="bravo-input w-full ps-9 pe-3 py-2 text-[12.5px]"
+                  className="bravo-input w-full ps-10 pe-4 py-2.5 text-xs sm:text-sm"
                 />
               </div>
-              <button type="submit" className="bravo-btn bravo-btn-primary rounded-[8px] px-4 text-[12px]">
+              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 text-xs">
                 إضافة
               </button>
             </form>
@@ -239,100 +238,111 @@ export function PosView() {
             {filteredProducts.map((p) => {
               const inCart = cart.find((c) => c.item.id === p.id)?.qty || 0;
               return (
-                <button
+                <motion.button
                   key={p.id}
                   type="button"
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => addToCart(p)}
-                  className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col cursor-pointer"
-                  style={inCart > 0 ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 1px var(--accent)' } : undefined}
+                  className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col relative cursor-pointer"
+                  style={inCart > 0 ? { borderColor: 'var(--accent)' } : undefined}
                 >
-                  <div className="p-1.5 pb-0">
-                    <div className="relative h-32 rounded-[7px] bg-black overflow-hidden">
-                      <img
-                        src={p.image_url || '/images/dept-perfumes.png'}
-                        alt={p.name_ar}
-                        className="h-full w-full object-cover bravo-img-zoom"
-                      />
-                      {inCart > 0 && (
-                        <span
-                          className="font-num absolute top-2 end-2 rounded-[5px] px-2 py-0.5 text-[11px] font-bold shadow"
-                          style={{ background: 'var(--btn-primary-bg)', color: 'var(--btn-primary-fg)' }}
-                        >
-                          {inCart}×
-                        </span>
-                      )}
+                  <div className="relative h-36 bg-black/50 overflow-hidden">
+                    <img
+                      src={p.image_url || '/images/dept-perfumes.png'}
+                      alt={p.name_ar}
+                      className="h-full w-full object-cover bravo-img-zoom"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+                    <div className="absolute top-2.5 start-2.5">
+                      <DeptBadge department={p.department} />
+                    </div>
+                    {inCart > 0 && (
+                      <motion.span
+                        initial={{ scale: 0.5 }}
+                        animate={{ scale: 1 }}
+                        className="absolute top-2.5 end-2.5 h-6 min-w-6 px-1.5 rounded-full text-[11px] font-num font-extrabold flex items-center justify-center shadow-lg"
+                        style={{ background: 'var(--accent)', color: 'var(--accent-contrast)' }}
+                      >
+                        {inCart}×
+                      </motion.span>
+                    )}
+                    <div className="absolute bottom-2 end-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-2.5 py-0.5 text-[10px] font-num font-bold text-emerald-300">
+                      {fmtNum(p.qty_available, 0)} {p.uom_code}
                     </div>
                   </div>
-                  <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <DeptBadge department={p.department} />
-                        <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                          {fmtNum(p.qty_available, 0)} {p.uom_code}
-                        </span>
+                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
+                        {p.code}
                       </div>
-                      <div className="text-[12.5px] font-semibold line-clamp-2 leading-snug pt-0.5">{p.name_ar}</div>
+                      <div className="text-xs font-extrabold line-clamp-2 leading-snug mt-0.5">{p.name_ar}</div>
                     </div>
-                    <div className="flex items-center justify-between pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <MoneyDisplay value={p.sale_price} size="sm" />
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-num text-sm font-extrabold" style={{ color: 'var(--accent)' }}>
+                        {fmtMoney(p.sale_price)}
+                      </span>
                       <span
-                        className="flex h-6 w-6 items-center justify-center rounded-[5px]"
-                        style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
+                        className="flex h-6 w-6 items-center justify-center rounded-lg opacity-70 group-hover:opacity-100 transition-opacity"
+                        style={{ background: 'var(--surface-pill)' }}
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
         </div>
 
-        {/* Clean Receipt-Style Checkout Rail */}
-        <div className="lg:col-span-4 bravo-card overflow-hidden sticky top-18">
-          <div
-            className="px-4 py-3 border-b flex items-center justify-between"
-            style={{ background: 'var(--table-head)', borderColor: 'var(--border-subtle)' }}
-          >
-            <span className="font-display text-[13.5px] font-bold inline-flex items-center gap-2">
-              <ShoppingCart className="h-4 w-4 opacity-70" />
-              سلة المشتريات
-              <CodeTag>{cart.reduce((a, l) => a + l.qty, 0)}</CodeTag>
-            </span>
-            {cart.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setCart([])}
-                className="text-[11px] font-semibold cursor-pointer hover:underline"
-                style={{ color: '#be123c' }}
-              >
-                تفريغ
-              </button>
-            )}
-          </div>
+        {/* Tactile Frosted Cart Panel */}
+        <SpotlightCard className="lg:col-span-4 p-5 flex flex-col justify-between gap-4 h-fit sticky top-20">
+          <div className="relative z-10 space-y-3.5">
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
+              <span className="text-sm font-extrabold inline-flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                سلة المشتريات
+                <span
+                  className="font-num rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                  style={{ background: 'var(--surface-pill)', color: 'var(--accent)' }}
+                >
+                  {cart.reduce((a, l) => a + l.qty, 0)}
+                </span>
+              </span>
+              {cart.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCart([])}
+                  className="text-rose-400 hover:underline text-[11px] font-bold cursor-pointer"
+                >
+                  تفريغ
+                </button>
+              )}
+            </div>
 
-          <div className="p-4 space-y-4">
             {cart.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-center" style={{ color: 'var(--text-muted)' }}>
-                <ShoppingCart className="h-7 w-7 opacity-25" />
-                <p className="text-[12px]">اختر منتجًا أو امسح الباركود للإضافة</p>
+                <ShoppingCart className="h-8 w-8 opacity-25" />
+                <p className="text-xs font-medium">اضغط على أي منتج أو امسح الباركود</p>
               </div>
             ) : (
-              <div className="divide-y max-h-72 overflow-y-auto -mx-1 px-1" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="space-y-2 max-h-72 overflow-y-auto pe-1">
                 <AnimatePresence initial={false}>
                   {cart.map((l) => (
                     <motion.div
                       key={l.item.id}
                       layout
-                      initial={{ opacity: 0, y: 4 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      className="py-2.5 flex items-center justify-between gap-2 text-xs"
+                      exit={{ opacity: 0, x: -20 }}
+                      className="rounded-xl border p-2.5 flex items-center justify-between gap-2 text-xs"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     >
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="font-semibold truncate">{l.item.name_ar}</div>
-                        <MoneyDisplay value={Number(l.item.sale_price) * l.qty} size="xs" />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold truncate">{l.item.name_ar}</div>
+                        <div className="font-num text-[11px] font-bold mt-0.5" style={{ color: 'var(--accent)' }}>
+                          {fmtMoney(Number(l.item.sale_price) * l.qty)}
+                        </div>
                       </div>
                       <div className="flex items-center gap-1">
                         <button
@@ -342,27 +352,26 @@ export function PosView() {
                               p.map((x) => (x.item.id === l.item.id ? { ...x, qty: Math.max(1, x.qty - 1) } : x))
                             )
                           }
-                          className="rounded-[5px] border p-1 cursor-pointer hover:bg-[var(--surface-hover)]"
-                          style={{ borderColor: 'var(--border-subtle)' }}
+                          className="rounded-lg p-1.5 cursor-pointer"
+                          style={{ background: 'var(--surface-pill)' }}
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="font-num font-bold w-6 text-center">{l.qty}</span>
+                        <span className="font-num font-extrabold w-6 text-center">{l.qty}</span>
                         <button
                           type="button"
                           onClick={() =>
                             setCart((p) => p.map((x) => (x.item.id === l.item.id ? { ...x, qty: x.qty + 1 } : x)))
                           }
-                          className="rounded-[5px] border p-1 cursor-pointer hover:bg-[var(--surface-hover)]"
-                          style={{ borderColor: 'var(--border-subtle)' }}
+                          className="rounded-lg p-1.5 cursor-pointer"
+                          style={{ background: 'var(--surface-pill)' }}
                         >
                           <Plus className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setCart((p) => p.filter((x) => x.item.id !== l.item.id))}
-                          className="p-1 rounded-[5px] hover:bg-[var(--surface-hover)] cursor-pointer"
-                          style={{ color: '#be123c' }}
+                          className="text-rose-400 p-1.5 hover:bg-rose-500/15 rounded-lg cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -372,79 +381,79 @@ export function PosView() {
                 </AnimatePresence>
               </div>
             )}
-
-            <div className="space-y-3 border-t pt-3.5 text-[12px]" style={{ borderColor: 'var(--border-subtle)' }}>
-              <div className="flex items-center justify-between">
-                <span style={{ color: 'var(--text-muted)' }}>خصم (%)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={discountPct}
-                  onChange={(e) => setDiscountPct(Number(e.target.value))}
-                  className="bravo-input font-num w-20 px-2.5 py-1 text-end text-[12px]"
-                />
-              </div>
-
-              <div
-                className="rounded-[8px] border p-3 space-y-1.5"
-                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-              >
-                <div className="flex justify-between">
-                  <span style={{ color: 'var(--text-muted)' }}>المجموع الفرعي</span>
-                  <MoneyDisplay value={subtotal} size="xs" />
-                </div>
-                <div className="flex justify-between">
-                  <span style={{ color: 'var(--text-muted)' }}>الضريبة ({taxPct}%)</span>
-                  <MoneyDisplay value={tax} size="xs" />
-                </div>
-                <div
-                  className="flex justify-between items-baseline pt-2 mt-1.5 border-t"
-                  style={{ borderColor: 'var(--border-subtle)' }}
-                >
-                  <span className="font-bold text-[13px]">الإجمالي</span>
-                  <MoneyDisplay value={total} size="lg" />
-                </div>
-              </div>
-
-              <SegmentedTabs
-                layoutId="pos-pay"
-                size="sm"
-                className="w-full grid grid-cols-3"
-                value={payMethod}
-                onChange={(v) => setPayMethod(v as typeof payMethod)}
-                options={[
-                  { id: 'cash', label: 'نقدي', icon: <Banknote className="h-3.5 w-3.5" /> },
-                  { id: 'card', label: 'بطاقة', icon: <CreditCard className="h-3.5 w-3.5" /> },
-                  { id: 'transfer', label: 'تحويل', icon: <Landmark className="h-3.5 w-3.5" /> },
-                ]}
-              />
-
-              <button
-                type="button"
-                disabled={cart.length === 0}
-                onClick={() => void checkout()}
-                className="bravo-btn bravo-btn-primary w-full rounded-[9px] py-3 text-[13px] disabled:opacity-40"
-              >
-                تحصيل وإصدار الإيصال ({fmtMoney(total)})
-              </button>
-            </div>
           </div>
-        </div>
+
+          <div className="relative z-10 space-y-3.5 border-t pt-4 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center justify-between">
+              <span className="font-bold">خصم (%)</span>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={discountPct}
+                onChange={(e) => setDiscountPct(Number(e.target.value))}
+                className="bravo-input font-num w-20 px-2.5 py-1.5 text-end"
+              />
+            </div>
+            <div
+              className="rounded-2xl border p-3.5 space-y-1.5"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex justify-between">
+                <span style={{ color: 'var(--text-muted)' }}>الفرعي</span>
+                <span className="font-num font-semibold">{fmtMoney(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span style={{ color: 'var(--text-muted)' }}>الضريبة ({taxPct}%)</span>
+                <span className="font-num font-semibold">{fmtMoney(tax)}</span>
+              </div>
+              <div
+                className="flex justify-between text-base font-extrabold pt-2 mt-1 border-t"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}
+              >
+                <span>الإجمالي</span>
+                <span className="font-num">{fmtMoney(total)}</span>
+              </div>
+            </div>
+
+            <SegmentedTabs
+              layoutId="pos-pay"
+              className="w-full grid grid-cols-3"
+              value={payMethod}
+              onChange={(v) => setPayMethod(v as typeof payMethod)}
+              options={[
+                { id: 'cash', label: 'نقدي', icon: <Banknote className="h-3.5 w-3.5" /> },
+                { id: 'card', label: 'بطاقة', icon: <CreditCard className="h-3.5 w-3.5" /> },
+                { id: 'transfer', label: 'تحويل', icon: <Landmark className="h-3.5 w-3.5" /> },
+              ]}
+            />
+
+            <button
+              type="button"
+              disabled={cart.length === 0}
+              onClick={() => void checkout()}
+              className="bravo-btn bravo-btn-primary w-full rounded-xl py-3.5 text-sm disabled:opacity-40"
+            >
+              تحصيل وإصدار الإيصال ({fmtMoney(total)})
+            </button>
+          </div>
+        </SpotlightCard>
       </div>
 
       {shifts.length > 0 && (
-        <div className="bravo-card overflow-hidden">
-          <div className="px-4 py-3 border-b font-display text-[13px] font-bold" style={{ background: 'var(--table-head)', borderColor: 'var(--border-subtle)' }}>
-            سجل ورديات الكاشير
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="bravo-card p-5 space-y-3 text-xs">
+          <h4 className="font-extrabold">سجل ورديات الكاشير</h4>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {shifts.slice(0, 6).map((s) => (
-              <div key={s.id} className="p-3.5 flex justify-between items-center text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div className="space-y-0.5">
-                  <CodeTag>{s.shift_no}</CodeTag>
-                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    {s.cashier_name} · {fmtMoney(s.expected_cash)}
+              <div
+                key={s.id}
+                className="rounded-xl border p-3 flex justify-between items-center"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              >
+                <div>
+                  <div className="font-num font-extrabold">{s.shift_no}</div>
+                  <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {s.cashier_name} · متوقع: {fmtMoney(s.expected_cash)}
                   </div>
                 </div>
                 <StatusBadge status={s.status} />
@@ -457,25 +466,29 @@ export function PosView() {
       <Modal open={Boolean(receipt)} onClose={() => setReceipt(null)} title="إيصال نقطة البيع" maxWidth="max-w-sm">
         {receipt && (
           <div className="space-y-4 text-xs text-center">
-            <div className="space-y-1">
-              <div className="font-display font-bold text-base">{user?.companyName}</div>
-              <CodeTag>{receipt.invoiceNo} · {receipt.method}</CodeTag>
+            <div className="space-y-0.5">
+              <div className="font-extrabold text-base">{user?.companyName}</div>
+              <div className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                {receipt.invoiceNo} · {receipt.method}
+              </div>
             </div>
             <div className="border-y py-3 space-y-2 text-start" style={{ borderColor: 'var(--border-subtle)' }}>
               {receipt.lines.map((l) => (
                 <div key={l.item.id} className="flex justify-between gap-2">
-                  <span>{l.qty}× {l.item.name_ar}</span>
-                  <MoneyDisplay value={Number(l.item.sale_price) * l.qty} size="xs" />
+                  <span>
+                    {l.qty}× {l.item.name_ar}
+                  </span>
+                  <span className="font-num font-bold">{fmtMoney(Number(l.item.sale_price) * l.qty)}</span>
                 </div>
               ))}
             </div>
-            <div>
-              <MoneyDisplay value={receipt.total} size="xl" />
+            <div className="text-xl font-num font-extrabold" style={{ color: 'var(--accent)' }}>
+              {fmtMoney(receipt.total)}
             </div>
             <button
               type="button"
               onClick={() => window.print()}
-              className="bravo-btn bravo-btn-primary w-full rounded-[8px] py-2.5 inline-flex items-center justify-center gap-1.5 no-print"
+              className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5 no-print"
             >
               <Printer className="h-4 w-4" /> طباعة الإيصال
             </button>
@@ -491,7 +504,7 @@ export function PosView() {
       >
         <form onSubmit={handleShift} className="space-y-4 text-xs">
           <div className="space-y-1.5">
-            <label className="font-semibold block">
+            <label className="font-bold block">
               {shiftModal === 'open' ? 'عهدة افتتاح الدرج' : 'الجرد الفعلي للنقدية بالدرج'}
             </label>
             <input
@@ -500,10 +513,10 @@ export function PosView() {
               required
               value={cashVal}
               onChange={(e) => setCashVal(e.target.value)}
-              className="bravo-input font-num w-full px-3.5 py-2.5 text-base font-bold"
+              className="bravo-input font-num w-full px-3.5 py-3 text-base"
             />
           </div>
-          <button type="submit" className="bravo-btn bravo-btn-primary w-full rounded-[8px] py-2.5">
+          <button type="submit" className="bravo-btn bravo-btn-primary w-full rounded-xl py-3">
             تأكيد
           </button>
         </form>

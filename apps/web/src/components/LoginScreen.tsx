@@ -3,55 +3,66 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  ShieldCheck,
+  Database,
+  WifiOff,
+  FlaskConical,
+  Lock,
+  Mail,
+  Building2,
   ArrowLeft,
   ArrowRight,
+  Globe,
   Eye,
   EyeOff,
+  Crown,
+  Factory,
+  Sparkles,
   Loader2,
-  Sun,
-  Moon,
-  ArrowUpLeft,
-  ShieldCheck,
 } from 'lucide-react';
 import { useApp } from './AppContext';
-import { BravoLogo, CodeTag } from './ui';
+import { BravoLogo, SpotlightCard } from './ui';
 
 const SANDBOX_ACCOUNTS = [
   {
-    code: '01',
     labelAr: 'مالك المنصة',
-    roleAr: 'Super Admin · كل القواعد',
-    labelEn: 'Platform Owner',
-    roleEn: 'Super Admin · All DBs',
+    subAr: 'تحكم كامل · كل القواعد',
+    labelEn: 'Super Admin',
+    subEn: 'SaaS + All DBs',
     email: 'owner@bravo-erp.com',
     slug: '',
+    color: '#e5b94c',
+    icon: <Crown className="h-4 w-4" />,
   },
   {
-    code: '02',
     labelAr: 'مدير برافو إيليت',
-    roleAr: 'سنوي · 15 مقعدًا',
+    subAr: 'سنوي · 15 مقعدًا',
     labelEn: 'Bravo Elite Admin',
-    roleEn: 'Annual · 15 Seats',
+    subEn: 'Annual · 15 Seats',
     email: 'admin@bravo-elite.com',
     slug: 'bravo-elite',
+    color: '#38bdf8',
+    icon: <Building2 className="h-4 w-4" />,
   },
   {
-    code: '03',
-    labelAr: 'مدير التصنيع والإنتاج',
-    roleAr: 'RBAC · تركيبات وأوامر',
-    labelEn: 'Production Manager',
-    roleEn: 'RBAC · Manufacturing',
+    labelAr: 'مدير التصنيع',
+    subAr: 'صلاحيات إنتاج وتركيبات',
+    labelEn: 'Production Mgr',
+    subEn: 'RBAC · Manufacturing',
     email: 'production@bravo-elite.com',
     slug: 'bravo-elite',
+    color: '#fb7185',
+    icon: <Factory className="h-4 w-4" />,
   },
   {
-    code: '04',
     labelAr: 'دار الأناقة للعطور',
-    roleAr: 'دائم · قاعدة معزولة',
+    subAr: 'دائم · قاعدة معزولة',
     labelEn: 'Elegance Maison',
-    roleEn: 'Lifetime · Isolated DB',
+    subEn: 'Lifetime · Isolated DB',
     email: 'director@elegance-maison.sa',
     slug: 'elegance-maison',
+    color: '#c084fc',
+    icon: <Sparkles className="h-4 w-4" />,
   },
 ];
 
@@ -75,7 +86,7 @@ function localizeAuthError(code: string | undefined, fallback: string, isAr: boo
 }
 
 export function LoginScreen() {
-  const { locale, setLocale, rtl, visual, setTheme, completeLogin, toast } = useApp();
+  const { locale, setLocale, rtl, completeLogin, toast } = useApp();
   const [email, setEmail] = useState('owner@bravo-erp.com');
   const [password, setPassword] = useState('Bravo@2027!');
   const [showPassword, setShowPassword] = useState(false);
@@ -83,9 +94,6 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [activeQuick, setActiveQuick] = useState<string | null>(null);
   const [error, setError] = useState('');
-
-  const isAr = locale === 'ar';
-  const isLight = visual.theme === 'light_professional' || visual.theme === 'professional_blue';
 
   const doLogin = async (creds: { email: string; password: string; tenantSlug: string }) => {
     setError('');
@@ -105,17 +113,19 @@ export function LoginScreen() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(localizeAuthError(data?.error?.code, data?.error?.message || `HTTP ${res.status}`, isAr));
+        throw new Error(
+          localizeAuthError(data?.error?.code, data?.error?.message || `HTTP ${res.status}`, locale === 'ar')
+        );
       }
       await completeLogin(data);
       toast(
-        isAr
+        locale === 'ar'
           ? `مرحبًا ${data.user.fullName} — قاعدة البيانات: ${data.user.tenantSlug}`
           : `Welcome ${data.user.fullName} (${data.user.tenantSlug})`,
         'success'
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : isAr ? 'تعذّر الاتصال بالخادم' : 'Login error');
+      setError(err instanceof Error ? err.message : locale === 'ar' ? 'تعذّر الاتصال بالخادم' : 'Login error');
     } finally {
       setLoading(false);
       setActiveQuick(null);
@@ -128,136 +138,237 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg-base)' }}>
-      {/* Minimal Swiss Editorial Header Bar */}
-      <header
-        className="w-full border-b px-5 sm:px-10 h-16 flex items-center justify-between gap-4"
-        style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)' }}
-      >
-        <div className="flex items-center gap-3">
-          <BravoLogo className="h-7 w-7" />
-          <div className="flex items-baseline gap-2">
-            <span className="font-display text-[17px] font-extrabold tracking-[-0.03em]">BRAVO</span>
-            <span className="text-[11px] font-medium hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-              {isAr ? 'نظام التصنيع الصناعي' : 'Industrial ERP'}
-            </span>
-          </div>
-          <CodeTag className="hidden md:inline-flex">v2027.1</CodeTag>
-        </div>
+    <div className="min-h-screen bravo-ambient flex flex-col lg:flex-row overflow-hidden">
+      {/* Start: Full-Bleed Luminous Editorial Atelier Panel */}
+      <div className="relative lg:w-[56%] min-h-[290px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-14 border-b lg:border-b-0 lg:border-e border-white/10">
+        {/* Crisp Slow Ken-Burns Lab Photography */}
+        <img
+          src="/images/hero-lab.png"
+          alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
+          className="absolute inset-0 h-full w-full object-cover bravo-ken-burns"
+        />
+        {/* Clean Editorial Vignette — keeps the reactors, flasks, and brass highlights vivid! */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(6,8,13,0.72) 0%, rgba(6,8,13,0.22) 44%, rgba(6,8,13,0.92) 100%)',
+          }}
+        />
+        <div
+          className="hidden lg:block absolute inset-0"
+          style={{
+            background: rtl
+              ? 'linear-gradient(270deg, rgba(6,8,13,0.18) 0%, rgba(6,8,13,0.05) 60%, rgba(7,9,14,0.88) 100%)'
+              : 'linear-gradient(90deg, rgba(6,8,13,0.18) 0%, rgba(6,8,13,0.05) 60%, rgba(7,9,14,0.88) 100%)',
+          }}
+        />
 
-        <div className="flex items-center gap-2">
-          <div
-            className="inline-flex items-center rounded-[8px] border p-[2px]"
-            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-          >
-            {(
-              [
-                ['ar', 'العربية'],
-                ['en', 'EN'],
-                ['fr', 'FR'],
-              ] as const
-            ).map(([code, label]) => (
+        {/* Top Bar: Bespoke Monogram + Language Pill */}
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 flex items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-300/40 bg-black/50 backdrop-blur-xl shadow-2xl">
+              <BravoLogo className="h-7 w-7" />
+            </div>
+            <div>
+              <div className="text-lg font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                <span>BRAVO</span>
+                <span className="text-amber-300">ERP</span>
+                <span className="rounded-md bg-amber-400/20 border border-amber-300/35 px-1.5 py-0.5 text-[10px] font-num font-extrabold text-amber-200">
+                  2027
+                </span>
+              </div>
+              <div className="text-[10.5px] text-slate-300/90 font-semibold tracking-[0.18em] uppercase">
+                Industrial Atelier Platform
+              </div>
+            </div>
+          </div>
+
+          <div className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-black/50 p-1 backdrop-blur-xl">
+            <Globe className="h-3.5 w-3.5 text-slate-300 mx-1.5" />
+            {(['ar', 'en', 'fr'] as const).map((l) => (
               <button
-                key={code}
+                key={l}
                 type="button"
-                onClick={() => setLocale(code)}
-                className="rounded-[6px] px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
-                style={
-                  locale === code
-                    ? { background: 'var(--bg-surface)', color: 'var(--text-primary)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }
-                    : { color: 'var(--text-muted)' }
-                }
+                onClick={() => setLocale(l)}
+                className={`rounded-xl px-2.5 py-1 text-[11px] font-extrabold uppercase transition-all cursor-pointer ${
+                  locale === l
+                    ? 'bg-gradient-to-br from-amber-200 to-amber-500 text-black shadow-md'
+                    : 'text-slate-300 hover:text-white'
+                }`}
               >
-                {label}
+                {l}
               </button>
             ))}
           </div>
+        </motion.div>
 
-          <button
-            type="button"
-            onClick={() => setTheme(isLight ? 'dark_luxury' : 'light_professional')}
-            className="bravo-btn bravo-btn-ghost rounded-[8px] p-2"
-            title={isLight ? 'Dark' : 'Light'}
-          >
-            {isLight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      </header>
-
-      {/* Centered Asymmetric 12-Column Swiss Grid */}
-      <main className="flex-1 w-full max-w-[1220px] mx-auto px-5 sm:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        {/* Start (5 cols): Pure Porcelain Sign-In Sheet */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
+        {/* Bottom Editorial Showcase Copy + 3 Crisp Division Cards */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-5 space-y-5"
+          transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 mt-10 lg:mt-0 space-y-6 max-w-2xl"
         >
-          <div className="bravo-sheet rounded-[14px] p-6 sm:p-8 space-y-6">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>{isAr ? 'دخول آمن · قواعد بيانات معزولة' : 'Secure Portal · Isolated Databases'}</span>
-              </div>
-              <h1 className="font-display text-[26px] font-extrabold tracking-[-0.03em] leading-tight">
-                {isAr ? 'تسجيل الدخول' : locale === 'fr' ? 'Connexion' : 'Sign in'}
-              </h1>
-              <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                {isAr
-                  ? 'أدخل بيانات حساب شركتك أو اختر حسابًا تجريبيًا للدخول الفوري.'
-                  : 'Enter your company account or choose a sandbox role below.'}
-              </p>
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-[11px] font-bold text-amber-200">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 bravo-pulse-dot" style={{ color: '#34d399' }} />
+              <span>{locale === 'ar' ? 'الإصدار المؤسسي 2027 · جاهز للعمل المباشر' : 'Enterprise v2027 · Live Production Ready'}</span>
             </div>
+            <h1 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.18] tracking-tight text-white drop-shadow-lg">
+              {locale === 'ar' ? (
+                <>
+                  منظومة التصنيع الفاخرة لـ{' '}
+                  <span className="bg-gradient-to-l from-amber-200 via-amber-400 to-sky-300 bg-clip-text text-transparent">
+                    العطور والتجميل والمنظفات
+                  </span>
+                </>
+              ) : locale === 'fr' ? (
+                'ERP industriel d’exception pour parfums, cosmétiques et détergents'
+              ) : (
+                'Precision Atelier ERP for Fine Perfumery, Cosmetics & Detergents'
+              )}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed max-w-xl hidden sm:block">
+              {locale === 'ar'
+                ? 'عزل كامل لقاعدة PostgreSQL لكل شركة، محرك تركيبات وتكاليف بدقة Decimal.js، تتبّع تشغيلات FEFO/FIFO، عمل Offline حتى 15 يومًا، ومحاسبة بالقيد المزدوج.'
+                : 'Dedicated isolated PostgreSQL database per tenant, Decimal.js formulation & costing engine, FEFO/FIFO lot traceability, 15-day offline sync, and double-entry accounting.'}
+            </p>
+          </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Luminous 3-Division Mini Gallery */}
+          <div className="hidden sm:grid grid-cols-3 gap-3">
+            {[
+              { img: '/images/dept-detergents.png', title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
+              { img: '/images/dept-cosmetics.png', title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
+              { img: '/images/dept-perfumes.png', title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
+            ].map((d, i) => (
+              <motion.div
+                key={d.title}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.22 + i * 0.08, duration: 0.4 }}
+                className="group relative h-28 rounded-2xl overflow-hidden border border-white/20 shadow-xl"
+              >
+                <img src={d.img} alt={d.title} className="h-full w-full object-cover bravo-img-zoom" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent flex flex-col justify-end p-3">
+                  <span className="text-xs font-extrabold text-white flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: d.color, boxShadow: `0 0 8px ${d.color}` }} />
+                    {d.title}
+                  </span>
+                  <span className="text-[10px] font-num text-white/65 truncate">{d.sub}</span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Architectural Trust Footer */}
+          <div className="hidden lg:flex flex-wrap items-center gap-6 pt-3 border-t border-white/15 text-[11px] font-semibold text-slate-200/80">
+            <span className="inline-flex items-center gap-2">
+              <Database className="h-3.5 w-3.5 text-amber-300" />
+              {locale === 'ar' ? 'PostgreSQL معزول لكل عميل' : 'Isolated PostgreSQL / Tenant'}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <WifiOff className="h-3.5 w-3.5 text-sky-300" />
+              {locale === 'ar' ? 'Offline 15 يوم · Ed25519' : '15-Day Offline · Ed25519'}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <FlaskConical className="h-3.5 w-3.5 text-purple-300" />
+              {locale === 'ar' ? 'دقة محاسبية NUMERIC' : 'Exact NUMERIC Math'}
+            </span>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* End: Machined Frosted-Glass Authentication Column */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-14 relative">
+        {/* Soft background halo behind the card */}
+        <div
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[420px] rounded-full opacity-20 blur-[110px]"
+          style={{ background: 'radial-gradient(circle, var(--accent), var(--accent-secondary) 70%)' }}
+        />
+
+        <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 w-full max-w-[440px] space-y-6"
+        >
+          <div className="space-y-2">
+            <div
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold"
+              style={{
+                background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+                borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)',
+                color: 'var(--accent)',
+              }}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{locale === 'ar' ? 'بوابة الدخول المشفّرة · scrypt + HMAC' : 'Encrypted Portal · scrypt + HMAC'}</span>
+            </div>
+            <h2 className="text-2xl sm:text-[28px] font-extrabold tracking-tight">
+              {locale === 'ar' ? 'مرحبًا بعودتك' : locale === 'fr' ? 'Bon retour' : 'Welcome back'}
+            </h2>
+            <p className="text-xs sm:text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              {locale === 'ar'
+                ? 'سجّل الدخول بحساب شركتك أو اضغط مباشرة على أحد حسابات التجربة أدناه.'
+                : 'Sign in with your company credentials or click any sandbox role below.'}
+            </p>
+          </div>
+
+          <SpotlightCard className="p-6 sm:p-7 space-y-4">
+            <form onSubmit={handleSubmit} className="relative z-10 space-y-4">
               {error && (
-                <div
-                  className="rounded-[8px] border border-s-[3px] px-3.5 py-2.5 text-[12px] font-medium leading-relaxed"
-                  style={{
-                    background: 'rgba(190, 18, 60, 0.06)',
-                    borderColor: 'rgba(190, 18, 60, 0.22)',
-                    borderInlineStartColor: '#be123c',
-                    color: 'var(--text-primary)',
-                  }}
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="rounded-xl border border-rose-500/40 bg-rose-500/12 px-4 py-3 text-xs font-bold text-rose-300 leading-relaxed"
                 >
                   {error}
-                </div>
+                </motion.div>
               )}
 
               <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold block" style={{ color: 'var(--text-secondary)' }}>
-                  {isAr ? 'البريد الإلكتروني' : 'Email'}
+                <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  <Mail className="h-3.5 w-3.5 opacity-70" />
+                  {locale === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}
                 </label>
                 <input
                   type="email"
                   required
-                  dir="ltr"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="bravo-input w-full px-3.5 py-2.5 text-[13.5px]"
+                  dir="ltr"
+                  className="bravo-input w-full px-4 py-3 text-sm font-medium"
                   placeholder="owner@bravo-erp.com"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold block" style={{ color: 'var(--text-secondary)' }}>
-                  {isAr ? 'كلمة المرور' : 'Password'}
+                <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  <Lock className="h-3.5 w-3.5 opacity-70" />
+                  {locale === 'ar' ? 'كلمة المرور' : 'Password'}
                 </label>
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    dir="ltr"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="bravo-input w-full px-3.5 pe-10 py-2.5 text-[13.5px]"
+                    dir="ltr"
+                    className="bravo-input w-full px-4 pe-11 py-3 text-sm font-medium"
                     placeholder="••••••••"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute inset-y-0 end-0 px-3 flex items-center opacity-50 hover:opacity-100 cursor-pointer"
-                    aria-label="Toggle password visibility"
+                    className="absolute inset-y-0 end-0 px-3.5 flex items-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -265,56 +376,53 @@ export function LoginScreen() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[12px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                    {isAr ? 'كود الشركة' : 'Company slug'}
-                  </label>
-                  <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                    {isAr ? 'اختياري · اكتشاف تلقائي' : 'Optional · auto-detect'}
-                  </span>
-                </div>
+                <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  <Building2 className="h-3.5 w-3.5 opacity-70" />
+                  {locale === 'ar' ? 'كود الشركة (اختياري — يُكتشف تلقائيًا)' : 'Company Slug (optional)'}
+                </label>
                 <input
                   type="text"
-                  dir="ltr"
                   value={tenantSlug}
                   onChange={(e) => setTenantSlug(e.target.value)}
-                  className="bravo-input font-code w-full px-3.5 py-2 text-[12.5px]"
-                  placeholder="bravo-elite"
+                  dir="ltr"
+                  className="bravo-input w-full px-4 py-2.5 text-sm font-num"
+                  placeholder="bravo-elite | elegance-maison"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="bravo-btn bravo-btn-primary w-full rounded-[9px] py-3 text-[13.5px] flex items-center justify-center gap-2 disabled:opacity-55 mt-2"
+                className="bravo-btn bravo-btn-primary w-full rounded-xl py-3.5 text-sm flex items-center justify-center gap-2 disabled:opacity-60 mt-1"
               >
-                {loading && !activeQuick && <Loader2 className="h-4 w-4 animate-spin" />}
+                {loading && !activeQuick ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : null}
                 <span>
                   {loading
-                    ? isAr
-                      ? 'جاري فتح قاعدة البيانات...'
-                      : 'Opening isolated database...'
-                    : isAr
-                      ? 'متابعة إلى لوحة التحكم'
-                      : 'Continue to workspace'}
+                    ? locale === 'ar'
+                      ? 'جاري فتح قاعدة البيانات المعزولة...'
+                      : 'Connecting isolated database...'
+                    : locale === 'ar'
+                      ? 'دخول آمن إلى المنصة'
+                      : 'Sign In Securely'}
                 </span>
                 {!loading && (rtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />)}
               </button>
             </form>
-          </div>
+          </SpotlightCard>
 
-          {/* Clean Hairline-Divided Sandbox Role Switcher */}
-          <div className="bravo-card overflow-hidden">
-            <div
-              className="px-4 py-2.5 border-b flex items-center justify-between text-[11px]"
-              style={{ background: 'var(--table-head)', borderColor: 'var(--border-subtle)' }}
-            >
-              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                {isAr ? 'دخول تجريبي فوري (بنقرة واحدة)' : 'Quick sandbox access'}
+          {/* One-Click Sandbox Access Tiles */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+              <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
+              <span>
+                {locale === 'ar' ? 'دخول فوري بنقرة واحدة · Bravo@2027!' : '1-Click Sandbox · Bravo@2027!'}
               </span>
-              <CodeTag>Bravo@2027!</CodeTag>
+              <span className="h-px flex-1" style={{ background: 'var(--border-subtle)' }} />
             </div>
-            <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {SANDBOX_ACCOUNTS.map((acc) => {
                 const selected = email === acc.email;
                 const spinning = loading && activeQuick === acc.email;
@@ -330,117 +438,40 @@ export function LoginScreen() {
                       setActiveQuick(acc.email);
                       void doLogin({ email: acc.email, password: 'Bravo@2027!', tenantSlug: acc.slug });
                     }}
-                    className="group w-full px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[var(--surface-hover)] transition-colors cursor-pointer disabled:opacity-55"
-                    style={selected ? { background: 'var(--bg-elevated)' } : undefined}
+                    className="group bravo-btn text-start rounded-2xl border p-3 flex items-center gap-3 disabled:opacity-60"
+                    style={{
+                      background: selected
+                        ? `color-mix(in srgb, ${acc.color} 11%, var(--bg-elevated))`
+                        : 'color-mix(in srgb, var(--bg-elevated) 70%, transparent)',
+                      borderColor: selected
+                        ? `color-mix(in srgb, ${acc.color} 50%, transparent)`
+                        : 'var(--border-subtle)',
+                    }}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-code text-[11px] font-medium shrink-0" style={{ color: 'var(--text-muted)' }}>
-                        {acc.code}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-semibold truncate">
-                          {isAr ? acc.labelAr : acc.labelEn}
-                        </div>
-                        <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? acc.roleAr : acc.roleEn}
-                        </div>
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
+                      style={{
+                        background: `color-mix(in srgb, ${acc.color} 16%, transparent)`,
+                        color: acc.color,
+                      }}
+                    >
+                      {spinning ? <Loader2 className="h-4 w-4 animate-spin" /> : acc.icon}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-extrabold truncate">
+                        {locale === 'ar' ? acc.labelAr : acc.labelEn}
+                      </div>
+                      <div className="text-[10px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar' ? acc.subAr : acc.subEn}
                       </div>
                     </div>
-                    {spinning ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" style={{ color: 'var(--accent)' }} />
-                    ) : (
-                      <ArrowUpLeft
-                        className="h-3.5 w-3.5 shrink-0 opacity-30 group-hover:opacity-90 transition-opacity"
-                        style={{ color: 'var(--text-primary)' }}
-                      />
-                    )}
                   </button>
                 );
               })}
             </div>
           </div>
-        </motion.section>
-
-        {/* End (7 cols): Swiss Editorial Architectural Showcase (Clean sharp photos!) */}
-        <motion.section
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="lg:col-span-7 space-y-5"
-        >
-          <div className="space-y-2.5 px-1">
-            <h2 className="font-display text-2xl sm:text-[34px] font-extrabold tracking-[-0.03em] leading-[1.2]">
-              {isAr
-                ? 'إدارة دقيقة لمصانع العطور ومستحضرات التجميل والمنظفات.'
-                : locale === 'fr'
-                  ? 'Précision industrielle pour parfums, cosmétiques et détergents.'
-                  : 'Precision ERP for perfumery, cosmetics & detergent ateliers.'}
-            </h2>
-            <p className="text-[13.5px] leading-relaxed max-w-xl" style={{ color: 'var(--text-muted)' }}>
-              {isAr
-                ? 'منصة واحدة تجمع محرّك التركيبات وتكبير الدفعات، حساب التكاليف بدقة Decimal.js، تتبّع التشغيلات FEFO/FIFO، نقطة البيع، والمحاسبة بالقيد المزدوج.'
-                : 'Unified formulation scaling, exact Decimal.js costing, FEFO/FIFO lot traceability, retail POS, and double-entry accounting.'}
-            </p>
-          </div>
-
-          {/* Clean Unobstructed Main Studio Frame */}
-          <div className="bravo-card overflow-hidden p-2">
-            <div className="relative h-56 sm:h-72 rounded-[8px] overflow-hidden bg-black">
-              <img
-                src="/images/hero-lab.png"
-                alt="Industrial Chemistry & Perfumery Laboratory"
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <div className="px-2 pt-2.5 pb-1 flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              <span className="font-medium">
-                {isAr ? 'مختبر التصنيع والتركيبات · دقة التحويل الوزني والحجمي بالكثافة' : 'Formulation & Reactor Studio · Density-aware scaling'}
-              </span>
-              <span className="font-code">FIG. 00 / LAB</span>
-            </div>
-          </div>
-
-          {/* 3 Clean Numbered Material Division Swatches */}
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { no: '01', img: '/images/dept-detergents.png', ar: 'المنظفات', en: 'Detergents', color: 'var(--dept-detergents)' },
-              { no: '02', img: '/images/dept-cosmetics.png', ar: 'التجميل', en: 'Cosmetics', color: 'var(--dept-cosmetics)' },
-              { no: '03', img: '/images/dept-perfumes.png', ar: 'العطور', en: 'Perfumery', color: 'var(--dept-perfumes)' },
-            ].map((item) => (
-              <div key={item.no} className="group bravo-card overflow-hidden p-1.5 space-y-2">
-                <div className="h-24 sm:h-28 rounded-[7px] overflow-hidden bg-black">
-                  <img src={item.img} alt={isAr ? item.ar : item.en} className="h-full w-full object-cover bravo-img-zoom" />
-                </div>
-                <div className="px-1.5 pb-1 flex items-center justify-between gap-1">
-                  <span className="text-[11.5px] font-semibold truncate flex items-center gap-1.5">
-                    <span className="h-2 w-[3px] rounded-full shrink-0" style={{ background: item.color }} />
-                    {isAr ? item.ar : item.en}
-                  </span>
-                  <span className="font-code text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    {item.no}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Crisp 3-Column Technical Specification Strip */}
-          <div className="bravo-ledger-strip grid grid-cols-3 divide-x rtl:divide-x-reverse" style={{ borderColor: 'var(--border-subtle)' }}>
-            {[
-              { k: 'PostgreSQL 17', v: isAr ? 'قاعدة معزولة لكل شركة' : 'Isolated DB per tenant' },
-              { k: '15 Days Offline', v: isAr ? 'مزامنة وترخيص Ed25519' : 'Local-first + Ed25519' },
-              { k: 'Decimal.js', v: isAr ? 'دقة محاسبية بدون تقريب' : 'Exact NUMERIC math' },
-            ].map((spec) => (
-              <div key={spec.k} className="px-3.5 py-3 space-y-0.5" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div className="font-num text-[12px] font-bold truncate">{spec.k}</div>
-                <div className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
-                  {spec.v}
-                </div>
-              </div>
-            ))}
-          </div>
-        </motion.section>
-      </main>
+        </motion.div>
+      </div>
     </div>
   );
 }

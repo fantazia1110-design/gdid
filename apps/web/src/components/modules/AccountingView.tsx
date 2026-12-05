@@ -173,7 +173,6 @@ export function AccountingView() {
 
       <SegmentedTabs
         layoutId="acct-tabs"
-        variant="underline"
         value={tab}
         onChange={(v) => setTab(v as typeof tab)}
         options={[

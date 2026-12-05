@@ -29,86 +29,23 @@ export function formatNumber(
   return formatDigits(formatted, options.numeralStyle ?? 'western');
 }
 
-const CURRENCY_SYMBOLS = (locale?: LocaleCode): Record<string, string> => ({
-  EGP: locale === 'ar' ? 'ج.م' : 'EGP',
-  USD: '$',
-  EUR: '€',
-  SAR: locale === 'ar' ? 'ر.س' : 'SAR',
-  AED: locale === 'ar' ? 'د.إ' : 'AED',
-  KWD: locale === 'ar' ? 'د.ك' : 'KWD',
-  GBP: '£',
-});
-
-export function splitCurrencyParts(
-  value: string | number | null | undefined,
-  currencyCode = 'EGP',
-  options: { decimals?: number; numeralStyle?: NumeralStyle; locale?: LocaleCode; compact?: boolean; hideZeroDecimals?: boolean } = {}
-): { sign: string; integer: string; fraction: string; suffix: string; symbol: string; symbolAfter: boolean } {
-  const raw = Number(value ?? 0);
-  const safe = Number.isFinite(raw) ? raw : 0;
-  const isNeg = safe < 0;
-  const abs = Math.abs(safe);
-  const style = options.numeralStyle ?? 'western';
-  const sym = CURRENCY_SYMBOLS(options.locale)[currencyCode] ?? currencyCode;
-  const symbolAfter = options.locale === 'ar' || ['EGP', 'SAR', 'AED', 'KWD'].includes(currencyCode);
-
-  if (options.compact && abs >= 1_000_000) {
-    const m = (abs / 1_000_000).toFixed(2).replace(/\.?0+$/, '');
-    const [intP, decP] = m.split('.');
-    return {
-      sign: isNeg ? '−' : '',
-      integer: formatDigits(intP, style),
-      fraction: decP ? formatDigits(`.${decP}`, style) : '',
-      suffix: options.locale === 'ar' ? 'م' : 'M',
-      symbol: sym,
-      symbolAfter,
-    };
-  }
-  if (options.compact && abs >= 100_000) {
-    const k = (abs / 1_000).toFixed(1).replace(/\.0$/, '');
-    const [intP, decP] = k.split('.');
-    return {
-      sign: isNeg ? '−' : '',
-      integer: formatDigits(intP, style),
-      fraction: decP ? formatDigits(`.${decP}`, style) : '',
-      suffix: options.locale === 'ar' ? 'ألف' : 'K',
-      symbol: sym,
-      symbolAfter,
-    };
-  }
-
-  const decimals = options.decimals ?? 2;
-  const formatted = abs.toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-  const [intRaw, decRaw] = formatted.split('.');
-  const isZeroFrac = !decRaw || /^0+$/.test(decRaw);
-  const showFrac = decimals > 0 && !(options.hideZeroDecimals && isZeroFrac);
-
-  return {
-    sign: isNeg ? '−' : '',
-    integer: formatDigits(intRaw, style),
-    fraction: showFrac ? formatDigits(`.${decRaw}`, style) : '',
-    suffix: '',
-    symbol: sym,
-    symbolAfter,
-  };
-}
-
 export function formatCurrency(
   value: string | number | null | undefined,
   currencyCode = 'EGP',
-  options: { decimals?: number; numeralStyle?: NumeralStyle; locale?: LocaleCode; trimZeroDecimals?: boolean } = {}
+  options: { decimals?: number; numeralStyle?: NumeralStyle; locale?: LocaleCode } = {}
 ): string {
-  const p = splitCurrencyParts(value, currencyCode, {
-    decimals: options.decimals ?? 2,
-    numeralStyle: options.numeralStyle,
-    locale: options.locale,
-    hideZeroDecimals: options.trimZeroDecimals ?? true,
-  });
-  const body = `${p.sign}${p.integer}${p.fraction}${p.suffix}`;
-  return p.symbolAfter ? `${body} ${p.symbol}` : `${p.symbol}${body}`;
+  const symbols: Record<string, string> = {
+    EGP: options.locale === 'ar' ? 'ج.م' : 'EGP',
+    USD: '$',
+    EUR: '€',
+    SAR: options.locale === 'ar' ? 'ر.س' : 'SAR',
+    AED: options.locale === 'ar' ? 'د.إ' : 'AED',
+    KWD: options.locale === 'ar' ? 'د.ك' : 'KWD',
+    GBP: '£',
+  };
+  const numStr = formatNumber(value, { decimals: options.decimals ?? 2, numeralStyle: options.numeralStyle });
+  const sym = symbols[currencyCode] ?? currencyCode;
+  return options.locale === 'ar' ? `${numStr} ${sym}` : `${sym} ${numStr}`;
 }
 
 export const TRANSLATIONS: Record<LocaleCode, Record<string, string>> = {

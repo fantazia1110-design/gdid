@@ -210,7 +210,6 @@ export function InventoryView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedTabs
           layoutId="inventory-tabs"
-          variant="underline"
           value={tab}
           onChange={(v) => setTab(v as typeof tab)}
           options={[
