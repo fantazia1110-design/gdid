@@ -12,7 +12,7 @@ interface PartnerRow {
 }
 
 export function PartnersView() {
-  const { apiFetch, fmtMoney, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, fmtMoney, toast, tenantSwitchCounter } = useApp();
   const [kind, setKind] = useState('all');
   const [rows, setRows] = useState<PartnerRow[]>([]);
   const [addOpen, setAddOpen] = useState(false);
@@ -70,9 +70,9 @@ export function PartnersView() {
         icon={<Users className="h-5 w-5" />}
         actions={
           <>
-            <a href="/api/v1/reports/export?dataset=customers&format=xls" className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => void downloadExport('customers', 'xls')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
               <Download className="h-3.5 w-3.5" /> Excel
-            </a>
+            </button>
             <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
               <Plus className="h-4 w-4" /> عميل / مورد جديد
             </button>

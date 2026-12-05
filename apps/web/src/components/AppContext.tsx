@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   formatCurrency,
   formatNumber,
@@ -161,6 +161,13 @@ interface AppContextValue {
   toasts: ToastItem[];
   dismissToast: (id: string) => void;
   apiFetch: <T = unknown>(url: string, init?: RequestInit & { cacheKey?: string }) => Promise<T>;
+  downloadExport: (dataset: string, format: 'xls' | 'csv') => Promise<void>;
+  completeLogin: (payload: {
+    token?: string;
+    user: SessionUser;
+    license: LicenseSnapshot | null;
+    availableTenants?: { id: string; slug: string; company_name: string; status: string }[];
+  }) => Promise<void>;
   refreshAuth: () => Promise<void>;
   logoutUser: () => Promise<void>;
   switchTenant: (slug: string) => Promise<void>;
@@ -172,9 +179,32 @@ interface AppContextValue {
   applyServerSettingsMap: (values: Record<string, { value: unknown; enabled: boolean }>) => void;
 }
 
+const SESSION_TOKEN_STORAGE_KEY = 'bravo_session_token_v1';
+
+function readSafeStorage(kind: 'local' | 'session', key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return (kind === 'session' ? window.sessionStorage : window.localStorage).getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSafeStorage(kind: 'local' | 'session', key: string, value: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const store = kind === 'session' ? window.sessionStorage : window.localStorage;
+    if (value === null) store.removeItem(key);
+    else store.setItem(key, value);
+  } catch {
+    // ignore storage errors in restricted cross-origin preview iframes
+  }
+}
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const authTokenRef = useRef<string | null>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [license, setLicense] = useState<LicenseSnapshot | null>(null);
   const [availableTenants, setAvailableTenants] = useState<{ id: string; slug: string; company_name: string; status: string }[]>([]);
@@ -237,13 +267,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     setOfflineQueue(loadOfflineQueue());
-    const savedTheme = localStorage.getItem('bravo_theme') as ThemePresetId | null;
+    const savedTheme = readSafeStorage('local', 'bravo_theme') as ThemePresetId | null;
     if (savedTheme) setVisual((v) => ({ ...v, theme: savedTheme }));
-    const savedLoc = localStorage.getItem('bravo_locale') as LocaleCode | null;
+    const savedLoc = readSafeStorage('local', 'bravo_locale') as LocaleCode | null;
     if (savedLoc === 'ar' || savedLoc === 'en' || savedLoc === 'fr') setLocaleState(savedLoc);
-    const savedNum = localStorage.getItem('bravo_numerals') as NumeralStyle | null;
+    const savedNum = readSafeStorage('local', 'bravo_numerals') as NumeralStyle | null;
     if (savedNum === 'western' || savedNum === 'arabic_indic') setNumeralStyleState(savedNum);
-    const savedViews = localStorage.getItem('bravo_view_modes');
+    const savedViews = readSafeStorage('local', 'bravo_view_modes');
     if (savedViews) {
       try { setViewModes(JSON.parse(savedViews)); } catch { /* ignore */ }
     }
@@ -260,17 +290,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setLocale = useCallback((l: LocaleCode) => {
     setLocaleState(l);
-    localStorage.setItem('bravo_locale', l);
+    writeSafeStorage('local', 'bravo_locale', l);
   }, []);
 
   const setNumeralStyle = useCallback((s: NumeralStyle) => {
     setNumeralStyleState(s);
-    localStorage.setItem('bravo_numerals', s);
+    writeSafeStorage('local', 'bravo_numerals', s);
   }, []);
 
   const setTheme = useCallback((preset: ThemePresetId) => {
     setVisual((v) => ({ ...v, theme: preset }));
-    localStorage.setItem('bravo_theme', preset);
+    writeSafeStorage('local', 'bravo_theme', preset);
   }, []);
 
   const applyServerSettingsMap = useCallback((values: Record<string, { value: unknown; enabled: boolean }>) => {
@@ -322,11 +352,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (init?.body && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
+      const token = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+      if (token && !headers.has('Authorization')) {
+        authTokenRef.current = token;
+        headers.set('Authorization', `Bearer ${token}`);
+      }
 
       const res = await fetch(url, { ...init, headers, credentials: 'include' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401) {
+          authTokenRef.current = null;
+          writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, null);
           setUser(null);
         }
         const msg = data?.error?.message || `HTTP ${res.status}`;
@@ -340,18 +377,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [isOnline, locale]
   );
 
-  const refreshAuth = useCallback(async () => {
-    setAuthLoading(true);
-    try {
-      const res = await fetch('/api/v1/auth', { credentials: 'include' });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setLicense(data.license);
-        setAvailableTenants(data.availableTenants || []);
-        cacheLicenseSnapshot(data.license);
-        // Load persisted tenant visual settings & user view prefs
-        const stRes = await fetch('/api/v1/settings', { credentials: 'include' });
+  const hydrateTenantSettings = useCallback(
+    async (explicitToken?: string | null) => {
+      try {
+        const headers: Record<string, string> = {};
+        const tok = explicitToken || authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+        if (tok) headers.Authorization = `Bearer ${tok}`;
+        const stRes = await fetch('/api/v1/settings', { credentials: 'include', headers });
         if (stRes.ok) {
           const stData = await stRes.json();
           if (stData.values) applyServerSettingsMap(stData.values);
@@ -363,7 +395,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setViewModes((prev) => ({ ...prev, ...vm }));
           }
         }
+      } catch {
+        // ignore if offline
+      }
+    },
+    [applyServerSettingsMap]
+  );
+
+  const completeLogin = useCallback(
+    async (payload: {
+      token?: string;
+      user: SessionUser;
+      license: LicenseSnapshot | null;
+      availableTenants?: { id: string; slug: string; company_name: string; status: string }[];
+    }) => {
+      if (payload.token) {
+        authTokenRef.current = payload.token;
+        writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, payload.token);
+      }
+      setUser(payload.user);
+      setLicense(payload.license);
+      if (payload.availableTenants) {
+        setAvailableTenants(payload.availableTenants);
+      }
+      cacheLicenseSnapshot(payload.license);
+      setAuthLoading(false);
+      await hydrateTenantSettings(payload.token);
+    },
+    [hydrateTenantSettings]
+  );
+
+  const downloadExport = useCallback(
+    async (dataset: string, format: 'xls' | 'csv') => {
+      try {
+        const headers: Record<string, string> = {};
+        const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+        if (tok) headers.Authorization = `Bearer ${tok}`;
+        const res = await fetch(
+          `/api/v1/reports/export?dataset=${encodeURIComponent(dataset)}&format=${encodeURIComponent(format)}`,
+          { credentials: 'include', headers }
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BRAVO_${dataset}_${user?.tenantSlug || 'report'}.${format}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'Export failed', 'error');
+      }
+    },
+    [toast, user?.tenantSlug]
+  );
+
+  const refreshAuth = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      const headers: Record<string, string> = {};
+      const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+      if (tok) {
+        authTokenRef.current = tok;
+        headers.Authorization = `Bearer ${tok}`;
+      }
+      const res = await fetch('/api/v1/auth', { credentials: 'include', headers });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+        setLicense(data.license);
+        setAvailableTenants(data.availableTenants || []);
+        cacheLicenseSnapshot(data.license);
+        await hydrateTenantSettings(tok);
       } else {
+        authTokenRef.current = null;
+        writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, null);
         setUser(null);
       }
     } catch {
@@ -371,7 +479,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setAuthLoading(false);
     }
-  }, [applyServerSettingsMap]);
+  }, [hydrateTenantSettings]);
 
   useEffect(() => {
     void refreshAuth();
@@ -403,10 +511,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSyncing(true);
     try {
       const deviceId = getOrCreateDeviceId();
+      const syncHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+      if (tok) syncHeaders.Authorization = `Bearer ${tok}`;
       const res = await fetch('/api/v1/sync', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: syncHeaders,
         body: JSON.stringify({
           deviceId,
           operations: pending.map((p) => ({
@@ -473,14 +584,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (section: string, mode: 'table' | 'grid') => {
       setViewModes((prev) => {
         const next = { ...prev, [section]: mode };
-        localStorage.setItem('bravo_view_modes', JSON.stringify(next));
+        writeSafeStorage('local', 'bravo_view_modes', JSON.stringify(next));
         return next;
       });
       if (isOnline && user) {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+        if (tok) headers.Authorization = `Bearer ${tok}`;
         void fetch('/api/v1/settings', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ action: 'save_view_pref', sectionCode: section, viewMode: mode }),
         }).catch(() => {});
       }
@@ -489,14 +603,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logoutUser = useCallback(async () => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+    if (tok) headers.Authorization = `Bearer ${tok}`;
     await fetch('/api/v1/auth', {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
+    authTokenRef.current = null;
+    writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, null);
     setUser(null);
     setLicense(null);
+    setAvailableTenants([]);
   }, []);
 
   const switchTenant = useCallback(
@@ -577,6 +697,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toasts,
         dismissToast,
         apiFetch,
+        downloadExport,
+        completeLogin,
         refreshAuth,
         logoutUser,
         switchTenant,

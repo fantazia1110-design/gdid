@@ -47,9 +47,11 @@ export const POST = withApi(async (req) => {
   }
   const body = await req.json();
 
+  const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
   const isHttps =
     req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https' ||
-    req.nextUrl.protocol === 'https:';
+    req.nextUrl.protocol === 'https:' ||
+    host.endsWith('.e2b.app');
 
   if (body?.action === 'logout') {
     const tok = extractToken(req);
@@ -59,6 +61,7 @@ export const POST = withApi(async (req) => {
       httpOnly: true,
       sameSite: isHttps ? 'none' : 'lax',
       secure: isHttps,
+      partitioned: isHttps,
       path: '/',
       maxAge: 0,
     });
@@ -73,13 +76,21 @@ export const POST = withApi(async (req) => {
 
   const parsed = loginSchema.parse(body);
   const result = await login(parsed);
-  const res = NextResponse.json(result);
+  let availableTenants: { id: string; slug: string; company_name: string; status: string }[] = [];
+  if (result.user.isSuperAdmin) {
+    const central = await getDbManager().getCentral();
+    availableTenants = await central.queryRaw(
+      'SELECT id, slug, company_name, status FROM public.tenants ORDER BY created_at ASC'
+    );
+  }
+  const res = NextResponse.json({ ...result, availableTenants });
   res.cookies.set(SESSION_COOKIE_NAME, result.token, {
     httpOnly: true,
     sameSite: isHttps ? 'none' : 'lax',
     path: '/',
     maxAge: 24 * 60 * 60,
     secure: isHttps,
+    partitioned: isHttps,
   });
   return res;
 });

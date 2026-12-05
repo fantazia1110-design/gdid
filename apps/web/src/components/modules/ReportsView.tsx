@@ -6,7 +6,7 @@ import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, KpiCard, SectionHeader, StatusBadge } from '../ui';
 
 export function ReportsView() {
-  const { apiFetch, fmtMoney, fmtNum, tenantSwitchCounter, toast } = useApp();
+  const { apiFetch, downloadExport, fmtMoney, fmtNum, tenantSwitchCounter, toast } = useApp();
   const [data, setData] = useState<{
     productProfit: { code: string; name_ar: string; department: string; qty_sold: string; total_revenue: string; avg_cost: string; margin_pct: string; total_profit: string }[];
     rawConsumed: { code: string; name_ar: string; uom_code: string; total_qty: string; total_cost: string }[];
@@ -49,12 +49,12 @@ export function ReportsView() {
             <div key={d.key} className="rounded-xl border p-3 flex flex-col justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
               <span className="text-xs font-bold">{d.label}</span>
               <div className="flex gap-1.5">
-                <a href={`/api/v1/reports/export?dataset=${d.key}&format=xls`} className="bravo-btn flex-1 text-center rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1">
+                <button type="button" onClick={() => void downloadExport(d.key, 'xls')} className="bravo-btn flex-1 text-center rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1">
                   <Download className="h-3 w-3" /> XLS
-                </a>
-                <a href={`/api/v1/reports/export?dataset=${d.key}&format=csv`} className="bravo-btn flex-1 text-center rounded-lg border py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
+                </button>
+                <button type="button" onClick={() => void downloadExport(d.key, 'csv')} className="bravo-btn flex-1 text-center rounded-lg border py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
                   CSV
-                </a>
+                </button>
               </div>
             </div>
           ))}

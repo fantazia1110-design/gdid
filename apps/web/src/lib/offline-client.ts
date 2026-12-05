@@ -20,14 +20,33 @@ const CACHE_PREFIX = 'bravo_erp_cache_v1_';
 const LICENSE_KEY = 'bravo_erp_license_cache_v1';
 const DEVICE_KEY = 'bravo_erp_device_id_v1';
 
+function safeRandomId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fallback below
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+let memoryDeviceId: string | null = null;
+
 export function getOrCreateDeviceId(): string {
   if (typeof window === 'undefined') return 'web-ssr';
-  let id = localStorage.getItem(DEVICE_KEY);
-  if (!id) {
-    id = `web-${crypto.randomUUID().slice(0, 12)}`;
-    localStorage.setItem(DEVICE_KEY, id);
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = `web-${safeRandomId().slice(0, 12)}`;
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    memoryDeviceId = id;
+    return id;
+  } catch {
+    if (!memoryDeviceId) memoryDeviceId = `web-${safeRandomId().slice(0, 12)}`;
+    return memoryDeviceId;
   }
-  return id;
 }
 
 export function loadOfflineQueue(): BrowserOfflineOp[] {
@@ -42,7 +61,11 @@ export function loadOfflineQueue(): BrowserOfflineOp[] {
 
 export function saveOfflineQueue(ops: BrowserOfflineOp[]): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(ops));
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(ops));
+  } catch {
+    // ignore restricted iframe storage
+  }
 }
 
 export function enqueueBrowserOp(
@@ -50,7 +73,7 @@ export function enqueueBrowserOp(
 ): BrowserOfflineOp {
   const created: BrowserOfflineOp = {
     ...op,
-    operationId: op.operationId || crypto.randomUUID(),
+    operationId: op.operationId || safeRandomId(),
     createdAtClient: new Date().toISOString(),
     status: 'pending',
     retryCount: 0,

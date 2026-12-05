@@ -15,7 +15,7 @@ interface InvItem {
 }
 
 export function InventoryView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter, globalSearch } = useApp();
+  const { apiFetch, downloadExport, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter, globalSearch } = useApp();
   const [tab, setTab] = useState<'items' | 'batches' | 'movements' | 'converter'>('items');
   const [deptFilter, setDeptFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -177,9 +177,9 @@ export function InventoryView() {
         actions={
           <>
             <ViewToggle sectionCode="inventory" />
-            <a href="/api/v1/reports/export?dataset=inventory&format=xls" className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => void downloadExport('inventory', 'xls')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
               <Download className="h-3.5 w-3.5" /> Excel
-            </a>
+            </button>
             <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
               <Warehouse className="h-3.5 w-3.5" /> مستودع
             </button>

@@ -13,6 +13,8 @@ import {
   ArrowRight,
   Globe,
   Sparkles,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 
@@ -23,16 +25,35 @@ const SANDBOX_ACCOUNTS = [
   { labelAr: 'دار الأناقة (قاعدة معزولة)', labelEn: 'Elegance Maison (Isolated)', email: 'director@elegance-maison.sa', slug: 'elegance-maison', badge: 'Lifetime · 8 Seats' },
 ];
 
+function localizeAuthError(code: string | undefined, fallback: string, isAr: boolean): string {
+  if (!isAr) return fallback;
+  switch (code) {
+    case 'INVALID_CREDENTIALS':
+      return 'البريد الإلكتروني أو كلمة المرور أو كود الشركة غير صحيح. كلمة المرور للتجربة: Bravo@2027!';
+    case 'TENANT_NOT_FOUND':
+      return 'كود الشركة غير موجود. اتركه فارغًا للاكتشاف التلقائي.';
+    case 'TENANT_SUSPENDED':
+      return 'اشتراك هذه الشركة معلّق مؤقتًا (جميع البيانات محفوظة).';
+    case 'SEAT_INACTIVE':
+    case 'ACCOUNT_DISABLED':
+      return 'الحساب معطّل أو لا يملك مقعدًا مرخّصًا نشطًا.';
+    case 'RATE_LIMITED':
+      return 'محاولات دخول كثيرة جدًا. انتظر دقيقة ثم أعد المحاولة.';
+    default:
+      return fallback;
+  }
+}
+
 export function LoginScreen() {
-  const { locale, setLocale, rtl, refreshAuth, toast } = useApp();
+  const { locale, setLocale, rtl, completeLogin, toast } = useApp();
   const [email, setEmail] = useState('owner@bravo-erp.com');
   const [password, setPassword] = useState('Bravo@2027!');
+  const [showPassword, setShowPassword] = useState(false);
   const [tenantSlug, setTenantSlug] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const doLogin = async (creds: { email: string; password: string; tenantSlug: string }) => {
     setError('');
     setLoading(true);
     try {
@@ -41,27 +62,36 @@ export function LoginScreen() {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: email.trim(),
-          password,
-          tenantSlug: tenantSlug.trim() || undefined,
+          email: creds.email.trim(),
+          password: creds.password,
+          tenantSlug: creds.tenantSlug.trim() || undefined,
           deviceName: typeof navigator !== 'undefined' ? navigator.platform || 'Web Browser' : 'Web Browser',
           platform: 'web',
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error?.message || 'Login failed');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          localizeAuthError(data?.error?.code, data?.error?.message || `HTTP ${res.status}`, locale === 'ar')
+        );
+      }
+      await completeLogin(data);
       toast(
         locale === 'ar'
           ? `مرحبًا ${data.user.fullName} — قاعدة البيانات: ${data.user.tenantSlug}`
           : `Welcome ${data.user.fullName} (${data.user.tenantSlug})`,
         'success'
       );
-      await refreshAuth();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login error');
+      setError(err instanceof Error ? err.message : locale === 'ar' ? 'تعذّر الاتصال بالخادم' : 'Login error');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await doLogin({ email, password, tenantSlug });
   };
 
   return (
@@ -212,15 +242,25 @@ export function LoginScreen() {
                 <Lock className="h-3.5 w-3.5" />
                 {locale === 'ar' ? 'كلمة المرور' : 'Password'}
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                dir="ltr"
-                className="bravo-input w-full px-3.5 py-2.5 text-sm"
-                placeholder="••••••••"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  dir="ltr"
+                  className="bravo-input w-full px-3.5 pe-10 py-2.5 text-sm"
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="absolute inset-y-0 end-0 px-3 flex items-center text-slate-400 hover:text-white"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -259,19 +299,21 @@ export function LoginScreen() {
           {/* Clearly labeled seeded sandbox credentials */}
           <div className="space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              {locale === 'ar' ? 'حسابات مرجعية مهيّأة للعرض (كلمة المرور: Bravo@2027!)' : 'Seeded Reference Sandbox Accounts (Password: Bravo@2027!)'}
+              {locale === 'ar' ? 'دخول سريع بحسابات التجربة (كلمة المرور: Bravo@2027!)' : 'Quick Sign-In — Sandbox Accounts (Password: Bravo@2027!)'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {SANDBOX_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.email}
                   type="button"
+                  disabled={loading}
                   onClick={() => {
                     setEmail(acc.email);
                     setTenantSlug(acc.slug);
                     setPassword('Bravo@2027!');
+                    void doLogin({ email: acc.email, password: 'Bravo@2027!', tenantSlug: acc.slug });
                   }}
-                  className="bravo-btn text-start rounded-xl border p-2.5 hover:border-amber-400/50 transition"
+                  className="bravo-btn text-start rounded-xl border p-2.5 hover:border-amber-400/50 transition disabled:opacity-60"
                   style={{
                     background: email === acc.email ? 'color-mix(in srgb, var(--accent) 12%, var(--bg-elevated))' : 'var(--bg-elevated)',
                     borderColor: email === acc.email ? 'var(--accent)' : 'var(--border-subtle)',

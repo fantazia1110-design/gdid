@@ -9,9 +9,12 @@ export const positiveNumericSchema = numericStringSchema.refine((v) => Number(v)
 export const nonNegativeNumericSchema = numericStringSchema.refine((v) => Number(v) >= 0, 'Must be >= 0');
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(6),
-  tenantSlug: z.string().min(2).max(64).optional(),
+  tenantSlug: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v),
+    z.string().min(2).max(64).optional()
+  ),
   deviceName: z.string().max(120).optional(),
   deviceFingerprint: z.string().max(128).optional(),
   platform: z.enum(['web', 'windows', 'android', 'ios', 'ipados']).default('web'),
