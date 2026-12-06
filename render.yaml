@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: bravo-erp-2027
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.15.0"
+      - key: HOSTNAME
+        value: "0.0.0.0"
+      - key: BRAVO_DB_DRIVER
+        value: "pglite"
+      - key: BRAVO_DATA_DIR
+        value: "/tmp/bravo-data"
+      - key: NEXT_PUBLIC_APP_NAME
+        value: "BRAVO ERP 2027"
+      - key: NEXT_PUBLIC_APP_VERSION
+        value: "2027.1.0"
+    # For persistent production storage on a paid plan, switch `plan: starter`,
+    # change BRAVO_DATA_DIR to `/var/data/bravo`, and uncomment the disk block:
+    # disk:
+    #   name: bravo-data
+    #   mountPath: /var/data/bravo
+    #   sizeGB: 5
