@@ -291,11 +291,11 @@ export function SectionHeader({
             </h1>
             {wCfg && (
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
                 style={{
-                  background: `color-mix(in srgb, ${wCfg.hex} 13%, transparent)`,
-                  borderColor: `color-mix(in srgb, ${wCfg.hex} 38%, transparent)`,
-                  color: wCfg.hexBright,
+                  background: `color-mix(in srgb, ${wCfg.hex} 12%, transparent)`,
+                  borderColor: `color-mix(in srgb, ${wCfg.hex} 34%, transparent)`,
+                  color: `color-mix(in srgb, ${wCfg.hexBright} 85%, var(--text-primary))`,
                 }}
               >
                 <Icon3D name={wCfg.icon} className="h-3.5 w-3.5" glow={false} />
@@ -363,9 +363,9 @@ export function KpiCard({
           </span>
           {badge && (
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold font-num"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold"
               style={{
-                background: `color-mix(in srgb, ${color} 15%, transparent)`,
+                background: `color-mix(in srgb, ${color} 14%, transparent)`,
                 color,
               }}
             >

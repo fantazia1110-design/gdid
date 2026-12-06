@@ -368,10 +368,6 @@ export function DashboardView() {
     setActiveSection('formulations');
   };
 
-  const seatPct = license
-    ? Math.min(100, Math.max(10, Math.round((license.usedSeats / Math.max(1, license.seatLimit)) * 100)))
-    : 0;
-
   const roleInfo = ROLE_LABELS[user?.roleCode || ''] || {
     ar: user?.roleCode || 'مستخدم',
     en: user?.roleCode || 'User',
@@ -387,10 +383,10 @@ export function DashboardView() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-[22px] border min-h-[210px] sm:min-h-[235px] p-6 sm:p-8 flex flex-col justify-between gap-6"
+        className="relative overflow-hidden rounded-[22px] border min-h-[205px] sm:min-h-[225px] p-6 sm:p-8 flex flex-col justify-between gap-6"
         style={{
-          borderColor: 'var(--border-medium)',
-          boxShadow: '0 24px 56px -26px rgba(0,0,0,0.72)',
+          borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 34%, var(--border-subtle))` : 'var(--border-medium)',
+          boxShadow: '0 22px 52px -26px rgba(0,0,0,0.72)',
         }}
       >
         {/* Crisp Full-Opacity World Studio Photography */}
@@ -440,8 +436,8 @@ export function DashboardView() {
             >
               {worldCfg
                 ? isAr
-                  ? `شاشة ${worldCfg.num} · ${worldCfg.shortAr} فقط (${worldCfg.costCenter})`
-                  : `Screen ${worldCfg.num} · ${worldCfg.shortEn} only (${worldCfg.costCenter})`
+                  ? `عالم التشغيل النشط · ${worldCfg.shortAr} فقط`
+                  : `Active Workspace · ${worldCfg.shortEn} only`
                 : isAr
                   ? 'القسم الحالي'
                   : 'Current Section'}
@@ -471,11 +467,18 @@ export function DashboardView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
-            <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/30 bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white">
-              <Icon3D name="user_role" className="h-4 w-4" />
+            <span
+              className="inline-flex items-center gap-2 rounded-xl border bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white"
+              style={{
+                borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 38%, transparent)` : 'rgba(252,211,77,0.30)',
+              }}
+            >
+              <Icon3D name="user_role" className="h-4 w-4" glow={false} />
               <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
               <span className="h-3 w-px bg-white/20" />
-              <span className="font-medium text-amber-200/90">{isAr ? roleInfo.scopeAr : roleInfo.scopeEn}</span>
+              <span className="font-medium" style={{ color: worldCfg ? worldCfg.hexBright : 'rgba(253,230,138,0.92)' }}>
+                {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
+              </span>
             </span>
           </div>
         </div>
@@ -501,8 +504,8 @@ export function DashboardView() {
                   : `COGS & Expenses: ${fmtMoney(data.kpis.totalExpenses)}`
               }
               icon={<Icon3D name="revenue" className="h-6 w-6" />}
-              accent="#10b981"
-              badge={isAr ? 'حيّ · GL' : 'Live GL'}
+              accent={worldCfg ? worldCfg.hex : '#e5b94c'}
+              badge={isAr ? 'معتمد' : 'Posted'}
               sparkline={sparks.rev}
               onClick={() => setActiveSection('reports')}
             />
@@ -513,14 +516,14 @@ export function DashboardView() {
               sub={
                 data.kpis.trialBalanceOk && data.kpis.balanceSheetOk
                   ? isAr
-                    ? '✓ ميزان المراجعة والميزانية متوازنان'
-                    : '✓ Trial Balance & Sheet Balanced'
+                    ? 'ميزان المراجعة والميزانية متوازنان'
+                    : 'Trial Balance & Sheet Balanced'
                   : isAr
                     ? 'مراجعة القيود المحاسبية'
                     : 'Check Ledger'
               }
               icon={<Icon3D name="profit" className="h-6 w-6" />}
-              accent="var(--accent)"
+              accent={Number(data.kpis.netProfit) < 0 ? '#fb7185' : '#10b981'}
               badge={marginPct ? `${marginPct}%` : isAr ? 'متوازن' : 'Balanced'}
               sparkline={sparks.prof}
               onClick={() => setActiveSection('accounting')}
@@ -709,8 +712,8 @@ export function DashboardView() {
                     <AreaChart data={data.trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                       <defs>
                         <linearGradient id="bravoRevGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#e5b94c" stopOpacity={0.42} />
-                          <stop offset="95%" stopColor="#e5b94c" stopOpacity={0.0} />
+                          <stop offset="0%" stopColor={worldCfg ? worldCfg.hex : '#e5b94c'} stopOpacity={0.38} />
+                          <stop offset="95%" stopColor={worldCfg ? worldCfg.hex : '#e5b94c'} stopOpacity={0.0} />
                         </linearGradient>
                         <linearGradient id="bravoProfGrad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="#10b981" stopOpacity={0.38} />
@@ -738,7 +741,7 @@ export function DashboardView() {
                         type="monotone"
                         dataKey="revenue"
                         name={isAr ? 'الإيرادات' : 'Revenue'}
-                        stroke="#e5b94c"
+                        stroke={worldCfg ? worldCfg.hex : '#e5b94c'}
                         strokeWidth={2.5}
                         fill="url(#bravoRevGrad)"
                         activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
@@ -1258,93 +1261,43 @@ export function DashboardView() {
                 </div>
               </div>
 
-              {/* Redesigned Prestigious Ed25519 License Security Pass */}
+              {/* Compact Single-Strip Verified License Footer */}
               {license && (
                 <div
-                  className="relative z-10 overflow-hidden rounded-2xl border p-4 space-y-3"
+                  className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5"
                   style={{
-                    background:
-                      'linear-gradient(135deg, color-mix(in srgb, #10b981 9%, var(--bg-elevated)), color-mix(in srgb, var(--accent) 8%, var(--bg-surface)))',
-                    borderColor: 'color-mix(in srgb, #10b981 28%, var(--border-subtle))',
+                    background: 'color-mix(in srgb, #10b981 7%, var(--bg-surface))',
+                    borderColor: 'color-mix(in srgb, #10b981 24%, var(--border-subtle))',
                   }}
                 >
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px"
-                    style={{
-                      background: 'linear-gradient(90deg, transparent, rgba(16,185,129,0.6), color-mix(in srgb, var(--accent) 55%, transparent), transparent)',
-                    }}
-                  />
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400">
-                        <Icon3D name="shield" className="h-5 w-5" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon3D name="shield" className="h-4 w-4 shrink-0" glow={false} />
+                    <button
+                      type="button"
+                      onClick={() => copyLicenseKey(license.licenseKey)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold truncate hover:opacity-80 cursor-pointer"
+                      title={isAr ? `نسخ مفتاح الترخيص · باقة ${tr(license.saleType)}` : `Copy license key · ${tr(license.saleType)}`}
+                    >
+                      <span className="text-emerald-400 shrink-0">{isAr ? 'مرخّص' : 'Verified'}</span>
+                      <span className="opacity-30">·</span>
+                      <span className="font-num truncate" style={{ color: 'var(--text-secondary)' }}>
+                        {license.licenseKey}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-400">
-                          {isAr ? 'ترخيص موثّق · Ed25519' : 'Verified · Ed25519'}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => copyLicenseKey(license.licenseKey)}
-                          className="inline-flex items-center gap-1.5 font-num font-extrabold text-[11.5px] truncate hover:opacity-80 cursor-pointer mt-0.5"
-                          title={isAr ? 'نسخ مفتاح الترخيص' : 'Copy license key'}
-                        >
-                          <span className="truncate">{license.licenseKey}</span>
-                          {copiedKey ? (
-                            <Check className="h-3 w-3 text-emerald-400 shrink-0" />
-                          ) : (
-                            <Copy className="h-3 w-3 opacity-45 shrink-0" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10.5px] font-num font-extrabold text-emerald-300 shrink-0">
-                      <Icon3D name="clock" className="h-3.5 w-3.5" glow={false} />
+                      {copiedKey ? (
+                        <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                      ) : (
+                        <Copy className="h-3 w-3 opacity-45 shrink-0" />
+                      )}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10.5px] font-bold shrink-0">
+                    <span className="font-num text-emerald-300">
                       {license.verification.daysUntilGraceExpiry} {isAr ? 'يوم' : 'd'}
                     </span>
-                  </div>
-
-                  {/* Seat Usage Meter & Plan Metadata */}
-                  <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: 'var(--text-secondary)' }}>
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
-                        {isAr ? `باقة ${tr(license.saleType)}` : `${tr(license.saleType)} plan`}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-num font-extrabold">
-                        <Icon3D name="partners" className="h-3.5 w-3.5" glow={false} />
-                        <span>{license.usedSeats}</span>
-                        <span className="opacity-40">/</span>
-                        <span style={{ color: 'var(--text-muted)' }}>{license.seatLimit}</span>
-                        <span className="text-[10px] font-semibold ms-0.5" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'مقعد' : 'seats'}
-                        </span>
-                      </span>
-                    </div>
-
-                    <div className="h-2 rounded-full overflow-hidden p-[1px]" style={{ background: 'var(--surface-pill)' }}>
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${seatPct}%` }}
-                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                        className="h-full rounded-full"
-                        style={{
-                          background: 'linear-gradient(90deg, var(--accent), #10b981)',
-                          boxShadow: '0 0 10px rgba(16, 185, 129, 0.45)',
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                      <span>{isAr ? 'مهلة العمل Offline النشطة' : 'Active offline grace'}</span>
-                      <span className="font-num font-semibold">
-                        {isAr
-                          ? `متبقي ${Math.max(0, license.seatLimit - license.usedSeats)} مقعد`
-                          : `${Math.max(0, license.seatLimit - license.usedSeats)} remaining`}
-                      </span>
-                    </div>
+                    <span className="opacity-25">·</span>
+                    <span className="font-num" style={{ color: 'var(--text-muted)' }}>
+                      {license.usedSeats}/{license.seatLimit} {isAr ? 'مقعد' : 'seats'}
+                    </span>
                   </div>
                 </div>
               )}
@@ -1374,10 +1327,10 @@ export function DashboardView() {
                     <h3 className="text-sm font-extrabold tracking-tight leading-snug truncate">
                       {isAr ? 'خط التصنيع والأوامر' : 'Manufacturing Pipeline'}
                     </h3>
-                    <p className="text-[11px] font-num mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
                       {isAr
-                        ? `${moStats.total} أوامر · إجمالي ${fmtNum(moStats.totalKg, 0)} kg`
-                        : `${moStats.total} orders · ${fmtNum(moStats.totalKg, 0)} kg total`}
+                        ? `${fmtNum(moStats.total, 0)} أوامر · ${fmtNum(moStats.totalKg, 0)} كجم`
+                        : `${fmtNum(moStats.total, 0)} orders · ${fmtNum(moStats.totalKg, 0)} kg`}
                     </p>
                   </div>
                 </div>

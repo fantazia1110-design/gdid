@@ -32,5 +32,9 @@ export const POST = withApi(async (req) => {
     const res = convertUnit(body.value, body.fromUnit, body.toUnit, { densityGPerMl: body.densityGPerMl });
     return NextResponse.json({ formatted: res.formatted, value: res.value.toString(), usedDensity: res.usedDensity });
   }
-  return NextResponse.json(await createItem(ctx, body), { status: 201 });
+  const scopedDept = extractDepartmentScope(req);
+  return NextResponse.json(
+    await createItem(ctx, scopedDept && !body?.department ? { ...body, department: scopedDept } : body),
+    { status: 201 }
+  );
 });

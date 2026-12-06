@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -33,8 +33,13 @@ import { randomToken } from '@bravo/core';
 let eliteCtx: AuthContext;
 let eleganceCtx: AuthContext;
 let superCtx: AuthContext;
+let ownedTmpDataDir: string | null = null;
 
 beforeAll(async () => {
+  if (!process.env.BRAVO_DATA_DIR) {
+    ownedTmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bravo-erp-test-'));
+    process.env.BRAVO_DATA_DIR = ownedTmpDataDir;
+  }
   await seedAll();
   const seedPass = process.env.BRAVO_SEED_PASSWORD || 'Bravo@2027!';
 
@@ -80,6 +85,16 @@ beforeAll(async () => {
     baseCurrency: saLogin.user.baseCurrency,
   };
 }, 90_000);
+
+afterAll(async () => {
+  if (ownedTmpDataDir) {
+    try {
+      fs.rmSync(ownedTmpDataDir, { recursive: true, force: true });
+    } catch {
+      // ignore temp cleanup errors
+    }
+  }
+});
 
 describe('Multi-Tenant PostgreSQL Isolation (Single public Schema Only)', () => {
   it('uses ONLY the public schema inside every isolated tenant DB (never per-user schemas)', async () => {

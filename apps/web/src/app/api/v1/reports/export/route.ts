@@ -31,20 +31,20 @@ export const GET = withApi(async (req) => {
         f.code, f.name_ar, f.department, f.current_version, Number(f.base_batch_size_kg), Number(f.cost_per_kg), f.cost_per_liter ? Number(f.cost_per_liter) : '',
       ]);
     } else if (dataset === 'variance') {
-      title = 'MO_Planned_vs_Actual';
+      title = `MO_Planned_vs_Actual${suffix}`;
       headers = ['رقم الأمر', 'التركيبة', 'القسم', 'الحالة', 'المخطط', 'الفعلي', 'الانحراف', 'نسبة الانحراف %', 'تكلفة الوحدة المخططة', 'تكلفة الوحدة الفعلية'];
       rows = rep.moVariance.map((m) => [
         m.order_no, m.formula_name_ar, m.department, m.status, Number(m.plannedTotal), Number(m.actualTotal),
         Number(m.varianceAmount), Number(m.variancePct), Number(m.plannedUnitCost), Number(m.actualUnitCost),
       ]);
     } else if (dataset === 'customers') {
-      title = 'Customer_Profitability';
+      title = `Customer_Profitability${suffix}`;
       headers = ['الكود', 'العميل', 'الدولة', 'عدد الفواتير', 'الإيرادات', 'التكلفة', 'صافي الربح'];
       rows = rep.customerProfit.map((c) => [
         c.code, c.name, c.country_code, Number(c.invoice_count), Number(c.revenue), Number(c.cogs), Number(c.profit),
       ]);
     } else {
-      title = 'Product_Profitability';
+      title = `Product_Profitability${suffix}`;
       headers = ['الكود', 'المنتج', 'القسم', 'متوسط التكلفة', 'سعر البيع', 'ربح القطعة', 'الهامش %', 'الكمية المباعة', 'إجمالي الإيراد', 'إجمالي الربح'];
       rows = rep.productProfit.map((p) => [
         p.code, p.name_ar, p.department, Number(p.avg_cost), Number(p.sale_price),
