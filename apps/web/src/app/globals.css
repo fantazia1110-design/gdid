@@ -297,6 +297,7 @@ html, body {
 
 /* Machined Frosted-Glass Outer Layout Surface */
 .bravo-card {
+  position: relative;
   background: var(--bg-glass);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
@@ -310,6 +311,27 @@ html, body {
     background-color var(--anim-ms) ease;
 }
 
+/* Universal 60fps pointer-tracking radial spotlight across ALL .bravo-card surfaces app-wide */
+.bravo-card:not(.bravo-spotlight):not(.bravo-no-hover)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    340px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--spot-color, var(--accent-bright)) 13%, transparent),
+    transparent 66%
+  );
+  z-index: 1;
+}
+
+[data-glow="on"] .bravo-card:not(.bravo-spotlight):not(.bravo-no-hover):hover::after {
+  opacity: 1;
+}
+
 [data-glass="off"] .bravo-card {
   background: var(--bg-surface);
   backdrop-filter: none;
@@ -320,13 +342,170 @@ html, body {
   box-shadow: none;
 }
 
+/* Unified Dashboard-grade hover lift & luminous accent border on EVERY page card */
+[data-hover="on"] .bravo-card:not(.bravo-no-hover):hover {
+  transform: translateY(-2.5px);
+  border-color: color-mix(in srgb, var(--accent-bright) 38%, var(--border-medium));
+}
+
+[data-glow="on"] .bravo-card:not(.bravo-no-hover):hover {
+  box-shadow: var(--shadow-elev-hover);
+}
+
 [data-hover="on"] .bravo-card-interactive:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-medium);
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent-bright) 54%, var(--border-medium));
 }
 
 [data-glow="on"] .bravo-card-interactive:hover {
   box-shadow: var(--shadow-elev-hover);
+}
+
+/* Executive KPI Cards — Spotlight + Diagonal Specular Sheen + Lift across ALL pages */
+.bravo-kpi-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    filter var(--anim-ms) ease,
+    box-shadow var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    border-color var(--anim-ms) ease;
+}
+
+.bravo-kpi-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.24),
+    transparent 64%
+  );
+  z-index: 1;
+}
+
+.bravo-kpi-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -135%;
+  width: 68%;
+  height: 100%;
+  background: linear-gradient(
+    108deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  transition: left 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+[data-hover="on"] .bravo-kpi-card:hover {
+  transform: translateY(-4px) scale(1.008);
+  filter: brightness(1.06);
+}
+
+[data-glow="on"] .bravo-kpi-card:hover::before {
+  opacity: 1;
+}
+
+[data-hover="on"] .bravo-kpi-card:hover::after {
+  left: 150%;
+}
+
+[data-press="on"] .bravo-kpi-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+/* Dashboard-style Operational Interactive Tile (Start-edge luminous accent bar + lift + spotlight) */
+.bravo-tile-interactive {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    border-color var(--anim-ms) ease,
+    background-color var(--anim-ms) ease,
+    box-shadow var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bravo-tile-interactive::before {
+  content: '';
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
+  background: var(--tile-accent, var(--accent-bright));
+  opacity: 0.45;
+  transform: scaleY(0.68);
+  transition:
+    opacity 220ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bravo-tile-interactive::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--tile-accent, var(--accent-bright)) 14%, transparent),
+    transparent 66%
+  );
+  z-index: 0;
+}
+
+[data-hover="on"] .bravo-tile-interactive:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--tile-accent, var(--accent-bright)) 52%, var(--border-medium)) !important;
+}
+
+[data-hover="on"] .bravo-tile-interactive:hover::before {
+  opacity: 1;
+  transform: scaleY(1);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tile-accent, var(--accent)) 70%, transparent);
+}
+
+[data-glow="on"] .bravo-tile-interactive:hover {
+  box-shadow:
+    0 12px 28px -16px rgba(0, 0, 0, 0.65),
+    0 0 0 1px color-mix(in srgb, var(--tile-accent, var(--accent-bright)) 24%, transparent);
+}
+
+[data-glow="on"] .bravo-tile-interactive:hover::after {
+  opacity: 1;
+}
+
+/* Interactive Badge Micro-Scale & Glow */
+.bravo-badge-hover {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease,
+    box-shadow 180ms ease;
+}
+
+[data-hover="on"] .bravo-badge-hover:hover,
+[data-hover="on"] tr:hover .bravo-badge-hover {
+  filter: brightness(1.07);
+}
+
+[data-hover="on"] .bravo-badge-hover:hover {
+  transform: scale(1.045);
 }
 
 /* Interactive 60fps Pointer-Tracking Radial Spotlight */
@@ -343,8 +522,8 @@ html, body {
   opacity: 0;
   transition: opacity 280ms ease;
   background: radial-gradient(
-    320px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--spot-color, var(--accent)) 13%, transparent),
+    340px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--spot-color, var(--accent)) 15%, transparent),
     transparent 65%
   );
   z-index: 0;
@@ -354,13 +533,14 @@ html, body {
   opacity: 1;
 }
 
-/* Tactile Buttons with Brushed Specular Sheen */
+/* Tactile Buttons with Brushed Specular Sheen & Elevation Lift */
 .bravo-btn {
   position: relative;
   overflow: hidden;
   cursor: pointer;
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease,
     opacity var(--anim-ms) ease,
     background-color var(--anim-ms) ease,
     border-color var(--anim-ms) ease,
@@ -368,8 +548,18 @@ html, body {
     color var(--anim-ms) ease;
 }
 
+[data-hover="on"] .bravo-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06);
+}
+
+[data-glow="on"] .bravo-btn:not(.bravo-btn-primary):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent-bright) 48%, var(--border-medium));
+  box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
 [data-press="on"] .bravo-btn:active:not(:disabled) {
-  transform: scale(0.972);
+  transform: scale(0.968);
 }
 
 .bravo-btn-primary {
@@ -406,10 +596,14 @@ html, body {
 }
 
 .bravo-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.08);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.48) inset,
-    0 14px 32px -8px color-mix(in srgb, var(--accent) 85%, transparent);
+    0 16px 34px -8px color-mix(in srgb, var(--accent) 88%, transparent);
+}
+
+[data-hover="on"] .bravo-btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
 }
 
 .bravo-btn-primary:hover:not(:disabled)::after {
@@ -424,7 +618,7 @@ html, body {
 
 .bravo-btn-ghost:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: var(--border-medium);
+  border-color: color-mix(in srgb, var(--accent-bright) 44%, var(--border-medium));
 }
 
 /* ============================================================================
@@ -880,20 +1074,64 @@ input[type="checkbox"] {
   color: transparent;
 }
 
-/* Animations & Micro-Choreography */
+/* Animations & Micro-Choreography across ALL 17 Pages */
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.996);
+    transform: translateY(12px) scale(0.996);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
+  }
+}
+
+@keyframes sectionStagger {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
 [data-page-anim="on"] .bravo-page-enter {
-  animation: pageEnter var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pageEnter calc(var(--anim-ms) * 1.1) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Automatic executive staggered section cascade on EVERY module view */
+[data-page-anim="on"] .bravo-page-enter > div > * {
+  animation: sectionStagger calc(var(--anim-ms) * 1.25) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(1) { animation-delay: 0ms; }
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(2) { animation-delay: 48ms; }
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(3) { animation-delay: 96ms; }
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(4) { animation-delay: 144ms; }
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(5) { animation-delay: 188ms; }
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(6) { animation-delay: 224ms; }
+[data-page-anim="on"] .bravo-page-enter > div > *:nth-child(n+7) { animation-delay: 256ms; }
+
+@keyframes progressSheen {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.bravo-progress-glow {
+  background-size: 200% 100%;
+  animation: progressSheen 3.2s linear infinite;
 }
 
 @keyframes shimmer {
@@ -1395,13 +1633,17 @@ input[type="checkbox"] {
 
 /* 3D Colorful SVG Icons — silky depth lift & specular pop on hover */
 .bravo-icon-3d {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.24s ease;
   transform-origin: center;
   backface-visibility: hidden;
 }
-.group:hover .bravo-icon-3d,
-button:hover > .bravo-icon-3d {
-  transform: scale(1.05);
+[data-hover="on"] .group:hover .bravo-icon-3d,
+[data-hover="on"] button:hover .bravo-icon-3d,
+[data-hover="on"] .bravo-tile-interactive:hover .bravo-icon-3d {
+  transform: scale(1.09) translateY(-1px);
+  filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--accent) 32%, transparent));
 }
 
 /* ============================================================================
@@ -1418,6 +1660,15 @@ button:hover > .bravo-icon-3d {
   box-shadow: var(--shadow-elev);
   overflow: hidden;
   --table-accent: var(--accent);
+  transition:
+    transform var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    border-color var(--anim-ms) ease,
+    box-shadow var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-glow="on"] .bravo-table-shell:hover {
+  border-color: color-mix(in srgb, var(--table-accent) 52%, var(--border-medium));
+  box-shadow: var(--shadow-elev-hover);
 }
 
 .bravo-table-shell::before {
@@ -1428,13 +1679,20 @@ button:hover > .bravo-icon-3d {
   height: 3px;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--table-accent) 70%, var(--bg-elevated)) 0%,
-    var(--table-accent) 50%,
-    color-mix(in srgb, var(--table-accent) 70%, var(--bg-elevated)) 100%
+    color-mix(in srgb, var(--table-accent) 65%, var(--bg-elevated)) 0%,
+    var(--accent-bright) 50%,
+    color-mix(in srgb, var(--table-accent) 65%, var(--bg-elevated)) 100%
   );
+  background-size: 200% 100%;
+  background-position: 0% 50%;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
+  transition: background-position 600ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms ease;
   pointer-events: none;
   z-index: 20;
+}
+
+[data-hover="on"] .bravo-table-shell:hover::before {
+  background-position: 100% 50%;
 }
 
 [data-glass="off"] .bravo-table-shell {
@@ -1521,7 +1779,14 @@ button:hover > .bravo-icon-3d {
 
 .bravo-table tbody tr {
   background: var(--bg-surface);
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+}
+
+[data-page-anim="on"] .bravo-table tbody tr {
+  animation: rowEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--row-i, 0) * 24ms);
 }
 
 .bravo-table tbody tr:nth-child(even) {
@@ -1530,6 +1795,23 @@ button:hover > .bravo-icon-3d {
 
 .bravo-table tbody tr:hover {
   background: color-mix(in srgb, var(--table-accent) 18%, var(--bg-elevated));
+}
+
+[data-hover="on"] .bravo-table tbody tr td:first-child {
+  transition: box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-hover="on"] .bravo-table tbody tr:hover td:first-child {
+  box-shadow: inset 3.5px 0 0 var(--table-accent);
+}
+
+[dir="rtl"][data-hover="on"] .bravo-table tbody tr:hover td:first-child,
+[data-hover="on"] [dir="rtl"] .bravo-table tbody tr:hover td:first-child {
+  box-shadow: inset -3.5px 0 0 var(--table-accent);
+}
+
+[data-glow="on"] .bravo-table tbody tr:hover td {
+  border-bottom-color: color-mix(in srgb, var(--table-accent) 34%, var(--border-subtle));
 }
 
 .bravo-table tbody tr[data-selected="true"] {

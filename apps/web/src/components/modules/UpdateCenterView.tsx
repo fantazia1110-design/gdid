@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Plus, Pause, RotateCcw } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { Modal, SectionHeader, SpotlightCard, StatusBadge, BravoSelect } from '../ui';
 
 export function UpdateCenterView() {
   const { apiFetch, toast } = useApp();
@@ -82,12 +83,21 @@ export function UpdateCenterView() {
 
       {data && (
         <div className="space-y-4">
-          {(data.releases || []).map((r) => {
+          {(data.releases || []).map((r, idx) => {
             const latestRollout = r.rollouts?.[0];
             const pct = latestRollout?.rollout_percent ?? (r.status === 'completed' ? 100 : 0);
             return (
-              <div key={r.id} className="bravo-card p-5 space-y-3 text-xs">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <motion.div
+                key={r.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: Math.min(idx, 8) * 0.04, ease: [0.22, 1, 0.36, 1] }}
+              >
+              <SpotlightCard
+                spotColor={r.status === 'completed' ? '#10b981' : r.status === 'rolling_out' ? '#f59e0b' : 'var(--accent)'}
+                className="p-5 space-y-3 text-xs"
+              >
+                <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-num text-base font-extrabold" style={{ color: 'var(--accent)' }}>v{r.version}</span>
@@ -129,26 +139,46 @@ export function UpdateCenterView() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="relative z-10 flex flex-wrap items-center gap-3">
                   <div className="flex gap-1.5">
                     {(r.platforms || []).map((p) => (
                       <span key={p} className="rounded-lg border px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>{p}</span>
                     ))}
                   </div>
-                  <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden max-w-xs">
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--accent)' }} />
+                  <div className="flex-1 h-2 rounded-full overflow-hidden max-w-xs" style={{ background: 'var(--surface-pill)' }}>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                      className="h-full rounded-full bravo-progress-glow"
+                      style={{
+                        background:
+                          r.status === 'completed'
+                            ? 'linear-gradient(90deg, #059669, #34d399, #059669)'
+                            : 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))',
+                      }}
+                    />
                   </div>
                   <span className="font-num font-bold">{pct}%</span>
                 </div>
-              </div>
+              </SpotlightCard>
+              </motion.div>
             );
           })}
 
-          <div className="bravo-card p-4 space-y-2 text-xs">
-            <h4 className="font-extrabold">حالة التحديث لكل جهاز وشركة ({data.deviceStatuses?.length ?? 0})</h4>
-            <div className="max-h-64 overflow-y-auto space-y-1.5">
+          <SpotlightCard className="p-4 space-y-2.5 text-xs">
+            <h4 className="relative z-10 font-extrabold">حالة التحديث لكل جهاز وشركة ({data.deviceStatuses?.length ?? 0})</h4>
+            <div className="relative z-10 max-h-64 overflow-y-auto space-y-1.5 pe-0.5">
               {(data.deviceStatuses || []).slice(0, 15).map((d) => (
-                <div key={d.id} className="flex flex-wrap justify-between items-center rounded-lg px-3 py-2" style={{ background: 'var(--bg-elevated)' }}>
+                <div
+                  key={d.id}
+                  className="bravo-tile-interactive flex flex-wrap justify-between items-center rounded-xl border px-3 py-2 ps-4"
+                  style={{
+                    background: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                    '--tile-accent': d.status === 'installed' ? '#10b981' : '#f59e0b',
+                  } as React.CSSProperties}
+                >
                   <span><strong>{d.tenant_slug}</strong> · {d.device_name} ({d.platform}) — v{d.version}</span>
                   <div className="flex items-center gap-2">
                     {d.backup_id && <span className="text-[10px] text-emerald-400 font-bold">✓ Pre-Backup</span>}
@@ -157,7 +187,7 @@ export function UpdateCenterView() {
                 </div>
               ))}
             </div>
-          </div>
+          </SpotlightCard>
         </div>
       )}
 

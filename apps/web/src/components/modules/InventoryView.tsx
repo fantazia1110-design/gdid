@@ -200,11 +200,11 @@ export function InventoryView() {
 
       {data && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <KpiCard label="إجمالي تقييم المخزون" value={fmtMoney(data.summary.totalValuation)} accent="var(--dept-inventory)" />
-          <KpiCard label="عدد الأصناف النشطة" value={fmtNum(data.summary.totalItems, 0)} sub={`${data.warehouses.length} مستودعات`} accent="#38BDF8" />
-          <KpiCard label="تنبيهات النواقص" value={fmtNum(data.summary.lowStockCount, 0)} accent="#F59E0B" />
-          <KpiCard label="قرب انتهاء الصلاحية" value={fmtNum(data.summary.expiryAlertCount, 0)} accent="#FB7185" />
-          <KpiCard label="تشغيلات معزولة (QC)" value={fmtNum(data.summary.quarantinedBatches, 0)} accent="#E11D48" />
+          <KpiCard index={0} label="إجمالي تقييم المخزون" value={fmtMoney(data.summary.totalValuation)} accent="var(--dept-inventory)" />
+          <KpiCard index={1} label="عدد الأصناف النشطة" value={fmtNum(data.summary.totalItems, 0)} sub={`${data.warehouses.length} مستودعات`} accent="#38BDF8" />
+          <KpiCard index={2} label="تنبيهات النواقص" value={fmtNum(data.summary.lowStockCount, 0)} accent="#F59E0B" />
+          <KpiCard index={3} label="قرب انتهاء الصلاحية" value={fmtNum(data.summary.expiryAlertCount, 0)} accent="#FB7185" />
+          <KpiCard index={4} label="تشغيلات معزولة (QC)" value={fmtNum(data.summary.quarantinedBatches, 0)} accent="#E11D48" />
         </div>
       )}
 

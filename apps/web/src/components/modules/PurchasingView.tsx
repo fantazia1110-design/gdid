@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 export function PurchasingView() {
   const { apiFetch, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
@@ -129,18 +129,17 @@ export function PurchasingView() {
         }
       />
 
-      <div className="flex flex-wrap gap-1.5">
-        {[
-          { id: 'pos', label: `أوامر الشراء (${data?.orders?.length ?? 0})` },
-          { id: 'prs', label: `طلبات الشراء (${data?.requests?.length ?? 0})` },
-          { id: 'quotes', label: `مقارنة العروض (${data?.quotes?.length ?? 0})` },
-          { id: 'history', label: `تاريخ أسعار الخامات (${data?.priceHistory?.length ?? 0})` },
-        ].map((t) => (
-          <button key={t.id} type="button" onClick={() => setTab(t.id as typeof tab)} className={`bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold border ${tab === t.id ? 'bravo-btn-primary border-transparent' : ''}`} style={tab === t.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        layoutId="purchasing-main-tabs"
+        value={tab}
+        onChange={(v) => setTab(v as typeof tab)}
+        options={[
+          { id: 'pos', label: 'أوامر الشراء', badge: data?.orders?.length ?? 0 },
+          { id: 'prs', label: 'طلبات الشراء', badge: data?.requests?.length ?? 0 },
+          { id: 'quotes', label: 'مقارنة العروض', badge: data?.quotes?.length ?? 0 },
+          { id: 'history', label: 'تاريخ أسعار الخامات', badge: data?.priceHistory?.length ?? 0 },
+        ]}
+      />
 
       {tab === 'pos' && data && (
         <DataTable

@@ -130,6 +130,13 @@ export async function resetEngineDefaults(
       }
     }
   }
+  await recordAudit(conn, ctx, {
+    action: 'SETTINGS_RESET_DEFAULTS',
+    module: 'settings',
+    entityType: 'setting',
+    entityId: engine ?? 'all',
+    after: { resetCount: targets.length, sectionScope },
+  });
   return { resetCount: targets.length, engine: engine ?? 'all' };
 }
 
@@ -194,6 +201,13 @@ export async function updateCurrencyRate(
     `INSERT INTO public.exchange_rate_history (id, currency_code, rate_to_base, source, recorded_by) VALUES ($1,$2,$3,$4,$5)`,
     [generateUuid(), code, rate, input.source || 'manual', ctx.fullName]
   );
+  await recordAudit(conn, ctx, {
+    action: 'CURRENCY_RATE_UPDATED',
+    module: 'settings',
+    entityType: 'currency',
+    entityId: code,
+    after: { code, rateToBase: rate, source: input.source || 'manual' },
+  });
   return { code, rateToBase: rate };
 }
 
@@ -210,6 +224,13 @@ export async function addCustomUnit(
      VALUES ($1,$2,$3,$4,$5,$6,TRUE)`,
     [id, input.code.trim().toLowerCase(), input.nameAr, input.nameEn, input.dimension, String(input.factorToBase)]
   );
+  await recordAudit(conn, ctx, {
+    action: 'CUSTOM_UNIT_CREATED',
+    module: 'settings',
+    entityType: 'unit_of_measure',
+    entityId: id,
+    after: { code: input.code.trim().toLowerCase(), nameAr: input.nameAr, dimension: input.dimension, factorToBase: input.factorToBase },
+  });
   return { id, ...input };
 }
 
@@ -236,6 +257,13 @@ export async function uploadMediaAsset(
   if (input.isPrimary && input.entityType === 'formulation') {
     await conn.queryRaw('UPDATE public.formulations SET image_url = $1, version = version + 1 WHERE id = $2', [input.dataUrl, input.entityId]);
   }
+  await recordAudit(conn, ctx, {
+    action: 'MEDIA_UPLOADED',
+    module: 'media',
+    entityType: input.entityType,
+    entityId: input.entityId,
+    after: { mediaId: id, fileName: input.fileName, mimeType: input.mimeType, sizeBytes, isPrimary: Boolean(input.isPrimary) },
+  });
   return { id, fileName: input.fileName, sizeBytes };
 }
 

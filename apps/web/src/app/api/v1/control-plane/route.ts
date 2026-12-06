@@ -4,7 +4,10 @@ import {
   getControlPlaneOverview,
   manageSubscription,
   provisionTenant,
+  recordPlatformChange,
   toggleDeviceBlock,
+  updateSupportTicketStatus,
+  updateTenantDetails,
   verifyLicenseOfflineEndpoint,
 } from '@bravo/services';
 import { requireAuth, withApi } from '@/lib/api-helpers';
@@ -20,11 +23,20 @@ export const POST = withApi(async (req) => {
   if (body?.action === 'provision_tenant') {
     return NextResponse.json(await provisionTenant(ctx, body.tenant ?? body), { status: 201 });
   }
+  if (body?.action === 'update_tenant') {
+    return NextResponse.json(await updateTenantDetails(ctx, body));
+  }
   if (body?.action === 'toggle_device') {
     return NextResponse.json(await toggleDeviceBlock(ctx, String(body.deviceId), Boolean(body.block)));
   }
   if (body?.action === 'create_ticket') {
     return NextResponse.json(await createSupportTicket(ctx, body), { status: 201 });
+  }
+  if (body?.action === 'update_ticket') {
+    return NextResponse.json(await updateSupportTicketStatus(ctx, body));
+  }
+  if (body?.action === 'log_change') {
+    return NextResponse.json(await recordPlatformChange(ctx, body), { status: 201 });
   }
   if (body?.action === 'verify_license_offline') {
     return NextResponse.json(await verifyLicenseOfflineEndpoint(body.token, body));

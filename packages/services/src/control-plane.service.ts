@@ -83,8 +83,93 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
      ORDER BY st.created_at DESC`
   );
 
+  const rawAuditLogs = await central.queryRaw<{
+    id: string;
+    actor: string;
+    action: string;
+    target_type: string;
+    target_id: string;
+    details_json: string;
+    created_at: string;
+  }>(
+    `SELECT id, actor, action, target_type, target_id, details_json, created_at
+     FROM public.central_audit_logs
+     ORDER BY created_at DESC
+     LIMIT 200`
+  );
+
+  const auditLogs = rawAuditLogs.map((row) => {
+    let details: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(row.details_json || '{}');
+      if (parsed && typeof parsed === 'object') details = parsed as Record<string, unknown>;
+    } catch {
+      details = {};
+    }
+    const inferredSource =
+      typeof details.source === 'string'
+        ? details.source
+        : row.action.startsWith('RELEASE_') || row.action.startsWith('SYSTEM_')
+          ? 'platform_update'
+          : row.action.startsWith('UI_')
+            ? 'ui_policy'
+            : typeof details.tenantSlug === 'string' && !row.action.startsWith('TENANT_') && !row.action.startsWith('SUB_') && !row.action.startsWith('DEVICE_') && !row.action.startsWith('SUPPORT_')
+              ? 'tenant'
+              : 'central';
+    const inferredModule =
+      typeof details.module === 'string'
+        ? details.module
+        : row.target_type === 'release'
+          ? 'updates'
+          : 'control_plane';
+    return {
+      id: row.id,
+      actor: row.actor,
+      action: row.action,
+      target_type: row.target_type,
+      target_id: row.target_id,
+      created_at: row.created_at,
+      source: inferredSource as 'central' | 'tenant' | 'platform_update' | 'ui_policy',
+      module: inferredModule,
+      tenantSlug: typeof details.tenantSlug === 'string' ? details.tenantSlug : typeof details.slug === 'string' ? details.slug : null,
+      department: typeof details.department === 'string' ? details.department : null,
+      titleAr: typeof details.titleAr === 'string' ? details.titleAr : null,
+      summary: typeof details.summary === 'string' ? details.summary : null,
+      version: typeof details.version === 'string' ? details.version : null,
+      commitRef: typeof details.commitRef === 'string' ? details.commitRef : null,
+      details,
+    };
+  });
+
+  const rawReleases = await central.queryRaw<{
+    id: string;
+    version: string;
+    channel: string;
+    platforms_json: string;
+    update_types_json: string;
+    changelog_ar: string;
+    changelog_en: string;
+    artifact_sha256: string;
+    db_migration_version: number;
+    status: string;
+    created_by: string;
+    created_at: string;
+  }>(
+    `SELECT id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_sha256, db_migration_version, status, created_by, created_at
+     FROM public.releases
+     ORDER BY created_at DESC
+     LIMIT 30`
+  );
+
+  const releases = rawReleases.map((r) => ({
+    ...r,
+    platforms: (() => { try { return JSON.parse(r.platforms_json || '[]') as string[]; } catch { return []; } })(),
+    updateTypes: (() => { try { return JSON.parse(r.update_types_json || '[]') as string[]; } catch { return []; } })(),
+  }));
+
   // Near-expiry alerts (<= 15 days remaining for monthly/annual subscriptions)
   const nowMs = Date.now();
+  const dayAgoMs = nowMs - 86400000;
   const alerts = tenants
     .filter((t) => t.ends_at && t.sale_type !== 'lifetime')
     .map((t) => {
@@ -95,6 +180,23 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
 
   const totalRevenueUsd = payments.reduce((acc, p) => acc + Number((p as { amount: string }).amount || 0), 0);
 
+  const byModule: Record<string, number> = {};
+  const actorSet = new Set<string>();
+  let last24hChanges = 0;
+  let centralChanges = 0;
+  let tenantChanges = 0;
+  let systemUpdates = 0;
+  let uiChanges = 0;
+  for (const log of auditLogs) {
+    byModule[log.module] = (byModule[log.module] || 0) + 1;
+    if (log.actor) actorSet.add(log.actor);
+    if (Date.parse(log.created_at) >= dayAgoMs) last24hChanges += 1;
+    if (log.source === 'central') centralChanges += 1;
+    else if (log.source === 'tenant') tenantChanges += 1;
+    else if (log.source === 'platform_update') systemUpdates += 1;
+    else if (log.source === 'ui_policy') uiChanges += 1;
+  }
+
   return {
     plans,
     tenants,
@@ -103,7 +205,20 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
     devices,
     payments,
     tickets,
+    auditLogs,
+    releases,
     expiryAlerts: alerts,
+    changeStats: {
+      totalChanges: auditLogs.length,
+      last24hChanges,
+      centralChanges,
+      tenantChanges,
+      systemUpdates,
+      uiChanges,
+      activeActors: actorSet.size,
+      latestVersion: releases[0]?.version ?? '2027.4.0',
+      byModule,
+    },
     kpis: {
       totalTenants: tenants.length,
       activeTenants: tenants.filter((t) => t.status === 'active').length,
@@ -112,6 +227,8 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
       totalDevices: devices.length,
       totalRevenueUsd: roundMoney(totalRevenueUsd, 2),
       expiringSoon: alerts.length,
+      totalChanges: auditLogs.length,
+      openTickets: tickets.filter((tk) => ['open', 'in_progress'].includes(String((tk as { status?: string }).status))).length,
     },
   };
 }
@@ -243,7 +360,7 @@ export async function provisionTenant(
   await central.queryRaw(
     `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
      VALUES ($1,$2,'TENANT_PROVISIONED','tenant',$3,$4)`,
-    [generateUuid(), ctx.email, tenantId, JSON.stringify({ slug, dbName, saleType: input.saleType, seatLimit: input.seatLimit })]
+    [generateUuid(), ctx.email, tenantId, JSON.stringify({ source: 'central', module: 'control_plane', tenantSlug: slug, companyName: input.companyName, dbName, saleType: input.saleType, seatLimit: input.seatLimit, titleAr: `إنشاء شركة جديدة: ${input.companyName}`, summary: `قاعدة ${dbName} · ${input.seatLimit} مقاعد · باقة ${input.saleType}` })]
   );
 
   return {
@@ -298,8 +415,27 @@ export async function manageSubscription(
   let newPlanId = sub.plan_id;
 
   if (input.action === 'toggle_canary') {
-    await central.queryRaw('UPDATE public.tenants SET is_beta_canary = $1, updated_at = NOW() WHERE id = $2', [!tenant.is_beta_canary, tenant.id]);
-    return { tenantId: tenant.id, isBetaCanary: !tenant.is_beta_canary };
+    const nextCanary = !tenant.is_beta_canary;
+    await central.queryRaw('UPDATE public.tenants SET is_beta_canary = $1, updated_at = NOW() WHERE id = $2', [nextCanary, tenant.id]);
+    await central.queryRaw(
+      `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+       VALUES ($1,$2,'TENANT_CANARY_TOGGLED','tenant',$3,$4)`,
+      [
+        generateUuid(),
+        ctx.email,
+        tenant.id,
+        JSON.stringify({
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: tenant.slug,
+          companyName: tenant.company_name,
+          titleAr: nextCanary ? `تفعيل قناة Canary لشركة ${tenant.company_name}` : `إيقاف قناة Canary لشركة ${tenant.company_name}`,
+          before: { isBetaCanary: tenant.is_beta_canary },
+          after: { isBetaCanary: nextCanary },
+        }),
+      ]
+    );
+    return { tenantId: tenant.id, isBetaCanary: nextCanary };
   }
 
   if (input.action === 'add_seats') {
@@ -428,16 +564,135 @@ export async function manageSubscription(
   await central.queryRaw(
     `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
      VALUES ($1,$2,$3,'subscription',$4,$5)`,
-    [generateUuid(), ctx.email, `SUB_${input.action.toUpperCase()}`, sub.id, JSON.stringify({ newSeatLimit, newSaleType, newStatus })]
+    [
+      generateUuid(),
+      ctx.email,
+      `SUB_${input.action.toUpperCase()}`,
+      sub.id,
+      JSON.stringify({
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: tenant.slug,
+        companyName: tenant.company_name,
+        before: { seatLimit: sub.seat_limit, saleType: sub.sale_type, status: sub.status },
+        after: { newSeatLimit, newSaleType, newStatus, endsAt: newEndsAt?.toISOString() ?? null },
+        newSeatLimit,
+        newSaleType,
+        newStatus,
+      }),
+    ]
   );
 
   return { tenantId: tenant.id, status: newStatus, saleType: newSaleType, seatLimit: newSeatLimit, endsAt: newEndsAt, cloudSupportEndsAt: newCloudEnds, newLicense };
 }
 
+export async function updateTenantDetails(
+  ctx: AuthContext,
+  input: {
+    tenantId: string;
+    companyName?: string;
+    countryCode?: string;
+    baseCurrency?: string;
+    contactEmail?: string;
+    phone?: string;
+    taxId?: string;
+    notes?: string;
+    isBetaCanary?: boolean;
+  },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  assertSuperAdmin(ctx);
+  const central = await manager.getCentral();
+  const rows = await central.queryRaw<{
+    id: string; slug: string; company_name: string; country_code: string; base_currency: string;
+    contact_email: string; phone: string; tax_id: string; notes: string; is_beta_canary: boolean;
+  }>('SELECT * FROM public.tenants WHERE id = $1', [input.tenantId]);
+  const prev = rows[0];
+  if (!prev) throw new DomainError('TENANT_NOT_FOUND', 'Tenant not found', 404);
+
+  const next = {
+    companyName: input.companyName?.trim() || prev.company_name,
+    countryCode: (input.countryCode?.trim() || prev.country_code).toUpperCase(),
+    baseCurrency: (input.baseCurrency?.trim() || prev.base_currency).toUpperCase(),
+    contactEmail: (input.contactEmail?.trim() || prev.contact_email).toLowerCase(),
+    phone: input.phone !== undefined ? input.phone.trim() : prev.phone,
+    taxId: input.taxId !== undefined ? input.taxId.trim() : prev.tax_id,
+    notes: input.notes !== undefined ? input.notes.trim() : prev.notes,
+    isBetaCanary: input.isBetaCanary !== undefined ? Boolean(input.isBetaCanary) : prev.is_beta_canary,
+  };
+
+  await central.queryRaw(
+    `UPDATE public.tenants
+     SET company_name = $1, country_code = $2, base_currency = $3, contact_email = $4,
+         phone = $5, tax_id = $6, notes = $7, is_beta_canary = $8, updated_at = NOW()
+     WHERE id = $9`,
+    [next.companyName, next.countryCode, next.baseCurrency, next.contactEmail, next.phone, next.taxId, next.notes, next.isBetaCanary, prev.id]
+  );
+
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+     VALUES ($1,$2,'TENANT_UPDATED','tenant',$3,$4)`,
+    [
+      generateUuid(),
+      ctx.email,
+      prev.id,
+      JSON.stringify({
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: prev.slug,
+        titleAr: `تحديث بيانات الشركة: ${next.companyName}`,
+        summary: `تعديل ملف الشركة (${prev.slug}) · العملة ${next.baseCurrency} · الدولة ${next.countryCode}`,
+        before: {
+          companyName: prev.company_name,
+          countryCode: prev.country_code,
+          baseCurrency: prev.base_currency,
+          contactEmail: prev.contact_email,
+          phone: prev.phone,
+          taxId: prev.tax_id,
+          notes: prev.notes,
+          isBetaCanary: prev.is_beta_canary,
+        },
+        after: next,
+      }),
+    ]
+  );
+
+  return { tenantId: prev.id, slug: prev.slug, ...next };
+}
+
 export async function toggleDeviceBlock(ctx: AuthContext, deviceId: string, block: boolean, manager: MultiTenantDbManager = getDbManager()) {
   assertSuperAdmin(ctx);
   const central = await manager.getCentral();
+  const dRows = await central.queryRaw<{ device_name: string; platform: string; tenant_slug: string }>(
+    `SELECT d.device_name, d.platform, t.slug AS tenant_slug
+     FROM public.devices d JOIN public.tenants t ON t.id = d.tenant_id
+     WHERE d.id = $1`,
+    [deviceId]
+  );
+  const dev = dRows[0];
   await central.queryRaw('UPDATE public.devices SET is_blocked = $1 WHERE id = $2', [block, deviceId]);
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+     VALUES ($1,$2,$3,'device',$4,$5)`,
+    [
+      generateUuid(),
+      ctx.email,
+      block ? 'DEVICE_BLOCKED' : 'DEVICE_UNBLOCKED',
+      deviceId,
+      JSON.stringify({
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: dev?.tenant_slug ?? null,
+        deviceName: dev?.device_name ?? deviceId,
+        platform: dev?.platform ?? null,
+        titleAr: block
+          ? `حظر الجهاز: ${dev?.device_name ?? deviceId}`
+          : `فك حظر الجهاز: ${dev?.device_name ?? deviceId}`,
+        summary: dev ? `${dev.tenant_slug} · ${dev.platform}` : undefined,
+        after: { isBlocked: block },
+      }),
+    ]
+  );
   return { deviceId, isBlocked: block };
 }
 
@@ -448,12 +703,135 @@ export async function createSupportTicket(
 ) {
   assertSuperAdmin(ctx);
   const central = await manager.getCentral();
+  const tRows = await central.queryRaw<{ slug: string; company_name: string }>(
+    'SELECT slug, company_name FROM public.tenants WHERE id = $1',
+    [input.tenantId]
+  );
   const id = generateUuid();
   await central.queryRaw(
     `INSERT INTO public.support_tickets (id, tenant_id, subject, priority, status, notes) VALUES ($1,$2,$3,$4,'open',$5)`,
     [id, input.tenantId, input.subject, input.priority || 'normal', input.notes || '']
   );
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+     VALUES ($1,$2,'SUPPORT_TICKET_CREATED','support_ticket',$3,$4)`,
+    [
+      generateUuid(),
+      ctx.email,
+      id,
+      JSON.stringify({
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: tRows[0]?.slug ?? null,
+        titleAr: `فتح تذكرة دعم: ${input.subject}`,
+        summary: `${tRows[0]?.company_name ?? ''} · أولوية ${input.priority || 'normal'}`,
+        after: { subject: input.subject, priority: input.priority || 'normal', status: 'open' },
+      }),
+    ]
+  );
   return { id };
+}
+
+export async function updateSupportTicketStatus(
+  ctx: AuthContext,
+  input: { ticketId: string; status: 'open' | 'in_progress' | 'resolved' | 'closed'; notes?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  assertSuperAdmin(ctx);
+  const central = await manager.getCentral();
+  const prevRows = await central.queryRaw<{ subject: string; status: string; tenant_slug: string }>(
+    `SELECT st.subject, st.status, t.slug AS tenant_slug
+     FROM public.support_tickets st JOIN public.tenants t ON t.id = st.tenant_id
+     WHERE st.id = $1`,
+    [input.ticketId]
+  );
+  const prev = prevRows[0];
+  if (!prev) throw new DomainError('NOT_FOUND', 'Support ticket not found', 404);
+  const allowed = new Set(['open', 'in_progress', 'resolved', 'closed']);
+  if (!allowed.has(input.status)) throw new DomainError('INVALID_STATUS', 'Invalid ticket status', 400);
+
+  if (input.notes !== undefined) {
+    await central.queryRaw(
+      'UPDATE public.support_tickets SET status = $1, notes = $2, updated_at = NOW() WHERE id = $3',
+      [input.status, input.notes, input.ticketId]
+    );
+  } else {
+    await central.queryRaw(
+      'UPDATE public.support_tickets SET status = $1, updated_at = NOW() WHERE id = $2',
+      [input.status, input.ticketId]
+    );
+  }
+
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+     VALUES ($1,$2,'SUPPORT_TICKET_UPDATED','support_ticket',$3,$4)`,
+    [
+      generateUuid(),
+      ctx.email,
+      input.ticketId,
+      JSON.stringify({
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: prev.tenant_slug,
+        titleAr: `تحديث حالة التذكرة: ${prev.subject}`,
+        before: { status: prev.status },
+        after: { status: input.status, ...(input.notes !== undefined ? { notes: input.notes } : {}) },
+      }),
+    ]
+  );
+  return { ticketId: input.ticketId, status: input.status };
+}
+
+export async function recordPlatformChange(
+  ctx: AuthContext,
+  input: {
+    titleAr: string;
+    summary?: string;
+    source?: 'central' | 'tenant' | 'platform_update' | 'ui_policy';
+    module?: string;
+    actionCode?: string;
+    targetType?: string;
+    targetId?: string;
+    tenantSlug?: string | null;
+    department?: string | null;
+    version?: string | null;
+    commitRef?: string | null;
+    before?: unknown;
+    after?: unknown;
+  },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  const titleAr = String(input.titleAr || '').trim();
+  if (!titleAr) throw new DomainError('VALIDATION_ERROR', 'عنوان التعديل مطلوب', 400);
+  const isUiPref = input.source === 'ui_policy' || input.actionCode === 'UI_PREFERENCE_UPDATED';
+  if (!isUiPref) {
+    assertSuperAdmin(ctx);
+  }
+  const central = await manager.getCentral();
+  const id = generateUuid();
+  const source = input.source || (isUiPref ? 'ui_policy' : 'central');
+  const action = (input.actionCode || (source === 'platform_update' ? 'SYSTEM_CHANGE_LOGGED' : source === 'ui_policy' ? 'UI_POLICY_UPDATED' : 'MANUAL_CHANGE_RECORDED')).toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  const targetType = input.targetType || (source === 'platform_update' ? 'platform' : source === 'ui_policy' ? 'ui_policy' : 'system');
+  const targetId = input.targetId || id;
+  const details: Record<string, unknown> = {
+    source,
+    module: input.module || (source === 'ui_policy' ? 'settings' : source === 'platform_update' ? 'updates' : 'control_plane'),
+    tenantSlug: ctx.isSuperAdmin ? (input.tenantSlug || ctx.tenantSlug || null) : ctx.tenantSlug,
+    titleAr,
+    ...(input.summary ? { summary: input.summary.trim() } : {}),
+    ...(input.department ? { department: input.department } : {}),
+    ...(input.version ? { version: input.version.trim() } : {}),
+    ...(input.commitRef ? { commitRef: input.commitRef.trim() } : {}),
+    ...(input.before !== undefined ? { before: input.before } : {}),
+    ...(input.after !== undefined ? { after: input.after } : {}),
+  };
+
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [id, ctx.email, action, targetType, targetId, JSON.stringify(details)]
+  );
+  return { id, action, createdAt: new Date().toISOString(), details };
 }
 
 export async function verifyLicenseOfflineEndpoint(

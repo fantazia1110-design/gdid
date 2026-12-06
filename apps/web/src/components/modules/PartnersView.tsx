@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface PartnerRow {
   id: string; code: string; partner_type: 'customer' | 'supplier' | 'both'; name: string;
@@ -81,13 +81,16 @@ export function PartnersView() {
         }
       />
 
-      <div className="flex gap-1.5">
-        {[['all', 'الكل'], ['customer', 'العملاء'], ['supplier', 'الموردون']].map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setKind(k)} className={`bravo-btn rounded-xl px-3.5 py-2 text-xs font-bold border ${kind === k ? 'bravo-btn-primary border-transparent' : ''}`} style={kind === k ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        layoutId="partners-kind-tabs"
+        value={kind}
+        onChange={setKind}
+        options={[
+          { id: 'all', label: 'الكل' },
+          { id: 'customer', label: 'العملاء' },
+          { id: 'supplier', label: 'الموردون' },
+        ]}
+      />
 
       <DataTable
         rows={rows}

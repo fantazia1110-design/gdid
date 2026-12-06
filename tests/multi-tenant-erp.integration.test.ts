@@ -41,6 +41,11 @@ import {
   createTenantUserWithSeatCheck,
   listTenantUsers,
   provisionTenant,
+  getControlPlaneOverview,
+  updateTenantDetails,
+  recordPlatformChange,
+  createSupportTicket,
+  updateSupportTicketStatus,
   createSignedRelease,
   executeReleaseAction,
   type AuthContext,
@@ -195,7 +200,7 @@ describe('Manufacturing 19-Step Lifecycle (No Deduction on Open -> Reserve -> Ac
     const conn = await dbm.getTenant('bravo-elite');
     const fmRes = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.formulations WHERE code = 'FM-DET-101' LIMIT 1`);
     const fgRes = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.items WHERE code = 'FG-DET-001' LIMIT 1`);
-    const whRes = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses LIMIT 1`);
+    const whRes = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE department = 'detergents' LIMIT 1`);
     expect(fmRes[0]?.id).toBeTruthy();
 
     const getLabsa = async () => {
@@ -668,5 +673,58 @@ describe('Strict 3-Department Zero-Overlap & 403 Isolation', () => {
     await expectIso(enrollCourseBuyer(eliteCtx, { courseId: perCrsId, buyerName: 'Leak' }, undefined, 'detergents'));
     await expectIso(decideQcInspection(eliteCtx, perQcId, { decision: 'approved' }, undefined, 'detergents'));
     await expectIso(deleteCostingScenario(eliteCtx, perScId, undefined, 'detergents'));
+  });
+
+  it('13. Central Control Plane automatically mirrors tenant & platform changes into auditLogs with releases & stats', async () => {
+    const beforeOverview = await getControlPlaneOverview(superCtx);
+    expect(beforeOverview.releases.length).toBeGreaterThanOrEqual(5);
+    expect(beforeOverview.auditLogs.length).toBeGreaterThanOrEqual(8);
+    expect(beforeOverview.changeStats.totalChanges).toBe(beforeOverview.auditLogs.length);
+
+    // 1. Central tenant update creates before/after diff log
+    const targetTenant = beforeOverview.tenants.find((t) => t.slug === 'bravo-elite')!;
+    await updateTenantDetails(superCtx, {
+      tenantId: targetTenant.id,
+      notes: 'Updated via central integration test',
+    });
+
+    // 2. Manual platform / UI policy change log
+    await recordPlatformChange(superCtx, {
+      titleAr: 'اختبار توثيق تعديل مركزي',
+      summary: 'تفعيل تأثيرات المرور على جميع الصفحات',
+      source: 'ui_policy',
+      module: 'settings',
+      after: { hoverEffects: true, glowEffects: true },
+    });
+
+    // 3. Support ticket create + status update
+    const tk = await createSupportTicket(superCtx, {
+      tenantId: targetTenant.id,
+      subject: 'اختبار تذكرة دعم مركزية',
+      priority: 'normal',
+    });
+    await updateSupportTicketStatus(superCtx, { ticketId: tk.id, status: 'resolved' });
+
+    // 4. Tenant-side change (e.g. non-super-admin UI preference) safely forces tenantSlug = eliteCtx.tenantSlug
+    await recordPlatformChange(eliteCtx, {
+      titleAr: 'تغيير سمة شركة برافو',
+      source: 'ui_policy',
+      actionCode: 'UI_PREFERENCE_UPDATED',
+      tenantSlug: 'elegance-maison', // attempt to spoof another tenant -> must be ignored!
+      after: { theme: 'royal_purple' },
+    });
+
+    const afterOverview = await getControlPlaneOverview(superCtx);
+    expect(afterOverview.auditLogs.some((l) => l.action === 'TENANT_UPDATED' && l.tenantSlug === 'bravo-elite')).toBe(true);
+    expect(afterOverview.auditLogs.some((l) => l.titleAr === 'اختبار توثيق تعديل مركزي' && l.source === 'ui_policy')).toBe(true);
+    expect(afterOverview.auditLogs.some((l) => l.action === 'SUPPORT_TICKET_CREATED')).toBe(true);
+    expect(afterOverview.auditLogs.some((l) => l.action === 'SUPPORT_TICKET_UPDATED')).toBe(true);
+    // Verify tenant-side operational actions executed earlier were mirrored automatically by recordAudit()
+    expect(afterOverview.auditLogs.some((l) => l.source === 'tenant' && l.tenantSlug === 'bravo-elite')).toBe(true);
+    // Verify spoofed tenantSlug from non-super-admin was forced to caller's own tenant
+    const spoofCheck = afterOverview.auditLogs.find((l) => l.titleAr === 'تغيير سمة شركة برافو');
+    expect(spoofCheck?.tenantSlug).toBe('bravo-elite');
+    // Verify non-super-admin cannot read central control plane overview
+    await expect(getControlPlaneOverview(eliteCtx)).rejects.toMatchObject({ statusCode: 403 });
   });
 });

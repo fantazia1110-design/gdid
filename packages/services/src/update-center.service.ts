@@ -94,7 +94,7 @@ export async function createSignedRelease(
   await central.queryRaw(
     `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
      VALUES ($1,$2,'RELEASE_CREATED_SIGNED','release',$3,$4)`,
-    [generateUuid(), ctx.email, id, JSON.stringify({ version: input.version, channel: input.channel, sha256: sha })]
+    [generateUuid(), ctx.email, id, JSON.stringify({ source: 'platform_update', module: 'updates', version: input.version, channel: input.channel, sha256: sha, summary: input.changelogAr })]
   );
 
   return { id, version: input.version.trim(), artifactSha256: sha, signatureB64: sig, signatureValid: true };
@@ -169,6 +169,10 @@ export async function executeReleaseAction(
   if (input.action === 'pause') {
     await central.queryRaw(`UPDATE public.releases SET status = 'paused' WHERE id = $1`, [rel.id]);
     await central.queryRaw(`UPDATE public.release_rollouts SET status = 'paused', halted_reason = $1, updated_at = NOW() WHERE release_id = $2`, [input.reason || 'Paused by owner', rel.id]);
+    await central.queryRaw(
+      `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json) VALUES ($1,$2,'RELEASE_PAUSED','release',$3,$4)`,
+      [generateUuid(), ctx.email, rel.id, JSON.stringify({ source: 'platform_update', module: 'updates', version: rel.version, reason: input.reason || 'Paused by owner' })]
+    );
     return { releaseId: rel.id, status: 'paused' };
   }
 
@@ -178,7 +182,7 @@ export async function executeReleaseAction(
     await central.queryRaw(`UPDATE public.device_update_statuses SET status = 'rolled_back', error_message = $1, updated_at = NOW() WHERE release_id = $2`, [input.reason || 'Rolled back to previous stable release', rel.id]);
     await central.queryRaw(
       `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json) VALUES ($1,$2,'RELEASE_ROLLED_BACK','release',$3,$4)`,
-      [generateUuid(), ctx.email, rel.id, JSON.stringify({ version: rel.version, reason: input.reason })]
+      [generateUuid(), ctx.email, rel.id, JSON.stringify({ source: 'platform_update', module: 'updates', version: rel.version, reason: input.reason })]
     );
     return { releaseId: rel.id, status: 'rolled_back' };
   }
@@ -186,6 +190,10 @@ export async function executeReleaseAction(
   if (input.action === 'complete') {
     await central.queryRaw(`UPDATE public.releases SET status = 'completed' WHERE id = $1`, [rel.id]);
     await central.queryRaw(`UPDATE public.release_rollouts SET status = 'completed', rollout_percent = 100, updated_at = NOW() WHERE release_id = $1`, [rel.id]);
+    await central.queryRaw(
+      `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json) VALUES ($1,$2,'RELEASE_COMPLETED','release',$3,$4)`,
+      [generateUuid(), ctx.email, rel.id, JSON.stringify({ source: 'platform_update', module: 'updates', version: rel.version })]
+    );
     return { releaseId: rel.id, status: 'completed' };
   }
 
@@ -260,6 +268,24 @@ export async function executeReleaseAction(
       currentVersion: mig.currentVersion,
     });
   }
+
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json) VALUES ($1,$2,$3,'release',$4,$5)`,
+    [
+      generateUuid(),
+      ctx.email,
+      input.action === 'start_rollout' ? 'RELEASE_ROLLOUT_STARTED' : 'RELEASE_MIGRATION_EXECUTED',
+      rel.id,
+      JSON.stringify({
+        source: 'platform_update',
+        module: 'updates',
+        version: rel.version,
+        targetMode: mode,
+        rolloutPercent: input.rolloutPercent ?? (input.action === 'start_rollout' ? 25 : 100),
+        migratedTenants: migrationResults.filter((m) => m.entitled).map((m) => m.tenantSlug),
+      }),
+    ]
+  );
 
   return { releaseId: rel.id, version: rel.version, status: 'rolling_out', signatureVerified: true, migrationResults };
 }

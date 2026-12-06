@@ -177,10 +177,10 @@ export function SyncCenterView() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard label="حالة الاتصال" value={isOnline ? 'Online متصل' : 'Offline محلي'} accent={isOnline ? '#10B981' : '#F59E0B'} />
-        <KpiCard label="عمليات محلية معلّقة" value={String(pendingLocal.length)} sub={`إجمالي القائمة: ${offlineQueue.length}`} accent="#38BDF8" />
-        <KpiCard label="عمليات متزامنة بالسيرفر" value={String(serverData?.summary.totalOperations ?? 0)} sub={`تكرارات ممنوعة: ${serverData?.summary.duplicatesPrevented ?? 0}`} accent="#10B981" />
-        <KpiCard label="تعارضات تنتظر الحل" value={String(serverData?.summary.pendingConflicts ?? 0)} accent="#FB7185" />
+        <KpiCard index={0} label="حالة الاتصال" value={isOnline ? 'Online متصل' : 'Offline محلي'} accent={isOnline ? '#10B981' : '#F59E0B'} />
+        <KpiCard index={1} label="عمليات محلية معلّقة" value={String(pendingLocal.length)} sub={`إجمالي القائمة: ${offlineQueue.length}`} accent="#38BDF8" />
+        <KpiCard index={2} label="عمليات متزامنة بالسيرفر" value={String(serverData?.summary.totalOperations ?? 0)} sub={`تكرارات ممنوعة: ${serverData?.summary.duplicatesPrevented ?? 0}`} accent="#10B981" />
+        <KpiCard index={3} label="تعارضات تنتظر الحل" value={String(serverData?.summary.pendingConflicts ?? 0)} accent="#FB7185" />
       </div>
 
       {/* Signed Offline License Card */}

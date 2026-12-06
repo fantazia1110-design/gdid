@@ -56,6 +56,52 @@ export async function openVerifiedTenant(
   return conn;
 }
 
+function safeCompactJson(value: unknown, maxLen = 3600): string {
+  try {
+    const raw = JSON.stringify(value ?? {});
+    if (raw.length <= maxLen) return raw;
+    return JSON.stringify({ _truncated: true, preview: raw.slice(0, maxLen - 64) });
+  } catch {
+    return '{}';
+  }
+}
+
+function extractDeptFromPayload(val: unknown): string | undefined {
+  if (!val || typeof val !== 'object') return undefined;
+  const obj = val as Record<string, unknown>;
+  const cand = obj.department ?? obj.category;
+  if (typeof cand === 'string') {
+    const c = cand.trim().toLowerCase();
+    if (c === 'detergents' || c === 'cosmetics' || c === 'perfumes') return c;
+  }
+  return undefined;
+}
+
+export async function recordCentralAudit(
+  entry: {
+    actor: string;
+    action: string;
+    targetType: string;
+    targetId: string;
+    details?: Record<string, unknown>;
+  },
+  manager: MultiTenantDbManager = getDbManager()
+): Promise<void> {
+  const central = await manager.getCentral();
+  await central.queryRaw(
+    `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json)
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [
+      generateUuid(),
+      entry.actor || 'system',
+      entry.action,
+      entry.targetType,
+      entry.targetId,
+      safeCompactJson(entry.details ?? {}),
+    ]
+  );
+}
+
 export async function recordAudit(
   conn: TenantConnection,
   ctx: Pick<AuthContext, 'userId' | 'email' | 'deviceId'>,
@@ -84,6 +130,33 @@ export async function recordAudit(
       ctx.deviceId || 'server',
     ]
   );
+
+  // Mirror lightweight change event into Central Control DB (`public.central_audit_logs`)
+  // so every operational/settings modification across all tenants is visible to Platform Super Admin.
+  // Skip noisy read-only login pings only when desired? Keep LOGIN_SUCCESS excluded only if not needed — wait: record all edits & auth events cleanly!
+  try {
+    const dept = extractDeptFromPayload(entry.after) ?? extractDeptFromPayload(entry.before);
+    const isUi =
+      entry.module === 'settings' &&
+      /^(theme|animation|visual_effects|layout|fonts|section_theming)\./i.test(entry.entityId);
+    await recordCentralAudit({
+      actor: ctx.email || 'system',
+      action: entry.action,
+      targetType: entry.entityType,
+      targetId: entry.entityId,
+      details: {
+        source: isUi ? 'ui_policy' : 'tenant',
+        tenantSlug: conn.tenantSlug,
+        module: entry.module,
+        ...(dept ? { department: dept } : {}),
+        deviceId: ctx.deviceId || 'server',
+        ...(entry.before !== undefined ? { before: entry.before } : {}),
+        ...(entry.after !== undefined ? { after: entry.after } : {}),
+      },
+    });
+  } catch {
+    // Non-blocking: tenant transaction never fails if central mirror is unavailable
+  }
 }
 
 export type IsolatedDepartment = 'detergents' | 'cosmetics' | 'perfumes';

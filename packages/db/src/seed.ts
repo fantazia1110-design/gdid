@@ -238,24 +238,34 @@ export async function seedAll(customManager?: MultiTenantDbManager): Promise<voi
   const rel1Sha = sha256Hex(canonicalJson(rel1Manifest));
   const rel1Id = generateUuid();
   await central.queryRaw(
-    `INSERT INTO public.releases (id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_url, artifact_sha256, signature_b64, min_compatible_version, db_migration_version, status, created_by)
+    `INSERT INTO public.releases (id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_url, artifact_sha256, signature_b64, min_compatible_version, db_migration_version, status, created_by, created_at)
      VALUES ($1, '2027.1.0', 'stable', '["web","windows","android","ios","ipados"]', '["system","design","features","database"]',
        'الإطلاق الرسمي لمنصة BRAVO ERP 2027 مع عزل قواعد البيانات، التركيبات الذكية، حاسبة التكاليف، المزامنة Offline، والمحاسبة بالقيد المزدوج.',
        'Official GA release of BRAVO ERP 2027 with isolated PostgreSQL multi-tenancy, formulation engine, costing, offline sync, and double-entry accounting.',
-       'https://releases.bravo-erp.example/v2027.1.0/bravo-setup.exe', $2, $3, '2027.1.0', 1, 'completed', 'owner@bravo-erp.com')`,
-    [rel1Id, rel1Sha, signEd25519(canonicalJson({ ...rel1Manifest, artifactSha256: rel1Sha }), keyring.updatePrivateKeyPem)]
+       'https://releases.bravo-erp.example/v2027.1.0/bravo-setup.exe', $2, $3, '2027.1.0', 1, 'completed', 'owner@bravo-erp.com', $4)`,
+    [
+      rel1Id,
+      rel1Sha,
+      signEd25519(canonicalJson({ ...rel1Manifest, artifactSha256: rel1Sha }), keyring.updatePrivateKeyPem),
+      new Date(Date.now() - 96 * 3600000).toISOString(),
+    ]
   );
 
   const rel2Manifest = { version: '2027.1.1-beta.1', channel: 'beta', dbMigrationVersion: 2 };
   const rel2Sha = sha256Hex(canonicalJson(rel2Manifest));
   const rel2Id = generateUuid();
   await central.queryRaw(
-    `INSERT INTO public.releases (id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_url, artifact_sha256, signature_b64, min_compatible_version, db_migration_version, status, created_by)
+    `INSERT INTO public.releases (id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_url, artifact_sha256, signature_b64, min_compatible_version, db_migration_version, status, created_by, created_at)
      VALUES ($1, '2027.1.1-beta.1', 'beta', '["web","windows","android"]', '["database","features","security"]',
        'إضافة مرجع شهادة الجودة على التشغيلات (Migration v2) وتحسين سرعة مزامنة الكاشير في وضع Offline.',
        'Adds QC certificate reference column to stock batches (Migration v2) and improves offline POS sync latency.',
-       'https://releases.bravo-erp.example/v2027.1.1-beta.1/bravo-setup.exe', $2, $3, '2027.1.0', 2, 'rolling_out', 'owner@bravo-erp.com')`,
-    [rel2Id, rel2Sha, signEd25519(canonicalJson({ ...rel2Manifest, artifactSha256: rel2Sha }), keyring.updatePrivateKeyPem)]
+       'https://releases.bravo-erp.example/v2027.1.1-beta.1/bravo-setup.exe', $2, $3, '2027.1.0', 2, 'rolling_out', 'owner@bravo-erp.com', $4)`,
+    [
+      rel2Id,
+      rel2Sha,
+      signEd25519(canonicalJson({ ...rel2Manifest, artifactSha256: rel2Sha }), keyring.updatePrivateKeyPem),
+      new Date(Date.now() - 72 * 3600000).toISOString(),
+    ]
   );
   await central.queryRaw(
     `INSERT INTO public.release_rollouts (id, release_id, rollout_percent, target_mode, target_tenant_ids_json, status)
@@ -267,6 +277,271 @@ export async function seedAll(customManager?: MultiTenantDbManager): Promise<voi
       `INSERT INTO public.device_update_statuses (id, release_id, tenant_id, device_id, status)
        VALUES ($1, $2, $3, $4, 'installed')`,
       [generateUuid(), rel1Id, d.tenantId, d.deviceId]
+    );
+  }
+
+  // Signed platform evolution releases reflecting verified BRAVO ERP 2027 updates
+  const extraReleases = [
+    {
+      version: '2027.2.0',
+      channel: 'stable',
+      dbMigrationVersion: 2,
+      types: '["design","features"]',
+      changelogAr: 'إطلاق محرك الألوان والخلفيات المخصصة لـ 17 قسمًا (وضع داكن وفاتح Gemstone) مع انتقالات سلسة وتوافق كامل للتباين.',
+      changelogEn: '17-section custom color palette & ambient canvas engine for Dark Obsidian and Light Gemstone themes.',
+      status: 'completed',
+      hoursAgo: 48,
+      commitRef: 'bf0b1bb',
+    },
+    {
+      version: '2027.2.1',
+      channel: 'stable',
+      dbMigrationVersion: 2,
+      types: '["features","formulations"]',
+      changelogAr: 'إضافة محرر خطوات وطريقة التحضير (SOP) التفاعلي ومواصفات السلامة والمعدات وفحوص الجودة داخل نافذة إنشاء التركيبة والإصدار الجديد.',
+      changelogEn: 'Interactive SOP preparation steps builder plus safety, equipment, and QC specs in Formulations Create & New Version modals.',
+      status: 'completed',
+      hoursAgo: 26,
+      commitRef: 'ebbaa72',
+    },
+    {
+      version: '2027.3.0',
+      channel: 'stable',
+      dbMigrationVersion: 2,
+      types: '["security","database","features"]',
+      changelogAr: 'تطبيق الفصل الكامل 100% بدون أي تداخل بين الأقسام الرئيسية الثلاثة (المنظفات، مستحضرات التجميل، العطور) في قاعدة البيانات و11 خدمة و12 مسار API وحماية HTTP 403.',
+      changelogEn: 'Strict zero-overlap isolation across Detergents, Cosmetics, and Perfumes across DB, 11 services, 12 API routes, and HTTP 403 guards.',
+      status: 'completed',
+      hoursAgo: 12,
+      commitRef: '28f3707',
+    },
+    {
+      version: '2027.3.1',
+      channel: 'stable',
+      dbMigrationVersion: 2,
+      types: '["design","ux"]',
+      changelogAr: 'تنظيف تسميات الأقسام في جميع الشاشات والبيانات المبدئية ليظهر كل قسم باسمه الطبيعي المستقل (المنظفات، مستحضرات التجميل، العطور) دون تكرار عبارات مقيدة.',
+      changelogEn: 'Cleaned repetitive department badges across UI & seed data so each primary division displays naturally.',
+      status: 'completed',
+      hoursAgo: 4,
+      commitRef: 'f00b5a0',
+    },
+    {
+      version: '2027.4.0',
+      channel: 'stable',
+      dbMigrationVersion: 2,
+      types: '["design","ux","control_plane","audit"]',
+      changelogAr: 'تعميم تأثيرات المرور والأنيميشن التفاعلية (Spotlight + Lift + Specular Sheen + Stagger) من لوحة التحكم على جميع الـ 17 صفحة، وإضافة سجل التعديلات المركزي الحي الذي يوثّق تلقائيًا كل تعديل في الشركات والإعدادات والنظام المركزي.',
+      changelogEn: 'Unified Dashboard hover/spotlight/sheen/stagger motion system across all 17 pages plus automatic live Central Change Log mirroring in Control Plane.',
+      status: 'completed',
+      hoursAgo: 0.2,
+      commitRef: 'HEAD',
+    },
+  ];
+
+  const latestRelId = generateUuid();
+  for (let i = 0; i < extraReleases.length; i++) {
+    const er = extraReleases[i];
+    const m = { version: er.version, channel: er.channel, dbMigrationVersion: er.dbMigrationVersion };
+    const sha = sha256Hex(canonicalJson(m));
+    const sig = signEd25519(canonicalJson({ ...m, artifactSha256: sha }), keyring.updatePrivateKeyPem);
+    const rId = i === extraReleases.length - 1 ? latestRelId : generateUuid();
+    const tsIso = new Date(Date.now() - er.hoursAgo * 3600000).toISOString();
+    await central.queryRaw(
+      `INSERT INTO public.releases (id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_url, artifact_sha256, signature_b64, min_compatible_version, db_migration_version, status, created_by, created_at)
+       VALUES ($1,$2,$3,'["web","windows","android","ios","ipados"]',$4,$5,$6,$7,$8,$9,'2027.1.0',$10,$11,'owner@bravo-erp.com',$12)`,
+      [
+        rId, er.version, er.channel, er.types, er.changelogAr, er.changelogEn,
+        `https://releases.bravo-erp.example/v${er.version}/manifest.json`, sha, sig, er.dbMigrationVersion, er.status, tsIso,
+      ]
+    );
+  }
+
+  // Initial Central Control Audit Trail documenting tenant provisioning & verified platform changes
+  const seedAuditEntries: Array<{
+    actor: string;
+    action: string;
+    targetType: string;
+    targetId: string;
+    hoursAgo: number;
+    details: Record<string, unknown>;
+  }> = [
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'TENANT_PROVISIONED',
+      targetType: 'tenant',
+      targetId: bravoTenant.id,
+      hoursAgo: 72,
+      details: {
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: 'bravo-elite',
+        titleAr: 'تأسيس الشركة وقاعدة البيانات: مصانع برافو إيليت',
+        summary: 'إنشاء قاعدة bravo_tenant_bravo_elite المعزولة (schema: public) مع ترخيص Ed25519 سنوي و12 مقعدًا',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'TENANT_PROVISIONED',
+      targetType: 'tenant',
+      targetId: tenantsSpec[1].id,
+      hoursAgo: 68,
+      details: {
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: 'elegance-maison',
+        titleAr: 'تأسيس الشركة وقاعدة البيانات: دار إليجانس للعطور',
+        summary: 'ترخيص دائم (مدى الحياة) مع دعم سحابي وتحديثات موقّعة و20 مقعدًا',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'TENANT_PROVISIONED',
+      targetType: 'tenant',
+      targetId: tenantsSpec[2].id,
+      hoursAgo: 64,
+      details: {
+        source: 'central',
+        module: 'control_plane',
+        tenantSlug: 'nile-detergents',
+        titleAr: 'تأسيس الشركة وقاعدة البيانات: النيل للمنظفات الصناعية',
+        summary: 'باقة شهرية مع 6 مقاعد ومراقبة تلقائية لقرب انتهاء الاشتراك',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'SYSTEM_UPDATE_DEPLOYED',
+      targetType: 'release',
+      targetId: '2027.2.0',
+      hoursAgo: 48,
+      details: {
+        source: 'platform_update',
+        module: 'settings',
+        version: '2027.2.0',
+        commitRef: 'bf0b1bb',
+        titleAr: 'تفعيل محرك الألوان والخلفيات المخصصة لـ 17 قسمًا',
+        summary: 'لوحة ألوان مستقلة وخلفيات متدرجة لكل وحدة في النظامين الداكن والفاتح',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'SYSTEM_UPDATE_DEPLOYED',
+      targetType: 'release',
+      targetId: '2027.2.1',
+      hoursAgo: 26,
+      details: {
+        source: 'platform_update',
+        module: 'formulations',
+        version: '2027.2.1',
+        commitRef: 'ebbaa72',
+        titleAr: 'إضافة محرر خطوات وطريقة التحضير (SOP) ومواصفات السلامة',
+        summary: 'دعم مراحل التحضير، معدات الحماية، وفحوص الجودة في نافذتي إنشاء التركيبة والإصدار الجديد',
+      },
+    },
+    {
+      actor: 'production@bravo-elite.com',
+      action: 'FORMULATION_CREATED',
+      targetType: 'formulation',
+      targetId: 'FRM-DET-001',
+      hoursAgo: 18,
+      details: {
+        source: 'tenant',
+        module: 'formulations',
+        tenantSlug: 'bravo-elite',
+        department: 'detergents',
+        titleAr: 'اعتماد تركيبة سائل أطباق ليمون فائق التركيز',
+        summary: 'الكود FRM-DET-001 · إصدار v1 · قسم المنظفات · مع خطوات SOP كاملة',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'SYSTEM_UPDATE_DEPLOYED',
+      targetType: 'release',
+      targetId: '2027.3.0',
+      hoursAgo: 12,
+      details: {
+        source: 'platform_update',
+        module: 'control_plane',
+        version: '2027.3.0',
+        commitRef: '28f3707',
+        titleAr: 'تطبيق الفصل الكامل 100% بين الأقسام الرئيسية الثلاثة',
+        summary: 'عزل تام للمخازن والخامات والتركيبات والتصنيع والمبيعات والحسابات (4110/4120/4130) مع 29/29 اختبارًا ناجحًا',
+      },
+    },
+    {
+      actor: 'admin@bravo-elite.com',
+      action: 'INVOICE_CREATED',
+      targetType: 'invoice',
+      targetId: 'INV-PER-2026-001',
+      hoursAgo: 7,
+      details: {
+        source: 'tenant',
+        module: 'sales',
+        tenantSlug: 'bravo-elite',
+        department: 'perfumes',
+        titleAr: 'إصدار فاتورة مبيعات معتمدة وترحيل القيد التلقائي',
+        summary: 'INV-PER-2026-001 · قسم العطور · حساب الإيراد 4130',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'SYSTEM_UPDATE_DEPLOYED',
+      targetType: 'release',
+      targetId: '2027.3.1',
+      hoursAgo: 4,
+      details: {
+        source: 'platform_update',
+        module: 'settings',
+        version: '2027.3.1',
+        commitRef: 'f00b5a0',
+        titleAr: 'تنظيف تسميات الأقسام الرئيسية في كل الشاشات',
+        summary: 'إزالة عبارات "فقط" و"(مغلق ومستقل)" المتكررة مع بقاء الفصل الكامل للبيانات بالخلفية',
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'UI_POLICY_UPDATED',
+      targetType: 'ui_policy',
+      targetId: 'global-motion-v2027.4',
+      hoursAgo: 0.3,
+      details: {
+        source: 'ui_policy',
+        module: 'settings',
+        version: '2027.4.0',
+        titleAr: 'تعميم تأثيرات المرور والأنيميشن على جميع الصفحات (17 وحدة)',
+        summary: 'تفعيل Spotlight التفاعلي 60fps، رفع البطاقات، لمعان الأزرار، شريط التمييز لصفوف الجداول، وظهور الأقسام المتتابع',
+        after: { hoverEffects: true, glowEffects: true, pageTransitions: true, pressRipple: true, zoomPreview: true, durationMs: 260 },
+      },
+    },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'SYSTEM_UPDATE_DEPLOYED',
+      targetType: 'release',
+      targetId: '2027.4.0',
+      hoursAgo: 0.1,
+      details: {
+        source: 'platform_update',
+        module: 'control_plane',
+        version: '2027.4.0',
+        titleAr: 'تفعيل سجل التعديلات المركزي الحي داخل النظام المركزي',
+        summary: 'تسجيل تلقائي وفوري لكل تعديل يتم على الشركات والتراخيص والإعدادات والمظهر وعمليات الـ 14 خدمة مع فلاتر وعارض الفروقات',
+      },
+    },
+  ];
+
+  for (const a of seedAuditEntries) {
+    await central.queryRaw(
+      `INSERT INTO public.central_audit_logs (id, actor, action, target_type, target_id, details_json, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [
+        generateUuid(),
+        a.actor,
+        a.action,
+        a.targetType,
+        a.targetId,
+        JSON.stringify(a.details),
+        new Date(Date.now() - a.hoursAgo * 3600000).toISOString(),
+      ]
     );
   }
 

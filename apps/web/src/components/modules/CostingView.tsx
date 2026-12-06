@@ -353,6 +353,7 @@ export function CostingView() {
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             <KpiCard
+              index={0}
               label="تكلفة القطعة النهائية"
               value={fmtMoney(calc.unitCost)}
               sub={`سعر مقترح: ${fmtMoney(calc.suggestedSellingPrice)} · ${fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة صافية`}
@@ -360,6 +361,7 @@ export function CostingView() {
               icon={<Package className="h-5 w-5" />}
             />
             <KpiCard
+              index={1}
               label="ربح القطعة الواحدة"
               value={fmtMoney(calc.unitProfit)}
               sub={`هامش ${fmtNum(calc.profitMarginPct, 1)}% · زيادة Markup ${fmtNum(calc.markupPct, 1)}%`}
@@ -367,6 +369,7 @@ export function CostingView() {
               icon={<TrendingUp className="h-5 w-5" />}
             />
             <KpiCard
+              index={2}
               label="إجمالي تكلفة الطلبية"
               value={fmtMoney(calc.totalOrderCost)}
               sub={`قبل الضريبة ${fmtMoney(calc.subtotalOrderCost)} + ضريبة ${fmtMoney(calc.taxAmount)}`}
@@ -374,6 +377,7 @@ export function CostingView() {
               icon={<Layers className="h-5 w-5" />}
             />
             <KpiCard
+              index={3}
               label="صافي ربح الطلبية"
               value={fmtMoney(calc.orderProfit)}
               sub={`نقطة التعادل: ${fmtNum(calc.breakEvenUnits, 0)} قطعة · ${fmtNum(orderWeightNum, 0)} كجم`}

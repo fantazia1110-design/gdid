@@ -148,10 +148,10 @@ export function AccountingView() {
 
       {data && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <KpiCard label="إجمالي الإيرادات" value={fmtMoney(data.incomeStatement.totalRevenue)} accent="#10B981" />
-          <KpiCard label="صافي الربح" value={fmtMoney(data.incomeStatement.netIncome)} sub={`المصروفات: ${fmtMoney(data.incomeStatement.totalExpenses)}`} accent="var(--accent)" />
-          <KpiCard label="ميزان المراجعة" value={data.trialBalance.isBalanced ? 'متوازن ✓' : 'غير متوازن'} sub={fmtMoney(data.trialBalance.totalDebit)} accent="#38BDF8" />
-          <KpiCard label="الميزانية العمومية" value={data.balanceSheet.isBalanced ? 'متوازنة ✓' : 'فارق'} sub={`الأصول: ${fmtMoney(data.balanceSheet.totalAssets)}`} accent="#C084FC" />
+          <KpiCard index={0} label="إجمالي الإيرادات" value={fmtMoney(data.incomeStatement.totalRevenue)} accent="#10B981" />
+          <KpiCard index={1} label="صافي الربح" value={fmtMoney(data.incomeStatement.netIncome)} sub={`المصروفات: ${fmtMoney(data.incomeStatement.totalExpenses)}`} accent="var(--accent)" />
+          <KpiCard index={2} label="ميزان المراجعة" value={data.trialBalance.isBalanced ? 'متوازن ✓' : 'غير متوازن'} sub={fmtMoney(data.trialBalance.totalDebit)} accent="#38BDF8" />
+          <KpiCard index={3} label="الميزانية العمومية" value={data.balanceSheet.isBalanced ? 'متوازنة ✓' : 'فارق'} sub={`الأصول: ${fmtMoney(data.balanceSheet.totalAssets)}`} accent="#C084FC" />
         </div>
       )}
 
@@ -533,9 +533,9 @@ export function AccountingView() {
 
       {data && tab === 'cf' && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <KpiCard label="التدفقات النقدية الداخلة" value={fmtMoney(data.cashFlow.totalInflow)} accent="#10B981" />
-          <KpiCard label="التدفقات النقدية الخارجة" value={fmtMoney(data.cashFlow.totalOutflow)} accent="#FB7185" />
-          <KpiCard label="صافي الرصيد النقدي والبنكي" value={fmtMoney(data.cashFlow.netCashBalance)} accent="var(--accent)" />
+          <KpiCard index={0} label="التدفقات النقدية الداخلة" value={fmtMoney(data.cashFlow.totalInflow)} accent="#10B981" />
+          <KpiCard index={1} label="التدفقات النقدية الخارجة" value={fmtMoney(data.cashFlow.totalOutflow)} accent="#FB7185" />
+          <KpiCard index={2} label="صافي الرصيد النقدي والبنكي" value={fmtMoney(data.cashFlow.netCashBalance)} accent="var(--accent)" />
         </div>
       )}
 

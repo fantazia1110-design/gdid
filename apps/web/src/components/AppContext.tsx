@@ -165,6 +165,7 @@ interface AppContextValue {
   setSectionTheming: (enabled: boolean) => void;
   visual: VisualConfig;
   setVisual: React.Dispatch<React.SetStateAction<VisualConfig>>;
+  updateVisualPolicy: (patch: Partial<VisualConfig>, titleAr: string, summary?: string) => void;
   setTheme: (preset: ThemePresetId) => void;
   tr: (key: string) => string;
   fmtNum: (v: string | number | null | undefined, decimals?: number) => string;
@@ -307,10 +308,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-num-font', numFont);
   }, [activeWorld, activeSection, user, sectionTheming, locale, rtl, visual, uiFont, numFont]);
 
+  // Universal 60fps pointer-tracking radial spotlight across ALL 17 pages
+  useEffect(() => {
+    if (!visual.glowEffects && !visual.hoverEffects) return;
+    let rafId = 0;
+    let pendingEvent: PointerEvent | null = null;
+    const selector = '.bravo-card, .bravo-kpi-card, .bravo-tile-interactive, .bravo-table-shell';
+
+    const flush = () => {
+      rafId = 0;
+      const e = pendingEvent;
+      pendingEvent = null;
+      if (!e || !(e.target instanceof Element)) return;
+      let node: Element | null = e.target.closest(selector);
+      let depth = 0;
+      while (node && depth < 2) {
+        const el = node as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+        el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+        node = el.parentElement ? el.parentElement.closest(selector) : null;
+        depth += 1;
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      pendingEvent = e;
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => {
+      document.removeEventListener('pointermove', onPointerMove);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [visual.glowEffects, visual.hoverEffects]);
+
   // Network listeners + initial queue load
   useEffect(() => {
     setBrowserOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     setOfflineQueue(loadOfflineQueue());
+    const savedVisualRaw = readSafeStorage('local', 'bravo_visual_v1');
+    if (savedVisualRaw) {
+      try {
+        const parsed = JSON.parse(savedVisualRaw) as Partial<VisualConfig>;
+        if (parsed && typeof parsed === 'object') {
+          setVisual((v) => ({ ...v, ...parsed, deptColors: { ...v.deptColors, ...(parsed.deptColors || {}) } }));
+        }
+      } catch { /* ignore */ }
+    }
     const savedTheme = readSafeStorage('local', 'bravo_theme') as ThemePresetId | null;
     if (savedTheme) setVisual((v) => ({ ...v, theme: savedTheme }));
     const savedLoc = readSafeStorage('local', 'bravo_locale') as LocaleCode | null;
@@ -339,35 +386,100 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const logCentralUiChange = useCallback(
+    (titleAr: string, targetId: string, after: unknown, summary?: string) => {
+      const token = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+      if (!token) return;
+      const headers = new Headers({ 'Content-Type': 'application/json' });
+      headers.set(SESSION_HEADER_NAME, token);
+      if (activeWorldRef.current) headers.set(WORLD_HEADER_NAME, activeWorldRef.current);
+      void bravoFetch('/api/v1/control-plane', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'log_change',
+          source: 'ui_policy',
+          actionCode: 'UI_PREFERENCE_UPDATED',
+          module: 'settings',
+          targetType: 'ui_policy',
+          targetId,
+          department: activeWorldRef.current || null,
+          titleAr,
+          summary,
+          after,
+        }),
+      }).catch(() => {
+        // Non-blocking audit telemetry
+      });
+    },
+    []
+  );
+
   const setLocale = useCallback((l: LocaleCode) => {
     setLocaleState(l);
     writeSafeStorage('local', 'bravo_locale', l);
-  }, []);
+    logCentralUiChange(`تغيير لغة الواجهة إلى (${l.toUpperCase()})`, 'locale', { locale: l });
+  }, [logCentralUiChange]);
 
   const setNumeralStyle = useCallback((s: NumeralStyle) => {
     setNumeralStyleState(s);
     writeSafeStorage('local', 'bravo_numerals', s);
-  }, []);
+    logCentralUiChange(
+      `تغيير نمط الأرقام إلى ${s === 'arabic_indic' ? 'الأرقام العربية الهندية' : 'الأرقام اللاتينية القياسية'}`,
+      'numerals',
+      { numeralStyle: s }
+    );
+  }, [logCentralUiChange]);
 
   const setSectionTheming = useCallback((enabled: boolean) => {
     setSectionThemingState(enabled);
     writeSafeStorage('local', 'bravo_section_theming_v1', enabled ? 'on' : 'off');
-  }, []);
+    logCentralUiChange(
+      enabled ? 'تفعيل محرك ألوان وخلفيات الـ 17 قسمًا' : 'إيقاف ألوان الأقسام المخصصة',
+      'section_theming',
+      { sectionTheming: enabled }
+    );
+  }, [logCentralUiChange]);
 
   const setUiFont = useCallback((f: UiFontId) => {
     setUiFontState(f);
     writeSafeStorage('local', 'bravo_ui_font_v1', f);
-  }, []);
+    logCentralUiChange(`تحديث خط الواجهة إلى (${f})`, 'fonts.ui', { uiFont: f });
+  }, [logCentralUiChange]);
 
   const setNumFont = useCallback((f: NumFontId) => {
     setNumFontState(f);
     writeSafeStorage('local', 'bravo_num_font_v1', f);
-  }, []);
+    logCentralUiChange(`تحديث خط الأرقام إلى (${f})`, 'fonts.num', { numFont: f });
+  }, [logCentralUiChange]);
 
   const setTheme = useCallback((preset: ThemePresetId) => {
-    setVisual((v) => ({ ...v, theme: preset }));
+    setVisual((v) => {
+      const next = { ...v, theme: preset };
+      writeSafeStorage('local', 'bravo_visual_v1', JSON.stringify(next));
+      return next;
+    });
     writeSafeStorage('local', 'bravo_theme', preset);
-  }, []);
+    logCentralUiChange(`تغيير سمة النظام إلى (${preset})`, 'theme.preset', { theme: preset });
+  }, [logCentralUiChange]);
+
+  const updateVisualPolicy = useCallback(
+    (patch: Partial<VisualConfig>, titleAr: string, summary?: string) => {
+      setVisual((prev) => {
+        const next: VisualConfig = {
+          ...prev,
+          ...patch,
+          deptColors: patch.deptColors ? { ...prev.deptColors, ...patch.deptColors } : prev.deptColors,
+        };
+        writeSafeStorage('local', 'bravo_visual_v1', JSON.stringify(next));
+        if (patch.theme) writeSafeStorage('local', 'bravo_theme', patch.theme);
+        return next;
+      });
+      logCentralUiChange(titleAr, `policy.${Object.keys(patch).join(',') || 'visual'}`, patch, summary);
+    },
+    [logCentralUiChange]
+  );
 
   const applyServerSettingsMap = useCallback((values: Record<string, { value: unknown; enabled: boolean }>) => {
     const getBool = (k: string, fb: boolean) => (values[k] ? values[k].enabled && Boolean(values[k].value) : fb);
@@ -831,6 +943,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSectionTheming,
         visual,
         setVisual,
+        updateVisualPolicy,
         setTheme,
         tr,
         fmtNum,

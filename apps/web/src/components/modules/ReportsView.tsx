@@ -69,9 +69,9 @@ export function ReportsView() {
       {data && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <KpiCard label="ضريبة المخرجات (VAT مبيعات)" value={fmtMoney(data.taxSummary?.outputVat)} accent="#38BDF8" />
-            <KpiCard label="ضريبة المدخلات (VAT مشتريات)" value={fmtMoney(data.taxSummary?.inputVat)} accent="#10B981" />
-            <KpiCard label="صافي الضريبة المستحقة" value={fmtMoney(data.taxSummary?.netVatPayable)} accent="var(--accent)" />
+            <KpiCard index={0} label="ضريبة المخرجات (VAT مبيعات)" value={fmtMoney(data.taxSummary?.outputVat)} accent="#38BDF8" />
+            <KpiCard index={1} label="ضريبة المدخلات (VAT مشتريات)" value={fmtMoney(data.taxSummary?.inputVat)} accent="#10B981" />
+            <KpiCard index={2} label="صافي الضريبة المستحقة" value={fmtMoney(data.taxSummary?.netVatPayable)} accent="var(--accent)" />
           </div>
 
           <div className="space-y-2">

@@ -208,7 +208,9 @@ export function SegmentedTabs<T extends string>({
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-colors cursor-pointer`}
+            className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-all duration-200 cursor-pointer ${
+              active ? '' : 'hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] hover:-translate-y-[0.5px]'
+            }`}
             style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
           >
             {active && (
@@ -264,10 +266,10 @@ export function SectionHeader({
   const color = useSec ? secTheme.accent : accentVar || wCfg?.hex || 'var(--accent)';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="relative mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      className="group relative mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
       style={{
         borderColor: useSec
           ? `color-mix(in srgb, ${secTheme.accent} 32%, var(--border-subtle))`
@@ -275,9 +277,12 @@ export function SectionHeader({
       }}
     >
       {useSec && (
-        <span
+        <motion.span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full opacity-85"
+          initial={{ scaleX: 0, opacity: 0 }}
+          animate={{ scaleX: 1, opacity: 0.9 }}
+          transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full origin-center transition-opacity duration-300 group-hover:opacity-100"
           style={{
             background: `linear-gradient(90deg, transparent 0%, ${secTheme.bright} 28%, ${secTheme.accent} 55%, transparent 100%)`,
           }}
@@ -286,7 +291,7 @@ export function SectionHeader({
       <div className="flex items-start gap-3.5 min-w-0">
         {icon && (
           <div
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-white transition-all duration-300"
+            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-white transition-all duration-300 group-hover:scale-[1.06] group-hover:-rotate-2"
             style={
               useSec
                 ? {
@@ -417,7 +422,7 @@ export function KpiCard({
     >
       <div
         onClick={onClick}
-        className={`group relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5 flex flex-col justify-between gap-3 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04] ${
+        className={`bravo-kpi-card group relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5 flex flex-col justify-between gap-3 text-white ${
           onClick ? 'cursor-pointer' : ''
         }`}
         style={{
@@ -429,7 +434,7 @@ export function KpiCard({
         {/* Soft studio specular highlight sheen on solid full-color card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -end-12 h-32 w-32 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125"
+          className="pointer-events-none absolute -top-12 -end-12 h-32 w-32 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-150"
         />
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
@@ -438,7 +443,7 @@ export function KpiCard({
             </span>
             {badge && (
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/25"
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/25 transition-transform duration-200 group-hover:scale-105"
                 style={{ background: tone.badgeBg }}
               >
                 {badge}
@@ -447,7 +452,7 @@ export function KpiCard({
           </div>
           {icon && (
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 text-white transition-transform duration-200 group-hover:scale-105"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
               style={{ background: tone.badgeBg }}
             >
               {icon}
@@ -460,7 +465,7 @@ export function KpiCard({
             {value}
           </div>
           {onClick && (
-            <ArrowUpLeft className="h-4 w-4 shrink-0 text-white/85 transition-transform duration-200 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />
+            <ArrowUpLeft className="h-4 w-4 shrink-0 text-white/85 transition-transform duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1" />
           )}
         </div>
 
@@ -531,7 +536,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   const tone = solidGradientFor(c);
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
+      className="bravo-badge-hover inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
       style={{
         background: tone.bg,
       }}
@@ -554,7 +559,7 @@ export function DeptBadge({ department }: { department: string }) {
   const tone = solidGradientFor(info.color);
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
+      className="bravo-badge-hover inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
       style={{
         background: tone.bg,
       }}
@@ -1425,9 +1430,9 @@ export function DataTable<T extends object>({
         {paged.map((row, idx) => {
           const rid = String((row as Record<string, unknown>).id ?? idx);
           return mobileCard ? (
-            <div key={rid}>{mobileCard(row)}</div>
+            <div key={rid} className="bravo-tile-interactive rounded-[var(--radius-card)]">{mobileCard(row)}</div>
           ) : (
-            <div key={rid} className="bravo-table-shell p-4 space-y-2.5">
+            <div key={rid} className="bravo-table-shell bravo-tile-interactive p-4 space-y-2.5">
               {visibleCols.map((c) => (
                 <div
                   key={c.key}
@@ -1666,7 +1671,11 @@ export function DataTable<T extends object>({
                 const rid = String((row as Record<string, unknown>).id ?? idx);
                 const isSel = selected.has(rid);
                 return (
-                  <tr key={rid} data-selected={isSel ? 'true' : undefined}>
+                  <tr
+                    key={rid}
+                    data-selected={isSel ? 'true' : undefined}
+                    style={{ '--row-i': Math.min(idx, 12) } as React.CSSProperties}
+                  >
                     <td className="text-center no-print">
                       <input
                         type="checkbox"

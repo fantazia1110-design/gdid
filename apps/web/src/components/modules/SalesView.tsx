@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, RotateCcw, Eye } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface InvLine {
   id: string; item_id: string | null; description: string; qty: string; uom_code: string; unit_price: string; line_total: string;
@@ -163,13 +163,13 @@ export function SalesView() {
         }
       />
 
-      <div className="flex flex-wrap gap-1.5">
-        {Object.entries(INV_TYPE_LABELS).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setTypeFilter(k)} className={`bravo-btn rounded-xl px-3 py-1.5 text-xs font-bold border ${typeFilter === k ? 'bravo-btn-primary border-transparent' : ''}`} style={typeFilter === k ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        layoutId="sales-type-tabs"
+        size="sm"
+        value={typeFilter}
+        onChange={setTypeFilter}
+        options={Object.entries(INV_TYPE_LABELS).map(([k, label]) => ({ id: k, label }))}
+      />
 
       <DataTable
         rows={rows}

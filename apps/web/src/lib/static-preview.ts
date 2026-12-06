@@ -67,8 +67,80 @@ interface PreviewSnapshot {
 
 const PREVIEW_SESSION_KEY = 'bravo_static_preview_session_v1';
 const PREVIEW_VISUAL_KEY = 'bravo_static_preview_visual_v1';
+const PREVIEW_CENTRAL_LOGS_KEY = 'bravo_static_preview_central_logs_v1';
+const PREVIEW_CENTRAL_PATCH_KEY = 'bravo_static_preview_central_patch_v1';
 let snapshotCache: PreviewSnapshot | null = null;
 let snapshotPromise: Promise<PreviewSnapshot> | null = null;
+
+interface PreviewAuditLogEntry {
+  id: string;
+  actor: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  created_at: string;
+  source: 'central' | 'tenant' | 'platform_update' | 'ui_policy';
+  module: string;
+  tenantSlug: string | null;
+  department: string | null;
+  titleAr: string | null;
+  summary: string | null;
+  version: string | null;
+  commitRef: string | null;
+  details: Record<string, unknown>;
+}
+
+function readPreviewCentralLogs(): PreviewAuditLogEntry[] {
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_CENTRAL_LOGS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PreviewAuditLogEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function appendPreviewCentralLog(entry: Omit<PreviewAuditLogEntry, 'id' | 'created_at'>): PreviewAuditLogEntry {
+  const full: PreviewAuditLogEntry = {
+    ...entry,
+    id: `pv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    created_at: new Date().toISOString(),
+  };
+  try {
+    const next = [full, ...readPreviewCentralLogs()].slice(0, 120);
+    window.localStorage.setItem(PREVIEW_CENTRAL_LOGS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+  return full;
+}
+
+interface PreviewCentralPatch {
+  tenants?: Record<string, Record<string, unknown>>;
+  devices?: Record<string, { is_blocked: boolean }>;
+  tickets?: Record<string, { status: string; notes?: string }>;
+  addedTickets?: Array<Record<string, unknown>>;
+}
+
+function readPreviewCentralPatch(): PreviewCentralPatch {
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_CENTRAL_PATCH_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as PreviewCentralPatch) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writePreviewCentralPatch(patch: PreviewCentralPatch) {
+  try {
+    window.localStorage.setItem(PREVIEW_CENTRAL_PATCH_KEY, JSON.stringify(patch));
+  } catch {
+    // ignore
+  }
+}
 
 function prefixImageFields<T>(val: T): T {
   if (!BASE_PATH || val == null) return val;
@@ -258,9 +330,294 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
       } catch {
         // ignore
       }
+      const actor = stored?.email || 'owner@bravo-erp.com';
+      const engineKey = body.engine && body.key ? `${String(body.engine)}.${String(body.key)}` : 'settings';
+      appendPreviewCentralLog({
+        actor,
+        action: body.action === 'reset' ? 'SETTINGS_RESET_DEFAULTS' : 'SETTING_UPDATED',
+        target_type: 'setting',
+        target_id: engineKey,
+        source: /^(theme|animation|visual_effects|layout)\./i.test(engineKey) ? 'ui_policy' : 'tenant',
+        module: 'settings',
+        tenantSlug,
+        department: world,
+        titleAr:
+          body.action === 'reset'
+            ? `إعادة ضبط الإعدادات الافتراضية (${String(body.engine || 'الكل')})`
+            : `تعديل إعداد النظام: ${engineKey}`,
+        summary: body.value !== undefined ? `القيمة الجديدة: ${JSON.stringify(body.value)}` : 'تم التحديث في وضع المعاينة',
+        version: null,
+        commitRef: null,
+        details: { after: body },
+      });
       return jsonResp({ ok: true, previewOnly: true });
     }
     return jsonResp(baseSettings);
+  }
+
+  // Control Plane (supports live audit log & in-browser edits on GitHub Pages!)
+  if (path === '/api/v1/control-plane') {
+    const actor = stored?.email || 'owner@bravo-erp.com';
+    const baseCp = (snap.tenants['bravo-elite']?.global?.['control-plane'] || tenant.global['control-plane'] || {}) as Record<string, unknown>;
+    const patch = readPreviewCentralPatch();
+
+    if (method === 'GET') {
+      const baseTenants = Array.isArray(baseCp.tenants) ? (baseCp.tenants as Array<Record<string, unknown>>) : [];
+      const tenants = baseTenants.map((t) => {
+        const p = patch.tenants?.[String(t.id)];
+        return p ? { ...t, ...p } : t;
+      });
+      const baseDevices = Array.isArray(baseCp.devices) ? (baseCp.devices as Array<Record<string, unknown>>) : [];
+      const devices = baseDevices.map((d) => {
+        const p = patch.devices?.[String(d.id)];
+        return p ? { ...d, ...p } : d;
+      });
+      const baseTickets = Array.isArray(baseCp.tickets) ? (baseCp.tickets as Array<Record<string, unknown>>) : [];
+      const tickets = [
+        ...(patch.addedTickets || []),
+        ...baseTickets.map((tk) => {
+          const p = patch.tickets?.[String(tk.id)];
+          return p ? { ...tk, ...p } : tk;
+        }),
+      ];
+      const baseLogs = Array.isArray(baseCp.auditLogs) ? (baseCp.auditLogs as PreviewAuditLogEntry[]) : [];
+      const auditLogs = [...readPreviewCentralLogs(), ...baseLogs].slice(0, 200);
+      const releases = Array.isArray(baseCp.releases) ? (baseCp.releases as Array<Record<string, unknown>>) : [];
+      const dayAgo = Date.now() - 86400000;
+      const byModule: Record<string, number> = {};
+      const actors = new Set<string>();
+      let last24hChanges = 0;
+      let centralChanges = 0;
+      let tenantChanges = 0;
+      let systemUpdates = 0;
+      let uiChanges = 0;
+      for (const l of auditLogs) {
+        byModule[l.module] = (byModule[l.module] || 0) + 1;
+        if (l.actor) actors.add(l.actor);
+        if (Date.parse(l.created_at) >= dayAgo) last24hChanges += 1;
+        if (l.source === 'central') centralChanges += 1;
+        else if (l.source === 'tenant') tenantChanges += 1;
+        else if (l.source === 'platform_update') systemUpdates += 1;
+        else if (l.source === 'ui_policy') uiChanges += 1;
+      }
+      const baseKpis = (baseCp.kpis || {}) as Record<string, unknown>;
+      return jsonResp({
+        ...baseCp,
+        tenants,
+        devices,
+        tickets,
+        auditLogs,
+        releases,
+        changeStats: {
+          totalChanges: auditLogs.length,
+          last24hChanges,
+          centralChanges,
+          tenantChanges,
+          systemUpdates,
+          uiChanges,
+          activeActors: actors.size,
+          latestVersion: String(releases[0]?.version || '2027.4.0'),
+          byModule,
+        },
+        kpis: {
+          ...baseKpis,
+          activeTenants: tenants.filter((t) => t.status === 'active').length,
+          totalLicensedSeats: tenants.reduce((a, t) => a + Number(t.seat_limit || 0), 0),
+          totalChanges: auditLogs.length,
+          openTickets: tickets.filter((tk) => ['open', 'in_progress'].includes(String(tk.status))).length,
+        },
+      });
+    }
+
+    if (method === 'POST') {
+      const act = String(body.action || '');
+      if (act === 'log_change') {
+        const created = appendPreviewCentralLog({
+          actor,
+          action: String(body.actionCode || (body.source === 'ui_policy' ? 'UI_POLICY_UPDATED' : body.source === 'platform_update' ? 'SYSTEM_CHANGE_LOGGED' : 'MANUAL_CHANGE_RECORDED')).toUpperCase(),
+          target_type: String(body.targetType || 'system'),
+          target_id: String(body.targetId || 'manual'),
+          source: (['central', 'tenant', 'platform_update', 'ui_policy'].includes(String(body.source)) ? String(body.source) : 'central') as PreviewAuditLogEntry['source'],
+          module: String(body.module || 'control_plane'),
+          tenantSlug: body.tenantSlug ? String(body.tenantSlug) : tenantSlug,
+          department: body.department ? String(body.department) : world,
+          titleAr: String(body.titleAr || 'تعديل موثّق'),
+          summary: body.summary ? String(body.summary) : null,
+          version: body.version ? String(body.version) : null,
+          commitRef: body.commitRef ? String(body.commitRef) : null,
+          details: { ...(body.before !== undefined ? { before: body.before } : {}), ...(body.after !== undefined ? { after: body.after } : {}) },
+        });
+        return jsonResp({ id: created.id, action: created.action, createdAt: created.created_at, previewOnly: true }, 201);
+      }
+
+      const baseTenants = Array.isArray(baseCp.tenants) ? (baseCp.tenants as Array<Record<string, unknown>>) : [];
+      const tid = String(body.tenantId || '');
+      const tOrig = baseTenants.find((x) => String(x.id) === tid);
+      const tCur = tOrig ? { ...tOrig, ...(patch.tenants?.[tid] || {}) } : null;
+
+      if (act === 'update_tenant' && tCur) {
+        const updated = {
+          company_name: String(body.companyName || tCur.company_name),
+          country_code: String(body.countryCode || tCur.country_code || 'EG').toUpperCase(),
+          base_currency: String(body.baseCurrency || tCur.base_currency || 'EGP').toUpperCase(),
+          contact_email: String(body.contactEmail ?? tCur.contact_email ?? ''),
+          phone: String(body.phone ?? tCur.phone ?? ''),
+          tax_id: String(body.taxId ?? tCur.tax_id ?? ''),
+          notes: String(body.notes ?? tCur.notes ?? ''),
+          is_beta_canary: body.isBetaCanary !== undefined ? Boolean(body.isBetaCanary) : Boolean(tCur.is_beta_canary),
+        };
+        patch.tenants = { ...(patch.tenants || {}), [tid]: { ...(patch.tenants?.[tid] || {}), ...updated } };
+        writePreviewCentralPatch(patch);
+        appendPreviewCentralLog({
+          actor,
+          action: 'TENANT_UPDATED',
+          target_type: 'tenant',
+          target_id: tid,
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: String(tCur.slug),
+          department: null,
+          titleAr: `تحديث بيانات الشركة: ${updated.company_name}`,
+          summary: `العملة ${updated.base_currency} · الدولة ${updated.country_code}`,
+          version: null,
+          commitRef: null,
+          details: { before: { companyName: tCur.company_name, baseCurrency: tCur.base_currency, countryCode: tCur.country_code }, after: updated },
+        });
+        return jsonResp({ ok: true, tenantId: tid, ...updated });
+      }
+
+      if (act === 'toggle_canary' && tCur) {
+        const nextVal = !Boolean(tCur.is_beta_canary);
+        patch.tenants = { ...(patch.tenants || {}), [tid]: { ...(patch.tenants?.[tid] || {}), is_beta_canary: nextVal } };
+        writePreviewCentralPatch(patch);
+        appendPreviewCentralLog({
+          actor,
+          action: 'TENANT_CANARY_TOGGLED',
+          target_type: 'tenant',
+          target_id: tid,
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: String(tCur.slug),
+          department: null,
+          titleAr: nextVal ? `تفعيل قناة Canary لشركة ${String(tCur.company_name)}` : `إيقاف قناة Canary لشركة ${String(tCur.company_name)}`,
+          summary: `القناة: ${nextVal ? 'Beta Canary' : 'Stable'}`,
+          version: null,
+          commitRef: null,
+          details: { before: { isBetaCanary: Boolean(tCur.is_beta_canary) }, after: { isBetaCanary: nextVal } },
+        });
+        return jsonResp({ tenantId: tid, isBetaCanary: nextVal });
+      }
+
+      if (['add_seats', 'renew', 'suspend', 'activate'].includes(act) && tCur) {
+        const prevSeats = Number(tCur.seat_limit || 5);
+        const nextSeats = act === 'add_seats' ? Math.max(1, prevSeats + Number(body.deltaSeats ?? 2)) : prevSeats;
+        const nextStatus = act === 'suspend' ? 'suspended' : act === 'activate' || act === 'renew' ? 'active' : String(tCur.status);
+        const nextEnds =
+          act === 'renew' && tCur.sale_type !== 'lifetime'
+            ? new Date(Math.max(Date.now(), Date.parse(String(tCur.ends_at || '')) || Date.now()) + Number(body.durationMonths ?? 12) * 30 * 86400000).toISOString()
+            : tCur.ends_at;
+        patch.tenants = { ...(patch.tenants || {}), [tid]: { ...(patch.tenants?.[tid] || {}), seat_limit: nextSeats, status: nextStatus, ends_at: nextEnds } };
+        writePreviewCentralPatch(patch);
+        appendPreviewCentralLog({
+          actor,
+          action: `SUB_${act.toUpperCase()}`,
+          target_type: 'subscription',
+          target_id: tid,
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: String(tCur.slug),
+          department: null,
+          titleAr: null,
+          summary: `${String(tCur.company_name)} · المقاعد: ${nextSeats} · الحالة: ${nextStatus}`,
+          version: null,
+          commitRef: null,
+          details: { before: { seatLimit: prevSeats, status: tCur.status }, after: { newSeatLimit: nextSeats, newStatus: nextStatus } },
+        });
+        return jsonResp({ tenantId: tid, seatLimit: nextSeats, status: nextStatus, endsAt: nextEnds });
+      }
+
+      if (act === 'toggle_device') {
+        const did = String(body.deviceId || '');
+        const blocked = Boolean(body.block);
+        patch.devices = { ...(patch.devices || {}), [did]: { is_blocked: blocked } };
+        writePreviewCentralPatch(patch);
+        appendPreviewCentralLog({
+          actor,
+          action: blocked ? 'DEVICE_BLOCKED' : 'DEVICE_UNBLOCKED',
+          target_type: 'device',
+          target_id: did,
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: null,
+          department: null,
+          titleAr: blocked ? 'حظر جهاز مرخّص' : 'فك حظر جهاز مرخّص',
+          summary: `الجهاز: ${did.slice(0, 12)}`,
+          version: null,
+          commitRef: null,
+          details: { after: { isBlocked: blocked } },
+        });
+        return jsonResp({ deviceId: did, isBlocked: blocked });
+      }
+
+      if (act === 'create_ticket' && tCur) {
+        const id = `tk-${Date.now()}`;
+        const newTk = {
+          id,
+          tenant_id: tid,
+          tenant_slug: String(tCur.slug),
+          company_name: String(tCur.company_name),
+          subject: String(body.subject || ''),
+          priority: String(body.priority || 'normal'),
+          status: 'open',
+          notes: String(body.notes || ''),
+          created_at: new Date().toISOString(),
+        };
+        patch.addedTickets = [newTk, ...(patch.addedTickets || [])];
+        writePreviewCentralPatch(patch);
+        appendPreviewCentralLog({
+          actor,
+          action: 'SUPPORT_TICKET_CREATED',
+          target_type: 'support_ticket',
+          target_id: id,
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: String(tCur.slug),
+          department: null,
+          titleAr: `فتح تذكرة دعم: ${newTk.subject}`,
+          summary: `${newTk.company_name} · أولوية ${newTk.priority}`,
+          version: null,
+          commitRef: null,
+          details: { after: newTk },
+        });
+        return jsonResp({ id }, 201);
+      }
+
+      if (act === 'update_ticket') {
+        const tkId = String(body.ticketId || '');
+        const nextSt = String(body.status || 'resolved');
+        patch.tickets = { ...(patch.tickets || {}), [tkId]: { status: nextSt } };
+        if (patch.addedTickets) {
+          patch.addedTickets = patch.addedTickets.map((x) => (String(x.id) === tkId ? { ...x, status: nextSt } : x));
+        }
+        writePreviewCentralPatch(patch);
+        appendPreviewCentralLog({
+          actor,
+          action: 'SUPPORT_TICKET_UPDATED',
+          target_type: 'support_ticket',
+          target_id: tkId,
+          source: 'central',
+          module: 'control_plane',
+          tenantSlug: null,
+          department: null,
+          titleAr: 'تحديث حالة تذكرة دعم',
+          summary: `الحالة الجديدة: ${nextSt}`,
+          version: null,
+          commitRef: null,
+          details: { after: { status: nextSt } },
+        });
+        return jsonResp({ ticketId: tkId, status: nextSt });
+      }
+    }
   }
 
   // Export CSV / Excel
