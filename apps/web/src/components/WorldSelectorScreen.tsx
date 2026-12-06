@@ -115,17 +115,29 @@ export function WorldSelectorScreen() {
     };
   }, [apiFetch, tenantSwitchCounter, user?.tenantSlug]);
 
+  const activeGlow = hovered
+    ? WORLD_LIST.find((w) => w.id === hovered)?.glow || 'rgba(229,185,76,0.18)'
+    : 'rgba(229,185,76,0.10)';
+
   const displayName = (user?.fullName || '').split('—')[0].trim();
   const roleLabel = ROLE_LABELS[user?.roleCode || ''];
   const roleText = roleLabel ? (isAr ? roleLabel.ar : roleLabel.en) : user?.roleCode || '';
 
   return (
     <div className="relative min-h-screen bravo-ambient overflow-x-hidden flex flex-col">
-      {/* Solid Executive Top Bar */}
-      <header
-        className="sticky top-0 z-30 border-b"
+      {/* Subtle Ambient Halo synced to hovered world */}
+      <div
+        className="pointer-events-none fixed inset-0 transition-all duration-700"
         style={{
-          background: 'var(--bg-glass-strong)',
+          background: `radial-gradient(58% 42% at 50% 14%, ${activeGlow}, transparent 72%)`,
+        }}
+      />
+
+      {/* Minimal Executive Top Bar */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-2xl"
+        style={{
+          background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
           borderColor: 'var(--border-subtle)',
         }}
       >

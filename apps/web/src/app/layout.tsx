@@ -78,13 +78,13 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#0f172a',
+  themeColor: '#080a10',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" data-theme="dark_luxury" data-glass="off">
-      <body className="min-h-screen antialiased selection:bg-sky-500/30">
+    <html lang="ar" dir="rtl" data-theme="dark_luxury">
+      <body className="min-h-screen antialiased selection:bg-amber-500/30">
         {children}
       </body>
     </html>

@@ -941,10 +941,10 @@ export function FormulationsView() {
                 </div>
               </div>
 
-              {/* 3. Four Solid Full-Color Executive Batch Summary KPI Cards */}
+              {/* 3. Four Solid Full-Color Executive Batch Summary KPI Cards with Studio Glow */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div
-                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
                     background:
                       detWorld?.id === 'detergents'
@@ -954,13 +954,19 @@ export function FormulationsView() {
                           : 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #4c1d95 100%)',
                     borderColor:
                       detWorld?.id === 'detergents'
-                        ? '#38bdf8'
+                        ? '#7dd3fc'
                         : detWorld?.id === 'perfumes'
-                          ? '#e5b24c'
-                          : '#8b5cf6',
-                    boxShadow: '0 12px 26px -14px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+                          ? '#fde68a'
+                          : '#c4b5fd',
+                    boxShadow:
+                      detWorld?.id === 'detergents'
+                        ? '0 18px 36px -16px rgba(14, 165, 233, 0.58), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
+                        : detWorld?.id === 'perfumes'
+                          ? '0 18px 36px -16px rgba(217, 155, 38, 0.55), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
+                          : '0 18px 36px -16px rgba(139, 92, 246, 0.58), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
                   }}
                 >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white/95">
                       {isAr ? 'الوزن المستهدف' : 'Target Weight'}
@@ -986,13 +992,14 @@ export function FormulationsView() {
                 </div>
 
                 <div
-                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
                     background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 52%, #115e59 100%)',
-                    borderColor: '#14b8a6',
-                    boxShadow: '0 12px 26px -14px #115e59, inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+                    borderColor: '#5eead4',
+                    boxShadow: '0 18px 36px -16px rgba(20, 184, 166, 0.56), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
                   }}
                 >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white/95">
                       {isAr ? 'الحجم المحسوب' : 'Calculated Volume'}
@@ -1020,16 +1027,20 @@ export function FormulationsView() {
                 </div>
 
                 <div
-                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
                     background:
                       detWorld?.id === 'perfumes'
                         ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 52%, #1e3a8a 100%)'
                         : 'linear-gradient(135deg, #d97706 0%, #b45309 52%, #78350f 100%)',
-                    borderColor: detWorld?.id === 'perfumes' ? '#3b82f6' : '#f59e0b',
-                    boxShadow: '0 12px 26px -14px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+                    borderColor: detWorld?.id === 'perfumes' ? '#93c5fd' : '#fcd34d',
+                    boxShadow:
+                      detWorld?.id === 'perfumes'
+                        ? '0 18px 36px -16px rgba(59, 130, 246, 0.56), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
+                        : '0 18px 36px -16px rgba(245, 158, 11, 0.54), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
                   }}
                 >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white/95">
                       {isAr ? 'إجمالي تكلفة الدفعة' : 'Total Batch Cost'}
@@ -1050,13 +1061,14 @@ export function FormulationsView() {
                 </div>
 
                 <div
-                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
                     background: 'linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%)',
-                    borderColor: '#10b981',
-                    boxShadow: '0 12px 26px -14px #065f46, inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+                    borderColor: '#6ee7b7',
+                    boxShadow: '0 18px 36px -16px rgba(16, 185, 129, 0.58), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
                   }}
                 >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white/95">
                       {isAr ? 'تكلفة الكيلو' : 'Cost per kg'}

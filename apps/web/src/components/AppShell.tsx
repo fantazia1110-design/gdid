@@ -213,7 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       className="absolute inset-0 rounded-xl border border-white/20"
                       style={{
                         background: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 68%, #020617) 100%)`,
-                        boxShadow: '0 8px 18px -12px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255,255,255,0.22)',
+                        boxShadow: `0 10px 24px -10px color-mix(in srgb, ${accent} 78%, transparent), inset 0 1px 0 rgba(255,255,255,0.28)`,
                       }}
                     />
                   )}
@@ -261,9 +261,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bravo-ambient flex">
-      {/* Desktop Solid Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
+      {/* Desktop Luxury Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
       <aside
-        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e transition-[width] duration-300 ease-out z-30 no-print ${
+        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
           collapsed ? 'w-[78px]' : 'w-[78px] lg:w-[276px]'
         }`}
         style={{
@@ -425,12 +425,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Solid Opaque Executive Top Bar */}
+        {/* Glass Executive Top Bar */}
         <header
-          className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b no-print"
+          className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
           style={{
-            background: 'var(--bg-surface)',
-            borderColor: 'var(--border-medium)',
+            background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
+            borderColor: 'var(--border-subtle)',
           }}
         >
           {/* Start: Menu trigger + Breadcrumb / Tenant Switcher */}
@@ -473,8 +473,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 6, scale: 0.96 }}
                       transition={{ duration: 0.16 }}
-                      className="absolute start-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl z-50 space-y-1"
-                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                      className="absolute start-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl backdrop-blur-2xl z-50 space-y-1"
+                      style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
                     >
                       <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                         {locale === 'ar' ? 'تبديل العالم الصناعي' : 'Switch Industrial World'}
@@ -698,7 +698,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 6, scale: 0.97 }}
                     transition={{ duration: 0.16 }}
-                    className="absolute top-12 end-0 z-50 w-[310px] sm:w-[336px] rounded-2xl border p-3 shadow-2xl space-y-2.5"
+                    className="absolute top-12 end-0 z-50 w-[310px] sm:w-[336px] rounded-2xl border p-3 shadow-2xl backdrop-blur-2xl space-y-2.5"
                     style={{
                       background: 'var(--bg-glass-strong)',
                       borderColor: 'var(--border-medium)',
@@ -966,11 +966,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Floating Bottom Dock (<640px) — Solid Opaque */}
+      {/* Mobile Floating Bottom Dock (<640px) */}
       <nav
-        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
+        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border backdrop-blur-2xl grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
         style={{
-          background: 'var(--bg-elevated)',
+          background: 'var(--bg-glass-strong)',
           borderColor: 'var(--border-medium)',
         }}
       >

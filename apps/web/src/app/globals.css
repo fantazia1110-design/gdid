@@ -8,221 +8,214 @@
   --font-num: 'Inter', var(--font-ui), system-ui, sans-serif;
   --font-num-tracking: -0.01em;
 
-  /* Grounded Solid Slate Surfaces — crisp opaque linear gradients (no foggy glass) */
-  --bg-base: #0f172a;
-  --bg-canvas: linear-gradient(165deg, #111b2e 0%, #0f172a 55%, #0c1322 100%);
-  --bg-surface: #162033;
-  --bg-elevated: #1e293b;
-  --bg-elevated-2: #263449;
-  --bg-glass: linear-gradient(180deg, #1b263b 0%, #151e30 100%);
-  --bg-glass-strong: linear-gradient(180deg, #172133 0%, #111928 100%);
-  --surface-hover: #25334a;
-  --surface-pill: #202c40;
+  /* Refined Neutral Obsidian Surfaces — crisp hierarchy with luxury depth */
+  --bg-base: #07090e;
+  --bg-surface: #0d1018;
+  --bg-elevated: #141925;
+  --bg-elevated-2: #1b2232;
+  --bg-glass: rgba(15, 19, 29, 0.78);
+  --bg-glass-strong: rgba(13, 16, 24, 0.9);
+  --surface-hover: rgba(255, 255, 255, 0.045);
+  --surface-pill: rgba(255, 255, 255, 0.065);
 
-  /* Crisp High-Contrast Typography */
-  --text-primary: #f8fafc;
-  --text-secondary: #d5dfec;
-  --text-muted: #94a3b8;
+  /* Crisp Typography */
+  --text-primary: #f6f8fc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b97ae;
 
-  /* Solid Architectural Borders */
-  --border-subtle: #28354b;
-  --border-medium: #364763;
-  --border-strong: #c2831a;
-  --specular-top: #2c3b54;
+  /* Neutral Hairlines + Specular Top Rim */
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-medium: rgba(255, 255, 255, 0.145);
+  --border-strong: rgba(229, 185, 76, 0.44);
+  --specular-top: rgba(255, 255, 255, 0.09);
 
-  /* Realistic Executive Accents */
+  /* Signature Rich Gold & Glacier Cyan (white-text safe on solid gradient pills/headers) */
   --accent: #c2831a;
-  --accent-bright: #e5b24c;
+  --accent-bright: #f7d77d;
   --accent-deep: #925d0b;
-  --accent-secondary: #0284c7;
+  --accent-secondary: #38bdf8;
   --accent-contrast: #ffffff;
 
   /* Geometry & Motion */
-  --radius-card: 16px;
-  --anim-ms: 200ms;
-  --glass-blur: 0px;
+  --radius-card: 18px;
+  --anim-ms: 260ms;
+  --glass-blur: 18px;
   --shadow-elev:
     0 1px 0 0 var(--specular-top) inset,
-    0 10px 26px -14px rgba(2, 6, 23, 0.72),
-    0 2px 6px -1px rgba(2, 6, 23, 0.42);
+    0 18px 44px -22px rgba(0, 0, 0, 0.78),
+    0 4px 14px -4px rgba(0, 0, 0, 0.42);
   --shadow-elev-hover:
-    0 1px 0 0 var(--border-medium) inset,
-    0 16px 34px -14px rgba(2, 6, 23, 0.8),
-    0 0 0 1px color-mix(in srgb, var(--accent) 42%, var(--border-medium));
-  --dot-color: transparent;
-  --tooltip-bg: #162033;
-  --tooltip-text: #f8fafc;
+    0 1px 0 0 rgba(255, 255, 255, 0.14) inset,
+    0 24px 56px -18px rgba(0, 0, 0, 0.86),
+    0 0 0 1px color-mix(in srgb, var(--accent-bright) 34%, transparent);
+  --dot-color: rgba(255, 255, 255, 0.032);
+  --tooltip-bg: #0f1420;
+  --tooltip-text: #f6f8fc;
 
-  /* Calibrated Solid Department Identities */
-  --dept-detergents: #0284c7;
-  --dept-cosmetics: #7c3aed;
-  --dept-perfumes: #c2831a;
-  --dept-inventory: #059669;
-  --dept-manufacturing: #be123c;
-  --dept-accounting: #1d4ed8;
+  /* Calibrated Luminous Department Identities */
+  --dept-detergents: #38bdf8;
+  --dept-cosmetics: #c084fc;
+  --dept-perfumes: #f0be4f;
+  --dept-inventory: #34d399;
+  --dept-manufacturing: #fb7185;
+  --dept-accounting: #60a5fa;
 }
 
-/* 1. Dark Executive (Solid Slate Gradient) */
+/* 1. Dark Luxury (Champagne Obsidian) */
 [data-theme="dark_luxury"] {
-  --bg-base: #0f172a;
-  --bg-canvas: linear-gradient(165deg, #111b2e 0%, #0f172a 55%, #0c1322 100%);
-  --bg-surface: #162033;
-  --bg-elevated: #1e293b;
-  --bg-elevated-2: #263449;
-  --bg-glass: linear-gradient(180deg, #1b263b 0%, #151e30 100%);
-  --bg-glass-strong: linear-gradient(180deg, #172133 0%, #111928 100%);
-  --surface-hover: #25334a;
-  --surface-pill: #202c40;
-  --text-primary: #f8fafc;
-  --text-secondary: #d5dfec;
-  --text-muted: #94a3b8;
-  --border-subtle: #28354b;
-  --border-medium: #364763;
-  --border-strong: #c2831a;
-  --specular-top: #2c3b54;
+  --bg-base: #07090e;
+  --bg-surface: #0d1018;
+  --bg-elevated: #141925;
+  --bg-elevated-2: #1b2232;
+  --bg-glass: rgba(15, 19, 29, 0.78);
+  --bg-glass-strong: rgba(12, 15, 23, 0.92);
+  --surface-hover: rgba(255, 255, 255, 0.045);
+  --surface-pill: rgba(255, 255, 255, 0.065);
+  --text-primary: #f6f8fc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b97ae;
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-medium: rgba(255, 255, 255, 0.145);
+  --border-strong: rgba(229, 185, 76, 0.44);
+  --specular-top: rgba(255, 255, 255, 0.09);
   --accent: #c2831a;
-  --accent-bright: #e5b24c;
+  --accent-bright: #f7d77d;
   --accent-deep: #925d0b;
-  --accent-secondary: #0284c7;
+  --accent-secondary: #38bdf8;
   --accent-contrast: #ffffff;
 }
 
-/* 2. Royal Purple (Grounded Solid Plum Gradient) */
+/* 2. Royal Purple (Amethyst Atelier) */
 [data-theme="royal_purple"] {
-  --bg-base: #151123;
-  --bg-canvas: linear-gradient(165deg, #1c1630 0%, #151123 55%, #110d1d 100%);
-  --bg-surface: #1d1731;
-  --bg-elevated: #261f3f;
-  --bg-elevated-2: #30274e;
-  --bg-glass: linear-gradient(180deg, #241d3b 0%, #1b152d 100%);
-  --bg-glass-strong: linear-gradient(180deg, #1e1832 0%, #161126 100%);
-  --surface-hover: #2f264c;
-  --surface-pill: #282042;
-  --text-primary: #f5f3ff;
-  --text-secondary: #d8d1ef;
-  --text-muted: #9f96bf;
-  --border-subtle: #332a52;
-  --border-medium: #43386b;
-  --border-strong: #7c3aed;
-  --specular-top: #3a305d;
+  --bg-base: #090612;
+  --bg-surface: #110c21;
+  --bg-elevated: #191230;
+  --bg-elevated-2: #221940;
+  --bg-glass: rgba(19, 13, 36, 0.78);
+  --bg-glass-strong: rgba(14, 9, 28, 0.92);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-pill: rgba(255, 255, 255, 0.07);
+  --text-primary: #f7f4ff;
+  --text-secondary: #d8cef0;
+  --text-muted: #9e93bd;
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-medium: rgba(255, 255, 255, 0.145);
+  --border-strong: rgba(192, 132, 252, 0.48);
+  --specular-top: rgba(255, 255, 255, 0.09);
   --accent: #7c3aed;
-  --accent-bright: #a78bfa;
+  --accent-bright: #d8b4fe;
   --accent-deep: #5b21b6;
-  --accent-secondary: #c2831a;
+  --accent-secondary: #f2c96b;
   --accent-contrast: #ffffff;
 }
 
-/* 3. Professional Blue (Solid Corporate Navy Gradient) */
+/* 3. Professional Blue (Sapphire Executive) */
 [data-theme="professional_blue"] {
-  --bg-base: #0c182c;
-  --bg-canvas: linear-gradient(165deg, #10213c 0%, #0c182c 55%, #091324 100%);
-  --bg-surface: #12233f;
-  --bg-elevated: #182e52;
-  --bg-elevated-2: #1f3a66;
-  --bg-glass: linear-gradient(180deg, #172b4c 0%, #11213b 100%);
-  --bg-glass-strong: linear-gradient(180deg, #132440 0%, #0d1a30 100%);
-  --surface-hover: #1f3963;
-  --surface-pill: #193055;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd9ee;
-  --text-muted: #8ea5c7;
-  --border-subtle: #233b63;
-  --border-medium: #304e80;
-  --border-strong: #2563eb;
-  --specular-top: #294572;
+  --bg-base: #050b16;
+  --bg-surface: #0a1426;
+  --bg-elevated: #11203a;
+  --bg-elevated-2: #172a4c;
+  --bg-glass: rgba(12, 23, 42, 0.78);
+  --bg-glass-strong: rgba(9, 18, 34, 0.92);
+  --surface-hover: rgba(255, 255, 255, 0.045);
+  --surface-pill: rgba(255, 255, 255, 0.065);
+  --text-primary: #f1f6ff;
+  --text-secondary: #c7d9f2;
+  --text-muted: #849ec2;
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-medium: rgba(255, 255, 255, 0.145);
+  --border-strong: rgba(96, 165, 250, 0.46);
+  --specular-top: rgba(255, 255, 255, 0.09);
   --accent: #2563eb;
-  --accent-bright: #60a5fa;
+  --accent-bright: #93c5fd;
   --accent-deep: #1d4ed8;
-  --accent-secondary: #0284c7;
+  --accent-secondary: #22d3ee;
   --accent-contrast: #ffffff;
 }
 
-/* 4. Emerald (Solid Forest Industrial Gradient) */
+/* 4. Emerald (Botanical Lab) */
 [data-theme="emerald"] {
-  --bg-base: #0c1d18;
-  --bg-canvas: linear-gradient(165deg, #102720 0%, #0c1d18 55%, #091612 100%);
-  --bg-surface: #122922;
-  --bg-elevated: #18352c;
-  --bg-elevated-2: #1f4237;
-  --bg-glass: linear-gradient(180deg, #17322a 0%, #112620 100%);
-  --bg-glass-strong: linear-gradient(180deg, #132a23 0%, #0d1f19 100%);
-  --surface-hover: #1f4136;
-  --surface-pill: #19372d;
-  --text-primary: #ecfdf5;
-  --text-secondary: #c5e2d6;
-  --text-muted: #86ad9e;
-  --border-subtle: #224439;
-  --border-medium: #2e594b;
-  --border-strong: #059669;
-  --specular-top: #274f42;
+  --bg-base: #040e0b;
+  --bg-surface: #081914;
+  --bg-elevated: #0f2720;
+  --bg-elevated-2: #15342b;
+  --bg-glass: rgba(10, 29, 23, 0.78);
+  --bg-glass-strong: rgba(7, 21, 16, 0.92);
+  --surface-hover: rgba(255, 255, 255, 0.045);
+  --surface-pill: rgba(255, 255, 255, 0.065);
+  --text-primary: #eefcf6;
+  --text-secondary: #bfe3d3;
+  --text-muted: #7ea897;
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-medium: rgba(255, 255, 255, 0.145);
+  --border-strong: rgba(52, 211, 153, 0.45);
+  --specular-top: rgba(255, 255, 255, 0.09);
   --accent: #059669;
-  --accent-bright: #34d399;
+  --accent-bright: #6ee7b7;
   --accent-deep: #047857;
-  --accent-secondary: #c2831a;
+  --accent-secondary: #e5b94c;
   --accent-contrast: #ffffff;
 }
 
-/* 5. Black & Gold (Solid Warm Charcoal & Brass Gradient) */
+/* 5. Black & Gold (Noir Haute Parfumerie) */
 [data-theme="black_gold"] {
-  --bg-base: #141311;
-  --bg-canvas: linear-gradient(165deg, #1c1a17 0%, #141311 55%, #0f0e0c 100%);
-  --bg-surface: #1c1a16;
-  --bg-elevated: #25221d;
-  --bg-elevated-2: #2f2b24;
-  --bg-glass: linear-gradient(180deg, #23201b 0%, #191713 100%);
-  --bg-glass-strong: linear-gradient(180deg, #1d1b17 0%, #14120f 100%);
-  --surface-hover: #2f2a23;
-  --surface-pill: #27231e;
-  --text-primary: #faf7f2;
-  --text-secondary: #dfd7c8;
-  --text-muted: #a69c8b;
-  --border-subtle: #332e26;
-  --border-medium: #473f32;
-  --border-strong: #c89124;
-  --specular-top: #3b352c;
+  --bg-base: #040404;
+  --bg-surface: #0b0a08;
+  --bg-elevated: #14120e;
+  --bg-elevated-2: #1e1a14;
+  --bg-glass: rgba(14, 12, 9, 0.82);
+  --bg-glass-strong: rgba(10, 9, 7, 0.94);
+  --surface-hover: rgba(247, 215, 125, 0.055);
+  --surface-pill: rgba(255, 255, 255, 0.065);
+  --text-primary: #fbf8f1;
+  --text-secondary: #dfd4be;
+  --text-muted: #a69980;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-medium: rgba(245, 196, 81, 0.24);
+  --border-strong: rgba(245, 196, 81, 0.52);
+  --specular-top: rgba(255, 240, 200, 0.095);
   --accent: #c89124;
-  --accent-bright: #e9be5f;
+  --accent-bright: #fde293;
   --accent-deep: #966810;
-  --accent-secondary: #c2410c;
+  --accent-secondary: #fb923c;
   --accent-contrast: #ffffff;
 }
 
-/* 6. Light Professional (Solid Porcelain & Steel Gradient) */
+/* 6. Light Professional (Porcelain Studio) */
 [data-theme="light_professional"] {
-  --bg-base: #e9eef5;
-  --bg-canvas: linear-gradient(165deg, #f2f5f9 0%, #e9eef5 55%, #e1e8f1 100%);
+  --bg-base: #f3f5f9;
   --bg-surface: #ffffff;
-  --bg-elevated: #f1f5f9;
-  --bg-elevated-2: #e2e8f0;
-  --bg-glass: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  --bg-glass-strong: linear-gradient(180deg, #ffffff 0%, #f3f6fa 100%);
-  --surface-hover: #e8eef6;
-  --surface-pill: #eef2f7;
-  --text-primary: #0f172a;
+  --bg-elevated: #edf0f6;
+  --bg-elevated-2: #e2e7f0;
+  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-glass-strong: rgba(255, 255, 255, 0.96);
+  --surface-hover: rgba(15, 23, 42, 0.045);
+  --surface-pill: rgba(15, 23, 42, 0.06);
+  --text-primary: #0b1220;
   --text-secondary: #334155;
-  --text-muted: #55647a;
-  --border-subtle: #d5dde8;
-  --border-medium: #bcc7d6;
-  --border-strong: #1d4ed8;
-  --specular-top: #ffffff;
+  --text-muted: #5b687d;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-medium: rgba(15, 23, 42, 0.145);
+  --border-strong: rgba(37, 99, 235, 0.36);
+  --specular-top: rgba(255, 255, 255, 0.92);
   --accent: #1d4ed8;
-  --accent-bright: #2563eb;
+  --accent-bright: #3b82f6;
   --accent-deep: #1e3a8a;
-  --accent-secondary: #b45309;
+  --accent-secondary: #c27803;
   --accent-contrast: #ffffff;
   --shadow-elev:
-    0 1px 0 0 #ffffff inset,
-    0 6px 18px -10px rgba(15, 23, 42, 0.12),
-    0 1px 4px -1px rgba(15, 23, 42, 0.06);
+    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
+    0 12px 32px -16px rgba(15, 23, 42, 0.13),
+    0 2px 8px -2px rgba(15, 23, 42, 0.05);
   --shadow-elev-hover:
-    0 1px 0 0 #ffffff inset,
-    0 12px 26px -12px rgba(15, 23, 42, 0.16),
-    0 0 0 1px #93c5fd;
-  --dot-color: transparent;
+    0 1px 0 0 rgba(255, 255, 255, 1) inset,
+    0 20px 44px -16px rgba(15, 23, 42, 0.18),
+    0 0 0 1px rgba(29, 78, 216, 0.22);
+  --dot-color: rgba(15, 23, 42, 0.045);
   --tooltip-bg: #ffffff;
-  --tooltip-text: #0f172a;
+  --tooltip-text: #0b1220;
   --dept-detergents: #0284c7;
-  --dept-cosmetics: #6d28d9;
+  --dept-cosmetics: #7e22ce;
   --dept-perfumes: #b45309;
   --dept-inventory: #047857;
   --dept-manufacturing: #be123c;
@@ -285,23 +278,30 @@ html, body {
   letter-spacing: var(--font-num-tracking, -0.01em);
 }
 
-/* Clean Solid Two-Stop Linear Canvas (no sci-fi nebula or dot matrix) */
+/* Layered Architectural Ambient Canvas + Fine Dot Matrix */
 .bravo-ambient {
   position: relative;
   background-color: var(--bg-base);
-  background-image: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 68% 42% at 14% -6%, color-mix(in srgb, var(--accent-bright) 14%, transparent), transparent 62%),
+    radial-gradient(ellipse 52% 38% at 88% 4%, color-mix(in srgb, var(--accent-secondary) 10%, transparent), transparent 60%),
+    radial-gradient(ellipse 46% 36% at 50% 108%, color-mix(in srgb, var(--dept-cosmetics) 7%, transparent), transparent 65%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
   background-attachment: fixed;
 }
 
 [data-ambient="off"] .bravo-ambient {
-  background-image: var(--bg-canvas);
+  background-image: none;
 }
 
-/* Solid Executive Linear-Gradient Surface (opaque, crisp, non-transparent) */
+/* Machined Frosted-Glass Outer Layout Surface */
 .bravo-card {
   background: var(--bg-glass);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   box-shadow: var(--shadow-elev);
   transition:
     transform var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
@@ -311,7 +311,7 @@ html, body {
 }
 
 [data-glass="off"] .bravo-card {
-  background: var(--bg-glass);
+  background: var(--bg-surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -375,23 +375,45 @@ html, body {
 .bravo-btn-primary {
   background: linear-gradient(
     135deg,
-    var(--accent-bright) 0%,
-    var(--accent) 42%,
+    color-mix(in srgb, var(--accent) 82%, var(--accent-bright)) 0%,
+    var(--accent) 48%,
     var(--accent-deep) 100%
   );
   color: var(--accent-contrast);
-  font-weight: 700;
-  border: 1px solid var(--accent-deep);
+  font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--accent-bright) 52%, transparent);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.22) inset,
-    0 6px 16px -8px rgba(2, 6, 23, 0.55);
+    0 1px 0 rgba(255, 255, 255, 0.34) inset,
+    0 10px 26px -10px color-mix(in srgb, var(--accent) 72%, transparent);
+}
+
+.bravo-btn-primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 75%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  transition: left 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
 .bravo-btn-primary:hover:not(:disabled) {
   filter: brightness(1.07);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.3) inset,
-    0 8px 20px -8px rgba(2, 6, 23, 0.65);
+    0 1px 0 rgba(255, 255, 255, 0.48) inset,
+    0 14px 32px -8px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+
+.bravo-btn-primary:hover:not(:disabled)::after {
+  left: 145%;
 }
 
 .bravo-btn-ghost {
@@ -573,55 +595,74 @@ input[type="checkbox"] {
   }
 }
 
-/* Grounded Solid World Accents (no sci-fi neon radial blobs) */
+/* Dedicated-world accent tokens + ambient atmospheric glow overrides */
 [data-theme="dark_luxury"][data-world="detergents"] {
   --accent: #0284c7;
-  --accent-bright: #38bdf8;
+  --accent-bright: #7dd3fc;
   --accent-deep: #0369a1;
   --accent-contrast: #ffffff;
-  --border-strong: #0284c7;
-  --bg-canvas: linear-gradient(165deg, #101e33 0%, #0e1829 56%, #0b1322 100%);
+  --border-strong: rgba(56, 189, 248, 0.46);
 }
 [data-theme="dark_luxury"][data-world="cosmetics"] {
   --accent: #7c3aed;
-  --accent-bright: #a78bfa;
+  --accent-bright: #e9d5ff;
   --accent-deep: #5b21b6;
   --accent-contrast: #ffffff;
-  --border-strong: #7c3aed;
-  --bg-canvas: linear-gradient(165deg, #18162c 0%, #121224 56%, #0e0e1c 100%);
+  --border-strong: rgba(192, 132, 252, 0.46);
 }
 [data-theme="dark_luxury"][data-world="perfumes"] {
   --accent: #c2831a;
-  --accent-bright: #e5b24c;
+  --accent-bright: #fde68a;
   --accent-deep: #925d0b;
   --accent-contrast: #ffffff;
-  --border-strong: #c2831a;
-  --bg-canvas: linear-gradient(165deg, #1b1917 0%, #141314 56%, #0f1014 100%);
+  --border-strong: rgba(229, 185, 76, 0.46);
 }
 
 [data-theme="light_professional"][data-world="detergents"] {
   --accent: #0284c7;
-  --accent-bright: #0ea5e9;
+  --accent-bright: #38bdf8;
   --accent-deep: #0369a1;
   --accent-contrast: #ffffff;
-  --border-strong: #0284c7;
-  --bg-canvas: linear-gradient(165deg, #eff6fc 0%, #e6eff8 56%, #dde9f4 100%);
+  --border-strong: rgba(2, 132, 199, 0.42);
 }
 [data-theme="light_professional"][data-world="cosmetics"] {
   --accent: #6d28d9;
-  --accent-bright: #7c3aed;
+  --accent-bright: #a78bfa;
   --accent-deep: #5b21b6;
   --accent-contrast: #ffffff;
-  --border-strong: #6d28d9;
-  --bg-canvas: linear-gradient(165deg, #f4f2fc 0%, #ece8f8 56%, #e4dff4 100%);
+  --border-strong: rgba(109, 40, 217, 0.42);
 }
 [data-theme="light_professional"][data-world="perfumes"] {
   --accent: #b45309;
-  --accent-bright: #d97706;
+  --accent-bright: #fbbf24;
   --accent-deep: #92400e;
   --accent-contrast: #ffffff;
-  --border-strong: #b45309;
-  --bg-canvas: linear-gradient(165deg, #faf6ef 0%, #f3ece0 56%, #ece3d4 100%);
+  --border-strong: rgba(180, 83, 9, 0.42);
+}
+
+[data-world="detergents"] .bravo-ambient {
+  background-image:
+    radial-gradient(50% 36% at 15% 0%, rgba(56, 189, 248, 0.14), transparent 70%),
+    radial-gradient(38% 32% at 88% 10%, rgba(14, 165, 233, 0.08), transparent 72%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+}
+[data-world="cosmetics"] .bravo-ambient {
+  background-image:
+    radial-gradient(50% 36% at 15% 0%, rgba(192, 132, 252, 0.14), transparent 70%),
+    radial-gradient(38% 32% at 88% 10%, rgba(147, 51, 234, 0.08), transparent 72%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+}
+[data-world="perfumes"] .bravo-ambient {
+  background-image:
+    radial-gradient(50% 36% at 15% 0%, rgba(229, 185, 76, 0.14), transparent 70%),
+    radial-gradient(38% 32% at 88% 10%, rgba(180, 83, 9, 0.08), transparent 72%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
+}
+[data-ambient="off"][data-world] .bravo-ambient {
+  background-image: none;
 }
 
 /* 3D Colorful SVG Icons — silky depth lift & specular pop on hover */
@@ -644,6 +685,8 @@ button:hover > .bravo-icon-3d {
   background: var(--bg-glass);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-card);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   box-shadow: var(--shadow-elev);
   overflow: hidden;
   --table-accent: var(--accent);
@@ -667,7 +710,7 @@ button:hover > .bravo-icon-3d {
 }
 
 [data-glass="off"] .bravo-table-shell {
-  background: var(--bg-glass);
+  background: var(--bg-surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

@@ -329,9 +329,14 @@ function solidGradientFor(accent?: string): { bg: string; border: string; badgeB
     '#059669': ['#059669', '#047857', '#065f46'],
     '#34d399': ['#059669', '#047857', '#065f46'],
     '#c084fc': ['#7c3aed', '#6d28d9', '#4c1d95'],
+    '#b87aff': ['#7c3aed', '#6d28d9', '#4c1d95'],
     '#7c3aed': ['#7c3aed', '#6d28d9', '#4c1d95'],
     '#9333ea': ['#7e22ce', '#6b21a8', '#4c1d95'],
     '#a855f7': ['#7c3aed', '#6d28d9', '#4c1d95'],
+    '#4f94ff': ['#2563eb', '#1d4ed8', '#1e3a8a'],
+    '#10d494': ['#059669', '#047857', '#065f46'],
+    '#d4af37': ['#c2831a', '#a16207', '#713f12'],
+    '#f0be4f': ['#c2831a', '#a16207', '#713f12'],
     '#e5b94c': ['#c2831a', '#a16207', '#713f12'],
     '#f5c451': ['#c2831a', '#a16207', '#713f12'],
     '#c2831a': ['#c2831a', '#a16207', '#713f12'],
@@ -348,17 +353,17 @@ function solidGradientFor(accent?: string): { bg: string; border: string; badgeB
   if (hit) {
     return {
       bg: `linear-gradient(135deg, ${hit[0]} 0%, ${hit[1]} 52%, ${hit[2]} 100%)`,
-      border: hit[0],
+      border: `color-mix(in srgb, ${hit[0]} 78%, #ffffff)`,
       badgeBg: hit[2],
-      shadow: `0 12px 26px -14px ${hit[2]}, inset 0 1px 0 rgba(255, 255, 255, 0.24)`,
+      shadow: `0 18px 36px -16px color-mix(in srgb, ${hit[0]} 68%, transparent), 0 4px 12px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)`,
     };
   }
   const c = accent || 'var(--accent)';
   return {
     bg: `linear-gradient(135deg, ${c} 0%, color-mix(in srgb, ${c} 78%, #020617) 52%, color-mix(in srgb, ${c} 54%, #020617) 100%)`,
-    border: `color-mix(in srgb, ${c} 84%, #ffffff)`,
+    border: `color-mix(in srgb, ${c} 78%, #ffffff)`,
     badgeBg: `color-mix(in srgb, ${c} 46%, #020617)`,
-    shadow: '0 12px 26px -14px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+    shadow: `0 18px 36px -16px color-mix(in srgb, ${c} 64%, transparent), 0 4px 12px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26)`,
   };
 }
 
@@ -402,6 +407,11 @@ export function KpiCard({
           boxShadow: tone.shadow,
         }}
       >
+        {/* Soft studio specular highlight sheen on solid full-color card */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -end-12 h-32 w-32 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125"
+        />
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
             <span className="text-[12.5px] font-bold block truncate text-white/95">
@@ -823,8 +833,8 @@ export function DataTable<T extends object>({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.96 }}
                   transition={{ duration: 0.14 }}
-                  className="absolute top-9 end-0 z-40 w-56 rounded-2xl border p-2.5 shadow-2xl space-y-1"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                  className="absolute top-9 end-0 z-40 w-56 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
+                  style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
                 >
                   {columns.map((c) => (
                     <label
