@@ -527,6 +527,22 @@ export async function seedAll(customManager?: MultiTenantDbManager): Promise<voi
         summary: 'تسجيل تلقائي وفوري لكل تعديل يتم على الشركات والتراخيص والإعدادات والمظهر وعمليات الـ 14 خدمة مع فلاتر وعارض الفروقات',
       },
     },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'UI_POLICY_UPDATED',
+      targetType: 'ui_policy',
+      targetId: 'dashboard-kpi-detergents-palette',
+      hoursAgo: 0.02,
+      details: {
+        source: 'ui_policy',
+        module: 'dashboard',
+        version: '2027.4.0',
+        titleAr: 'تمييز لون بطاقة السيولة النقدية والبنوك في لوحة المنظفات',
+        summary: 'منع تكرار اللون الأزرق بين بطاقة إجمالي الإيرادات (لون قسم المنظفات #0284c7) وبطاقة السيولة النقدية بتغيير لون السيولة إلى البنفسجي (#7c3aed) داخل المنظفات',
+        before: { detergentsRevenueAccent: '#0284c7', detergentsCashAccent: '#38bdf8' },
+        after: { detergentsRevenueAccent: '#0284c7', detergentsCashAccent: '#7c3aed' },
+      },
+    },
   ];
 
   for (const a of seedAuditEntries) {

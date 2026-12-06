@@ -540,7 +540,7 @@ export function DashboardView() {
               value={fmtMoney(data.kpis.cashBalance)}
               sub={isAr ? 'الخزينة + الكاشير + الحساب البنكي' : 'Treasury + POS Drawer + Bank'}
               icon={<Icon3D name="wallet" className="h-6 w-6" />}
-              accent="#38bdf8"
+              accent={activeWorld === 'detergents' ? '#7c3aed' : '#38bdf8'}
               badge={user?.baseCurrency}
               sparkline={sparks.cash}
               onClick={() => setActiveSection('accounting')}
