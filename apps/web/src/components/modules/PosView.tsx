@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { assetUrl } from '@/lib/static-preview';
 import { DeptBadge, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
 
 interface PosProduct {
@@ -240,7 +241,7 @@ export function PosView() {
                 >
                   <div className="relative h-36 bg-black/50 overflow-hidden">
                     <img
-                      src={p.image_url || '/images/dept-perfumes.png'}
+                      src={assetUrl(p.image_url || '/images/dept-perfumes.png')}
                       alt={p.name_ar}
                       className="h-full w-full object-cover bravo-img-zoom"
                     />

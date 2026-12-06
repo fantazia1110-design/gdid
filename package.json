@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "npm --workspace=@bravo/web run dev",
     "build": "npm --workspace=@bravo/web run build",
+    "build:pages": "node scripts/build-pages.mjs",
     "start": "npm --workspace=@bravo/web run start",
     "seed": "tsx packages/db/src/seed.ts",
     "db:migrate": "tsx packages/db/src/migrate-cli.ts",

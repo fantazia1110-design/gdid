@@ -10,6 +10,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useApp } from './AppContext';
+import { assetUrl, bravoFetch } from '@/lib/static-preview';
 import { BravoLogo, SpotlightCard } from './ui';
 import { Icon3D } from './Icons3D';
 
@@ -89,7 +90,7 @@ export function LoginScreen() {
     setError('');
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/auth', {
+      const res = await bravoFetch('/api/v1/auth', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -133,7 +134,7 @@ export function LoginScreen() {
       <div className="relative lg:w-[56%] min-h-[290px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-14 border-b lg:border-b-0 lg:border-e border-white/10">
         {/* Crisp Slow Ken-Burns Lab Photography */}
         <img
-          src="/images/hero-lab.png"
+          src={assetUrl('/images/hero-lab.png')}
           alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
           className="absolute inset-0 h-full w-full object-cover bravo-ken-burns"
         />
@@ -234,9 +235,9 @@ export function LoginScreen() {
           {/* Luminous 3-Division Mini Gallery */}
           <div className="hidden sm:grid grid-cols-3 gap-3">
             {[
-              { img: '/images/dept-detergents.png', title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
-              { img: '/images/dept-cosmetics.png', title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
-              { img: '/images/dept-perfumes.png', title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
+              { img: assetUrl('/images/dept-detergents.png'), title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
+              { img: assetUrl('/images/dept-cosmetics.png'), title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
+              { img: assetUrl('/images/dept-perfumes.png'), title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
             ].map((d, i) => (
               <motion.div
                 key={d.title}

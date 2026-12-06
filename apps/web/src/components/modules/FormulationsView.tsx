@@ -9,6 +9,7 @@ import {
 import { Icon3D } from '../Icons3D';
 import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
 import { useApp } from '../AppContext';
+import { assetUrl } from '@/lib/static-preview';
 import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
 
 interface FormulaRow {
@@ -292,7 +293,7 @@ export function FormulationsView() {
           {rows.map((f) => (
             <div key={f.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
               <div className="relative h-52 overflow-hidden bg-black/50">
-                <img src={f.image_url || '/images/hero-lab.png'} alt={f.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
+                <img src={assetUrl(f.image_url || '/images/hero-lab.png')} alt={f.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
                 <div
                   className="absolute inset-0"
                   style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.45) 0%, rgba(5,7,12,0.05) 45%, rgba(5,7,12,0.92) 100%)' }}

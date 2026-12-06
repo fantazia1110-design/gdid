@@ -20,6 +20,7 @@ import { useApp } from '../AppContext';
 import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge } from '../ui';
 import { Icon3D, type Icon3DName } from '../Icons3D';
 import { WORLD_MAP, getWorldTitle } from '@/lib/worlds';
+import { assetUrl } from '@/lib/static-preview';
 
 interface DashboardData {
   kpis: {
@@ -87,7 +88,7 @@ const DEPT_META = [
     tagEn: 'Home & Industrial Care',
     descAr: 'سائل أطباق، صابون، شامبو، مطهرات، مزيلات دهون',
     descEn: 'Dish liquids, soaps, sanitizers, degreasers',
-    img: '/images/dept-detergents.png',
+    img: assetUrl('/images/dept-detergents.png'),
     hex: '#38bdf8',
   },
   {
@@ -98,7 +99,7 @@ const DEPT_META = [
     tagEn: 'Serums & Luxury Skincare',
     descAr: 'سيروم فيتامين C، كريمات، لوشن، زيوت نباتية',
     descEn: 'Vitamin C serums, creams, lotions, botanical oils',
-    img: '/images/dept-cosmetics.png',
+    img: assetUrl('/images/dept-cosmetics.png'),
     hex: '#c084fc',
   },
   {
@@ -109,7 +110,7 @@ const DEPT_META = [
     tagEn: 'Oud & Extrait de Parfum',
     descAr: 'عطور زيتية وكحولية، برفانات EDP، معطرات وبخور',
     descEn: 'Fine EDP, concentrated oils, mists & bakhoor',
-    img: '/images/dept-perfumes.png',
+    img: assetUrl('/images/dept-perfumes.png'),
     hex: '#f5c451',
   },
 ];
@@ -391,7 +392,7 @@ export function DashboardView() {
       >
         {/* Crisp Full-Opacity World Studio Photography */}
         <img
-          src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
+          src={worldCfg ? worldCfg.img : assetUrl('/images/hero-lab.png')}
           alt={worldCfg ? worldCfg.worldTitleEn : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
           className="absolute inset-0 h-full w-full object-cover object-center"
         />

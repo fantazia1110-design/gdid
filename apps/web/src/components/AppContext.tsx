@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { bravoFetch } from '@/lib/static-preview';
 import {
   formatCurrency,
   formatNumber,
@@ -380,7 +381,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       const { cacheKey: _ck, skipWorldScope: _sw, ...fetchInit } = init || {};
-      const res = await fetch(url, { ...fetchInit, headers, credentials: 'include' });
+      const res = await bravoFetch(url, { ...fetchInit, headers, credentials: 'include' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || `HTTP ${res.status}`;
@@ -412,7 +413,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const headers: Record<string, string> = {};
         const tok = explicitToken || authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
         if (tok) headers[SESSION_HEADER_NAME] = tok;
-        const stRes = await fetch('/api/v1/settings', { credentials: 'include', headers });
+        const stRes = await bravoFetch('/api/v1/settings', { credentials: 'include', headers });
         if (stRes.ok) {
           const stData = await stRes.json();
           if (stData.values) applyServerSettingsMap(stData.values);
@@ -499,7 +500,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const w = activeWorldRef.current;
         if (w) headers[WORLD_HEADER_NAME] = w;
         const deptQ = w ? `&department=${encodeURIComponent(w)}` : '';
-        const res = await fetch(
+        const res = await bravoFetch(
           `/api/v1/reports/export?dataset=${encodeURIComponent(dataset)}&format=${encodeURIComponent(format)}${deptQ}`,
           { credentials: 'include', headers }
         );
@@ -530,7 +531,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authTokenRef.current = tok;
         headers[SESSION_HEADER_NAME] = tok;
       }
-      const res = await fetch('/api/v1/auth', { credentials: 'include', headers });
+      const res = await bravoFetch('/api/v1/auth', { credentials: 'include', headers });
       if (loginGenRef.current !== startGen) return;
       if (res.ok) {
         const data = await res.json();
@@ -596,7 +597,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const syncHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
       const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
       if (tok) syncHeaders[SESSION_HEADER_NAME] = tok;
-      const res = await fetch('/api/v1/sync', {
+      const res = await bravoFetch('/api/v1/sync', {
         method: 'POST',
         credentials: 'include',
         headers: syncHeaders,
@@ -673,7 +674,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
         if (tok) headers[SESSION_HEADER_NAME] = tok;
-        void fetch('/api/v1/settings', {
+        void bravoFetch('/api/v1/settings', {
           method: 'POST',
           credentials: 'include',
           headers,
@@ -689,7 +690,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
     if (tok) headers[SESSION_HEADER_NAME] = tok;
-    await fetch('/api/v1/auth', {
+    await bravoFetch('/api/v1/auth', {
       method: 'POST',
       credentials: 'include',
       headers,

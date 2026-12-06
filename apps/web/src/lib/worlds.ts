@@ -1,4 +1,5 @@
 import type { Icon3DName } from '@/components/Icons3D';
+import { assetUrl } from './static-preview';
 
 export type IndustrialWorld = 'detergents' | 'cosmetics' | 'perfumes';
 
@@ -37,7 +38,7 @@ export const WORLD_LIST: WorldConfig[] = [
     num: '01',
     costCenter: 'CC-DET',
     icon: 'detergents',
-    img: '/images/dept-detergents.png',
+    img: assetUrl('/images/dept-detergents.png'),
     hex: '#38bdf8',
     hexBright: '#7dd3fc',
     hexDeep: '#0284c7',
@@ -65,7 +66,7 @@ export const WORLD_LIST: WorldConfig[] = [
     num: '02',
     costCenter: 'CC-COS',
     icon: 'cosmetics',
-    img: '/images/dept-cosmetics.png',
+    img: assetUrl('/images/dept-cosmetics.png'),
     hex: '#c084fc',
     hexBright: '#e9d5ff',
     hexDeep: '#9333ea',
@@ -93,7 +94,7 @@ export const WORLD_LIST: WorldConfig[] = [
     num: '03',
     costCenter: 'CC-PER',
     icon: 'perfumes',
-    img: '/images/dept-perfumes.png',
+    img: assetUrl('/images/dept-perfumes.png'),
     hex: '#e5b94c',
     hexBright: '#fef08a',
     hexDeep: '#b45309',

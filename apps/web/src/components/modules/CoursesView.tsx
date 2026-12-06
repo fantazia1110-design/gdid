@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { assetUrl } from '@/lib/static-preview';
 import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge } from '../ui';
 
 interface CourseRow {
@@ -85,7 +86,7 @@ export function CoursesView() {
         {courses.map((c) => (
           <div key={c.id} className="bravo-card bravo-card-interactive overflow-hidden flex flex-col">
             <div className="relative h-40 overflow-hidden">
-              <img src={c.cover_url || '/images/hero-lab.png'} alt={c.title_ar} className="h-full w-full object-cover bravo-img-zoom" />
+              <img src={assetUrl(c.cover_url || '/images/hero-lab.png')} alt={c.title_ar} className="h-full w-full object-cover bravo-img-zoom" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
               <div className="absolute top-3 start-3 flex gap-1.5">
                 <DeptBadge department={c.category} />
