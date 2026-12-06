@@ -154,7 +154,7 @@ export function WorldSelectorScreen() {
               >
                 <BravoLogo className="h-5 w-5" />
               </div>
-              <div className="hidden sm:flex items-center gap-1.5 text-[15px] font-extrabold tracking-tight">
+              <div dir="ltr" className="hidden sm:flex items-center gap-1.5 text-[15px] font-extrabold tracking-tight">
                 <span>BRAVO</span>
                 <span style={{ color: 'var(--accent)' }}>ERP</span>
               </div>
@@ -341,7 +341,7 @@ export function WorldSelectorScreen() {
                   <img
                     src={w.img}
                     alt={title}
-                    className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                    className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03] [backface-visibility:hidden] select-none pointer-events-none"
                   />
                   <div
                     className="absolute inset-0"

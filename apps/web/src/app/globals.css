@@ -507,15 +507,10 @@ input[type="checkbox"] {
   animation: none;
 }
 
-@keyframes kenBurns {
-  0% { transform: scale(1.02) translate3d(0, 0, 0); }
-  50% { transform: scale(1.09) translate3d(-1.2%, -0.8%, 0); }
-  100% { transform: scale(1.02) translate3d(0, 0, 0); }
-}
-
+/* Keep hero photography razor-sharp without sub-pixel jitter */
 .bravo-ken-burns {
-  animation: kenBurns 26s ease-in-out infinite;
-  will-change: transform;
+  animation: none;
+  transform: none;
 }
 
 @keyframes floatSlow {
@@ -559,11 +554,13 @@ input[type="checkbox"] {
 }
 
 [data-zoom="on"] .bravo-img-zoom {
-  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms ease;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-[data-zoom="on"] .group:hover .bravo-img-zoom,
-[data-zoom="on"] .bravo-img-zoom:hover {
-  transform: scale(1.07);
+[data-zoom="on"] .group:hover .bravo-img-zoom {
+  transform: scale3d(1.035, 1.035, 1);
 }
 
 /* Sleek Scrollbar */
@@ -632,13 +629,13 @@ input[type="checkbox"] {
 
 /* 3D Colorful SVG Icons — silky depth lift & specular pop on hover */
 .bravo-icon-3d {
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: center;
-  will-change: transform;
+  backface-visibility: hidden;
 }
 .group:hover .bravo-icon-3d,
 button:hover > .bravo-icon-3d {
-  transform: translateY(-1.5px) scale(1.09) rotate(-2deg);
+  transform: scale(1.05);
 }
 
 @media print {

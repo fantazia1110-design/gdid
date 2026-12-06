@@ -132,11 +132,11 @@ export function LoginScreen() {
     <div className="min-h-screen bravo-ambient flex flex-col lg:flex-row overflow-hidden">
       {/* Start: Full-Bleed Luminous Editorial Atelier Panel */}
       <div className="relative lg:w-[56%] min-h-[290px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-14 border-b lg:border-b-0 lg:border-e border-white/10">
-        {/* Crisp Slow Ken-Burns Lab Photography */}
+        {/* Crisp Static Studio Lab Photography (zero sub-pixel shake/jitter) */}
         <img
           src={assetUrl('/images/hero-lab.png')}
           alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
-          className="absolute inset-0 h-full w-full object-cover bravo-ken-burns"
+          className="absolute inset-0 h-full w-full object-cover object-center select-none pointer-events-none"
         />
         {/* Clean Editorial Vignette — keeps the reactors, flasks, and brass highlights vivid! */}
         <div
@@ -167,7 +167,7 @@ export function LoginScreen() {
               <BravoLogo className="h-7 w-7" />
             </div>
             <div>
-              <div className="text-lg font-extrabold tracking-tight text-white flex items-center gap-1.5">
+              <div dir="ltr" className="text-lg font-extrabold tracking-tight text-white inline-flex items-center gap-1.5">
                 <span>BRAVO</span>
                 <span className="text-amber-300">ERP</span>
                 <span className="rounded-md bg-amber-400/20 border border-amber-300/35 px-1.5 py-0.5 text-[10px] font-num font-extrabold text-amber-200">
@@ -214,9 +214,9 @@ export function LoginScreen() {
             <h1 className="text-2xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.18] tracking-tight text-white drop-shadow-lg">
               {locale === 'ar' ? (
                 <>
-                  منظومة التصنيع الفاخرة لـ{' '}
+                  منظومة التصنيع الفاخرة{' '}
                   <span className="bg-gradient-to-l from-amber-200 via-amber-400 to-sky-300 bg-clip-text text-transparent">
-                    العطور والتجميل والمنظفات
+                    للعطور والتجميل والمنظفات
                   </span>
                 </>
               ) : locale === 'fr' ? (
