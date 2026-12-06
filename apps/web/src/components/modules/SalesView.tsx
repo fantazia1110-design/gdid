@@ -268,14 +268,33 @@ export function SalesView() {
               </div>
             </div>
             <div className="flex justify-end">
-              <div className="w-64 space-y-1.5 rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
-                <div className="flex justify-between"><span>المجموع الفرعي</span><span className="font-num">{fmtMoney(printInv.subtotal, printInv.currency_code)}</span></div>
-                <div className="flex justify-between"><span>الخصم</span><span className="font-num">{fmtMoney(printInv.discount, printInv.currency_code)}</span></div>
-                <div className="flex justify-between"><span>الضريبة ({fmtNum(printInv.tax_pct, 0)}%)</span><span className="font-num">{fmtMoney(printInv.tax_amount, printInv.currency_code)}</span></div>
-                <div className="flex justify-between text-sm font-extrabold border-t pt-1.5" style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent)' }}>
-                  <span>الإجمالي النهائي</span><span className="font-num">{fmtMoney(printInv.total, printInv.currency_code)}</span>
-                </div>
-                <div className="flex justify-between text-emerald-400"><span>المدفوع</span><span className="font-num">{fmtMoney(printInv.paid_amount, printInv.currency_code)}</span></div>
+              <div className="bravo-table-shell w-72 text-xs">
+                <table className="bravo-table bravo-table-compact">
+                  <tbody>
+                    <tr>
+                      <td className="font-bold" style={{ color: 'var(--text-secondary)' }}>المجموع الفرعي</td>
+                      <td className="text-end font-num font-bold">{fmtMoney(printInv.subtotal, printInv.currency_code)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-bold" style={{ color: 'var(--text-secondary)' }}>الخصم</td>
+                      <td className="text-end font-num font-bold">{fmtMoney(printInv.discount, printInv.currency_code)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-bold" style={{ color: 'var(--text-secondary)' }}>الضريبة ({fmtNum(printInv.tax_pct, 0)}%)</td>
+                      <td className="text-end font-num font-bold">{fmtMoney(printInv.tax_amount, printInv.currency_code)}</td>
+                    </tr>
+                    <tr>
+                      <td className="font-bold text-emerald-400">المدفوع</td>
+                      <td className="text-end font-num font-extrabold text-emerald-400">{fmtMoney(printInv.paid_amount, printInv.currency_code)}</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td className="font-extrabold text-xs">الإجمالي النهائي</td>
+                      <td className="text-end font-num font-extrabold text-sm bravo-col-emphasis">{fmtMoney(printInv.total, printInv.currency_code)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
             </div>
             <div className="flex justify-end no-print">

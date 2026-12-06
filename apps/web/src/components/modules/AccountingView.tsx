@@ -311,38 +311,222 @@ export function AccountingView() {
       )}
 
       {data && tab === 'pnl' && (
-        <div className="bravo-card p-6 max-w-2xl space-y-4 text-xs">
-          <h3 className="text-base font-extrabold">قائمة الدخل — الأرباح والخسائر (P&amp;L)</h3>
-          <div className="space-y-1.5">
-            <div className="font-extrabold text-emerald-400">الإيرادات</div>
-            {(data.incomeStatement.revenues || []).map((r) => <div key={r.code} className="flex justify-between px-2"><span>{r.code} — {r.name_ar}</span><span className="font-num">{fmtMoney(r.ending_balance)}</span></div>)}
-            <div className="flex justify-between font-extrabold border-t pt-1.5" style={{ borderColor: 'var(--border-subtle)' }}><span>إجمالي الإيرادات</span><span className="font-num text-emerald-400">{fmtMoney(data.incomeStatement.totalRevenue)}</span></div>
+        <div className="bravo-table-shell max-w-4xl">
+          <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold">قائمة الدخل — الأرباح والخسائر (P&amp;L)</h3>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                ملخص الإيرادات والتكاليف والمصروفات وصافي الربح للفترة المالية الجارية
+              </p>
+            </div>
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-num text-xs font-extrabold text-white border border-white/20 shadow-sm"
+              style={{
+                background:
+                  Number(data.incomeStatement.netIncome) >= 0
+                    ? 'linear-gradient(135deg, #059669, #047857)'
+                    : 'linear-gradient(135deg, #e11d48, #9f1239)',
+              }}
+            >
+              صافي الربح: {fmtMoney(data.incomeStatement.netIncome)}
+            </span>
           </div>
-          <div className="space-y-1.5">
-            <div className="font-extrabold text-rose-400">التكاليف والمصروفات</div>
-            {(data.incomeStatement.expenses || []).map((r) => <div key={r.code} className="flex justify-between px-2"><span>{r.code} — {r.name_ar}</span><span className="font-num">{fmtMoney(r.ending_balance)}</span></div>)}
-            <div className="flex justify-between font-extrabold border-t pt-1.5" style={{ borderColor: 'var(--border-subtle)' }}><span>إجمالي التكاليف والمصروفات</span><span className="font-num text-rose-400">{fmtMoney(data.incomeStatement.totalExpenses)}</span></div>
-          </div>
-          <div className="rounded-xl p-4 flex justify-between text-base font-extrabold" style={{ background: 'var(--bg-elevated)', color: 'var(--accent)' }}>
-            <span>صافي الربح (Net Income)</span>
-            <span className="font-num">{fmtMoney(data.incomeStatement.netIncome)}</span>
+          <div className="bravo-table-scroll">
+            <table className="bravo-table bravo-table-compact">
+              <thead>
+                <tr>
+                  <th className="w-24 text-start">رقم الحساب</th>
+                  <th className="text-start">اسم الحساب</th>
+                  <th className="w-28 text-center">البند</th>
+                  <th className="w-40 text-end bravo-col-emphasis">الرصيد</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.incomeStatement.revenues || []).map((r) => (
+                  <tr key={r.code}>
+                    <td><span className="bravo-code-chip" dir="ltr">{r.code}</span></td>
+                    <td className="font-bold text-xs">{r.name_ar}</td>
+                    <td className="text-center">
+                      <span
+                        className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                        style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+                      >
+                        إيراد
+                      </span>
+                    </td>
+                    <td className="text-end font-num font-extrabold text-xs text-emerald-400 bravo-col-emphasis">
+                      {fmtMoney(r.ending_balance)}
+                    </td>
+                  </tr>
+                ))}
+                <tr style={{ background: 'color-mix(in srgb, #10b981 10%, var(--bg-elevated))' }}>
+                  <td colSpan={3} className="font-extrabold text-xs">إجمالي الإيرادات</td>
+                  <td className="text-end font-num font-extrabold text-sm text-emerald-400 bravo-col-emphasis">
+                    {fmtMoney(data.incomeStatement.totalRevenue)}
+                  </td>
+                </tr>
+                {(data.incomeStatement.expenses || []).map((r) => (
+                  <tr key={r.code}>
+                    <td><span className="bravo-code-chip" dir="ltr">{r.code}</span></td>
+                    <td className="font-bold text-xs">{r.name_ar}</td>
+                    <td className="text-center">
+                      <span
+                        className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                        style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                      >
+                        مصروف / تكلفة
+                      </span>
+                    </td>
+                    <td className="text-end font-num font-extrabold text-xs text-rose-400 bravo-col-emphasis">
+                      {fmtMoney(r.ending_balance)}
+                    </td>
+                  </tr>
+                ))}
+                <tr style={{ background: 'color-mix(in srgb, #f43f5e 10%, var(--bg-elevated))' }}>
+                  <td colSpan={3} className="font-extrabold text-xs">إجمالي التكاليف والمصروفات</td>
+                  <td className="text-end font-num font-extrabold text-sm text-rose-400 bravo-col-emphasis">
+                    {fmtMoney(data.incomeStatement.totalExpenses)}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={3} className="text-sm font-extrabold">صافي الربح (Net Income)</td>
+                  <td className="text-end font-num text-base font-extrabold bravo-col-emphasis">
+                    {fmtMoney(data.incomeStatement.netIncome)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
       )}
 
       {data && tab === 'bs' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="bravo-card p-5 space-y-2">
-            <h3 className="text-sm font-extrabold text-emerald-400">الأصول (Assets)</h3>
-            {(data.balanceSheet.assets || []).map((a) => <div key={a.code} className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}><span>{a.code} — {a.name_ar}</span><span className="font-num font-bold">{fmtMoney(a.ending_balance)}</span></div>)}
-            <div className="flex justify-between pt-2 text-sm font-extrabold"><span>إجمالي الأصول</span><span className="font-num text-emerald-400">{fmtMoney(data.balanceSheet.totalAssets)}</span></div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold">الأصول (Assets)</h3>
+              <span
+                className="inline-flex rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+              >
+                {fmtMoney(data.balanceSheet.totalAssets)}
+              </span>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="w-24 text-start">الكود</th>
+                    <th className="text-start">الحساب</th>
+                    <th className="w-36 text-end bravo-col-emphasis">الرصيد</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.balanceSheet.assets || []).map((a) => (
+                    <tr key={a.code}>
+                      <td><span className="bravo-code-chip" dir="ltr">{a.code}</span></td>
+                      <td className="font-bold text-xs">{a.name_ar}</td>
+                      <td className="text-end font-num font-extrabold text-xs bravo-col-emphasis">
+                        {fmtMoney(a.ending_balance)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={2} className="font-extrabold text-xs">إجمالي الأصول</td>
+                    <td className="text-end font-num font-extrabold text-sm text-emerald-400 bravo-col-emphasis">
+                      {fmtMoney(data.balanceSheet.totalAssets)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
-          <div className="bravo-card p-5 space-y-2">
-            <h3 className="text-sm font-extrabold text-sky-400">الالتزامات وحقوق الملكية</h3>
-            {(data.balanceSheet.liabilities || []).map((a) => <div key={a.code} className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}><span>{a.code} — {a.name_ar}</span><span className="font-num">{fmtMoney(a.ending_balance)}</span></div>)}
-            {(data.balanceSheet.equity || []).map((a) => <div key={a.code} className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}><span>{a.code} — {a.name_ar}</span><span className="font-num">{fmtMoney(a.ending_balance)}</span></div>)}
-            <div className="flex justify-between py-1 border-b" style={{ borderColor: 'var(--border-subtle)' }}><span>صافي ربح الفترة الحالي</span><span className="font-num text-amber-400 font-bold">{fmtMoney(data.balanceSheet.currentNetIncome)}</span></div>
-            <div className="flex justify-between pt-2 text-sm font-extrabold"><span>إجمالي الالتزامات + الملكية</span><span className="font-num text-sky-400">{fmtMoney(data.balanceSheet.totalLiabilitiesAndEquity)}</span></div>
+
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold">الالتزامات وحقوق الملكية</h3>
+              <span
+                className="inline-flex rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+              >
+                {fmtMoney(data.balanceSheet.totalLiabilitiesAndEquity)}
+              </span>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="w-24 text-start">الكود</th>
+                    <th className="text-start">الحساب</th>
+                    <th className="w-24 text-center">الفئة</th>
+                    <th className="w-36 text-end bravo-col-emphasis">الرصيد</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.balanceSheet.liabilities || []).map((a) => (
+                    <tr key={a.code}>
+                      <td><span className="bravo-code-chip" dir="ltr">{a.code}</span></td>
+                      <td className="font-bold text-xs">{a.name_ar}</td>
+                      <td className="text-center">
+                        <span
+                          className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                          style={{ background: 'linear-gradient(135deg, #d97706, #b45309)' }}
+                        >
+                          التزام
+                        </span>
+                      </td>
+                      <td className="text-end font-num font-bold text-xs bravo-col-emphasis">
+                        {fmtMoney(a.ending_balance)}
+                      </td>
+                    </tr>
+                  ))}
+                  {(data.balanceSheet.equity || []).map((a) => (
+                    <tr key={a.code}>
+                      <td><span className="bravo-code-chip" dir="ltr">{a.code}</span></td>
+                      <td className="font-bold text-xs">{a.name_ar}</td>
+                      <td className="text-center">
+                        <span
+                          className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                          style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                        >
+                          ملكية
+                        </span>
+                      </td>
+                      <td className="text-end font-num font-bold text-xs bravo-col-emphasis">
+                        {fmtMoney(a.ending_balance)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr style={{ background: 'color-mix(in srgb, #f59e0b 10%, var(--bg-elevated))' }}>
+                    <td><span className="bravo-code-chip" dir="ltr">NET</span></td>
+                    <td className="font-extrabold text-xs">صافي ربح الفترة الحالي</td>
+                    <td className="text-center">
+                      <span
+                        className="inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                        style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+                      >
+                        أرباح
+                      </span>
+                    </td>
+                    <td className="text-end font-num font-extrabold text-xs text-amber-400 bravo-col-emphasis">
+                      {fmtMoney(data.balanceSheet.currentNetIncome)}
+                    </td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={3} className="font-extrabold text-xs">إجمالي الالتزامات + الملكية</td>
+                    <td className="text-end font-num font-extrabold text-sm text-sky-400 bravo-col-emphasis">
+                      {fmtMoney(data.balanceSheet.totalLiabilitiesAndEquity)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -356,55 +540,207 @@ export function AccountingView() {
       )}
 
       {data && tab === 'periods' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div className="bravo-card p-4 space-y-3">
-            <h4 className="font-extrabold flex items-center gap-1.5"><Icon3D name="layers" className="h-4 w-4" /> مراكز التكلفة الصناعية</h4>
-            {(data.costCenters || []).map((cc) => (
-              <div key={cc.id} className="rounded-xl border p-3 flex justify-between items-center" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                <span className="font-bold"><span className="font-num text-amber-400">{cc.code}</span> — {cc.name_ar}</span>
-                <span className="text-[11px] opacity-65">{cc.department}</span>
-              </div>
-            ))}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex items-center justify-between gap-2">
+              <h4 className="text-sm font-extrabold flex items-center gap-1.5">
+                <Icon3D name="layers" className="h-4 w-4" />
+                مراكز التكلفة الصناعية
+              </h4>
+              <span
+                className="inline-flex rounded-full px-2.5 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #4f46e5, #3730a3)' }}
+              >
+                {(data.costCenters || []).length} مركز
+              </span>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="w-24 text-start">الكود</th>
+                    <th className="text-start">اسم مركز التكلفة</th>
+                    <th className="w-28 text-center">القسم</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.costCenters || []).map((cc) => (
+                    <tr key={cc.id}>
+                      <td><span className="bravo-code-chip" dir="ltr">{cc.code}</span></td>
+                      <td className="font-bold text-xs">{cc.name_ar}</td>
+                      <td className="text-center">
+                        <span
+                          className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                          style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
+                        >
+                          {cc.department}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div className="bravo-card p-4 space-y-3">
-            <h4 className="font-extrabold flex items-center gap-1.5"><Icon3D name="lock" className="h-4 w-4" /> الفترات المالية والإقفال</h4>
-            {(data.fiscalPeriods || []).map((p) => (
-              <div key={p.id} className="rounded-xl border p-3 flex items-center justify-between" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                <div>
-                  <div className="font-bold">{p.name} ({p.code})</div>
-                  <div className="font-num text-[11px] opacity-60">{String(p.start_date).slice(0, 10)} → {String(p.end_date).slice(0, 10)}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={p.status} />
-                  <button type="button" onClick={() => void togglePeriod(p.id, p.status === 'open')} className="bravo-btn rounded-lg border px-2.5 py-1 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-                    {p.status === 'open' ? <><Icon3D name="lock" className="h-3.5 w-3.5" glow={false} /> إقفال</> : <><Icon3D name="unlock" className="h-3.5 w-3.5" glow={false} /> فتح</>}
-                  </button>
-                </div>
-              </div>
-            ))}
+
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex items-center justify-between gap-2">
+              <h4 className="text-sm font-extrabold flex items-center gap-1.5">
+                <Icon3D name="lock" className="h-4 w-4" />
+                الفترات المالية والإقفال
+              </h4>
+              <span
+                className="inline-flex rounded-full px-2.5 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+              >
+                {(data.fiscalPeriods || []).length} فترة
+              </span>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="text-start">الفترة المالية</th>
+                    <th className="text-center">النطاق الزمني</th>
+                    <th className="text-center">الحالة</th>
+                    <th className="text-center">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data.fiscalPeriods || []).map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <div className="font-bold text-xs">{p.name}</div>
+                        <span className="bravo-code-chip mt-0.5" dir="ltr">{p.code}</span>
+                      </td>
+                      <td className="text-center font-num text-[11px] whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                        {String(p.start_date).slice(0, 10)} → {String(p.end_date).slice(0, 10)}
+                      </td>
+                      <td className="text-center"><StatusBadge status={p.status} /></td>
+                      <td className="text-center">
+                        <button
+                          type="button"
+                          onClick={() => void togglePeriod(p.id, p.status === 'open')}
+                          className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20 inline-flex items-center gap-1 hover:brightness-110"
+                          style={{
+                            background:
+                              p.status === 'open'
+                                ? 'linear-gradient(135deg, #d97706, #b45309)'
+                                : 'linear-gradient(135deg, #059669, #047857)',
+                          }}
+                        >
+                          {p.status === 'open' ? (
+                            <><Icon3D name="lock" className="h-3.5 w-3.5" glow={false} /> إقفال</>
+                          ) : (
+                            <><Icon3D name="unlock" className="h-3.5 w-3.5" glow={false} /> فتح</>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
-      <Modal open={jOpen} onClose={() => setJOpen(false)} title="إنشاء وترحيل قيد يومية مزدوج">
-        <form onSubmit={postJournal} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">البيان</label><input required value={jForm.description} onChange={(e) => setJForm({ ...jForm, description: e.target.value })} className="bravo-input w-full px-3 py-2" placeholder="سداد فاتورة كهرباء / تحويل خزينة..." /></div>
-          {jForm.lines.map((l, i) => (
-            <div key={i} className="grid grid-cols-12 gap-2">
-              <select value={l.accountCode} onChange={(e) => { const a = [...jForm.lines]; a[i].accountCode = e.target.value; setJForm({ ...jForm, lines: a }); }} className="bravo-input col-span-6 px-2 py-1.5">
-                {leafAccounts.map((ac) => <option key={ac.code} value={ac.code}>{ac.code} — {ac.name_ar}</option>)}
-              </select>
-              <input type="number" step="0.01" value={l.debit} onChange={(e) => { const a = [...jForm.lines]; a[i].debit = e.target.value; setJForm({ ...jForm, lines: a }); }} placeholder="مدين" className="bravo-input font-num col-span-3 px-2 py-1.5 text-end" />
-              <input type="number" step="0.01" value={l.credit} onChange={(e) => { const a = [...jForm.lines]; a[i].credit = e.target.value; setJForm({ ...jForm, lines: a }); }} placeholder="دائن" className="bravo-input font-num col-span-3 px-2 py-1.5 text-end" />
-            </div>
-          ))}
-          <div className="flex justify-between items-center pt-1">
-            <button type="button" onClick={() => setJForm({ ...jForm, lines: [...jForm.lines, { accountCode: '1110', debit: '0', credit: '0' }] })} className="text-sky-400 font-bold">+ سطر</button>
-            <span className={`font-num font-extrabold ${Math.abs(totalDr - totalCr) < 0.001 && totalDr > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-              مدين: {fmtMoney(totalDr)} | دائن: {fmtMoney(totalCr)}
-            </span>
+      <Modal open={jOpen} onClose={() => setJOpen(false)} title="إنشاء وترحيل قيد يومية مزدوج" maxWidth="max-w-2xl">
+        <form onSubmit={postJournal} className="space-y-4 text-xs">
+          <div>
+            <label className="bravo-field-label"><span>البيان / وصف القيد المحاسبي</span></label>
+            <input required value={jForm.description} onChange={(e) => setJForm({ ...jForm, description: e.target.value })} className="bravo-input w-full px-3.5 py-2" placeholder="سداد فاتورة كهرباء / تحويل خزينة..." />
           </div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">ترحيل القيد</button></div>
+
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-xs">سطور القيد المزدوج (مدين = دائن)</span>
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+                  style={{
+                    background:
+                      Math.abs(totalDr - totalCr) < 0.001 && totalDr > 0
+                        ? 'linear-gradient(135deg, #059669, #047857)'
+                        : 'linear-gradient(135deg, #e11d48, #9f1239)',
+                  }}
+                >
+                  {Math.abs(totalDr - totalCr) < 0.001 && totalDr > 0 ? 'متوازن ✓' : `فرق: ${fmtMoney(Math.abs(totalDr - totalCr))}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setJForm({ ...jForm, lines: [...jForm.lines, { accountCode: '1110', debit: '0', credit: '0' }] })}
+                  className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20"
+                  style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+                >
+                  + سطر
+                </button>
+              </div>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="w-9 text-center">#</th>
+                    <th className="text-start min-w-[200px]">الحساب</th>
+                    <th className="w-32 text-center">مدين (Dr)</th>
+                    <th className="w-32 text-center">دائن (Cr)</th>
+                    <th className="w-11 text-center">حذف</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jForm.lines.map((l, i) => (
+                    <tr key={i}>
+                      <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        {i + 1}
+                      </td>
+                      <td>
+                        <select value={l.accountCode} onChange={(e) => { const a = [...jForm.lines]; a[i].accountCode = e.target.value; setJForm({ ...jForm, lines: a }); }} className="bravo-input bravo-input-cell w-full">
+                          {leafAccounts.map((ac) => <option key={ac.code} value={ac.code}>{ac.code} — {ac.name_ar}</option>)}
+                        </select>
+                      </td>
+                      <td>
+                        <div className="bravo-input-group bravo-input-group-sm">
+                          <input type="number" step="0.01" value={l.debit} onChange={(e) => { const a = [...jForm.lines]; a[i].debit = e.target.value; setJForm({ ...jForm, lines: a }); }} placeholder="0" className="bravo-input-bare font-num text-end" />
+                          <span className="bravo-input-unit">ج.م</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="bravo-input-group bravo-input-group-sm">
+                          <input type="number" step="0.01" value={l.credit} onChange={(e) => { const a = [...jForm.lines]; a[i].credit = e.target.value; setJForm({ ...jForm, lines: a }); }} placeholder="0" className="bravo-input-bare font-num text-end" />
+                          <span className="bravo-input-unit">ج.م</span>
+                        </div>
+                      </td>
+                      <td className="text-center">
+                        <button
+                          type="button"
+                          disabled={jForm.lines.length <= 2}
+                          onClick={() => jForm.lines.length > 2 && setJForm({ ...jForm, lines: jForm.lines.filter((_, idx) => idx !== i) })}
+                          className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white text-[11px] font-extrabold border border-white/15 disabled:opacity-35"
+                          style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                        >
+                          ×
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={2} className="font-extrabold text-xs">الإجمالي</td>
+                    <td className="text-end font-num font-extrabold text-xs">{fmtMoney(totalDr)}</td>
+                    <td className="text-end font-num font-extrabold text-xs">{fmtMoney(totalCr)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setJOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">ترحيل القيد</button>
+          </div>
         </form>
       </Modal>
 

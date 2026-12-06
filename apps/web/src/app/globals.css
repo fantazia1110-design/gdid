@@ -427,40 +427,234 @@ html, body {
   border-color: var(--border-medium);
 }
 
-/* Solid Crisp Form Inputs & Selects */
+/* ============================================================================
+   UNIFIED SCULPTED FORM CONTROLS (.bravo-input / .bravo-input-group / select)
+   Applied automatically to every form, calculator, filter & modal app-wide
+   ============================================================================ */
+.bravo-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  margin-bottom: 0.4rem;
+}
+
 .bravo-input {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%);
+  border: 1.5px solid var(--border-medium);
   color: var(--text-primary);
-  border-radius: 11px;
+  border-radius: 12px;
+  min-height: 2.55rem;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
   outline: none;
-  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.14) inset;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 6px -2px rgba(0, 0, 0, 0.24);
   transition:
     border-color var(--anim-ms) ease,
     box-shadow var(--anim-ms) ease,
-    background-color var(--anim-ms) ease;
+    background-color var(--anim-ms) ease,
+    filter var(--anim-ms) ease;
+}
+
+textarea.bravo-input {
+  min-height: 4.5rem;
+  line-height: 1.6;
+}
+
+.bravo-input-cell {
+  min-height: 2.15rem;
+  border-radius: 9px;
+  font-size: 12.5px;
+  padding: 0.32rem 0.62rem;
 }
 
 .bravo-input:hover:not(:disabled):not(:focus) {
-  border-color: var(--border-medium);
+  border-color: color-mix(in srgb, var(--accent-bright) 48%, var(--border-medium));
+  filter: brightness(1.04);
 }
 
 .bravo-input:focus {
-  background: var(--bg-elevated);
-  border-color: var(--accent);
+  background: var(--bg-elevated-2);
+  border-color: var(--accent-bright);
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
-    0 1px 2px rgba(0, 0, 0, 0.14) inset;
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.bravo-input:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
 }
 
 .bravo-input::placeholder {
   color: var(--text-muted);
-  opacity: 0.68;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+/* Custom crisp RTL/LTR select dropdown arrow */
+select.bravo-input {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-inline-end: 2.25rem;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right 0.72rem center, 0 0;
+  background-size: 14px 14px, 100% 100%;
+}
+
+[dir="rtl"] select.bravo-input {
+  background-position: left 0.72rem center, 0 0;
 }
 
 .bravo-input option {
   background: var(--bg-surface);
   color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Hide browser number spinners for razor-sharp tabular alignment */
+input[type="number"].bravo-input,
+input[type="number"].bravo-input-bare {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type="number"].bravo-input::-webkit-inner-spin-button,
+input[type="number"].bravo-input::-webkit-outer-spin-button,
+input[type="number"].bravo-input-bare::-webkit-inner-spin-button,
+input[type="number"].bravo-input-bare::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Composite Input + Unit Suffix Badge (.bravo-input-group) */
+.bravo-input-group {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 2.55rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-medium);
+  background: linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%);
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 6px -2px rgba(0, 0, 0, 0.24);
+  transition:
+    border-color var(--anim-ms) ease,
+    box-shadow var(--anim-ms) ease;
+}
+
+.bravo-input-group.bravo-input-group-sm {
+  min-height: 2.15rem;
+  border-radius: 9px;
+}
+
+.bravo-input-group:hover {
+  border-color: color-mix(in srgb, var(--accent-bright) 48%, var(--border-medium));
+}
+
+.bravo-input-group:focus-within {
+  border-color: var(--accent-bright);
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.bravo-input-bare {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text-primary);
+  padding: 0.42rem 0.72rem;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.bravo-input-group-sm .bravo-input-bare {
+  padding: 0.28rem 0.5rem;
+  font-size: 12.5px;
+}
+
+.bravo-input-unit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0 0.62rem;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.055);
+  border-inline-start: 1px solid var(--border-subtle);
+  user-select: none;
+}
+
+.bravo-input-group-sm .bravo-input-unit {
+  padding: 0 0.45rem;
+  font-size: 10px;
+}
+
+/* Light theme refinement for sculpted inputs */
+[data-theme="light_professional"] .bravo-input,
+[data-theme="light_professional"] .bravo-input-group {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow:
+    inset 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+}
+[data-theme="light_professional"] select.bravo-input {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+[data-theme="light_professional"] .bravo-input:hover:not(:disabled):not(:focus),
+[data-theme="light_professional"] .bravo-input-group:hover {
+  border-color: #94a3b8;
+  filter: none;
+}
+[data-theme="light_professional"] .bravo-input:focus,
+[data-theme="light_professional"] .bravo-input-group:focus-within {
+  border-color: var(--accent);
+  background: #ffffff;
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+[data-theme="light_professional"] .bravo-input-unit {
+  background: #f1f5f9;
+  color: #475569;
+  border-inline-start-color: #dbe3ed;
+}
+
+/* Smooth focus-within highlight on editable table rows */
+.bravo-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated));
+}
+[data-theme="light_professional"] .bravo-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--table-accent) 9%, #f1f5f9);
+}
+
+/* Improved default spacing for form labels inside Modals */
+.bravo-modal-body label {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
 }
 
 /* Subtle Checkbox Styling */

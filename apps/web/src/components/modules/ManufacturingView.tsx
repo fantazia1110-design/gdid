@@ -312,23 +312,42 @@ export function ManufacturingView() {
             )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                <div className="text-[10px] opacity-60">التكلفة المخططة</div>
-                <div className="font-num text-sm font-extrabold">{fmtMoney(detail.variance.plannedTotal)}</div>
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">التكلفة المخططة</div>
+                <div className="font-num text-base font-extrabold mt-0.5">{fmtMoney(detail.variance.plannedTotal)}</div>
               </div>
-              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                <div className="text-[10px] opacity-60">التكلفة الفعلية</div>
-                <div className="font-num text-sm font-extrabold text-amber-400">{fmtMoney(detail.variance.actualTotal)}</div>
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">التكلفة الفعلية</div>
+                <div className="font-num text-base font-extrabold mt-0.5">{fmtMoney(detail.variance.actualTotal)}</div>
               </div>
-              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                <div className="text-[10px] opacity-60">الانحراف (Variance)</div>
-                <div className={`font-num text-sm font-extrabold ${Number(detail.variance.varianceAmount) > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {fmtMoney(detail.variance.varianceAmount)} ({detail.variance.variancePct}%)
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{
+                  background:
+                    Number(detail.variance.varianceAmount) > 0
+                      ? 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)'
+                      : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">الانحراف (Variance)</div>
+                <div className="font-num text-base font-extrabold mt-0.5">
+                  {fmtMoney(detail.variance.varianceAmount)} <span className="text-xs text-white/90">({detail.variance.variancePct}%)</span>
                 </div>
               </div>
-              <div className="rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                <div className="text-[10px] opacity-60">حالة التكلفة</div>
-                <div className="font-bold mt-0.5"><StatusBadge status={detail.variance.status === 'unfavorable' ? 'warning' : 'approved'} label={detail.variance.status} /></div>
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)' }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">حالة التكلفة</div>
+                <div className="font-bold mt-1">
+                  <StatusBadge status={detail.variance.status === 'unfavorable' ? 'warning' : 'approved'} label={detail.variance.status} />
+                </div>
               </div>
             </div>
 
@@ -369,11 +388,12 @@ export function ManufacturingView() {
                         </td>
                         <td className="text-center whitespace-nowrap">
                           <span
-                            className="inline-flex items-center rounded-md border px-2 py-0.5 text-[10.5px] font-bold"
+                            className="inline-flex items-center rounded-full border border-white/20 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white shadow-sm"
                             style={{
-                              background: m.material_role === 'packaging' ? 'rgba(192, 132, 252, 0.14)' : 'rgba(56, 189, 248, 0.14)',
-                              borderColor: m.material_role === 'packaging' ? 'rgba(192, 132, 252, 0.34)' : 'rgba(56, 189, 248, 0.34)',
-                              color: m.material_role === 'packaging' ? '#d8b4fe' : '#7dd3fc',
+                              background:
+                                m.material_role === 'packaging'
+                                  ? 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)'
+                                  : 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
                             }}
                           >
                             {m.material_role === 'packaging' ? 'تعبئة' : 'خام'}
@@ -467,17 +487,62 @@ export function ManufacturingView() {
             <div><label className="font-bold block mb-1">وزن الوحدة (g)</label><input type="number" step="1" required value={newMo.unitWeightGrams} onChange={(e) => setNewMo({ ...newMo, unitWeightGrams: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">تكلفة تشغيل مخططة</label><input type="number" value={newMo.plannedOverheadCost} onChange={(e) => setNewMo({ ...newMo, plannedOverheadCost: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
-          <div className="space-y-1.5 rounded-xl border p-3" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex justify-between items-center">
-              <span className="font-bold">مواد التعبئة (اختياري)</span>
-              <button type="button" onClick={() => packItems[0] && setNewMo({ ...newMo, packaging: [...newMo.packaging, { itemId: packItems[0].id, qtyPerUnit: '1' }] })} className="text-sky-400 font-bold">+ عبوة/استيكر</button>
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex justify-between items-center gap-2">
+              <span className="font-extrabold text-xs">مواد التعبئة والتغليف (اختياري)</span>
+              <button
+                type="button"
+                onClick={() => packItems[0] && setNewMo({ ...newMo, packaging: [...newMo.packaging, { itemId: packItems[0].id, qtyPerUnit: '1' }] })}
+                className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+              >
+                + عبوة / استيكر
+              </button>
             </div>
-            {newMo.packaging.map((pk, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2">
-                <select value={pk.itemId} onChange={(e) => { const a = [...newMo.packaging]; a[idx].itemId = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input col-span-8 px-2 py-1.5">{packItems.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}</select>
-                <input type="number" step="0.01" value={pk.qtyPerUnit} onChange={(e) => { const a = [...newMo.packaging]; a[idx].qtyPerUnit = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input font-num col-span-4 px-2 py-1.5" />
+            {newMo.packaging.length > 0 && (
+              <div className="bravo-table-scroll">
+                <table className="bravo-table bravo-table-compact">
+                  <thead>
+                    <tr>
+                      <th className="w-9 text-center">#</th>
+                      <th className="text-start">مادة التعبئة</th>
+                      <th className="text-center w-32">الكمية / وحدة</th>
+                      <th className="w-11 text-center">حذف</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {newMo.packaging.map((pk, idx) => (
+                      <tr key={idx}>
+                        <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                          {idx + 1}
+                        </td>
+                        <td>
+                          <select value={pk.itemId} onChange={(e) => { const a = [...newMo.packaging]; a[idx].itemId = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input bravo-input-cell w-full">
+                            {packItems.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}
+                          </select>
+                        </td>
+                        <td>
+                          <div className="bravo-input-group bravo-input-group-sm">
+                            <input type="number" step="0.01" value={pk.qtyPerUnit} onChange={(e) => { const a = [...newMo.packaging]; a[idx].qtyPerUnit = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input-bare font-num text-end" />
+                            <span className="bravo-input-unit">قطعة</span>
+                          </div>
+                        </td>
+                        <td className="text-center">
+                          <button
+                            type="button"
+                            onClick={() => setNewMo({ ...newMo, packaging: newMo.packaging.filter((_, i) => i !== idx) })}
+                            className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white text-[11px] font-extrabold border border-white/15"
+                            style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                          >
+                            ×
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
+            )}
           </div>
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء مسودة وفحص المخزون</button></div>
         </form>

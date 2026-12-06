@@ -340,48 +340,71 @@ export function InventoryView() {
       )}
 
       {tab === 'converter' && (
-        <div className="bravo-card p-6 max-w-2xl space-y-4 text-xs">
-          <div className="flex items-center gap-2 font-extrabold text-sm">
-            <Icon3D name="scale" className="h-6 w-6" />
-            محرك وحدات القياس الدقيق (يرفض التحويل بين الكتلة والحجم دون كثافة!)
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="font-bold block mb-1">القيمة</label>
-              <input type="number" step="0.01" value={conv.value} onChange={(e) => setConv({ ...conv, value: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+        <div className="bravo-table-shell max-w-3xl">
+          <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 font-extrabold text-sm">
+              <Icon3D name="scale" className="h-6 w-6" />
+              <div>
+                <div>محرك وحدات القياس الدقيق</div>
+                <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                  يرفض التحويل بين الكتلة والحجم دون إدخال الكثافة المعتمدة (g/ml)
+                </p>
+              </div>
             </div>
-            <div>
-              <label className="font-bold block mb-1">من وحدة</label>
-              <select value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2">
-                {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="font-bold block mb-1">إلى وحدة</label>
-              <select value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2">
-                {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="font-bold block mb-1">الكثافة g/ml</label>
-              <input type="number" step="0.001" placeholder="مثلاً 0.805" value={conv.densityGPerMl} onChange={(e) => setConv({ ...conv, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
-            </div>
-          </div>
-          <button type="button" onClick={() => void runConvert()} className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2.5">
-            تحويل دقيق
-          </button>
-          {convResult && (
-            <div
-              className="rounded-xl border border-white/20 p-3.5 font-extrabold text-white shadow-sm"
-              style={{
-                background: convResult.ok
-                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                  : 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
-              }}
+            <span
+              className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/20"
+              style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
             >
-              {convResult.text}
+              Decimal.js
+            </span>
+          </div>
+          <div className="p-5 sm:p-6 space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label className="bravo-field-label"><span>القيمة</span></label>
+                <div className="bravo-input-group">
+                  <input type="number" step="0.01" value={conv.value} onChange={(e) => setConv({ ...conv, value: e.target.value })} className="bravo-input-bare font-num text-end" />
+                  <span className="bravo-input-unit font-num">{conv.fromUnit}</span>
+                </div>
+              </div>
+              <div>
+                <label className="bravo-field-label"><span>من وحدة</span></label>
+                <select value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
+                  {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="bravo-field-label"><span>إلى وحدة</span></label>
+                <select value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
+                  {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="bravo-field-label"><span>الكثافة النوعية</span></label>
+                <div className="bravo-input-group">
+                  <input type="number" step="0.001" placeholder="0.805" value={conv.densityGPerMl} onChange={(e) => setConv({ ...conv, densityGPerMl: e.target.value })} className="bravo-input-bare font-num text-end" />
+                  <span className="bravo-input-unit font-num">g/ml</span>
+                </div>
+              </div>
             </div>
-          )}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => void runConvert()} className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2.5">
+                تحويل دقيق
+              </button>
+              {convResult && (
+                <div
+                  className="flex-1 min-w-[220px] rounded-xl border border-white/20 px-4 py-2.5 font-extrabold text-white shadow-md"
+                  style={{
+                    background: convResult.ok
+                      ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                      : 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
+                  }}
+                >
+                  {convResult.text}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

@@ -632,42 +632,57 @@ export function Modal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className={`w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl border overflow-hidden`}
+            className={`relative w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl border overflow-hidden`}
             style={{
               background: 'var(--bg-glass-strong)',
               borderColor: 'var(--border-medium)',
               boxShadow:
-                '0 1px 0 var(--specular-top) inset, 0 32px 90px -16px rgba(0,0,0,0.82), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent)',
+                '0 1px 0 var(--specular-top) inset, 0 32px 90px -16px rgba(0,0,0,0.82), 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Top accent signature rim */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+              style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))' }}
+            />
             {/* Mobile drag handle */}
-            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
+            <div className="sm:hidden flex justify-center pt-3 pb-0.5">
               <span className="h-1 w-10 rounded-full" style={{ background: 'var(--border-medium)' }} />
             </div>
             <div
               className="flex items-center justify-between gap-3 px-6 py-4 border-b"
-              style={{ borderColor: 'var(--border-subtle)' }}
+              style={{
+                borderColor: 'var(--border-medium)',
+                background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
+              }}
             >
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-extrabold truncate">{title}</h3>
-                {subtitle && (
-                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {subtitle}
-                  </p>
-                )}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ background: 'var(--accent-bright)', boxShadow: '0 0 10px var(--accent)' }}
+                />
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-[17px] font-extrabold truncate">{title}</h3>
+                  {subtitle && (
+                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="bravo-btn rounded-xl p-2 no-print"
-                style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+                className="bravo-btn rounded-xl p-2 no-print hover:brightness-115"
+                style={{ background: 'var(--surface-pill)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-6">{children}</div>
+            <div className="bravo-modal-body flex-1 overflow-y-auto p-6">{children}</div>
           </motion.div>
         </motion.div>
       )}

@@ -2534,68 +2534,109 @@ export function FormulationsView() {
           </div>
 
           {/* Ingredients with live 100% check */}
-          <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: Math.abs(totalPct - 100) <= 0.01 ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.5)' }}>
-            <div className="flex items-center justify-between">
-              <span className="font-extrabold">المكونات (يجب أن يكون المجموع 100%)</span>
-              <span className={`font-num font-extrabold ${Math.abs(totalPct - 100) <= 0.01 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                المجموع: {totalPct.toFixed(2)}%
-              </span>
-            </div>
-            {newF.ingredients.map((ing, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                <select
-                  value={ing.itemId}
-                  onChange={(e) => {
-                    const arr = [...newF.ingredients];
-                    arr[idx].itemId = e.target.value;
-                    setNewF({ ...newF, ingredients: arr });
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-xs">جدول المكونات (يجب أن يكون المجموع 100%)</span>
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
+                  style={{
+                    background:
+                      Math.abs(totalPct - 100) <= 0.01
+                        ? 'linear-gradient(135deg, #059669, #047857)'
+                        : 'linear-gradient(135deg, #e11d48, #9f1239)',
                   }}
-                  className="bravo-input col-span-6 px-2 py-1.5"
                 >
-                  {rawItems.map((r) => (
-                    <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
-                  ))}
-                </select>
-                <input
-                  value={ing.phase}
-                  onChange={(e) => {
-                    const arr = [...newF.ingredients];
-                    arr[idx].phase = e.target.value;
-                    setNewF({ ...newF, ingredients: arr });
-                  }}
-                  className="bravo-input col-span-2 px-2 py-1.5 text-center"
-                  placeholder="A"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={ing.percentage}
-                  onChange={(e) => {
-                    const arr = [...newF.ingredients];
-                    arr[idx].percentage = e.target.value;
-                    setNewF({ ...newF, ingredients: arr });
-                  }}
-                  className="bravo-input font-num col-span-3 px-2 py-1.5 text-end"
-                  placeholder="%"
-                />
+                  المجموع: {totalPct.toFixed(2)}%
+                </span>
                 <button
                   type="button"
-                  onClick={() => newF.ingredients.length > 1 && setNewF({ ...newF, ingredients: newF.ingredients.filter((_, i) => i !== idx) })}
-                  className="col-span-1 text-rose-400 hover:text-rose-300 flex justify-center"
+                  onClick={() => setNewF({ ...newF, ingredients: [...newF.ingredients, { itemId: rawItems[0]?.id || '', additionOrder: newF.ingredients.length + 1, phase: 'B', percentage: String(Math.max(0, Number((100 - totalPct).toFixed(2)))), notes: '' }] })}
+                  className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20"
+                  style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)' }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  + إضافة مكون
                 </button>
               </div>
-            ))}
-            <button
-              type="button"
-              onClick={() => setNewF({ ...newF, ingredients: [...newF.ingredients, { itemId: rawItems[0]?.id || '', additionOrder: newF.ingredients.length + 1, phase: 'B', percentage: String(Math.max(0, Number((100 - totalPct).toFixed(2)))), notes: '' }] })}
-              className="bravo-btn rounded-lg border px-2.5 py-1 font-bold"
-              style={{ borderColor: 'var(--border-subtle)' }}
-            >
-              + إضافة مكون
-            </button>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="w-9 text-center">#</th>
+                    <th className="text-start min-w-[200px]">المادة الخام</th>
+                    <th className="text-center w-20">الطور</th>
+                    <th className="text-center w-28">النسبة %</th>
+                    <th className="w-11 text-center">حذف</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {newF.ingredients.map((ing, idx) => (
+                    <tr key={idx}>
+                      <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        {idx + 1}
+                      </td>
+                      <td>
+                        <select
+                          value={ing.itemId}
+                          onChange={(e) => {
+                            const arr = [...newF.ingredients];
+                            arr[idx].itemId = e.target.value;
+                            setNewF({ ...newF, ingredients: arr });
+                          }}
+                          className="bravo-input bravo-input-cell w-full"
+                        >
+                          {rawItems.map((r) => (
+                            <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          value={ing.phase}
+                          onChange={(e) => {
+                            const arr = [...newF.ingredients];
+                            arr[idx].phase = e.target.value;
+                            setNewF({ ...newF, ingredients: arr });
+                          }}
+                          className="bravo-input bravo-input-cell w-full text-center font-extrabold"
+                          placeholder="A"
+                        />
+                      </td>
+                      <td>
+                        <div className="bravo-input-group bravo-input-group-sm">
+                          <input
+                            type="number"
+                            step="0.01"
+                            required
+                            value={ing.percentage}
+                            onChange={(e) => {
+                              const arr = [...newF.ingredients];
+                              arr[idx].percentage = e.target.value;
+                              setNewF({ ...newF, ingredients: arr });
+                            }}
+                            className="bravo-input-bare font-num text-end"
+                            placeholder="0"
+                          />
+                          <span className="bravo-input-unit">%</span>
+                        </div>
+                      </td>
+                      <td className="text-center">
+                        <button
+                          type="button"
+                          disabled={newF.ingredients.length <= 1}
+                          onClick={() => newF.ingredients.length > 1 && setNewF({ ...newF, ingredients: newF.ingredients.filter((_, i) => i !== idx) })}
+                          className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white border border-white/15 disabled:opacity-35"
+                          style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div>
@@ -2617,39 +2658,70 @@ export function FormulationsView() {
             <label className="font-bold block mb-1">ملخص التعديلات</label>
             <input required value={verSummary} onChange={(e) => setVerSummary(e.target.value)} className="bravo-input w-full px-3 py-2" placeholder="تحسين نسبة العطر وتقليل التكلفة" />
           </div>
-          <div className="space-y-2">
-            <div className="flex justify-between font-bold">
-              <span>المكونات</span>
-              <span className="font-num text-amber-400">
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex items-center justify-between gap-2">
+              <span className="font-extrabold text-xs">جدول نسب الإصدار الجديد</span>
+              <span
+                className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
+                style={{
+                  background:
+                    Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
+                      ? 'linear-gradient(135deg, #059669, #047857)'
+                      : 'linear-gradient(135deg, #d97706, #b45309)',
+                }}
+              >
                 المجموع: {verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0).toFixed(2)}%
               </span>
             </div>
-            {verIngs.map((ing, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2">
-                <select
-                  value={ing.itemId}
-                  onChange={(e) => {
-                    const c = [...verIngs];
-                    c[idx].itemId = e.target.value;
-                    setVerIngs(c);
-                  }}
-                  className="bravo-input col-span-8 px-2 py-1.5"
-                >
-                  {rawItems.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
-                </select>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={ing.percentage}
-                  onChange={(e) => {
-                    const c = [...verIngs];
-                    c[idx].percentage = e.target.value;
-                    setVerIngs(c);
-                  }}
-                  className="bravo-input font-num col-span-4 px-2 py-1.5 text-end"
-                />
-              </div>
-            ))}
+            <div className="bravo-table-scroll">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="w-9 text-center">#</th>
+                    <th className="text-start">المادة الخام</th>
+                    <th className="text-center w-32">النسبة %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {verIngs.map((ing, idx) => (
+                    <tr key={idx}>
+                      <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        {idx + 1}
+                      </td>
+                      <td>
+                        <select
+                          value={ing.itemId}
+                          onChange={(e) => {
+                            const c = [...verIngs];
+                            c[idx].itemId = e.target.value;
+                            setVerIngs(c);
+                          }}
+                          className="bravo-input bravo-input-cell w-full"
+                        >
+                          {rawItems.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+                        </select>
+                      </td>
+                      <td>
+                        <div className="bravo-input-group bravo-input-group-sm">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={ing.percentage}
+                            onChange={(e) => {
+                              const c = [...verIngs];
+                              c[idx].percentage = e.target.value;
+                              setVerIngs(c);
+                            }}
+                            className="bravo-input-bare font-num text-end"
+                          />
+                          <span className="bravo-input-unit">%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setVersionOpen(false)} className="bravo-btn rounded-xl border px-4 py-2 font-bold" style={{ borderColor: 'var(--border-subtle)' }}>إلغاء</button>
