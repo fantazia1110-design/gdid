@@ -6,7 +6,10 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Copy,
   Download,
   Eye,
   Gauge,
@@ -24,6 +27,465 @@ import { useApp } from '../AppContext';
 import { assetUrl } from '@/lib/static-preview';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
 import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
+
+interface DraftPrepStep {
+  stepNo: number;
+  title: string;
+  instruction: string;
+  stirringMinutes: number;
+  stirringRpm: number;
+  temperatureC: number;
+  equipment: string;
+}
+
+const DEFAULT_PREP_STEP: DraftPrepStep = {
+  stepNo: 1,
+  title: 'تحضير وخلط المرحلة A',
+  instruction: 'يتم الخلط تدريجيًا حتى تمام التجانس.',
+  stirringMinutes: 25,
+  stirringRpm: 300,
+  temperatureC: 25,
+  equipment: 'خلاط ستانلس 316L',
+};
+
+const PREP_STEP_TEMPLATES: {
+  id: 'detergents' | 'cosmetics' | 'perfumes';
+  labelAr: string;
+  labelEn: string;
+  bg: string;
+  steps: DraftPrepStep[];
+}[] = [
+  {
+    id: 'detergents',
+    labelAr: 'قالب منظفات (3 خطوات)',
+    labelEn: 'Detergent SOP (3 steps)',
+    bg: 'linear-gradient(135deg, #0284c7, #0369a1)',
+    steps: [
+      {
+        stepNo: 1,
+        title: 'إذابة المواد الفعالة (الطور A)',
+        instruction: 'شحن 70% من الماء المقطر في الخزان ثم إضافة المادة الفعالة تدريجيًا مع تقليب بطيء لتفادي الرغوة الزائدة.',
+        stirringMinutes: 20,
+        stirringRpm: 180,
+        temperatureC: 25,
+        equipment: 'خلاط ستانلس 316L بريشة بطيئة',
+      },
+      {
+        stepNo: 2,
+        title: 'التعادل وضبط الـ pH (الطور B)',
+        instruction: 'إضافة مادة التعادل ببطء مع قياس درجة الحموضة حتى الوصول للـ pH المستهدف وتركه يهدأ.',
+        stirringMinutes: 15,
+        stirringRpm: 220,
+        temperatureC: 28,
+        equipment: 'مقياس pH رقمي + خلاط 316L',
+      },
+      {
+        stepNo: 3,
+        title: 'العطر واللون واللزوجة (الطور C)',
+        instruction: 'إضافة المادة الحافظة ثم العطر واللون المذاب مسبقًا، وضبط اللزوجة بالملح مع استكمال باقي الماء حتى 100%.',
+        stirringMinutes: 25,
+        stirringRpm: 150,
+        temperatureC: 25,
+        equipment: 'خلاط 316L + مقياس لزوجة',
+      },
+    ],
+  },
+  {
+    id: 'cosmetics',
+    labelAr: 'قالب تجميل مستحلب (4 خطوات)',
+    labelEn: 'Cosmetic Emulsion (4 steps)',
+    bg: 'linear-gradient(135deg, #db2777, #9d174d)',
+    steps: [
+      {
+        stepNo: 1,
+        title: 'تسخين الطور المائي (A)',
+        instruction: 'إذابة المرطبات والغليسرين والمكثف في الماء منزوع الأيونات وتسخين الخليط حتى 72°C مع تقليب مستمر.',
+        stirringMinutes: 15,
+        stirringRpm: 350,
+        temperatureC: 72,
+        equipment: 'خزان مزدوج الجدار 316L',
+      },
+      {
+        stepNo: 2,
+        title: 'صهر الطور الزيتي (B)',
+        instruction: 'صهر الزيوت والشموع والمستحلبات في وعاء منفصل حتى 72°C حتى تمام الذوبان والصفاء.',
+        stirringMinutes: 15,
+        stirringRpm: 250,
+        temperatureC: 72,
+        equipment: 'غلاية طور زيتي معقمة',
+      },
+      {
+        stepNo: 3,
+        title: 'الاستحلاب والتجانس (A + B)',
+        instruction: 'إضافة الطور الزيتي ببطء إلى الطور المائي تحت سرعة تجنيس عالية لمدة 10 دقائق ثم التبريد التدريجي.',
+        stirringMinutes: 20,
+        stirringRpm: 2400,
+        temperatureC: 70,
+        equipment: 'هوموجينيزر فاكيوم (High Shear)',
+      },
+      {
+        stepNo: 4,
+        title: 'الإضافات الحساسة للحرارة (الطور C)',
+        instruction: 'عند انخفاض الحرارة تحت 40°C تُضاف الفيتامينات والمواد الحافظة والعطر ثم فحص الـ pH والميكروبيولوجي.',
+        stirringMinutes: 15,
+        stirringRpm: 200,
+        temperatureC: 35,
+        equipment: 'خلاط كاشط + مقياس pH',
+      },
+    ],
+  },
+  {
+    id: 'perfumes',
+    labelAr: 'قالب عطور وتعتيق (3 خطوات)',
+    labelEn: 'Perfume Maceration (3 steps)',
+    bg: 'linear-gradient(135deg, #d97706, #92400e)',
+    steps: [
+      {
+        stepNo: 1,
+        title: 'مزج الزيت العطري مع الإيثانول',
+        instruction: 'إضافة التركيبة العطرية والمثبت إلى كحول إيثيلي نقي 96% داخل وعاء زجاجي أو ستانلس محكم مقاوم للشرر (ATEX).',
+        stirringMinutes: 30,
+        stirringRpm: 160,
+        temperatureC: 20,
+        equipment: 'خلاط هوائي مضاد للشرر ATEX',
+      },
+      {
+        stepNo: 2,
+        title: 'التعتيق (Maceration)',
+        instruction: 'إضافة الماء المقطر ببطء ثم إغلاق الوعاء وتخزينه في مكان مظلم بارد لمدة 2–4 أسابيع لاندماج النوتات.',
+        stirringMinutes: 15,
+        stirringRpm: 100,
+        temperatureC: 15,
+        equipment: 'خزان تعتيق ستانلس محكم',
+      },
+      {
+        stepNo: 3,
+        title: 'التبريد والترشيح الدقيق',
+        instruction: 'تبريد العطر إلى 2°C ثم الترشيح عبر فلتر سليلوز 1 ميكرون لضمان الصفاء ومنع التعكير قبل التعبئة.',
+        stirringMinutes: 40,
+        stirringRpm: 0,
+        temperatureC: 2,
+        equipment: 'وحدة تبريد + فلتر 1 ميكرون',
+      },
+    ],
+  },
+];
+
+function PrepStepsEditor({
+  steps,
+  onChange,
+  isAr,
+  title,
+}: {
+  steps: DraftPrepStep[];
+  onChange: (next: DraftPrepStep[]) => void;
+  isAr: boolean;
+  title?: string;
+}) {
+  const totalMins = steps.reduce((acc, s) => acc + (Number(s.stirringMinutes) || 0), 0);
+  const maxRpm = steps.reduce((acc, s) => Math.max(acc, Number(s.stirringRpm) || 0), 0);
+  const temps = steps.map((s) => Number(s.temperatureC)).filter((n) => Number.isFinite(n));
+  const minT = temps.length ? Math.min(...temps) : null;
+  const maxT = temps.length ? Math.max(...temps) : null;
+
+  const updateStep = (idx: number, patch: Partial<DraftPrepStep>) => {
+    const next = steps.map((s, i) => (i === idx ? { ...s, ...patch } : s));
+    onChange(next);
+  };
+
+  const moveStep = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= steps.length) return;
+    const next = [...steps];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    onChange(next.map((s, i) => ({ ...s, stepNo: i + 1 })));
+  };
+
+  const duplicateStep = (idx: number) => {
+    const copy = { ...steps[idx], title: `${steps[idx].title} ${isAr ? '(نسخة)' : '(Copy)'}` };
+    const next = [...steps];
+    next.splice(idx + 1, 0, copy);
+    onChange(next.map((s, i) => ({ ...s, stepNo: i + 1 })));
+  };
+
+  const addStep = () => {
+    const n = steps.length + 1;
+    onChange([
+      ...steps,
+      {
+        stepNo: n,
+        title: isAr ? `الخطوة ${n}: إضافة وخلط` : `Step ${n}: Addition & Mixing`,
+        instruction: '',
+        stirringMinutes: 15,
+        stirringRpm: 250,
+        temperatureC: 25,
+        equipment: steps[steps.length - 1]?.equipment || 'خلاط ستانلس 316L',
+      },
+    ]);
+  };
+
+  const removeStep = (idx: number) => {
+    onChange(steps.filter((_, i) => i !== idx).map((s, i) => ({ ...s, stepNo: i + 1 })));
+  };
+
+  return (
+    <div className="bravo-table-shell">
+      {/* Header Bar */}
+      <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/25 text-white shadow-sm"
+            style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+          >
+            <Wrench className="h-3.5 w-3.5" />
+          </span>
+          <div>
+            <div className="font-extrabold text-xs leading-tight">
+              {title || (isAr ? 'طريقة التحضير وترتيب الإضافة (خطوات SOP)' : 'Preparation Procedure & SOP Steps')}
+            </div>
+            <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+              {isAr
+                ? 'أضف خطوات التصنيع بالترتيب مع الزمن وسرعة التقليب والحرارة والمعدة'
+                : 'Add sequential mixing steps with duration, RPM, temperature & equipment'}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+            style={{ background: 'linear-gradient(135deg, #7c3aed, #4c1d95)' }}
+          >
+            {steps.length} {isAr ? (steps.length === 1 ? 'خطوة' : steps.length === 2 ? 'خطوتان' : 'خطوات') : 'steps'}
+          </span>
+          {steps.length > 0 && (
+            <>
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #0284c7, #075985)' }}
+              >
+                <Clock className="h-3 w-3" /> {totalMins} {isAr ? 'د' : 'm'}
+              </span>
+              <span
+                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+                style={{ background: 'linear-gradient(135deg, #059669, #065f46)' }}
+              >
+                <Gauge className="h-3 w-3" /> {maxRpm} RPM
+              </span>
+              {minT !== null && maxT !== null && (
+                <span
+                  className="hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
+                  style={{ background: 'linear-gradient(135deg, #ea580c, #9a3412)' }}
+                >
+                  <Thermometer className="h-3 w-3" />
+                  {minT === maxT ? `${minT}°C` : `${minT}°–${maxT}°C`}
+                </span>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={addStep}
+            className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/25 inline-flex items-center gap-1"
+            style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{isAr ? 'إضافة خطوة' : 'Add Step'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Quick SOP Templates Strip */}
+      <div
+        className="px-3 py-2 border-b flex flex-wrap items-center gap-1.5 text-[10.5px]"
+        style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-elevated)' }}
+      >
+        <span className="font-bold me-1" style={{ color: 'var(--text-muted)' }}>
+          {isAr ? 'قوالب سريعة:' : 'Quick templates:'}
+        </span>
+        {PREP_STEP_TEMPLATES.map((tpl) => (
+          <button
+            key={tpl.id}
+            type="button"
+            onClick={() => onChange(tpl.steps.map((s, i) => ({ ...s, stepNo: i + 1 })))}
+            className="rounded-lg px-2.5 py-1 text-[10px] font-extrabold text-white border border-white/20 hover:brightness-110 transition-all cursor-pointer shadow-xs"
+            style={{ background: tpl.bg }}
+          >
+            {isAr ? tpl.labelAr : tpl.labelEn}
+          </button>
+        ))}
+      </div>
+
+      {/* Steps List */}
+      <div className="p-3 space-y-2.5" style={{ background: 'var(--bg-surface)' }}>
+        {steps.length === 0 ? (
+          <div
+            className="rounded-xl border border-dashed p-5 text-center space-y-2"
+            style={{ borderColor: 'var(--border-medium)', color: 'var(--text-muted)' }}
+          >
+            <div className="text-xs font-bold">
+              {isAr ? 'لا توجد خطوات تحضير بعد — اضغط "إضافة خطوة" أو اختر قالبًا جاهزًا بالأعلى.' : 'No preparation steps yet — click "Add Step" or choose a quick template above.'}
+            </div>
+            <button
+              type="button"
+              onClick={addStep}
+              className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isAr ? 'إضافة أول خطوة تحضير' : 'Add First Step'}</span>
+            </button>
+          </div>
+        ) : (
+          steps.map((st, idx) => (
+            <div
+              key={idx}
+              className="rounded-xl border p-3 space-y-2.5 transition-all"
+              style={{
+                background: 'var(--bg-elevated)',
+                borderColor: 'var(--border-medium)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+              }}
+            >
+              {/* Step Row Header: Badge + Title + Reorder/Copy/Delete */}
+              <div className="flex items-center gap-2">
+                <span
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
+                  style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                >
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <input
+                  required
+                  value={st.title}
+                  onChange={(e) => updateStep(idx, { title: e.target.value })}
+                  placeholder={isAr ? `عنوان الخطوة ${idx + 1} (مثال: إذابة الطور المائي A)` : `Step ${idx + 1} title`}
+                  className="bravo-input bravo-input-cell flex-1 font-extrabold text-xs"
+                />
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveStep(idx, -1)}
+                    title={isAr ? 'تحريك لأعلى' : 'Move up'}
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === steps.length - 1}
+                    onClick={() => moveStep(idx, 1)}
+                    title={isAr ? 'تحريك لأسفل' : 'Move down'}
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => duplicateStep(idx)}
+                    title={isAr ? 'تكرار الخطوة' : 'Duplicate step'}
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeStep(idx)}
+                    title={isAr ? 'حذف الخطوة' : 'Remove step'}
+                    className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white border border-white/15"
+                    style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Instruction Textarea */}
+              <div>
+                <textarea
+                  required
+                  rows={2}
+                  value={st.instruction}
+                  onChange={(e) => updateStep(idx, { instruction: e.target.value })}
+                  placeholder={
+                    isAr
+                      ? 'اشرح طريقة التحضير وترتيب إضافة الخامات والملاحظات الحرجة (مثال: تُضاف المادة الفعالة ببطء مع تقليب مستمر لتجنب الرغوة)...'
+                      : 'Describe preparation procedure, order of addition, and critical observations...'
+                  }
+                  className="bravo-input w-full px-3 py-2 text-xs leading-relaxed"
+                />
+              </div>
+
+              {/* Process Parameters: Duration / RPM / Temp / Equipment */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                    <Clock className="h-3 w-3" /> {isAr ? 'مدة الخلط' : 'Duration'}
+                  </label>
+                  <div className="bravo-input-group bravo-input-group-sm">
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={st.stirringMinutes}
+                      onChange={(e) => updateStep(idx, { stirringMinutes: Math.max(0, Number(e.target.value) || 0) })}
+                      className="bravo-input-bare font-num text-end"
+                    />
+                    <span className="bravo-input-unit">{isAr ? 'دقيقة' : 'min'}</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                    <Gauge className="h-3 w-3" /> {isAr ? 'سرعة التقليب' : 'Speed'}
+                  </label>
+                  <div className="bravo-input-group bravo-input-group-sm">
+                    <input
+                      type="number"
+                      min={0}
+                      step={10}
+                      value={st.stirringRpm}
+                      onChange={(e) => updateStep(idx, { stirringRpm: Math.max(0, Number(e.target.value) || 0) })}
+                      className="bravo-input-bare font-num text-end"
+                    />
+                    <span className="bravo-input-unit">RPM</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                    <Thermometer className="h-3 w-3" /> {isAr ? 'درجة الحرارة' : 'Temp'}
+                  </label>
+                  <div className="bravo-input-group bravo-input-group-sm">
+                    <input
+                      type="number"
+                      min={-20}
+                      max={300}
+                      step={1}
+                      value={st.temperatureC}
+                      onChange={(e) => updateStep(idx, { temperatureC: Number(e.target.value) || 0 })}
+                      className="bravo-input-bare font-num text-end"
+                    />
+                    <span className="bravo-input-unit">°C</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                    <Wrench className="h-3 w-3" /> {isAr ? 'المعدة / الخلاط' : 'Equipment'}
+                  </label>
+                  <input
+                    value={st.equipment}
+                    onChange={(e) => updateStep(idx, { equipment: e.target.value })}
+                    placeholder={isAr ? 'خلاط 316L' : '316L Mixer'}
+                    className="bravo-input bravo-input-cell w-full text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
 
 const PHASE_STYLES: Record<string, { color: string; bar: string; bg: string; border: string; label: string }> = {
   A: {
@@ -137,14 +599,16 @@ export function FormulationsView() {
     safetyPrecautions: 'ارتداء القفازات والنظارة الواقية وتهوية منطقة الخلط.',
     equipmentRequired: 'خلاط ستانلس 316L، مقياس pH رقمي',
     finalSpecs: 'pH متعادل، مظهر شفاف متجانس',
+    notes: '',
     ingredients: [{ itemId: '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
-    steps: [{ stepNo: 1, title: 'تحضير وخلط المرحلة A', instruction: 'يتم الخلط تدريجيًا حتى تمام التجانس.', stirringMinutes: 25, stirringRpm: 300, temperatureC: 25, equipment: 'خلاط 316L' }],
+    steps: [{ ...DEFAULT_PREP_STEP }] as DraftPrepStep[],
   });
 
   // New Version Modal
   const [versionOpen, setVersionOpen] = useState(false);
   const [verSummary, setVerSummary] = useState('');
   const [verIngs, setVerIngs] = useState<{ itemId: string; additionOrder: number; phase: string; percentage: string }[]>([]);
+  const [verSteps, setVerSteps] = useState<DraftPrepStep[]>([]);
 
   // Custom Category Modal
   const [catOpen, setCatOpen] = useState(false);
@@ -303,16 +767,43 @@ export function FormulationsView() {
   const handleCreateFormula = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const sanitizedSteps = newF.steps
+        .filter((s) => s.title.trim() && s.instruction.trim())
+        .map((s, idx) => ({
+          stepNo: idx + 1,
+          title: s.title.trim(),
+          instruction: s.instruction.trim(),
+          stirringMinutes: Math.max(0, Math.round(Number(s.stirringMinutes) || 0)),
+          stirringRpm: Math.max(0, Math.round(Number(s.stirringRpm) || 0)),
+          temperatureC: Math.min(300, Math.max(-20, Number(s.temperatureC) || 25)),
+          equipment: (s.equipment || '').trim(),
+        }));
       await apiFetch('/api/v1/formulations', {
         method: 'POST',
         body: JSON.stringify({
           ...newF,
           ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1, percentage: Number(i.percentage) })),
-          steps: newF.steps.map((s, idx) => ({ ...s, stepNo: idx + 1 })),
+          steps: sanitizedSteps,
         }),
       });
-      toast(locale === 'ar' ? 'تم إنشاء التركيبة واعتماد الإصدار v1 بنجاح!' : 'Formulation created and v1 approved!', 'success');
+      toast(locale === 'ar' ? 'تم إنشاء التركيبة وخطوات التحضير واعتماد الإصدار v1 بنجاح!' : 'Formulation & preparation steps created and v1 approved!', 'success');
       setCreateOpen(false);
+      setNewF({
+        code: '',
+        nameAr: '',
+        nameEn: '',
+        department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes',
+        subcategory: activeWorld === 'cosmetics' ? 'serum' : activeWorld === 'perfumes' ? 'edp' : 'dish_liquid',
+        baseBatchSizeKg: '100',
+        densityGPerMl: '1.03',
+        description: '',
+        safetyPrecautions: 'ارتداء القفازات والنظارة الواقية وتهوية منطقة الخلط.',
+        equipmentRequired: 'خلاط ستانلس 316L، مقياس pH رقمي',
+        finalSpecs: 'pH متعادل، مظهر شفاف متجانس',
+        notes: '',
+        ingredients: [{ itemId: rawItems[0]?.id || '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
+        steps: [{ ...DEFAULT_PREP_STEP }],
+      });
       void load();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Error', 'error');
@@ -323,15 +814,27 @@ export function FormulationsView() {
     e.preventDefault();
     if (!selectedId) return;
     try {
+      const sanitizedSteps = verSteps
+        .filter((s) => s.title.trim() && s.instruction.trim())
+        .map((s, idx) => ({
+          stepNo: idx + 1,
+          title: s.title.trim(),
+          instruction: s.instruction.trim(),
+          stirringMinutes: Math.max(0, Math.round(Number(s.stirringMinutes) || 0)),
+          stirringRpm: Math.max(0, Math.round(Number(s.stirringRpm) || 0)),
+          temperatureC: Math.min(300, Math.max(-20, Number(s.temperatureC) || 25)),
+          equipment: (s.equipment || '').trim(),
+        }));
       await apiFetch(`/api/v1/formulations/${selectedId}`, {
         method: 'POST',
         body: JSON.stringify({
-          changeSummary: verSummary || 'تحديث النسب والمكونات',
+          changeSummary: verSummary || 'تحديث النسب وخطوات التحضير',
           approveImmediately: true,
           ingredients: verIngs.map((i, idx) => ({ ...i, additionOrder: idx + 1, percentage: Number(i.percentage) })),
+          steps: sanitizedSteps,
         }),
       });
-      toast(locale === 'ar' ? 'تم اعتماد الإصدار الجديد للتركيبة!' : 'New formulation version approved!', 'success');
+      toast(locale === 'ar' ? 'تم اعتماد الإصدار الجديد وخطوات التحضير!' : 'New formulation version & SOP steps approved!', 'success');
       setVersionOpen(false);
       await openDetail(selectedId, scaleKg);
       void load();
@@ -662,6 +1165,17 @@ export function FormulationsView() {
                         additionOrder: i.additionOrder,
                         phase: i.phase,
                         percentage: String(Number(i.percentage)),
+                      }))
+                    );
+                    setVerSteps(
+                      detSteps.map((s, idx) => ({
+                        stepNo: s.step_no || idx + 1,
+                        title: s.title || '',
+                        instruction: s.instruction || '',
+                        stirringMinutes: Number(s.stirring_minutes) || 0,
+                        stirringRpm: Number(s.stirring_rpm) || 0,
+                        temperatureC: Number(s.temperature_c) || 25,
+                        equipment: s.equipment || '',
                       }))
                     );
                     setVerSummary('');
@@ -2482,10 +2996,10 @@ export function FormulationsView() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title={locale === 'ar' ? 'إنشاء تركيبة صناعية جديدة' : 'Create New Formulation'}
-        subtitle={locale === 'ar' ? 'إدخال معادلة بنسبة 100.00% دقيقة وربطها بخامات المخزون' : 'Define a balanced 100.00% industrial formula linked to inventory'}
+        subtitle={locale === 'ar' ? 'إدخال المعادلة (100.00%) وطريقة التحضير (خطوات SOP) والسلامة والمواصفات' : 'Define a balanced 100.00% formula, SOP preparation steps, safety & specs'}
         icon={<Icon3D name="formulations" className="h-5 w-5" glow={false} />}
-        accent="#2563eb"
-        maxWidth="max-w-3xl"
+        accent="#7c3aed"
+        maxWidth="max-w-4xl"
       >
         <form onSubmit={handleCreateFormula} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2572,9 +3086,10 @@ export function FormulationsView() {
                 <thead>
                   <tr>
                     <th className="w-9 text-center">#</th>
-                    <th className="text-start min-w-[200px]">المادة الخام</th>
-                    <th className="text-center w-20">الطور</th>
+                    <th className="text-start min-w-[190px]">المادة الخام</th>
+                    <th className="text-center w-16">الطور</th>
                     <th className="text-center w-28">النسبة %</th>
+                    <th className="text-start min-w-[140px]">ملاحظة الإضافة</th>
                     <th className="w-11 text-center">حذف</th>
                   </tr>
                 </thead>
@@ -2629,6 +3144,18 @@ export function FormulationsView() {
                           <span className="bravo-input-unit">%</span>
                         </div>
                       </td>
+                      <td>
+                        <input
+                          value={ing.notes}
+                          onChange={(e) => {
+                            const arr = [...newF.ingredients];
+                            arr[idx].notes = e.target.value;
+                            setNewF({ ...newF, ingredients: arr });
+                          }}
+                          className="bravo-input bravo-input-cell w-full text-xs"
+                          placeholder={isAr ? 'مثال: يضاف ببطء...' : 'e.g. add slowly...'}
+                        />
+                      </td>
                       <td className="text-center">
                         <button
                           type="button"
@@ -2647,9 +3174,65 @@ export function FormulationsView() {
             </div>
           </div>
 
-          <div>
-            <label className="font-bold block mb-1">الوصف والمواصفات</label>
-            <textarea value={newF.description} onChange={(e) => setNewF({ ...newF, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
+          {/* Preparation Steps Builder (SOP) */}
+          <PrepStepsEditor
+            steps={newF.steps}
+            onChange={(nextSteps) => setNewF({ ...newF, steps: nextSteps })}
+            isAr={isAr}
+          />
+
+          {/* Safety, Equipment & Quality Specs */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="font-bold mb-1 flex items-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+                <span>{isAr ? 'احتياطات السلامة (PPE / ATEX)' : 'Safety Precautions'}</span>
+              </label>
+              <textarea
+                rows={2}
+                value={newF.safetyPrecautions}
+                onChange={(e) => setNewF({ ...newF, safetyPrecautions: e.target.value })}
+                className="bravo-input w-full px-3 py-2"
+                placeholder={isAr ? 'قفازات، نظارة واقية، تهوية...' : 'Gloves, goggles, ventilation...'}
+              />
+            </div>
+            <div>
+              <label className="font-bold mb-1 flex items-center gap-1">
+                <Wrench className="h-3.5 w-3.5 text-sky-400" />
+                <span>{isAr ? 'المعدات والأدوات المطلوبة' : 'Required Equipment'}</span>
+              </label>
+              <textarea
+                rows={2}
+                value={newF.equipmentRequired}
+                onChange={(e) => setNewF({ ...newF, equipmentRequired: e.target.value })}
+                className="bravo-input w-full px-3 py-2"
+                placeholder={isAr ? 'خلاط ستانلس 316L، مقياس pH...' : '316L mixer, pH meter...'}
+              />
+            </div>
+            <div>
+              <label className="font-bold mb-1 flex items-center gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                <span>{isAr ? 'المواصفات النهائية (QC)' : 'Final Specifications'}</span>
+              </label>
+              <textarea
+                rows={2}
+                value={newF.finalSpecs}
+                onChange={(e) => setNewF({ ...newF, finalSpecs: e.target.value })}
+                className="bravo-input w-full px-3 py-2"
+                placeholder={isAr ? 'pH متعادل، لزوجة، مظهر...' : 'Target pH, viscosity, clarity...'}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold block mb-1">{isAr ? 'وصف المنتج والاستخدام' : 'Description'}</label>
+              <textarea value={newF.description} onChange={(e) => setNewF({ ...newF, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" placeholder={isAr ? 'وصف مختصر للتركيبة واستخدامها...' : 'Short formula overview...'} />
+            </div>
+            <div>
+              <label className="font-bold block mb-1">{isAr ? 'ملاحظات معملية إضافية' : 'Lab Notes'}</label>
+              <textarea value={newF.notes} onChange={(e) => setNewF({ ...newF, notes: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" placeholder={isAr ? 'ملاحظات التخزين أو التعتيق أو الثبات...' : 'Storage, maceration or stability notes...'} />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -2664,10 +3247,10 @@ export function FormulationsView() {
         open={versionOpen}
         onClose={() => setVersionOpen(false)}
         title="إنشاء واعتماد إصدار جديد للتركيبة"
-        subtitle="يحفظ سجل الإصدارات السابقة دون تعديل التشغيلات التاريخية"
+        subtitle="يحفظ سجل الإصدارات السابقة دون تعديل التشغيلات التاريخية — يشمل النسب وطريقة التحضير"
         icon={<Icon3D name="layers" className="h-5 w-5" glow={false} />}
         accent="#7c3aed"
-        maxWidth="max-w-xl"
+        maxWidth="max-w-4xl"
       >
         <form onSubmit={handleCreateVersion} className="space-y-3 text-xs">
           <div>
@@ -2739,6 +3322,12 @@ export function FormulationsView() {
               </table>
             </div>
           </div>
+          <PrepStepsEditor
+            steps={verSteps}
+            onChange={setVerSteps}
+            isAr={isAr}
+            title={isAr ? 'طريقة التحضير للإصدار الجديد (خطوات SOP)' : 'New Version Preparation Procedure (SOP)'}
+          />
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setVersionOpen(false)} className="bravo-btn rounded-xl border px-4 py-2 font-bold" style={{ borderColor: 'var(--border-subtle)' }}>إلغاء</button>
             <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2">اعتماد الإصدار الجديد</button>
