@@ -257,7 +257,12 @@ export function ManufacturingView() {
                   </button>
                 )}
                 {detail.shortages.length > 0 && statusOrder === 'draft' && (
-                  <button type="button" onClick={() => void runAction('convert_shortages_pr', {}, 'تم تحويل النواقص إلى طلب شراء (PR) آليًا!')} className="bravo-btn rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 px-3 py-1.5 font-bold inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void runAction('convert_shortages_pr', {}, 'تم تحويل النواقص إلى طلب شراء (PR) آليًا!')}
+                    className="bravo-btn rounded-lg border border-white/20 text-white px-3 py-1.5 font-extrabold inline-flex items-center gap-1 shadow-xs"
+                    style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                  >
                     <Icon3D name="cart" className="h-4 w-4" glow={false} /> تحويل النواقص لطلب شراء
                   </button>
                 )}
@@ -288,14 +293,17 @@ export function ManufacturingView() {
             </div>
 
             {detail.shortages.length > 0 && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2">
-                <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
-                  <Icon3D name="alert" className="h-5 w-5" /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
+              <div
+                className="rounded-xl border border-amber-400/50 p-4 space-y-2 text-white shadow-sm"
+                style={{ background: 'linear-gradient(135deg, #b45309 0%, #92400e 55%, #78350f 100%)' }}
+              >
+                <div className="font-extrabold text-white flex items-center gap-1.5">
+                  <Icon3D name="alert" className="h-5 w-5" glow={false} /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
                 </div>
                 {detail.shortages.map((s) => (
-                  <div key={s.item_id} className="flex justify-between border-t border-amber-500/20 pt-1.5">
+                  <div key={s.item_id} className="flex justify-between border-t border-white/20 pt-1.5 text-white/95">
                     <span><strong>{s.item_code}</strong> — {s.item_name_ar}</span>
-                    <span className="font-num text-amber-200">
+                    <span className="font-num text-white">
                       مطلوب: {fmtNum(s.required_qty, 2)} · متاح: {fmtNum(s.free_stock, 2)} · <strong>عجز: {fmtNum(s.shortage_qty, 2)} {s.uom_code}</strong>
                     </span>
                   </div>

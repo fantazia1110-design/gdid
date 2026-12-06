@@ -185,8 +185,11 @@ export function WorldSelectorScreen() {
           {/* End: Language + Logout (offline badge shown only if offline) */}
           <div className="flex items-center gap-2.5 shrink-0">
             {!isOnline && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/12 px-2.5 py-1 text-[11px] font-bold text-amber-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs"
+                style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-white" />
                 <span>{tr('offline')}</span>
               </span>
             )}
@@ -217,7 +220,8 @@ export function WorldSelectorScreen() {
             <button
               type="button"
               onClick={logoutUser}
-              className="inline-flex items-center gap-1.5 rounded-xl border h-9 px-3 text-xs font-bold text-rose-300 border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/18 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 h-9 px-3 text-xs font-extrabold text-white hover:brightness-110 transition-all cursor-pointer shadow-xs"
+              style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
             >
               <Icon3D name="logout" className="h-4 w-4" glow={false} />
               <span className="hidden sm:inline">{tr('logout')}</span>
@@ -338,23 +342,23 @@ export function WorldSelectorScreen() {
                     }}
                   />
 
-                  {/* Minimal Top Photo Row */}
+                  {/* Minimal Top Photo Row — Solid Full-Color Pills */}
                   <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-2">
                     <span
-                      className="inline-flex items-center gap-1.5 rounded-full border bg-black/55 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-white"
-                      style={{ borderColor: `color-mix(in srgb, ${w.hex} 48%, transparent)` }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3 py-1 text-[11px] font-extrabold text-white shadow-md"
+                      style={{ background: w.gradient }}
                     >
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ background: w.hex, boxShadow: `0 0 8px ${w.hex}` }}
-                      />
+                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
                       <span>{isAr ? 'شاشة' : 'Screen'}</span>
-                      <span className="font-num font-extrabold">{w.num}</span>
+                      <span className="font-num font-black">{w.num}</span>
                     </span>
 
                     {alertText && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-black/60 backdrop-blur-md px-2.5 py-1 text-[10.5px] font-bold text-amber-200">
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-md"
+                        style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
                         <span>{alertText}</span>
                       </span>
                     )}
@@ -363,11 +367,9 @@ export function WorldSelectorScreen() {
                   {/* World Icon & Title */}
                   <div className="absolute inset-x-5 bottom-4 z-10 flex items-center gap-3.5">
                     <div
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border backdrop-blur-xl shadow-xl transition-transform duration-300 group-hover:scale-105"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/30 shadow-xl transition-transform duration-300 group-hover:scale-105"
                       style={{
-                        background: `linear-gradient(145deg, color-mix(in srgb, ${w.hex} 26%, rgba(10,14,22,0.88)), rgba(10,14,22,0.94))`,
-                        borderColor: `color-mix(in srgb, ${w.hex} 58%, white 8%)`,
-                        boxShadow: `0 10px 24px -10px ${w.glow}`,
+                        background: w.gradient,
                       }}
                     >
                       <Icon3D name={w.icon} className="h-7 w-7" />
@@ -394,94 +396,77 @@ export function WorldSelectorScreen() {
                       {desc}
                     </p>
 
-                    {/* Row 1: Two Harmonized Financial Blocks */}
+                    {/* Row 1: Two Solid Full-Color Executive Financial Blocks */}
                     <div className="grid grid-cols-2 gap-3">
-                      {/* Sales — Tinted strictly in the world's signature color */}
+                      {/* Sales — Full-color solid world gradient */}
                       <div
-                        className="rounded-2xl border p-3.5 space-y-2"
+                        className="rounded-2xl border border-white/20 p-3.5 space-y-2 text-white shadow-sm"
                         style={{
-                          background: `linear-gradient(160deg, color-mix(in srgb, ${w.hex} 14%, var(--bg-elevated)), color-mix(in srgb, ${w.hex} 4%, var(--bg-surface)))`,
-                          borderColor: `color-mix(in srgb, ${w.hex} 32%, transparent)`,
+                          background:
+                            w.id === 'detergents'
+                              ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #075985 100%)'
+                              : w.id === 'perfumes'
+                                ? 'linear-gradient(135deg, #c2831a 0%, #925d0b 52%, #6b3f06 100%)'
+                                : 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #4c1d95 100%)',
+                          boxShadow: '0 10px 22px -14px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255,255,255,0.22)',
                         }}
                       >
                         <div className="flex items-center gap-1.5">
                           <Icon3D name="revenue" className="h-4 w-4 shrink-0" glow={false} />
-                          <span
-                            className="text-[11.5px] font-bold truncate"
-                            style={{ color: `color-mix(in srgb, ${w.hexBright} 85%, var(--text-primary))` }}
-                          >
+                          <span className="text-[11.5px] font-bold truncate text-white/95">
                             {isAr ? 'المبيعات' : 'Sales'}
                           </span>
                         </div>
 
                         {loadingStats && !st ? (
-                          <div className="h-6 w-24 rounded-md animate-pulse bg-white/10" />
+                          <div className="h-6 w-24 rounded-md animate-pulse bg-white/25" />
                         ) : (
-                          <div
-                            className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap"
-                            style={{ color: 'var(--text-primary)' }}
-                          >
+                          <div className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap text-white">
                             {fmtMoney(st?.revenue ?? 0, undefined, 0)}
                           </div>
                         )}
 
-                        <div className="text-[10.5px] font-medium flex items-center justify-between gap-1 pt-1" style={{ color: 'var(--text-muted)' }}>
+                        <div className="text-[10.5px] font-semibold flex items-center justify-between gap-1 pt-1.5 border-t border-white/20 text-white/90">
                           <span>{isAr ? 'التكلفة' : 'Cost'}</span>
-                          <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
+                          <span className="font-num font-bold text-white">
                             {loadingStats && !st ? '—' : fmtMoney(st?.cost ?? 0, undefined, 0)}
                           </span>
                         </div>
                       </div>
 
-                      {/* Profit — Calm Emerald accent + separated margin pill */}
+                      {/* Profit — Full-color solid emerald gradient */}
                       <div
-                        className="rounded-2xl border p-3.5 space-y-2"
+                        className="rounded-2xl border border-white/20 p-3.5 space-y-2 text-white shadow-sm"
                         style={{
-                          background: 'linear-gradient(160deg, color-mix(in srgb, #10b981 14%, var(--bg-elevated)), color-mix(in srgb, #10b981 4%, var(--bg-surface)))',
-                          borderColor: 'color-mix(in srgb, #10b981 34%, transparent)',
+                          background: 'linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%)',
+                          boxShadow: '0 10px 22px -14px #065f46, inset 0 1px 0 rgba(255,255,255,0.22)',
                         }}
                       >
                         <div className="flex items-center gap-1.5">
                           <Icon3D name="profit" className="h-4 w-4 shrink-0" glow={false} />
-                          <span
-                            className="text-[11.5px] font-bold truncate"
-                            style={{ color: 'color-mix(in srgb, #6ee7b7 85%, var(--text-primary))' }}
-                          >
+                          <span className="text-[11.5px] font-bold truncate text-white/95">
                             {isAr ? 'صافي الربح' : 'Profit'}
                           </span>
                         </div>
 
                         {loadingStats && !st ? (
-                          <div className="h-6 w-24 rounded-md animate-pulse bg-emerald-400/15" />
+                          <div className="h-6 w-24 rounded-md animate-pulse bg-white/25" />
                         ) : (
-                          <div
-                            className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap"
-                            style={{ color: '#34d399' }}
-                          >
+                          <div className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap text-white">
                             {fmtMoney(st?.profit ?? 0, undefined, 0)}
                           </div>
                         )}
 
-                        <div className="flex items-center gap-2 pt-1">
-                          <span
-                            className="inline-flex items-center gap-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none"
-                            style={{
-                              background: 'color-mix(in srgb, #10b981 22%, transparent)',
-                              color: 'color-mix(in srgb, #a7f3d0 92%, var(--text-primary))',
-                            }}
-                          >
+                        <div className="flex items-center gap-2 pt-1.5 border-t border-white/20">
+                          <span className="inline-flex items-center gap-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none bg-black/25 text-white border border-white/20">
                             <span>{isAr ? 'هامش' : 'Margin'}</span>
                             <span className="font-num">{st?.margin ?? 0}%</span>
                           </span>
-                          <div
-                            className="h-1 flex-1 rounded-full overflow-hidden min-w-[18px]"
-                            style={{ background: 'color-mix(in srgb, #10b981 18%, var(--bg-surface))' }}
-                          >
+                          <div className="h-1.5 flex-1 rounded-full overflow-hidden min-w-[18px] bg-black/25">
                             <div
-                              className="h-full rounded-full transition-all duration-700"
+                              className="h-full rounded-full transition-all duration-700 bg-white"
                               style={{
                                 width: `${Math.min(100, Math.max(0, st?.margin ?? 0))}%`,
-                                background: '#34d399',
                               }}
                             />
                           </div>
@@ -489,12 +474,13 @@ export function WorldSelectorScreen() {
                       </div>
                     </div>
 
-                    {/* Row 2: Unified Single-Bar 4-Column Operational Strip (Zero rainbow noise!) */}
+                    {/* Row 2: Solid Crisp 4-Column Operational Strip */}
                     <div
                       className="grid grid-cols-4 rounded-2xl border overflow-hidden"
                       style={{
-                        background: `color-mix(in srgb, ${w.hex} 7%, var(--bg-surface))`,
-                        borderColor: `color-mix(in srgb, ${w.hex} 22%, var(--border-subtle))`,
+                        background: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-medium)',
+                        boxShadow: `inset 0 2.5px 0 ${w.hex}`,
                       }}
                     >
                       {counters.map((c, cIdx) => (
@@ -503,16 +489,16 @@ export function WorldSelectorScreen() {
                           className="py-3 px-1.5 flex flex-col items-center justify-center text-center gap-1"
                           style={
                             cIdx > 0
-                              ? { borderInlineStart: `1px solid color-mix(in srgb, ${w.hex} 16%, var(--border-subtle))` }
+                              ? { borderInlineStart: '1px solid var(--border-subtle)' }
                               : undefined
                           }
                         >
                           {loadingStats && c.value === null ? (
-                            <div className="h-5 w-6 rounded animate-pulse bg-white/10" />
+                            <div className="h-5 w-6 rounded animate-pulse bg-white/15" />
                           ) : (
                             <span
                               className="font-num text-[17px] font-black leading-none"
-                              style={{ color: `color-mix(in srgb, ${w.hexBright} 45%, var(--text-primary))` }}
+                              style={{ color: 'var(--text-primary)' }}
                             >
                               {c.value ?? '0'}
                             </span>

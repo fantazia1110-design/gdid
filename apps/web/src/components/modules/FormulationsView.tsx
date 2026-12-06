@@ -27,38 +27,38 @@ import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid
 
 const PHASE_STYLES: Record<string, { color: string; bar: string; bg: string; border: string; label: string }> = {
   A: {
-    color: 'color-mix(in srgb, #0284c7 62%, var(--text-primary))',
+    color: 'color-mix(in srgb, #0284c7 68%, var(--text-primary))',
     bar: '#0284c7',
-    bg: 'color-mix(in srgb, #0284c7 18%, var(--bg-elevated))',
-    border: 'color-mix(in srgb, #0284c7 48%, var(--border-medium))',
+    bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #0369a1 100%)',
+    border: '#0ea5e9',
     label: 'A',
   },
   B: {
-    color: 'color-mix(in srgb, #7c3aed 62%, var(--text-primary))',
+    color: 'color-mix(in srgb, #7c3aed 68%, var(--text-primary))',
     bar: '#7c3aed',
-    bg: 'color-mix(in srgb, #7c3aed 18%, var(--bg-elevated))',
-    border: 'color-mix(in srgb, #7c3aed 48%, var(--border-medium))',
+    bg: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #5b21b6 100%)',
+    border: '#8b5cf6',
     label: 'B',
   },
   C: {
-    color: 'color-mix(in srgb, #c2831a 65%, var(--text-primary))',
-    bar: '#c2831a',
-    bg: 'color-mix(in srgb, #c2831a 18%, var(--bg-elevated))',
-    border: 'color-mix(in srgb, #c2831a 48%, var(--border-medium))',
+    color: 'color-mix(in srgb, #d97706 72%, var(--text-primary))',
+    bar: '#d97706',
+    bg: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #92400e 100%)',
+    border: '#d97706',
     label: 'C',
   },
   D: {
-    color: 'color-mix(in srgb, #059669 65%, var(--text-primary))',
+    color: 'color-mix(in srgb, #059669 70%, var(--text-primary))',
     bar: '#059669',
-    bg: 'color-mix(in srgb, #059669 18%, var(--bg-elevated))',
-    border: 'color-mix(in srgb, #059669 48%, var(--border-medium))',
+    bg: 'linear-gradient(135deg, #059669 0%, #047857 55%, #065f46 100%)',
+    border: '#059669',
     label: 'D',
   },
   E: {
-    color: 'color-mix(in srgb, #be123c 62%, var(--text-primary))',
-    bar: '#be123c',
-    bg: 'color-mix(in srgb, #be123c 18%, var(--bg-elevated))',
-    border: 'color-mix(in srgb, #be123c 48%, var(--border-medium))',
+    color: 'color-mix(in srgb, #e11d48 68%, var(--text-primary))',
+    bar: '#e11d48',
+    bg: 'linear-gradient(135deg, #e11d48 0%, #be123c 55%, #9f1239 100%)',
+    border: '#e11d48',
     label: 'E',
   },
 };
@@ -696,24 +696,21 @@ export function FormulationsView() {
             <SkeletonGrid count={4} />
           ) : (
             <div className="space-y-6">
-              {/* 1. Formula Identity Hero Card */}
+              {/* 1. Formula Identity Hero Card — Solid Opaque Elevation */}
               <div
                 className="bravo-card relative overflow-hidden p-5 sm:p-6"
                 style={{
-                  background: `linear-gradient(145deg, color-mix(in srgb, ${activeAccent} 12%, var(--bg-elevated)), var(--bg-surface))`,
-                  borderColor: `color-mix(in srgb, ${activeAccent} 34%, var(--border-subtle))`,
+                  background: 'linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%)',
+                  borderColor: 'var(--border-medium)',
+                  boxShadow: `0 12px 28px -18px rgba(2, 6, 23, 0.72), inset 0 3px 0 ${activeAccent}`,
                 }}
               >
-                <span
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
-                  style={{ background: `linear-gradient(90deg, transparent, ${activeAccentBright}, transparent)` }}
-                />
 
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                   <div className="flex items-start gap-4 min-w-0">
                     <div
-                      className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl overflow-hidden border bg-black shadow-lg"
-                      style={{ borderColor: `color-mix(in srgb, ${activeAccent} 45%, transparent)` }}
+                      className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl overflow-hidden border-2 bg-black shadow-lg"
+                      style={{ borderColor: activeAccent }}
                     >
                       <ZoomableThumb
                         src={assetUrl(detFormula.image_url || detWorld?.img || '/images/hero-lab.png')}
@@ -726,21 +723,17 @@ export function FormulationsView() {
                       <div className="flex flex-wrap items-center gap-2">
                         <DeptBadge department={detFormula.department} />
                         <span
-                          className="font-num inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold"
+                          className="font-num inline-flex items-center rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
                           style={{
-                            background: `color-mix(in srgb, ${activeAccent} 15%, var(--bg-surface))`,
-                            borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
-                            color: `color-mix(in srgb, ${activeAccentBright} 88%, var(--text-primary))`,
+                            background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
                           }}
                         >
                           {detFormula.code}
                         </span>
                         <span
-                          className="font-num inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold"
+                          className="font-num inline-flex items-center rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
                           style={{
-                            background: 'var(--surface-pill)',
-                            borderColor: 'var(--border-subtle)',
-                            color: 'var(--text-primary)',
+                            background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                           }}
                         >
                           v{detFormula.current_version}
@@ -767,12 +760,12 @@ export function FormulationsView() {
                     </div>
                   </div>
 
-                  {/* Quick Baseline Meta Strip */}
+                  {/* Quick Baseline Meta Strip — Solid Opaque Slate-Surface */}
                   <div
                     className="grid grid-cols-3 rounded-2xl border overflow-hidden shrink-0 lg:min-w-[290px]"
                     style={{
-                      background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
-                      borderColor: `color-mix(in srgb, ${activeAccent} 24%, var(--border-subtle))`,
+                      background: 'var(--bg-surface)',
+                      borderColor: 'var(--border-medium)',
                     }}
                   >
                     <div className="px-3.5 py-3 text-center space-y-0.5">
@@ -785,7 +778,7 @@ export function FormulationsView() {
                     </div>
                     <div
                       className="px-3.5 py-3 text-center space-y-0.5"
-                      style={{ borderInlineStart: `1px solid color-mix(in srgb, ${activeAccent} 18%, var(--border-subtle))` }}
+                      style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
                     >
                       <div className="font-num text-base font-black" style={{ color: 'var(--text-primary)' }}>
                         {detScaled.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl).toFixed(3) : '—'}
@@ -796,7 +789,7 @@ export function FormulationsView() {
                     </div>
                     <div
                       className="px-3.5 py-3 text-center space-y-0.5"
-                      style={{ borderInlineStart: `1px solid color-mix(in srgb, ${activeAccent} 18%, var(--border-subtle))` }}
+                      style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
                     >
                       <div className="font-num text-base font-black" style={{ color: 'var(--text-primary)' }}>
                         {fmtNum(detScaled.ingredients.length, 0)}
@@ -812,15 +805,14 @@ export function FormulationsView() {
               {/* 2. Full-Width Interactive Auto-Scaling Engine */}
               <div
                 className="bravo-card p-5 space-y-4 no-print"
-                style={{ borderColor: `color-mix(in srgb, ${activeAccent} 30%, var(--border-subtle))` }}
+                style={{ borderColor: 'var(--border-medium)' }}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-sm"
                       style={{
-                        background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-elevated))`,
-                        borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
+                        background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                       }}
                     >
                       <Icon3D name="scale" className="h-5 w-5" glow={false} />
@@ -949,111 +941,136 @@ export function FormulationsView() {
                 </div>
               </div>
 
-              {/* 3. Four Harmonized Batch Summary KPI Cards */}
+              {/* 3. Four Solid Full-Color Executive Batch Summary KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div
-                  className="rounded-2xl border p-4 space-y-2"
+                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
                   style={{
-                    background: `linear-gradient(155deg, color-mix(in srgb, ${activeAccent} 14%, var(--bg-elevated)), color-mix(in srgb, ${activeAccent} 4%, var(--bg-surface)))`,
-                    borderColor: `color-mix(in srgb, ${activeAccent} 34%, transparent)`,
+                    background:
+                      detWorld?.id === 'detergents'
+                        ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #075985 100%)'
+                        : detWorld?.id === 'perfumes'
+                          ? 'linear-gradient(135deg, #c2831a 0%, #925d0b 52%, #6b3f06 100%)'
+                          : 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #4c1d95 100%)',
+                    borderColor:
+                      detWorld?.id === 'detergents'
+                        ? '#38bdf8'
+                        : detWorld?.id === 'perfumes'
+                          ? '#e5b24c'
+                          : '#8b5cf6',
+                    boxShadow: '0 12px 26px -14px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold" style={{ color: `color-mix(in srgb, ${activeAccentBright} 86%, var(--text-primary))` }}>
+                    <span className="text-xs font-bold text-white/95">
                       {isAr ? 'الوزن المستهدف' : 'Target Weight'}
                     </span>
-                    <Icon3D name="scale" className="h-5 w-5" glow={false} />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="scale" className="h-5 w-5" glow={false} />
+                    </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-num text-2xl font-black tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                    <span className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white">
                       {fmtNum(detScaled.targetWeightKg, 2)}
                     </span>
-                    <span className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="text-xs font-bold text-white/90">
                       {isAr ? 'كجم' : 'kg'}
                     </span>
                   </div>
-                  <div className="text-[11px] font-medium pt-1.5 border-t flex items-center justify-between" style={{ color: 'var(--text-muted)', borderColor: `color-mix(in srgb, ${activeAccent} 20%, transparent)` }}>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
                     <span>{isAr ? 'بالجرام' : 'In grams'}</span>
-                    <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
-                      {fmtNum(detScaled.targetWeightGrams, 0)} {isAr ? 'جم' : 'g'}
+                    <span className="font-bold text-white">
+                      <span className="font-num">{fmtNum(detScaled.targetWeightGrams, 0)}</span> {isAr ? 'جم' : 'g'}
                     </span>
                   </div>
                 </div>
 
                 <div
-                  className="rounded-2xl border p-4 space-y-2"
+                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
                   style={{
-                    background: 'linear-gradient(155deg, color-mix(in srgb, #14b8a6 13%, var(--bg-elevated)), color-mix(in srgb, #14b8a6 4%, var(--bg-surface)))',
-                    borderColor: 'color-mix(in srgb, #14b8a6 32%, transparent)',
+                    background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 52%, #115e59 100%)',
+                    borderColor: '#14b8a6',
+                    boxShadow: '0 12px 26px -14px #115e59, inset 0 1px 0 rgba(255, 255, 255, 0.24)',
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold" style={{ color: 'color-mix(in srgb, #5eead4 86%, var(--text-primary))' }}>
+                    <span className="text-xs font-bold text-white/95">
                       {isAr ? 'الحجم المحسوب' : 'Calculated Volume'}
                     </span>
-                    <Icon3D name="inventory" className="h-5 w-5" glow={false} />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="inventory" className="h-5 w-5" glow={false} />
+                    </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-num text-2xl font-black tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                    <span className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white">
                       {detScaled.targetVolumeLiters ? fmtNum(detScaled.targetVolumeLiters, 2) : '—'}
                     </span>
                     {detScaled.targetVolumeLiters && (
-                      <span className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+                      <span className="text-xs font-bold text-white/90">
                         {isAr ? 'لتر' : 'L'}
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] font-medium pt-1.5 border-t flex items-center justify-between" style={{ color: 'var(--text-muted)', borderColor: 'color-mix(in srgb, #14b8a6 20%, transparent)' }}>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
                     <span>{isAr ? 'كثافة التركيبة' : 'Formula density'}</span>
-                    <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="font-num font-bold text-white" dir="ltr">
                       {detScaled.formulaDensityGPerMl ? `${Number(detScaled.formulaDensityGPerMl).toFixed(3)} g/ml` : isAr ? 'غير محددة' : 'N/A'}
                     </span>
                   </div>
                 </div>
 
                 <div
-                  className="rounded-2xl border p-4 space-y-2"
+                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
                   style={{
-                    background: 'linear-gradient(155deg, color-mix(in srgb, #f59e0b 13%, var(--bg-elevated)), color-mix(in srgb, #f59e0b 4%, var(--bg-surface)))',
-                    borderColor: 'color-mix(in srgb, #f59e0b 32%, transparent)',
+                    background:
+                      detWorld?.id === 'perfumes'
+                        ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 52%, #1e3a8a 100%)'
+                        : 'linear-gradient(135deg, #d97706 0%, #b45309 52%, #78350f 100%)',
+                    borderColor: detWorld?.id === 'perfumes' ? '#3b82f6' : '#f59e0b',
+                    boxShadow: '0 12px 26px -14px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold" style={{ color: 'color-mix(in srgb, #fde68a 86%, var(--text-primary))' }}>
+                    <span className="text-xs font-bold text-white/95">
                       {isAr ? 'إجمالي تكلفة الدفعة' : 'Total Batch Cost'}
                     </span>
-                    <Icon3D name="costing" className="h-5 w-5" glow={false} />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="costing" className="h-5 w-5" glow={false} />
+                    </span>
                   </div>
-                  <div className="font-num text-2xl font-black tracking-tight text-amber-300 truncate">
+                  <div className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white truncate">
                     {fmtMoney(detScaled.totalIngredientCost)}
                   </div>
-                  <div className="text-[11px] font-medium pt-1.5 border-t flex items-center justify-between" style={{ color: 'var(--text-muted)', borderColor: 'color-mix(in srgb, #f59e0b 20%, transparent)' }}>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
                     <span>{isAr ? 'مجموع النسب' : 'Total ratio'}</span>
-                    <span className="font-num font-bold text-emerald-400">
+                    <span className="font-num font-extrabold text-white bg-black/20 border border-white/20 rounded-full px-2 py-0.5 text-[10.5px]">
                       {fmtNum(detScaled.totalPercentage, 2)}%
                     </span>
                   </div>
                 </div>
 
                 <div
-                  className="rounded-2xl border p-4 space-y-2"
+                  className="rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-transform duration-200 hover:-translate-y-0.5"
                   style={{
-                    background: 'linear-gradient(155deg, color-mix(in srgb, #10b981 14%, var(--bg-elevated)), color-mix(in srgb, #10b981 4%, var(--bg-surface)))',
-                    borderColor: 'color-mix(in srgb, #10b981 34%, transparent)',
+                    background: 'linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%)',
+                    borderColor: '#10b981',
+                    boxShadow: '0 12px 26px -14px #065f46, inset 0 1px 0 rgba(255, 255, 255, 0.24)',
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold" style={{ color: 'color-mix(in srgb, #6ee7b7 86%, var(--text-primary))' }}>
+                    <span className="text-xs font-bold text-white/95">
                       {isAr ? 'تكلفة الكيلو' : 'Cost per kg'}
                     </span>
-                    <Icon3D name="profit" className="h-5 w-5" glow={false} />
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="profit" className="h-5 w-5" glow={false} />
+                    </span>
                   </div>
-                  <div className="font-num text-2xl font-black tracking-tight text-emerald-400 truncate">
+                  <div className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white truncate">
                     {fmtMoney(detScaled.costPerKg)}
                   </div>
-                  <div className="text-[11px] font-medium pt-1.5 border-t flex items-center justify-between" style={{ color: 'var(--text-muted)', borderColor: 'color-mix(in srgb, #10b981 20%, transparent)' }}>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
                     <span>{isAr ? 'تكلفة اللتر' : 'Cost per liter'}</span>
-                    <span className="font-num font-bold" style={{ color: '#6ee7b7' }}>
+                    <span className="font-num font-bold text-white">
                       {detScaled.costPerLiter ? fmtMoney(detScaled.costPerLiter) : '—'}
                     </span>
                   </div>
@@ -1116,18 +1133,21 @@ export function FormulationsView() {
                         return (
                           <span
                             key={ph}
-                            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold"
-                            style={{ background: ps.bg, borderColor: ps.border, color: ps.color }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs"
+                            style={{ background: ps.bg }}
                           >
-                            <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: ps.color }} />
+                            <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-white" />
                             <span>{isAr ? `الطور ${ph}` : `Phase ${ph}`}</span>
-                            <span className="opacity-45">·</span>
+                            <span className="opacity-65">·</span>
                             <span className="font-num text-[10.5px]">{fmtNum(phaseSum, 1)}%</span>
                           </span>
                         );
                       })}
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-300">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs"
+                        style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
                         <span className="font-num">{fmtNum(detScaled.totalPercentage, 2)}%</span>
                         <span>{isAr ? 'متوازنة' : 'Balanced'}</span>
                       </span>
@@ -1193,8 +1213,8 @@ export function FormulationsView() {
                                 {ing.additionOrder}
                               </span>
                               <span
-                                className="inline-flex h-5 items-center justify-center rounded-md border px-1.5 text-[10px] font-extrabold"
-                                style={{ background: ps.bg, borderColor: ps.border, color: ps.color }}
+                                className="inline-flex h-5 items-center justify-center rounded-md border border-white/15 px-1.5 text-[10px] font-extrabold text-white"
+                                style={{ background: ps.bg }}
                               >
                                 {isAr ? `الطور ${ing.phase}` : `Phase ${ing.phase}`}
                               </span>
@@ -1217,18 +1237,17 @@ export function FormulationsView() {
                           style={{ borderColor: 'var(--border-subtle)' }}
                         >
                           <div
-                            className="rounded-xl border px-2.5 py-2"
+                            className="rounded-xl border border-white/20 px-2.5 py-2 text-white shadow-xs"
                             style={{
-                              background: `color-mix(in srgb, ${activeAccent} 8%, transparent)`,
-                              borderColor: `color-mix(in srgb, ${activeAccent} 24%, var(--border-subtle))`,
+                              background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                             }}
                           >
-                            <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-[10px] font-bold text-white/90">
                               {isAr ? 'بالكيلو' : 'Kilograms'}
                             </div>
-                            <div className="mt-0.5 font-extrabold">
+                            <div className="mt-0.5 font-black text-white">
                               <span className="font-num">{fmtNum(ing.qtyKg, 3)}</span>
-                              <span className="bravo-unit-tag">{isAr ? 'كجم' : 'kg'}</span>
+                              <span className="text-[10px] font-bold text-white/90 ms-1">{isAr ? 'كجم' : 'kg'}</span>
                             </div>
                           </div>
                           <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
@@ -1281,24 +1300,23 @@ export function FormulationsView() {
                     );
                   })}
 
-                  {/* Mobile Grand Total Card */}
+                  {/* Mobile Grand Total Card — Solid Full-Color Gradient */}
                   <div
-                    className="rounded-2xl border-2 p-4 space-y-2.5"
+                    className="rounded-2xl border border-white/20 p-4 space-y-2.5 text-white shadow-md"
                     style={{
-                      background: `color-mix(in srgb, ${activeAccent} 10%, var(--bg-elevated))`,
-                      borderColor: `color-mix(in srgb, ${activeAccent} 38%, var(--border-medium))`,
+                      background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 62%, #020617) 100%)`,
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <div className="text-sm font-extrabold">{isAr ? 'الإجمالي الكلي للتشغيلة' : 'Total Batch Sum'}</div>
-                        <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          <span className="font-num font-bold">{detScaled.ingredients.length}</span>{' '}
-                          {isAr ? 'مواد' : 'items'} · <span className="font-num font-bold">{uniquePhases.length}</span>{' '}
+                        <div className="text-sm font-extrabold text-white">{isAr ? 'الإجمالي الكلي للتشغيلة' : 'Total Batch Sum'}</div>
+                        <div className="text-[11px] text-white/85">
+                          <span className="font-num font-bold text-white">{detScaled.ingredients.length}</span>{' '}
+                          {isAr ? 'مواد' : 'items'} · <span className="font-num font-bold text-white">{uniquePhases.length}</span>{' '}
                           {isAr ? 'أطوار' : 'phases'}
                         </div>
                       </div>
-                      <span className="font-num text-sm font-black text-emerald-400">
+                      <span className="font-num text-xs font-black text-white rounded-full bg-black/25 border border-white/25 px-2.5 py-0.5">
                         {fmtNum(detScaled.totalPercentage, 2)}%
                       </span>
                     </div>
@@ -1409,11 +1427,9 @@ export function FormulationsView() {
                             {/* Dedicated Phase Badge Column */}
                             <td className="text-center whitespace-nowrap">
                               <span
-                                className="font-num inline-flex h-7 min-w-[2.1rem] items-center justify-center rounded-lg border px-2 text-xs font-black tracking-wide"
+                                className="font-num inline-flex h-7 min-w-[2.1rem] items-center justify-center rounded-lg border border-white/15 px-2 text-xs font-black tracking-wide text-white shadow-xs"
                                 style={{
                                   background: ps.bg,
-                                  borderColor: ps.border,
-                                  color: ps.color,
                                 }}
                               >
                                 {ing.phase}
@@ -1468,10 +1484,9 @@ export function FormulationsView() {
                                 {fmtNum(ing.qtyKg, 3)}
                               </span>
                               <span
-                                className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold ms-1.5"
+                                className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white ms-1.5 shadow-xs"
                                 style={{
-                                  background: `color-mix(in srgb, ${activeAccent} 14%, transparent)`,
-                                  color: activeAccentBright,
+                                  background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                                 }}
                               >
                                 {isAr ? 'كجم' : 'kg'}
@@ -1648,10 +1663,9 @@ export function FormulationsView() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span
-                          className="flex h-10 w-10 items-center justify-center rounded-xl border shrink-0"
+                          className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 shrink-0 shadow-sm"
                           style={{
-                            background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-elevated))`,
-                            borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
+                            background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                           }}
                         >
                           <Icon3D name="manufacturing" className="h-5 w-5" glow={false} />
@@ -1682,60 +1696,57 @@ export function FormulationsView() {
                       </div>
                     </div>
 
-                    {/* Executive Process Summary Strip */}
+                    {/* Executive Process Summary Strip — Solid Gradients */}
                     {detSteps.length > 0 && (
                       <div className="grid grid-cols-3 gap-2.5 pt-1">
                         <div
-                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
+                          className="rounded-xl border border-sky-400/60 px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
                           style={{
-                            background: 'linear-gradient(180deg, color-mix(in srgb, #0284c7 18%, var(--bg-elevated)), color-mix(in srgb, #0284c7 10%, var(--bg-surface)))',
-                            borderColor: 'color-mix(in srgb, #0284c7 42%, var(--border-subtle))',
+                            background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #075985 100%)',
                           }}
                         >
-                          <Clock className="h-4 w-4 shrink-0 text-sky-400" />
+                          <Clock className="h-4 w-4 shrink-0 text-white" />
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-[10px] font-semibold truncate text-white/90">
                               {isAr ? 'إجمالي الزمن' : 'Total Time'}
                             </div>
-                            <div className="text-xs sm:text-[13px] font-extrabold text-sky-300">
+                            <div className="text-xs sm:text-[13px] font-black text-white">
                               <span className="font-num">{fmtNum(totalMixMinutes, 0)}</span>{' '}
-                              <span className="text-[10.5px] font-bold">{isAr ? 'دقيقة' : 'min'}</span>
+                              <span className="text-[10.5px] font-bold text-white/90">{isAr ? 'دقيقة' : 'min'}</span>
                             </div>
                           </div>
                         </div>
 
                         <div
-                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
+                          className="rounded-xl border border-violet-400/60 px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
                           style={{
-                            background: 'linear-gradient(180deg, color-mix(in srgb, #7c3aed 18%, var(--bg-elevated)), color-mix(in srgb, #7c3aed 10%, var(--bg-surface)))',
-                            borderColor: 'color-mix(in srgb, #7c3aed 42%, var(--border-subtle))',
+                            background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #4c1d95 100%)',
                           }}
                         >
-                          <Gauge className="h-4 w-4 shrink-0 text-purple-400" />
+                          <Gauge className="h-4 w-4 shrink-0 text-white" />
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-[10px] font-semibold truncate text-white/90">
                               {isAr ? 'أقصى سرعة' : 'Peak Speed'}
                             </div>
-                            <div className="text-xs sm:text-[13px] font-extrabold text-purple-300">
+                            <div className="text-xs sm:text-[13px] font-black text-white">
                               <span className="font-num">{fmtNum(maxStepRpm, 0)}</span>{' '}
-                              <span className="font-num text-[10px] font-bold opacity-85">RPM</span>
+                              <span className="font-num text-[10px] font-bold text-white/90">RPM</span>
                             </div>
                           </div>
                         </div>
 
                         <div
-                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
+                          className="rounded-xl border border-amber-400/60 px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
                           style={{
-                            background: 'linear-gradient(180deg, color-mix(in srgb, #c2831a 18%, var(--bg-elevated)), color-mix(in srgb, #c2831a 10%, var(--bg-surface)))',
-                            borderColor: 'color-mix(in srgb, #c2831a 42%, var(--border-subtle))',
+                            background: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
                           }}
                         >
-                          <Thermometer className="h-4 w-4 shrink-0 text-amber-400" />
+                          <Thermometer className="h-4 w-4 shrink-0 text-white" />
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-[10px] font-semibold truncate text-white/90">
                               {isAr ? 'نطاق الحرارة' : 'Temp Range'}
                             </div>
-                            <div className="text-xs sm:text-[13px] font-extrabold text-amber-300 font-num" dir="ltr">
+                            <div className="text-xs sm:text-[13px] font-black text-white font-num" dir="ltr">
                               {minStepTemp !== null && maxStepTemp !== null
                                 ? minStepTemp === maxStepTemp
                                   ? `${minStepTemp.toFixed(0)}°C`
@@ -1763,20 +1774,19 @@ export function FormulationsView() {
                               {/* Vertical Timeline Rail */}
                               <div className="flex flex-col items-center shrink-0">
                                 <span
-                                  className="font-num flex h-9 w-9 items-center justify-center rounded-xl border text-xs font-black shadow-sm shrink-0"
+                                  className="font-num flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 text-xs font-black text-white shadow-sm shrink-0"
                                   style={{
-                                    background: `linear-gradient(145deg, color-mix(in srgb, ${activeAccent} 26%, var(--bg-elevated)), color-mix(in srgb, ${activeAccent} 10%, var(--bg-surface)))`,
-                                    borderColor: `color-mix(in srgb, ${activeAccent} 52%, transparent)`,
-                                    color: activeAccentBright,
+                                    background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                                   }}
                                 >
                                   {String(st.step_no).padStart(2, '0')}
                                 </span>
                                 {sIdx < detSteps.length - 1 && (
                                   <span
-                                    className="w-[2px] flex-1 min-h-[28px] my-2 rounded-full"
+                                    className="w-[3px] flex-1 min-h-[28px] my-2 rounded-full"
                                     style={{
-                                      background: `linear-gradient(180deg, color-mix(in srgb, ${activeAccent} 48%, transparent), color-mix(in srgb, ${activeAccent} 14%, transparent))`,
+                                      background: activeAccent,
+                                      opacity: 0.65,
                                     }}
                                   />
                                 )}
@@ -1830,73 +1840,68 @@ export function FormulationsView() {
                                   {st.instruction}
                                 </p>
 
-                                {/* 4 Dedicated Labelled Parameter Tiles (Solid Gradients) */}
+                                {/* 4 Dedicated Labelled Parameter Tiles (Full-Color Solid Gradients) */}
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
                                   <div
-                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    className="rounded-xl border border-sky-400/55 px-3 py-2.5 space-y-1 text-white shadow-xs"
                                     style={{
-                                      background: 'linear-gradient(180deg, color-mix(in srgb, #0284c7 18%, var(--bg-elevated)), color-mix(in srgb, #0284c7 10%, var(--bg-surface)))',
-                                      borderColor: 'color-mix(in srgb, #0284c7 44%, var(--border-subtle))',
+                                      background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 55%, #075985 100%)',
                                     }}
                                   >
-                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-sky-300">
-                                      <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/90">
+                                      <Clock className="h-3.5 w-3.5 shrink-0 text-white" />
                                       <span>{isAr ? 'الزمن' : 'Duration'}</span>
                                     </div>
-                                    <div className="text-[13px] font-black text-sky-300 whitespace-nowrap">
+                                    <div className="text-[13.5px] font-black text-white whitespace-nowrap">
                                       <span className="font-num">{fmtNum(st.stirring_minutes, 0)}</span>{' '}
-                                      <span className="text-[11px] font-bold">{isAr ? 'دقيقة' : 'min'}</span>
+                                      <span className="text-[11px] font-bold text-white/90">{isAr ? 'دقيقة' : 'min'}</span>
                                     </div>
                                   </div>
 
                                   <div
-                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    className="rounded-xl border border-violet-400/55 px-3 py-2.5 space-y-1 text-white shadow-xs"
                                     style={{
-                                      background: 'linear-gradient(180deg, color-mix(in srgb, #7c3aed 18%, var(--bg-elevated)), color-mix(in srgb, #7c3aed 10%, var(--bg-surface)))',
-                                      borderColor: 'color-mix(in srgb, #7c3aed 44%, var(--border-subtle))',
+                                      background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 55%, #4c1d95 100%)',
                                     }}
                                   >
-                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-purple-300">
-                                      <Gauge className="h-3.5 w-3.5 shrink-0 text-purple-400" />
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/90">
+                                      <Gauge className="h-3.5 w-3.5 shrink-0 text-white" />
                                       <span>{isAr ? 'سرعة الخلط' : 'Speed'}</span>
                                     </div>
-                                    <div className="text-[13px] font-black text-purple-200 whitespace-nowrap" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
+                                    <div className="text-[13.5px] font-black text-white whitespace-nowrap" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
                                       <span className="font-num">{fmtNum(st.stirring_rpm, 0)}</span>{' '}
-                                      <span className="font-num text-[10.5px] font-bold opacity-85">RPM</span>
+                                      <span className="font-num text-[10.5px] font-bold text-white/90">RPM</span>
                                     </div>
                                   </div>
 
                                   <div
-                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    className="rounded-xl border border-amber-400/55 px-3 py-2.5 space-y-1 text-white shadow-xs"
                                     style={{
-                                      background: 'linear-gradient(180deg, color-mix(in srgb, #c2831a 18%, var(--bg-elevated)), color-mix(in srgb, #c2831a 10%, var(--bg-surface)))',
-                                      borderColor: 'color-mix(in srgb, #c2831a 44%, var(--border-subtle))',
+                                      background: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
                                     }}
                                   >
-                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-300/85">
-                                      <Thermometer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/90">
+                                      <Thermometer className="h-3.5 w-3.5 shrink-0 text-white" />
                                       <span>{isAr ? 'درجة الحرارة' : 'Temperature'}</span>
                                     </div>
-                                    <div className="text-[13px] font-black text-amber-300 whitespace-nowrap font-num" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
+                                    <div className="text-[13.5px] font-black text-white whitespace-nowrap font-num" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
                                       {Number(st.temperature_c).toFixed(1)} °C
                                     </div>
                                   </div>
 
                                   <div
-                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    className="rounded-xl border border-slate-500/60 px-3 py-2.5 space-y-1 text-white shadow-xs"
                                     style={{
-                                      background: 'var(--surface-pill)',
-                                      borderColor: 'var(--border-medium)',
+                                      background: 'linear-gradient(135deg, #334155 0%, #1e293b 58%, #0f172a 100%)',
                                     }}
                                   >
-                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                                      <Wrench className="h-3.5 w-3.5 shrink-0" style={{ color: activeAccentBright }} />
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/85">
+                                      <Wrench className="h-3.5 w-3.5 shrink-0 text-white" />
                                       <span>{isAr ? 'الأداة / الجهاز' : 'Equipment'}</span>
                                     </div>
                                     <div
-                                      className="text-[12px] font-extrabold leading-snug truncate"
+                                      className="text-[12px] font-extrabold leading-snug truncate text-white"
                                       title={st.equipment || '—'}
-                                      style={{ color: 'var(--text-primary)' }}
                                     >
                                       {st.equipment || '—'}
                                     </div>
@@ -1944,68 +1949,53 @@ export function FormulationsView() {
 
                 {/* Right Column: Safety (GMP) + Equipment Checklist + Final QC Table */}
                 <div className="xl:col-span-5 space-y-5">
-                  {/* Safety Precautions (GMP) */}
+                  {/* Safety Precautions (GMP) — Bold Solid Gradient Header */}
                   <div
                     className="bravo-table-shell"
                     style={{
-                      '--table-accent': isFlammableSafety ? '#f43f5e' : '#f59e0b',
-                      borderColor: isFlammableSafety
-                        ? 'color-mix(in srgb, #f43f5e 38%, transparent)'
-                        : 'color-mix(in srgb, #f59e0b 38%, transparent)',
+                      '--table-accent': isFlammableSafety ? '#e11d48' : '#d97706',
+                      borderColor: isFlammableSafety ? '#be123c' : '#b45309',
                     } as React.CSSProperties}
                   >
                     <div
-                      className="bravo-table-bar flex flex-wrap items-center justify-between gap-2"
+                      className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-white border-b border-white/15"
                       style={{
                         background: isFlammableSafety
-                          ? 'linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(244, 63, 94, 0.04))'
-                          : 'linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04))',
+                          ? 'linear-gradient(135deg, #e11d48 0%, #be123c 55%, #881337 100%)'
+                          : 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
                       }}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span
-                          className="flex h-8 w-8 items-center justify-center rounded-xl border shrink-0"
-                          style={{
-                            background: isFlammableSafety ? 'rgba(244, 63, 94, 0.16)' : 'rgba(245, 158, 11, 0.16)',
-                            borderColor: isFlammableSafety ? 'rgba(244, 63, 94, 0.36)' : 'rgba(245, 158, 11, 0.36)',
-                          }}
-                        >
+                        <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-black/20 shrink-0">
                           <Icon3D name="alert" className="h-4.5 w-4.5" glow={false} />
                         </span>
-                        <div>
-                          <h3 className={`text-sm font-extrabold ${isFlammableSafety ? 'text-rose-300' : 'text-amber-300'}`}>
-                            {isAr ? 'احتياطات السلامة (GMP)' : 'Safety Precautions (GMP)'}
-                          </h3>
-                        </div>
+                        <h3 className="text-sm font-extrabold text-white">
+                          {isAr ? 'احتياطات السلامة (GMP)' : 'Safety Precautions (GMP)'}
+                        </h3>
                       </div>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
-                          isFlammableSafety
-                            ? 'border-rose-400/35 bg-rose-500/15 text-rose-300'
-                            : 'border-amber-400/35 bg-amber-500/15 text-amber-300'
-                        }`}
-                      >
+                      <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white">
                         <ShieldCheck className="h-3 w-3 shrink-0" />
                         <span>{safetyBadgeText}</span>
                       </span>
                     </div>
 
-                    <div className="p-4 sm:p-5 space-y-3">
+                    <div className="p-4 sm:p-5 space-y-3" style={{ background: 'var(--bg-surface)' }}>
                       <p className="text-[13px] leading-7 font-medium" style={{ color: 'var(--text-primary)' }}>
                         {safetyText || '—'}
                       </p>
                       {safetyTags.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                           {safetyTags.map((tg) => (
                             <span
                               key={tg.en}
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
-                                isFlammableSafety
-                                  ? 'border-rose-400/25 bg-rose-500/10 text-rose-200'
-                                  : 'border-amber-400/25 bg-amber-500/10 text-amber-200'
-                              }`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs"
+                              style={{
+                                background: isFlammableSafety
+                                  ? 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)'
+                                  : 'linear-gradient(135deg, #d97706 0%, #92400e 100%)',
+                              }}
                             >
-                              <CheckCircle2 className="h-3 w-3 shrink-0 opacity-85" />
+                              <CheckCircle2 className="h-3 w-3 shrink-0" />
                               <span>{isAr ? tg.ar : tg.en}</span>
                             </span>
                           ))}
@@ -2022,10 +2012,9 @@ export function FormulationsView() {
                     <div className="bravo-table-bar flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
                         <span
-                          className="flex h-8 w-8 items-center justify-center rounded-xl border shrink-0"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 shrink-0 shadow-xs"
                           style={{
-                            background: `color-mix(in srgb, ${activeAccent} 14%, var(--bg-elevated))`,
-                            borderColor: `color-mix(in srgb, ${activeAccent} 34%, transparent)`,
+                            background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                           }}
                         >
                           <Icon3D name="layers" className="h-4 w-4" glow={false} />
@@ -2075,11 +2064,9 @@ export function FormulationsView() {
                                 </td>
                                 <td className="text-center whitespace-nowrap">
                                   <span
-                                    className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                                    className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white shadow-xs"
                                     style={{
-                                      background: `color-mix(in srgb, ${activeAccent} 10%, transparent)`,
-                                      borderColor: `color-mix(in srgb, ${activeAccent} 26%, transparent)`,
-                                      color: activeAccentBright,
+                                      background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                                     }}
                                   >
                                     <CheckCircle2 className="h-3 w-3 shrink-0" />
@@ -2104,10 +2091,9 @@ export function FormulationsView() {
                     <div className="bravo-table-bar flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
                         <span
-                          className="flex h-8 w-8 items-center justify-center rounded-xl border shrink-0"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 shrink-0 shadow-xs"
                           style={{
-                            background: 'rgba(16, 185, 129, 0.14)',
-                            borderColor: 'rgba(16, 185, 129, 0.34)',
+                            background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
                           }}
                         >
                           <Icon3D name="qc" className="h-4 w-4" glow={false} />
@@ -2151,7 +2137,10 @@ export function FormulationsView() {
                                       </td>
                                       <td className="text-end whitespace-nowrap">
                                         {isPass ? (
-                                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
+                                          <span
+                                            className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
+                                            style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                                          >
                                             <CheckCircle2 className="h-3 w-3 shrink-0" />
                                             <span>{sp.value}</span>
                                           </span>
@@ -2200,10 +2189,9 @@ export function FormulationsView() {
                 <div className="bravo-table-bar p-5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border shrink-0"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 shrink-0 shadow-xs"
                       style={{
-                        background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-elevated))`,
-                        borderColor: `color-mix(in srgb, ${activeAccent} 36%, transparent)`,
+                        background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                       }}
                     >
                       <Icon3D name="compare" className="h-5 w-5" glow={false} />
@@ -2238,11 +2226,9 @@ export function FormulationsView() {
                     <button
                       type="button"
                       onClick={() => void runVersionDiff(detFormula.id, detVersions[1].version_no, detVersions[0].version_no)}
-                      className="bravo-btn rounded-xl border h-9 px-3.5 text-xs font-extrabold inline-flex items-center gap-1.5"
+                      className="bravo-btn rounded-xl border border-white/20 h-9 px-3.5 text-xs font-extrabold inline-flex items-center gap-1.5 text-white shadow-sm"
                       style={{
-                        background: `color-mix(in srgb, ${activeAccent} 12%, transparent)`,
-                        borderColor: `color-mix(in srgb, ${activeAccent} 45%, transparent)`,
-                        color: activeAccentBright,
+                        background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                       }}
                     >
                       {isAr ? (
@@ -2264,19 +2250,17 @@ export function FormulationsView() {
                       key={v.id}
                       className="rounded-2xl border p-3.5 space-y-2.5"
                       style={{
-                        background: 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)',
-                        borderColor: idx === 0 ? `color-mix(in srgb, ${activeAccent} 38%, var(--border-subtle))` : 'var(--border-subtle)',
+                        background: 'var(--bg-elevated)',
+                        borderColor: idx === 0 ? activeAccent : 'var(--border-subtle)',
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className="font-num inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-black"
+                            className="font-num inline-flex items-center rounded-lg border border-white/15 px-2.5 py-0.5 text-xs font-black text-white shadow-xs"
                             dir="ltr"
                             style={{
-                              background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-surface))`,
-                              borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
-                              color: activeAccentBright,
+                              background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                             }}
                           >
                             v{v.version_no}
@@ -2333,12 +2317,10 @@ export function FormulationsView() {
                           >
                             <div className="inline-flex items-center gap-1.5">
                               <span
-                                className="font-num inline-flex h-7 min-w-[2.4rem] items-center justify-center rounded-lg border px-2 text-xs font-black"
+                                className="font-num inline-flex h-7 min-w-[2.4rem] items-center justify-center rounded-lg border border-white/15 px-2 text-xs font-black text-white shadow-xs"
                                 dir="ltr"
                                 style={{
-                                  background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-surface))`,
-                                  borderColor: `color-mix(in srgb, ${activeAccent} 40%, transparent)`,
-                                  color: activeAccentBright,
+                                  background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                                 }}
                               >
                                 v{v.version_no}
@@ -2394,18 +2376,25 @@ export function FormulationsView() {
                 </div>
 
                 {diffResult && (
-                  <div className="p-4 sm:p-5 border-t space-y-3" style={{ borderColor: 'var(--border-subtle)', background: 'rgba(56, 189, 248, 0.04)' }}>
+                  <div className="p-4 sm:p-5 border-t space-y-3" style={{ borderColor: 'var(--border-medium)', background: 'var(--bg-elevated)' }}>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-                      <span className="inline-flex items-center gap-2 text-sky-300">
+                      <span className="inline-flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                         <span>{isAr ? 'نتيجة مقارنة الإصدارات:' : 'Version Diff Result:'}</span>
-                        <span className="bravo-code-chip" dir="ltr">
+                        <span
+                          className="font-num inline-flex items-center rounded-lg border border-white/15 px-2 py-0.5 text-[11px] font-black text-white"
+                          dir="ltr"
+                          style={{ background: 'linear-gradient(135deg, #0284c7 0%, #075985 100%)' }}
+                        >
                           v{String(diffResult.fromVersion)} → v{String(diffResult.toVersion)}
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-amber-300">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-white shadow-xs"
+                        style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                      >
                         <span>{isAr ? 'فرق التكلفة/كجم:' : 'Delta/kg:'}</span>
                         <span className="font-num">{fmtMoney(String(diffResult.deltaTotalCostPerKg))}</span>
-                        <span className="font-num text-[11px] opacity-85" dir="ltr">({String(diffResult.deltaCostPct)}%)</span>
+                        <span className="font-num text-[11px] text-white/90" dir="ltr">({String(diffResult.deltaCostPct)}%)</span>
                       </span>
                     </div>
                     <div className="bravo-table-scroll rounded-xl border" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -2436,11 +2425,15 @@ export function FormulationsView() {
                                 <td className="font-bold">{l.itemName}</td>
                                 <td className="text-center whitespace-nowrap">
                                   <span
-                                    className="inline-flex items-center rounded-md border px-2 py-0.5 text-[10.5px] font-bold"
+                                    className="inline-flex items-center rounded-md border border-white/15 px-2.5 py-0.5 text-[10.5px] font-extrabold shadow-xs"
                                     style={{
-                                      background: delta > 0 ? 'rgba(16,185,129,0.14)' : delta < 0 ? 'rgba(251,113,133,0.14)' : 'var(--surface-pill)',
-                                      borderColor: delta > 0 ? 'rgba(16,185,129,0.32)' : delta < 0 ? 'rgba(251,113,133,0.32)' : 'var(--border-subtle)',
-                                      color: delta > 0 ? '#6ee7b7' : delta < 0 ? '#fda4af' : 'var(--text-muted)',
+                                      background:
+                                        delta > 0
+                                          ? 'linear-gradient(135deg, #059669 0%, #065f46 100%)'
+                                          : delta < 0
+                                            ? 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)'
+                                            : 'linear-gradient(135deg, #475569 0%, #334155 100%)',
+                                      color: '#ffffff',
                                     }}
                                   >
                                     {statusLabel}

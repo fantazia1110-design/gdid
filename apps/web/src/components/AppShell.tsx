@@ -203,27 +203,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     compact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
                   } rounded-xl text-[13px] font-bold transition-colors cursor-pointer`}
                   style={{
-                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                    color: active ? '#ffffff' : 'var(--text-secondary)',
                   }}
                 >
                   {active && (
                     <motion.span
                       layoutId={`nav-pill-${scope}`}
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-xl border"
+                      className="absolute inset-0 rounded-xl border border-white/20"
                       style={{
-                        background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 18%, transparent), color-mix(in srgb, ${accent} 5%, transparent))`,
-                        borderColor: `color-mix(in srgb, ${accent} 32%, transparent)`,
-                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 20px -12px color-mix(in srgb, ${accent} 70%, transparent)`,
+                        background: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 68%, #020617) 100%)`,
+                        boxShadow: '0 8px 18px -12px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255,255,255,0.22)',
                       }}
-                    />
-                  )}
-                  {active && !compact && (
-                    <motion.span
-                      layoutId={`nav-bar-${scope}`}
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute start-0 top-2 bottom-2 w-[3px] rounded-full"
-                      style={{ background: accent, boxShadow: `0 0 10px ${accent}` }}
                     />
                   )}
                   {!active && (
@@ -234,12 +225,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                   <span
                     className="relative z-10 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                    style={{ color: active ? accent : undefined }}
+                    style={{ color: active ? '#ffffff' : undefined }}
                   >
                     {item.icon}
                   </span>
                   {!compact && (
-                    <span className="relative z-10 truncate flex-1 text-start group-hover:text-[var(--text-primary)] transition-colors">
+                    <span
+                      className={`relative z-10 truncate flex-1 text-start transition-colors ${
+                        active ? 'text-white font-extrabold' : 'group-hover:text-[var(--text-primary)]'
+                      }`}
+                    >
                       {tr(item.labelKey)}
                     </span>
                   )}
@@ -287,11 +282,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex items-center gap-3 min-w-0 cursor-pointer group"
           >
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 transition-transform duration-300 group-hover:scale-105 shadow-sm"
               style={{
-                background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 18%, var(--bg-elevated)), var(--bg-surface))',
-                borderColor: 'var(--border-strong)',
-                boxShadow: '0 8px 22px -12px color-mix(in srgb, var(--accent) 75%, transparent)',
+                background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 64%, #020617) 100%)',
               }}
             >
               <BravoLogo className="h-6 w-6" />
@@ -330,7 +323,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        {/* Active Industrial World Card & Quick Switch */}
+        {/* Active Industrial World Card — Solid Full-Color Gradient */}
         {worldCfg && (
           <div className="px-3 pt-3 pb-1">
             {collapsed ? (
@@ -338,14 +331,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={exitToWorldSelector}
                 title={locale === 'ar' ? `${worldCfg.worldTitleAr} — العودة للشاشات الثلاث` : `${worldCfg.worldTitleEn} — All 3 Worlds`}
-                className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border transition-transform hover:scale-105 cursor-pointer"
+                className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 transition-transform hover:scale-105 cursor-pointer shadow-sm"
                 style={{
-                  background: `color-mix(in srgb, ${worldCfg.hex} 18%, var(--bg-elevated))`,
-                  borderColor: `color-mix(in srgb, ${worldCfg.hex} 50%, transparent)`,
-                  boxShadow: `0 8px 20px -10px ${worldCfg.glow}`,
+                  background: worldCfg.gradient,
                 }}
               >
-                <Icon3D name={worldCfg.icon} className="h-6 w-6" />
+                <Icon3D name={worldCfg.icon} className="h-6 w-6" glow={false} />
               </button>
             ) : (
               <>
@@ -353,39 +344,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={exitToWorldSelector}
                   title={locale === 'ar' ? 'العودة للشاشات الثلاث' : 'Back to 3 Worlds'}
-                  className="lg:hidden mx-auto flex h-11 w-11 items-center justify-center rounded-xl border cursor-pointer"
+                  className="lg:hidden mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 cursor-pointer shadow-sm"
                   style={{
-                    background: `color-mix(in srgb, ${worldCfg.hex} 18%, var(--bg-elevated))`,
-                    borderColor: `color-mix(in srgb, ${worldCfg.hex} 50%, transparent)`,
+                    background: worldCfg.gradient,
                   }}
                 >
-                  <Icon3D name={worldCfg.icon} className="h-6 w-6" />
+                  <Icon3D name={worldCfg.icon} className="h-6 w-6" glow={false} />
                 </button>
                 <div
-                  className="hidden lg:flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5"
+                  className="hidden lg:flex items-center justify-between gap-2 rounded-2xl border border-white/20 px-3 py-2.5 text-white shadow-sm"
                   style={{
-                    background: `linear-gradient(135deg, color-mix(in srgb, ${worldCfg.hex} 13%, var(--bg-elevated)), var(--bg-surface))`,
-                    borderColor: `color-mix(in srgb, ${worldCfg.hex} 34%, var(--border-subtle))`,
+                    background: worldCfg.gradient,
+                    boxShadow: '0 10px 22px -14px rgba(2, 6, 23, 0.68), inset 0 1px 0 rgba(255,255,255,0.22)',
                   }}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
-                      style={{
-                        background: `color-mix(in srgb, ${worldCfg.hex} 18%, var(--bg-surface))`,
-                        borderColor: `color-mix(in srgb, ${worldCfg.hex} 40%, transparent)`,
-                      }}
-                    >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-black/20">
                       <Icon3D name={worldCfg.icon} className="h-5 w-5" glow={false} />
                     </span>
                     <div className="min-w-0">
-                      <div
-                        className="text-xs font-extrabold truncate leading-tight"
-                        style={{ color: `color-mix(in srgb, ${worldCfg.hexBright} 86%, var(--text-primary))` }}
-                      >
+                      <div className="text-xs font-extrabold truncate leading-tight text-white">
                         {getWorldTitle(worldCfg.id, locale)}
                       </div>
-                      <div className="text-[10px] font-medium truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      <div className="text-[10px] font-semibold truncate mt-0.5 text-white/85">
                         {locale === 'ar' ? `بيانات ${worldCfg.shortAr} فقط` : `${worldCfg.shortEn} only`}
                       </div>
                     </div>
@@ -394,12 +375,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={exitToWorldSelector}
                     title={locale === 'ar' ? 'العودة للشاشات الثلاث' : 'Back to 3 Worlds'}
-                    className="shrink-0 rounded-xl border px-2 py-1 text-[10px] font-bold transition-colors hover:brightness-115 cursor-pointer whitespace-nowrap"
-                    style={{
-                      background: 'var(--surface-pill)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
+                    className="shrink-0 rounded-xl border border-white/30 bg-black/20 px-2.5 py-1 text-[10px] font-extrabold text-white transition-colors hover:bg-black/35 cursor-pointer whitespace-nowrap"
                   >
                     {locale === 'ar' ? 'تبديل' : 'Switch'}
                   </button>
@@ -420,11 +396,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             style={collapsed ? undefined : { background: 'var(--surface-pill)' }}
           >
             <div
-              className="h-9 w-9 shrink-0 rounded-xl flex items-center justify-center text-xs font-extrabold border"
+              className="h-9 w-9 shrink-0 rounded-xl flex items-center justify-center text-xs font-extrabold border border-white/20 text-white shadow-xs"
               style={{
-                background: 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))',
-                borderColor: 'color-mix(in srgb, var(--accent) 36%, transparent)',
-                color: 'var(--accent-bright)',
+                background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 66%, #020617) 100%)',
               }}
             >
               {(cleanUserName || 'U').slice(0, 2).toUpperCase()}
@@ -451,12 +425,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Glass Executive Top Bar */}
+        {/* Solid Opaque Executive Top Bar */}
         <header
           className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b no-print"
           style={{
-            background: 'color-mix(in srgb, var(--bg-surface) 78%, transparent)',
-            borderColor: 'var(--border-subtle)',
+            background: 'var(--bg-surface)',
+            borderColor: 'var(--border-medium)',
           }}
         >
           {/* Start: Menu trigger + Breadcrumb / Tenant Switcher */}
@@ -481,18 +455,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setWorldMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-2 rounded-xl border h-9 px-3 text-xs font-extrabold transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 h-9 px-3 text-xs font-extrabold text-white transition-all hover:brightness-110 cursor-pointer shadow-xs"
                   style={{
-                    background: `color-mix(in srgb, ${worldCfg.hex} 14%, var(--bg-elevated))`,
-                    borderColor: `color-mix(in srgb, ${worldCfg.hex} 42%, transparent)`,
-                    color: `color-mix(in srgb, ${worldCfg.hexBright} 88%, var(--text-primary))`,
+                    background: worldCfg.gradient,
                   }}
                 >
                   <Icon3D name={worldCfg.icon} className="h-4 w-4 shrink-0" glow={false} />
                   <span className="truncate max-w-[115px] sm:max-w-[155px]">
                     {getWorldTitle(worldCfg.id, locale)}
                   </span>
-                  <ChevronDown className="h-3 w-3 opacity-70 shrink-0" />
+                  <ChevronDown className="h-3 w-3 opacity-85 shrink-0" />
                 </button>
                 <AnimatePresence>
                   {worldMenuOpen && (
@@ -501,8 +473,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 6, scale: 0.96 }}
                       transition={{ duration: 0.16 }}
-                      className="absolute start-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl backdrop-blur-2xl z-50 space-y-1"
-                      style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+                      className="absolute start-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl z-50 space-y-1"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
                     >
                       <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                         {locale === 'ar' ? 'تبديل العالم الصناعي' : 'Switch Industrial World'}
@@ -517,22 +489,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               setWorldMenuOpen(false);
                               if (!isCur) enterWorld(w.id, activeSection);
                             }}
-                            className="w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start transition-all cursor-pointer"
-                            style={{
-                              background: isCur ? `color-mix(in srgb, ${w.hex} 16%, var(--bg-elevated))` : 'transparent',
-                              borderColor: isCur ? `color-mix(in srgb, ${w.hex} 45%, transparent)` : 'transparent',
-                            }}
+                            className={`w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start transition-all cursor-pointer ${
+                              isCur ? 'text-white border-white/25 shadow-xs' : 'border-transparent hover:bg-[var(--surface-hover)]'
+                            }`}
+                            style={isCur ? { background: w.gradient } : undefined}
                           >
-                            <Icon3D name={w.icon} className="h-6 w-6 shrink-0" />
+                            <Icon3D name={w.icon} className="h-6 w-6 shrink-0" glow={false} />
                             <div className="min-w-0 flex-1">
-                              <div className="text-xs font-extrabold truncate" style={{ color: isCur ? w.hexBright : 'var(--text-primary)' }}>
+                              <div className="text-xs font-extrabold truncate" style={{ color: isCur ? '#ffffff' : 'var(--text-primary)' }}>
                                 {getWorldTitle(w.id, locale)}
                               </div>
-                              <div className="text-[9.5px] font-num" style={{ color: 'var(--text-muted)' }}>
+                              <div className="text-[9.5px] font-num" style={{ color: isCur ? 'rgba(255,255,255,0.85)' : 'var(--text-muted)' }}>
                                 {locale === 'ar' ? `${w.shortAr} فقط · ${w.costCenter}` : `${w.shortEn} only · ${w.costCenter}`}
                               </div>
                             </div>
-                            {isCur && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: w.hex }} />}
+                            {isCur && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
                           </button>
                         );
                       })}
@@ -608,8 +579,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
             className="hidden xl:flex items-center justify-between gap-3 rounded-xl border h-9 px-3.5 w-60 text-xs transition-all cursor-pointer"
             style={{
-              background: 'color-mix(in srgb, var(--bg-elevated) 70%, transparent)',
-              borderColor: 'var(--border-subtle)',
+              background: 'var(--bg-elevated)',
+              borderColor: 'var(--border-medium)',
               color: 'var(--text-muted)',
             }}
           >
@@ -641,22 +612,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Icon3D name="search" className="h-4 w-4" glow={false} />
             </button>
 
-            {/* Minimal Connectivity Toggle */}
+            {/* Solid Full-Color Connectivity Toggle */}
             <button
               type="button"
               onClick={() => setSimulatedOffline(!simulatedOffline)}
-              className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11px] font-bold"
+              className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border border-white/20 h-9 px-3 text-[11px] font-extrabold text-white shadow-xs"
               style={{
-                background: isOnline ? 'rgba(16, 185, 129, 0.08)' : 'rgba(245, 158, 11, 0.14)',
-                borderColor: isOnline ? 'rgba(16, 185, 129, 0.24)' : 'rgba(245, 158, 11, 0.42)',
-                color: isOnline ? '#34d399' : '#fbbf24',
+                background: isOnline
+                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                  : 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
               }}
               title={locale === 'ar' ? 'انقر لتجربة وضع العمل دون إنترنت' : 'Toggle Offline simulation'}
             >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: isOnline ? '#10b981' : '#f59e0b' }}
-              />
+              <span className="h-2 w-2 rounded-full bg-white" />
               <span className="hidden sm:inline">{isOnline ? tr('online') : tr('offline')}</span>
             </button>
 
@@ -956,11 +924,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="overflow-hidden border-b border-amber-500/30 bg-amber-500/12 no-print"
+              className="overflow-hidden border-b border-amber-400/50 no-print text-white"
+              style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #92400e 100%)' }}
             >
-              <div className="px-4 sm:px-8 py-2.5 text-xs font-bold text-amber-300 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-4 sm:px-8 py-2.5 text-xs font-extrabold text-white flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
-                  <Icon3D name="offline" className="h-4 w-4" />
+                  <Icon3D name="offline" className="h-4 w-4" glow={false} />
                   {locale === 'ar'
                     ? `وضع Offline نشط — تُعرض البيانات المخبّأة وتُحفظ التعديلات في قائمة المزامنة (مهلة الترخيص: ${graceDays} يوم).`
                     : `Offline Mode active — reading local cache & queuing operations (${graceDays}d license grace).`}
@@ -968,7 +937,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setSimulatedOffline(false)}
-                  className="bravo-btn rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-black"
+                  className="bravo-btn rounded-lg bg-white px-3 py-1 text-[11px] font-extrabold text-amber-950 shadow-xs"
                 >
                   {locale === 'ar' ? 'استعادة الاتصال' : 'Reconnect'}
                 </button>
@@ -997,11 +966,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Floating Bottom Dock (<640px) */}
+      {/* Mobile Floating Bottom Dock (<640px) — Solid Opaque */}
       <nav
-        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border backdrop-blur-2xl grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
+        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
         style={{
-          background: 'var(--bg-glass-strong)',
+          background: 'var(--bg-elevated)',
           borderColor: 'var(--border-medium)',
         }}
       >
@@ -1104,9 +1073,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           }}
                           className="flex flex-col items-center gap-1 rounded-xl border p-2 text-[9.5px] font-extrabold cursor-pointer"
                           style={{
-                            background: isCur ? `color-mix(in srgb, ${w.hex} 18%, var(--bg-elevated))` : 'var(--surface-pill)',
-                            borderColor: isCur ? w.hex : 'var(--border-subtle)',
-                            color: isCur ? w.hexBright : 'var(--text-secondary)',
+                            background: isCur ? w.gradient : 'var(--surface-pill)',
+                            borderColor: isCur ? 'rgba(255,255,255,0.28)' : 'var(--border-subtle)',
+                            color: isCur ? '#ffffff' : 'var(--text-secondary)',
                           }}
                         >
                           <Icon3D name={w.icon} className="h-5 w-5" glow={false} />

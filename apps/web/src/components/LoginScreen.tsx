@@ -318,7 +318,8 @@ export function LoginScreen() {
                 <motion.div
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="rounded-xl border border-rose-500/40 bg-rose-500/12 px-4 py-3 text-xs font-bold text-rose-300 leading-relaxed"
+                  className="rounded-xl border border-rose-400/50 px-4 py-3 text-xs font-extrabold text-white leading-relaxed shadow-sm"
+                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
                 >
                   {error}
                 </motion.div>
@@ -431,19 +432,15 @@ export function LoginScreen() {
                     }}
                     className="group bravo-btn text-start rounded-2xl border p-3 flex items-center gap-3 disabled:opacity-60"
                     style={{
-                      background: selected
-                        ? `color-mix(in srgb, ${acc.color} 11%, var(--bg-elevated))`
-                        : 'color-mix(in srgb, var(--bg-elevated) 70%, transparent)',
-                      borderColor: selected
-                        ? `color-mix(in srgb, ${acc.color} 50%, transparent)`
-                        : 'var(--border-subtle)',
+                      background: 'var(--bg-elevated)',
+                      borderColor: selected ? acc.color : 'var(--border-medium)',
+                      boxShadow: selected ? `inset 0 0 0 1px ${acc.color}` : undefined,
                     }}
                   >
                     <span
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 text-white shadow-xs transition-transform duration-200 group-hover:scale-105"
                       style={{
-                        background: `color-mix(in srgb, ${acc.color} 16%, transparent)`,
-                        color: acc.color,
+                        background: `linear-gradient(135deg, ${acc.color} 0%, color-mix(in srgb, ${acc.color} 62%, #020617) 100%)`,
                       }}
                     >
                       {spinning ? <Loader2 className="h-4 w-4 animate-spin" /> : acc.icon}

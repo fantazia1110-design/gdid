@@ -264,12 +264,11 @@ export function SectionHeader({
       <div className="flex items-start gap-3.5 min-w-0">
         {icon && (
           <div
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-lg"
+            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-white"
             style={{
-              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 22%, var(--bg-elevated)), color-mix(in srgb, ${color} 6%, var(--bg-surface)))`,
-              borderColor: `color-mix(in srgb, ${color} 38%, transparent)`,
-              color,
-              boxShadow: `0 10px 26px -12px color-mix(in srgb, ${color} 65%, transparent), inset 0 1px 0 rgba(255,255,255,0.14)`,
+              background: solidGradientFor(color).bg,
+              borderColor: solidGradientFor(color).border,
+              boxShadow: solidGradientFor(color).shadow,
             }}
           >
             {icon}
@@ -291,11 +290,9 @@ export function SectionHeader({
             </h1>
             {wCfg && (
               <span
-                className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-sm"
                 style={{
-                  background: `color-mix(in srgb, ${wCfg.hex} 12%, transparent)`,
-                  borderColor: `color-mix(in srgb, ${wCfg.hex} 34%, transparent)`,
-                  color: `color-mix(in srgb, ${wCfg.hexBright} 85%, var(--text-primary))`,
+                  background: wCfg.gradient,
                 }}
               >
                 <Icon3D name={wCfg.icon} className="h-3.5 w-3.5" glow={false} />
@@ -315,6 +312,54 @@ export function SectionHeader({
       )}
     </motion.div>
   );
+}
+
+function solidGradientFor(accent?: string): { bg: string; border: string; badgeBg: string; shadow: string } {
+  const key = (accent || '').trim().toLowerCase();
+  const map: Record<string, [string, string, string]> = {
+    '#38bdf8': ['#0284c7', '#0369a1', '#075985'],
+    '#0284c7': ['#0ea5e9', '#0284c7', '#075985'],
+    '#0ea5e9': ['#0284c7', '#0369a1', '#075985'],
+    '#2563eb': ['#2563eb', '#1d4ed8', '#1e3a8a'],
+    '#3b82f6': ['#2563eb', '#1d4ed8', '#1e3a8a'],
+    '#60a5fa': ['#2563eb', '#1d4ed8', '#1e3a8a'],
+    '#14b8a6': ['#0d9488', '#0f766e', '#115e59'],
+    '#0d9488': ['#0d9488', '#0f766e', '#115e59'],
+    '#10b981': ['#059669', '#047857', '#065f46'],
+    '#059669': ['#059669', '#047857', '#065f46'],
+    '#34d399': ['#059669', '#047857', '#065f46'],
+    '#c084fc': ['#7c3aed', '#6d28d9', '#4c1d95'],
+    '#7c3aed': ['#7c3aed', '#6d28d9', '#4c1d95'],
+    '#9333ea': ['#7e22ce', '#6b21a8', '#4c1d95'],
+    '#a855f7': ['#7c3aed', '#6d28d9', '#4c1d95'],
+    '#e5b94c': ['#c2831a', '#a16207', '#713f12'],
+    '#f5c451': ['#c2831a', '#a16207', '#713f12'],
+    '#c2831a': ['#c2831a', '#a16207', '#713f12'],
+    '#f59e0b': ['#d97706', '#b45309', '#78350f'],
+    '#d97706': ['#d97706', '#b45309', '#78350f'],
+    '#fb923c': ['#ea580c', '#c2410c', '#7c2d12'],
+    '#fb7185': ['#e11d48', '#be123c', '#881337'],
+    '#f43f5e': ['#e11d48', '#be123c', '#881337'],
+    '#e11d48': ['#e11d48', '#be123c', '#881337'],
+    '#be123c': ['#be123c', '#9f1239', '#881337'],
+    '#64748b': ['#475569', '#334155', '#1e293b'],
+  };
+  const hit = map[key];
+  if (hit) {
+    return {
+      bg: `linear-gradient(135deg, ${hit[0]} 0%, ${hit[1]} 52%, ${hit[2]} 100%)`,
+      border: hit[0],
+      badgeBg: hit[2],
+      shadow: `0 12px 26px -14px ${hit[2]}, inset 0 1px 0 rgba(255, 255, 255, 0.24)`,
+    };
+  }
+  const c = accent || 'var(--accent)';
+  return {
+    bg: `linear-gradient(135deg, ${c} 0%, color-mix(in srgb, ${c} 78%, #020617) 52%, color-mix(in srgb, ${c} 54%, #020617) 100%)`,
+    border: `color-mix(in srgb, ${c} 84%, #ffffff)`,
+    badgeBg: `color-mix(in srgb, ${c} 46%, #020617)`,
+    shadow: '0 12px 26px -14px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+  };
 }
 
 export function KpiCard({
@@ -338,82 +383,70 @@ export function KpiCard({
   index?: number;
   onClick?: () => void;
 }) {
-  const color = accent || 'var(--accent)';
+  const tone = solidGradientFor(accent);
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.28, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
       className="h-full"
     >
-    <SpotlightCard
-      spotColor={color}
-      onClick={onClick}
-      className={`group h-full bravo-card-interactive p-5 flex flex-col justify-between gap-3 ${onClick ? 'cursor-pointer' : ''}`}
-    >
-      {/* Subtle corner glow orb */}
       <div
-        className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full opacity-20 blur-2xl transition-opacity duration-300 group-hover:opacity-40"
-        style={{ background: color }}
-      />
-      <div className="relative z-10 flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <span className="text-[12px] font-bold block truncate" style={{ color: 'var(--text-muted)' }}>
-            {label}
-          </span>
-          {badge && (
+        onClick={onClick}
+        className={`group relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5 flex flex-col justify-between gap-3 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04] ${
+          onClick ? 'cursor-pointer' : ''
+        }`}
+        style={{
+          background: tone.bg,
+          borderColor: tone.border,
+          boxShadow: tone.shadow,
+        }}
+      >
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <span className="text-[12.5px] font-bold block truncate text-white/95">
+              {label}
+            </span>
+            {badge && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/25"
+                style={{ background: tone.badgeBg }}
+              >
+                {badge}
+              </span>
+            )}
+          </div>
+          {icon && (
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold"
-              style={{
-                background: `color-mix(in srgb, ${color} 14%, transparent)`,
-                color,
-              }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 text-white transition-transform duration-200 group-hover:scale-105"
+              style={{ background: tone.badgeBg }}
             >
-              {badge}
+              {icon}
             </span>
           )}
         </div>
-        {icon && (
-          <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105"
-            style={{
-              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 20%, transparent), color-mix(in srgb, ${color} 6%, transparent))`,
-              borderColor: `color-mix(in srgb, ${color} 32%, transparent)`,
-              color,
-            }}
-          >
-            {icon}
-          </span>
+
+        <div className="relative z-10 flex items-end justify-between gap-2">
+          <div className="font-num text-2xl sm:text-[27px] font-black tracking-tight leading-none truncate text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
+            {value}
+          </div>
+          {onClick && (
+            <ArrowUpLeft className="h-4 w-4 shrink-0 text-white/85 transition-transform duration-200 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />
+          )}
+        </div>
+
+        {sparkline && sparkline.length >= 2 && (
+          <div className="relative z-10 pt-0.5 opacity-95">
+            <MiniSparkline points={sparkline} color="#ffffff" height={28} />
+          </div>
+        )}
+
+        {sub && (
+          <div className="relative z-10 text-[11.5px] font-semibold truncate pt-2.5 border-t border-white/25 flex items-center justify-between gap-2 text-white/90">
+            <span className="truncate">{sub}</span>
+          </div>
         )}
       </div>
-
-      <div className="relative z-10 flex items-end justify-between gap-2">
-        <div className="font-num text-2xl sm:text-[26px] font-extrabold tracking-tight leading-none truncate">
-          {value}
-        </div>
-        {onClick && (
-          <ArrowUpLeft
-            className="h-4 w-4 shrink-0 opacity-0 -translate-x-1 translate-y-1 transition-all duration-200 group-hover:opacity-75 group-hover:translate-x-0 group-hover:translate-y-0"
-            style={{ color }}
-          />
-        )}
-      </div>
-
-      {sparkline && sparkline.length >= 2 && (
-        <div className="relative z-10 pt-0.5 opacity-85 group-hover:opacity-100 transition-opacity">
-          <MiniSparkline points={sparkline} color={color} height={28} />
-        </div>
-      )}
-
-      {sub && (
-        <div
-          className="relative z-10 text-[11px] font-medium truncate pt-2 border-t flex items-center justify-between gap-2"
-          style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}
-        >
-          <span className="truncate">{sub}</span>
-        </div>
-      )}
-    </SpotlightCard>
     </motion.div>
   );
 }
@@ -466,16 +499,15 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   };
   const pulse = ['in_progress', 'running', 'rolling_out', 'pending', 'qc_pending'].includes(s);
   const c = toneMap[s] || '#64748b';
+  const tone = solidGradientFor(c);
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
       style={{
-        background: `linear-gradient(180deg, color-mix(in srgb, ${c} 22%, var(--bg-elevated)), color-mix(in srgb, ${c} 14%, var(--bg-surface)))`,
-        borderColor: `color-mix(in srgb, ${c} 52%, var(--border-medium))`,
-        color: `color-mix(in srgb, ${c} 72%, var(--text-primary))`,
+        background: tone.bg,
       }}
     >
-      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${pulse ? 'bravo-pulse-dot' : ''}`} style={{ background: c, color: c }} />
+      <span className={`h-1.5 w-1.5 rounded-full shrink-0 bg-white ${pulse ? 'bravo-pulse-dot' : ''}`} />
       {label ?? tr(s)}
     </span>
   );
@@ -484,19 +516,18 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 export function DeptBadge({ department }: { department: string }) {
   const { tr } = useApp();
   const map: Record<string, { color: string; label: string; icon?: Icon3DName }> = {
-    detergents: { color: 'var(--dept-detergents)', label: tr('detergents'), icon: 'detergents' },
-    cosmetics: { color: 'var(--dept-cosmetics)', label: tr('cosmetics'), icon: 'cosmetics' },
-    perfumes: { color: 'var(--dept-perfumes)', label: tr('perfumes'), icon: 'perfumes' },
+    detergents: { color: '#0284c7', label: tr('detergents'), icon: 'detergents' },
+    cosmetics: { color: '#7c3aed', label: tr('cosmetics'), icon: 'cosmetics' },
+    perfumes: { color: '#c2831a', label: tr('perfumes'), icon: 'perfumes' },
     general: { color: '#64748b', label: 'عام' },
   };
   const info = map[department] || map.general;
+  const tone = solidGradientFor(info.color);
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
       style={{
-        background: `linear-gradient(180deg, color-mix(in srgb, ${info.color} 20%, var(--bg-elevated)), color-mix(in srgb, ${info.color} 12%, var(--bg-surface)))`,
-        borderColor: `color-mix(in srgb, ${info.color} 50%, var(--border-medium))`,
-        color: `color-mix(in srgb, ${info.color} 68%, var(--text-primary))`,
+        background: tone.bg,
       }}
     >
       {info.icon ? (
@@ -758,11 +789,9 @@ export function DataTable<T extends object>({
             </span>
             {selected.size > 0 && (
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold border"
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold border border-white/15 text-white shadow-xs"
                 style={{
-                  background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
-                  borderColor: 'color-mix(in srgb, var(--accent) 34%, transparent)',
-                  color: 'var(--accent)',
+                  background: solidGradientFor('var(--accent)').bg,
                 }}
               >
                 <span>محدد:</span>
@@ -794,8 +823,8 @@ export function DataTable<T extends object>({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.96 }}
                   transition={{ duration: 0.14 }}
-                  className="absolute top-9 end-0 z-40 w-56 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
-                  style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+                  className="absolute top-9 end-0 z-40 w-56 rounded-2xl border p-2.5 shadow-2xl space-y-1"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
                 >
                   {columns.map((c) => (
                     <label
@@ -1009,10 +1038,26 @@ export function SkeletonGrid({ count = 4 }: { count?: number }) {
 export function ToastContainer() {
   const { toasts, dismissToast } = useApp();
   const tone = {
-    success: { color: '#10b981', icon: <Icon3D name="toast_success" className="h-5 w-5" /> },
-    error: { color: '#f43f5e', icon: <Icon3D name="toast_error" className="h-5 w-5" /> },
-    warning: { color: '#f59e0b', icon: <Icon3D name="toast_warning" className="h-5 w-5" /> },
-    info: { color: '#38bdf8', icon: <Icon3D name="toast_info" className="h-5 w-5" /> },
+    success: {
+      bg: 'linear-gradient(135deg, #059669 0%, #047857 55%, #065f46 100%)',
+      border: '#10b981',
+      icon: <Icon3D name="toast_success" className="h-5 w-5" glow={false} />,
+    },
+    error: {
+      bg: 'linear-gradient(135deg, #e11d48 0%, #be123c 55%, #881337 100%)',
+      border: '#fb7185',
+      icon: <Icon3D name="toast_error" className="h-5 w-5" glow={false} />,
+    },
+    warning: {
+      bg: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
+      border: '#f59e0b',
+      icon: <Icon3D name="toast_warning" className="h-5 w-5" glow={false} />,
+    },
+    info: {
+      bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 55%, #075985 100%)',
+      border: '#38bdf8',
+      icon: <Icon3D name="toast_info" className="h-5 w-5" glow={false} />,
+    },
   };
   return (
     <div className="fixed bottom-20 md:bottom-6 end-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print">
@@ -1027,22 +1072,18 @@ export function ToastContainer() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, x: 24, scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="pointer-events-auto relative overflow-hidden rounded-2xl border px-4 py-3.5 text-xs sm:text-[13px] font-semibold flex items-center gap-3 backdrop-blur-xl shadow-2xl"
+              className="pointer-events-auto relative overflow-hidden rounded-2xl border px-4 py-3.5 text-xs sm:text-[13px] font-bold text-white flex items-center gap-3 shadow-2xl"
               style={{
-                background: 'var(--bg-glass-strong)',
-                borderColor: `color-mix(in srgb, ${cfg.color} 38%, var(--border-subtle))`,
+                background: cfg.bg,
+                borderColor: cfg.border,
               }}
             >
-              <span
-                className="absolute inset-y-0 start-0 w-1"
-                style={{ background: cfg.color }}
-              />
               {cfg.icon}
-              <span className="flex-1 leading-snug">{t.message}</span>
+              <span className="flex-1 leading-snug text-white">{t.message}</span>
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
-                className="rounded-lg p-1 opacity-55 hover:opacity-100 transition-opacity cursor-pointer"
+                className="rounded-lg p-1 text-white/80 hover:text-white hover:bg-black/20 transition-colors cursor-pointer"
                 aria-label="Dismiss"
               >
                 <X className="h-3.5 w-3.5" />

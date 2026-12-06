@@ -252,11 +252,12 @@ export function AccountingView() {
               </span>
             </div>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold ${
-                data.trialBalance.isBalanced
-                  ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
-                  : 'border-rose-400/35 bg-rose-500/15 text-rose-300'
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-[11px] font-extrabold text-white shadow-xs"
+              style={{
+                background: data.trialBalance.isBalanced
+                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                  : 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
+              }}
             >
               <Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} />
               {data.trialBalance.isBalanced ? 'متوازن رياضيًا' : 'غير متوازن'}

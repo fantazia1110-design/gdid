@@ -486,7 +486,12 @@ export function DashboardView() {
       </motion.section>
 
       {err && (
-        <div className="bravo-card p-4 border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs font-bold">{err}</div>
+        <div
+          className="bravo-card p-4 border-rose-400/50 text-white text-xs font-extrabold shadow-sm"
+          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+        >
+          {err}
+        </div>
       )}
 
       {loading && !data ? (
@@ -625,13 +630,13 @@ export function DashboardView() {
                     {/* Top Bar */}
                     <div className="relative z-10 flex items-center justify-between p-4">
                       <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white backdrop-blur-md border border-white/20"
-                        style={{ background: `color-mix(in srgb, ${d.hex} 32%, rgba(0,0,0,0.55))` }}
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/25 shadow-md"
+                        style={{ background: `linear-gradient(135deg, ${d.hex} 0%, color-mix(in srgb, ${d.hex} 62%, #020617) 100%)` }}
                       >
-                        <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} className="h-4 w-4" />
+                        <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} className="h-4 w-4" glow={false} />
                         {isAr ? d.titleAr : d.titleEn}
                       </span>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-white transition-transform duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 border border-white/25 text-white transition-transform duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black shadow-md">
                         <ArrowUpLeft className="h-4 w-4" />
                       </span>
                     </div>
@@ -833,16 +838,15 @@ export function DashboardView() {
                     </div>
                   </div>
                   <span
-                    className="inline-flex flex-col items-end shrink-0 rounded-xl border px-2.5 py-1 text-end"
+                    className="inline-flex flex-col items-end shrink-0 rounded-xl border border-emerald-400/50 px-3 py-1.5 text-end text-white shadow-xs"
                     style={{
-                      background: 'rgba(16, 185, 129, 0.09)',
-                      borderColor: 'rgba(16, 185, 129, 0.28)',
+                      background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
                     }}
                   >
-                    <span className="text-[9px] font-bold text-emerald-300/80 leading-none">
+                    <span className="text-[9px] font-bold text-white/90 leading-none">
                       {isAr ? 'متوسط الهامش' : 'Avg Margin'}
                     </span>
-                    <span className="font-num text-xs font-extrabold text-emerald-400 leading-tight mt-0.5">
+                    <span className="font-num text-xs font-black text-white leading-tight mt-0.5">
                       {donutData.avgMargin}%
                     </span>
                   </span>
@@ -852,8 +856,8 @@ export function DashboardView() {
                 <div
                   className="grid grid-cols-2 gap-1.5 rounded-2xl border p-1.5"
                   style={{
-                    background: 'color-mix(in srgb, var(--bg-elevated) 78%, transparent)',
-                    borderColor: 'var(--border-subtle)',
+                    background: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-medium)',
                   }}
                 >
                   {(
@@ -1071,15 +1075,12 @@ export function DashboardView() {
                               {fmtNum(donutData.total, Math.abs(donutData.total % 1) < 0.005 ? 0 : 2)}
                             </span>
                             <span
-                              className="rounded-full border px-2 py-[1px] text-[9.5px] font-extrabold mt-0.5"
+                              className="rounded-full border border-white/20 px-2.5 py-[1px] text-[9.5px] font-extrabold text-white mt-0.5 shadow-xs"
                               style={{
-                                background: mixMetric === 'profit'
-                                  ? 'rgba(16,185,129,0.14)'
-                                  : 'color-mix(in srgb, var(--accent) 12%, transparent)',
-                                borderColor: mixMetric === 'profit'
-                                  ? 'rgba(16,185,129,0.34)'
-                                  : 'color-mix(in srgb, var(--accent) 28%, transparent)',
-                                color: mixMetric === 'profit' ? '#34d399' : 'var(--accent)',
+                                background:
+                                  mixMetric === 'profit'
+                                    ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                                    : 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
                               }}
                             >
                               {user?.baseCurrency === 'EGP' && isAr ? 'ج.م' : user?.baseCurrency}
@@ -1137,12 +1138,8 @@ export function DashboardView() {
                         onClick={() => (activeWorld ? setActiveSection(item.targetSection) : openDivision(item.code))}
                         className="group relative overflow-hidden w-full text-start rounded-2xl border p-3 transition-all duration-200 cursor-pointer space-y-2.5"
                         style={{
-                          background: isActive
-                            ? `color-mix(in srgb, ${item.color} 11%, var(--bg-elevated))`
-                            : 'color-mix(in srgb, var(--bg-elevated) 72%, transparent)',
-                          borderColor: isActive
-                            ? `color-mix(in srgb, ${item.color} 55%, transparent)`
-                            : 'var(--border-subtle)',
+                          background: 'var(--bg-elevated)',
+                          borderColor: isActive ? item.color : 'var(--border-medium)',
                           transform: isActive ? 'translateY(-1px)' : undefined,
                         }}
                       >
@@ -1185,11 +1182,9 @@ export function DashboardView() {
                                 <span className="text-xs font-extrabold truncate">{item.name}</span>
                                 {isLeader && (
                                   <span
-                                    className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[9px] font-extrabold shrink-0 border"
+                                    className="inline-flex items-center gap-0.5 rounded-full px-2 py-[1px] text-[9.5px] font-extrabold shrink-0 border border-white/20 text-white shadow-xs"
                                     style={{
-                                      background: `color-mix(in srgb, ${item.color} 16%, transparent)`,
-                                      borderColor: `color-mix(in srgb, ${item.color} 36%, transparent)`,
-                                      color: item.color,
+                                      background: `linear-gradient(135deg, ${item.color} 0%, color-mix(in srgb, ${item.color} 62%, #020617) 100%)`,
                                     }}
                                   >
                                     <Icon3D name="control_plane" className="h-3 w-3" glow={false} />
@@ -1230,11 +1225,9 @@ export function DashboardView() {
                               </div>
                             </div>
                             <span
-                              className="font-num min-w-[44px] text-center rounded-lg px-2 py-1 text-[11px] font-extrabold border"
+                              className="font-num min-w-[46px] text-center rounded-lg px-2 py-1 text-[11px] font-extrabold border border-white/20 text-white shadow-xs"
                               style={{
-                                background: `color-mix(in srgb, ${item.color} 14%, transparent)`,
-                                borderColor: `color-mix(in srgb, ${item.color} 32%, transparent)`,
-                                color: item.color,
+                                background: `linear-gradient(135deg, ${item.color} 0%, color-mix(in srgb, ${item.color} 62%, #020617) 100%)`,
                               }}
                             >
                               {pct}%
@@ -1262,13 +1255,12 @@ export function DashboardView() {
                 </div>
               </div>
 
-              {/* Compact Single-Strip Verified License Footer */}
+              {/* Compact Single-Strip Verified License Footer — Solid Emerald Gradient */}
               {license && (
                 <div
-                  className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5"
+                  className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-400/50 px-3.5 py-2.5 text-white shadow-xs"
                   style={{
-                    background: 'color-mix(in srgb, #10b981 7%, var(--bg-surface))',
-                    borderColor: 'color-mix(in srgb, #10b981 24%, var(--border-subtle))',
+                    background: 'linear-gradient(135deg, #059669 0%, #047857 55%, #065f46 100%)',
                   }}
                 >
                   <div className="flex items-center gap-2 min-w-0">
@@ -1276,18 +1268,18 @@ export function DashboardView() {
                     <button
                       type="button"
                       onClick={() => copyLicenseKey(license.licenseKey)}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-bold truncate hover:opacity-80 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold truncate hover:opacity-90 cursor-pointer text-white"
                       title={isAr ? `نسخ مفتاح الترخيص · باقة ${tr(license.saleType)}` : `Copy license key · ${tr(license.saleType)}`}
                     >
-                      <span className="text-emerald-400 shrink-0">{isAr ? 'مرخّص' : 'Verified'}</span>
-                      <span className="opacity-30">·</span>
-                      <span className="font-num truncate" style={{ color: 'var(--text-secondary)' }}>
+                      <span className="font-extrabold text-white shrink-0">{isAr ? 'مرخّص' : 'Verified'}</span>
+                      <span className="opacity-60">·</span>
+                      <span className="font-num truncate text-white/90">
                         {license.licenseKey}
                       </span>
                       {copiedKey ? (
-                        <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                        <Check className="h-3 w-3 text-white shrink-0" />
                       ) : (
-                        <Copy className="h-3 w-3 opacity-45 shrink-0" />
+                        <Copy className="h-3 w-3 text-white/80 shrink-0" />
                       )}
                     </button>
                   </div>
@@ -1316,13 +1308,12 @@ export function DashboardView() {
               <div className="relative z-10 flex items-start justify-between gap-3 pb-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-xs"
                     style={{
-                      background: 'linear-gradient(145deg, color-mix(in srgb, var(--dept-manufacturing) 20%, var(--bg-elevated)), var(--bg-surface))',
-                      borderColor: 'color-mix(in srgb, var(--dept-manufacturing) 36%, transparent)',
+                      background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #075985 100%)',
                     }}
                   >
-                    <Icon3D name="manufacturing" className="h-5 w-5" />
+                    <Icon3D name="manufacturing" className="h-5 w-5" glow={false} />
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold tracking-tight leading-snug truncate">
@@ -1338,11 +1329,9 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setActiveSection('manufacturing')}
-                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold shrink-0 transition-all hover:scale-[1.03] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 px-3 py-1 text-[10.5px] font-extrabold text-white shrink-0 transition-all hover:brightness-110 cursor-pointer shadow-xs"
                   style={{
-                    background: 'color-mix(in srgb, var(--accent) 10%, var(--bg-elevated))',
-                    borderColor: 'color-mix(in srgb, var(--accent) 28%, transparent)',
-                    color: 'var(--accent)',
+                    background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
                   }}
                 >
                   <span>{isAr ? 'عرض الكل' : 'View all'}</span>
@@ -1350,34 +1339,34 @@ export function DashboardView() {
                 </button>
               </div>
 
-              {/* Compact Summary Strip */}
+              {/* Solid Full-Color Summary Strip */}
               <div className="relative z-10 grid grid-cols-3 gap-2">
                 <div
-                  className="rounded-xl border px-2.5 py-2 text-center"
-                  style={{ background: 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)', borderColor: 'var(--border-subtle)' }}
+                  className="rounded-xl border border-white/15 px-2.5 py-2.5 text-center text-white shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)' }}
                 >
-                  <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  <div className="text-[9.5px] font-bold text-white/85">
                     {isAr ? 'الإجمالي' : 'Total'}
                   </div>
-                  <div className="font-num text-sm font-extrabold mt-0.5">{moStats.total}</div>
+                  <div className="font-num text-sm font-black mt-0.5 text-white">{moStats.total}</div>
                 </div>
                 <div
-                  className="rounded-xl border px-2.5 py-2 text-center"
-                  style={{ background: 'rgba(245, 158, 11, 0.08)', borderColor: 'rgba(245, 158, 11, 0.24)' }}
+                  className="rounded-xl border border-amber-400/50 px-2.5 py-2.5 text-center text-white shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
                 >
-                  <div className="text-[9.5px] font-bold text-amber-300/85">
+                  <div className="text-[9.5px] font-bold text-white/90">
                     {isAr ? 'قيد التشغيل' : 'Active'}
                   </div>
-                  <div className="font-num text-sm font-extrabold text-amber-400 mt-0.5">{moStats.inProgress}</div>
+                  <div className="font-num text-sm font-black text-white mt-0.5">{moStats.inProgress}</div>
                 </div>
                 <div
-                  className="rounded-xl border px-2.5 py-2 text-center"
-                  style={{ background: 'rgba(16, 185, 129, 0.08)', borderColor: 'rgba(16, 185, 129, 0.24)' }}
+                  className="rounded-xl border border-emerald-400/50 px-2.5 py-2.5 text-center text-white shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #059669 0%, #065f46 100%)' }}
                 >
-                  <div className="text-[9.5px] font-bold text-emerald-300/85">
+                  <div className="text-[9.5px] font-bold text-white/90">
                     {isAr ? 'مكتمل' : 'Done'}
                   </div>
-                  <div className="font-num text-sm font-extrabold text-emerald-400 mt-0.5">{moStats.completed}</div>
+                  <div className="font-num text-sm font-black text-white mt-0.5">{moStats.completed}</div>
                 </div>
               </div>
 
@@ -1409,8 +1398,8 @@ export function DashboardView() {
                         onClick={() => setActiveSection('manufacturing')}
                         className="group relative overflow-hidden w-full text-start rounded-2xl border p-3.5 space-y-3 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
                         style={{
-                          background: 'color-mix(in srgb, var(--bg-elevated) 78%, transparent)',
-                          borderColor: 'var(--border-subtle)',
+                          background: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-medium)',
                         }}
                       >
                         <span
@@ -1513,13 +1502,12 @@ export function DashboardView() {
               <div className="relative z-10 flex items-start justify-between gap-3 pb-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-xs"
                     style={{
-                      background: 'linear-gradient(145deg, rgba(245,158,11,0.22), var(--bg-surface))',
-                      borderColor: 'rgba(245,158,11,0.36)',
+                      background: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
                     }}
                   >
-                    <Icon3D name="alert" className="h-5 w-5" />
+                    <Icon3D name="alert" className="h-5 w-5" glow={false} />
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold tracking-tight leading-snug truncate">
@@ -1535,7 +1523,8 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setActiveSection('qc')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 shrink-0 transition-all hover:scale-[1.03] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1 text-[10.5px] font-extrabold text-white shrink-0 transition-all hover:brightness-110 cursor-pointer shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
                   title={isAr ? 'الانتقال إلى فحص الجودة' : 'Open Quality Control'}
                 >
                   <Icon3D name="qc" className="h-3.5 w-3.5" glow={false} />
@@ -1544,27 +1533,27 @@ export function DashboardView() {
                 </button>
               </div>
 
-              {/* Compact Summary Strip */}
+              {/* Solid Full-Color Summary Strip */}
               <div className="relative z-10 grid grid-cols-2 gap-2">
                 <div
-                  className="rounded-xl border px-3 py-2 flex items-center justify-between"
-                  style={{ background: 'rgba(245, 158, 11, 0.08)', borderColor: 'rgba(245, 158, 11, 0.24)' }}
+                  className="rounded-xl border border-amber-400/50 px-3 py-2.5 flex items-center justify-between text-white shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
                 >
-                  <span className="text-[10px] font-bold text-amber-300/90">
+                  <span className="text-[10.5px] font-bold text-white/95">
                     {isAr ? 'نقص مخزون' : 'Low Stock'}
                   </span>
-                  <span className="font-num text-sm font-extrabold text-amber-400">
+                  <span className="font-num text-sm font-black text-white">
                     {data.lowStockItems.length}
                   </span>
                 </div>
                 <div
-                  className="rounded-xl border px-3 py-2 flex items-center justify-between"
-                  style={{ background: 'rgba(244, 63, 94, 0.08)', borderColor: 'rgba(244, 63, 94, 0.24)' }}
+                  className="rounded-xl border border-rose-400/50 px-3 py-2.5 flex items-center justify-between text-white shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
                 >
-                  <span className="text-[10px] font-bold text-rose-300/90">
+                  <span className="text-[10.5px] font-bold text-white/95">
                     {isAr ? 'قرب الصلاحية' : 'Expiring'}
                   </span>
-                  <span className="font-num text-sm font-extrabold text-rose-400">
+                  <span className="font-num text-sm font-black text-white">
                     {data.expiryAlerts.length}
                   </span>
                 </div>
@@ -1591,14 +1580,18 @@ export function DashboardView() {
                           key={it.id}
                           type="button"
                           onClick={() => setActiveSection('inventory')}
-                          className="relative overflow-hidden w-full text-start rounded-2xl border border-amber-500/25 bg-amber-500/[0.07] p-3 space-y-2 transition-all hover:border-amber-400/45 hover:-translate-y-0.5 cursor-pointer"
+                          className="relative overflow-hidden w-full text-start rounded-2xl border p-3 space-y-2 transition-all hover:-translate-y-0.5 cursor-pointer"
+                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
                         >
-                          <span className="absolute inset-y-2.5 start-0 w-[3px] rounded-e-full bg-amber-400" />
+                          <span className="absolute inset-y-2.5 start-0 w-[3.5px] rounded-e-full bg-amber-500" />
                           <div className="flex items-start justify-between gap-2.5 ps-2">
                             <div className="min-w-0 space-y-1">
                               <div className="text-xs font-extrabold leading-snug truncate">{it.name_ar}</div>
                               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
-                                <span className="rounded-md bg-black/25 px-1.5 py-[1px] border border-white/10 font-bold text-slate-200/85">
+                                <span
+                                  className="rounded-md px-1.5 py-[1px] border font-bold"
+                                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                                >
                                   {it.code}
                                 </span>
                                 <span>
@@ -1607,7 +1600,10 @@ export function DashboardView() {
                               </div>
                             </div>
                             <div className="text-end shrink-0 space-y-0.5">
-                              <span className="inline-block font-num font-extrabold text-amber-300 rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[11px] whitespace-nowrap">
+                              <span
+                                className="inline-block font-num font-extrabold text-white rounded-lg border border-white/15 px-2 py-0.5 text-[11px] whitespace-nowrap shadow-xs"
+                                style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                              >
                                 {fmtNum(avail, 1)} {it.uom_code}
                               </span>
                               <div className="font-num text-[9.5px] font-bold text-amber-400/85 whitespace-nowrap">
@@ -1666,14 +1662,18 @@ export function DashboardView() {
                           key={ex.id}
                           type="button"
                           onClick={() => setActiveSection('inventory')}
-                          className="relative overflow-hidden w-full text-start rounded-2xl border border-rose-500/28 bg-rose-500/[0.08] p-3 transition-all hover:border-rose-400/50 hover:-translate-y-0.5 cursor-pointer"
+                          className="relative overflow-hidden w-full text-start rounded-2xl border p-3 transition-all hover:-translate-y-0.5 cursor-pointer"
+                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
                         >
-                          <span className="absolute inset-y-2.5 start-0 w-[3px] rounded-e-full bg-rose-400" />
+                          <span className="absolute inset-y-2.5 start-0 w-[3.5px] rounded-e-full bg-rose-500" />
                           <div className="flex items-start justify-between gap-2.5 ps-2">
                             <div className="min-w-0 space-y-1">
                               <div className="text-xs font-extrabold leading-snug truncate">{ex.name_ar}</div>
                               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
-                                <span className="rounded-md bg-black/25 px-1.5 py-[1px] border border-white/10 font-bold text-slate-200/85">
+                                <span
+                                  className="rounded-md px-1.5 py-[1px] border font-bold"
+                                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                                >
                                   {ex.lot_number}
                                 </span>
                                 {Number(ex.qty_on_hand) > 0 && (
@@ -1684,7 +1684,10 @@ export function DashboardView() {
                               </div>
                             </div>
                             <div className="text-end shrink-0 space-y-0.5">
-                              <span className="inline-flex items-center gap-1 font-num font-extrabold text-rose-300 text-[11px] rounded-lg border border-rose-400/30 bg-rose-500/15 px-2 py-0.5 whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center gap-1 font-num font-extrabold text-white text-[11px] rounded-lg border border-white/15 px-2 py-0.5 whitespace-nowrap shadow-xs"
+                                style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+                              >
                                 <Icon3D name="clock" className="h-3 w-3" glow={false} />
                                 {String(ex.expiry_date).slice(0, 10)}
                               </span>
@@ -1703,8 +1706,11 @@ export function DashboardView() {
 
                 {data.lowStockItems.length === 0 && data.expiryAlerts.length === 0 && (
                   <div className="py-10 flex flex-col items-center justify-center gap-2 text-center">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 border border-emerald-400/30">
-                      <Icon3D name="toast_success" className="h-7 w-7" />
+                    <span
+                      className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/50 shadow-sm"
+                      style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                    >
+                      <Icon3D name="toast_success" className="h-7 w-7" glow={false} />
                     </span>
                     <p className="text-xs font-extrabold text-emerald-400">
                       {isAr ? 'جميع الأرصدة والصلاحيات آمنة' : 'All stock & lots within safe thresholds'}
@@ -1723,13 +1729,12 @@ export function DashboardView() {
               <div className="relative z-10 flex items-start justify-between gap-3 pb-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-xs"
                     style={{
-                      background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, var(--bg-elevated)), var(--bg-surface))',
-                      borderColor: 'color-mix(in srgb, var(--accent) 36%, transparent)',
+                      background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
                     }}
                   >
-                    <Icon3D name="sales" className="h-5 w-5" />
+                    <Icon3D name="sales" className="h-5 w-5" glow={false} />
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold tracking-tight leading-snug truncate">
@@ -1745,11 +1750,9 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setActiveSection('sales')}
-                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold shrink-0 transition-all hover:scale-[1.03] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 px-3 py-1 text-[10.5px] font-extrabold text-white shrink-0 transition-all hover:brightness-110 cursor-pointer shadow-xs"
                   style={{
-                    background: 'color-mix(in srgb, var(--accent) 10%, var(--bg-elevated))',
-                    borderColor: 'color-mix(in srgb, var(--accent) 28%, transparent)',
-                    color: 'var(--accent)',
+                    background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
                   }}
                 >
                   <span>{isAr ? 'عرض الكل' : 'View all'}</span>
@@ -1757,18 +1760,17 @@ export function DashboardView() {
                 </button>
               </div>
 
-              {/* Compact Summary Strip */}
+              {/* Solid Full-Color Summary Strip */}
               <div
-                className="relative z-10 rounded-xl border px-3.5 py-2 flex items-center justify-between gap-2"
+                className="relative z-10 rounded-xl border border-white/20 px-3.5 py-2.5 flex items-center justify-between gap-2 text-white shadow-xs"
                 style={{
-                  background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--bg-elevated)), rgba(16,185,129,0.06))',
-                  borderColor: 'color-mix(in srgb, var(--accent) 26%, var(--border-subtle))',
+                  background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
                 }}
               >
-                <span className="text-[10px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-[10.5px] font-bold text-white/95">
                   {isAr ? 'إجمالي أحدث الفواتير' : 'Displayed Total'}
                 </span>
-                <span className="font-num text-xs sm:text-[13px] font-extrabold whitespace-nowrap" style={{ color: 'var(--accent-bright)' }}>
+                <span className="font-num text-xs sm:text-[13.5px] font-black whitespace-nowrap text-white">
                   {fmtMoney(invoiceStats.totalAmount)}
                 </span>
               </div>
@@ -1800,8 +1802,8 @@ export function DashboardView() {
                         onClick={() => setActiveSection('sales')}
                         className="group relative overflow-hidden w-full text-start rounded-2xl border p-3.5 space-y-2.5 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
                         style={{
-                          background: 'color-mix(in srgb, var(--bg-elevated) 78%, transparent)',
-                          borderColor: 'var(--border-subtle)',
+                          background: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-medium)',
                         }}
                       >
                         <span

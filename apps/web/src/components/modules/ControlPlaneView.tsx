@@ -111,14 +111,17 @@ export function ControlPlaneView() {
           </div>
 
           {(data.expiryAlerts || []).length > 0 && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs space-y-1">
-              <div className="font-extrabold text-amber-300 flex items-center gap-1.5">
-                <Icon3D name="alert" className="h-5 w-5" /> اشتراكات تقترب من الانتهاء (لا يتم حذف البيانات مطلقًا عند الانتهاء!)
+            <div
+              className="rounded-xl border border-amber-400/50 p-4 text-xs space-y-1.5 text-white shadow-sm"
+              style={{ background: 'linear-gradient(135deg, #b45309 0%, #92400e 55%, #78350f 100%)' }}
+            >
+              <div className="font-extrabold text-white flex items-center gap-1.5">
+                <Icon3D name="alert" className="h-5 w-5" glow={false} /> اشتراكات تقترب من الانتهاء (لا يتم حذف البيانات مطلقًا عند الانتهاء!)
               </div>
               {data.expiryAlerts.map((t) => (
-                <div key={t.tenantId} className="flex items-center justify-between pt-1">
-                  <span><strong>{t.companyName}</strong> ({t.slug}) — متبقي <span className="font-num font-bold">{t.daysLeft} يوم</span> ({String(t.endsAt).slice(0, 10)})</span>
-                  <button type="button" onClick={() => void act({ action: 'renew', tenantId: t.tenantId, durationMonths: 1 }, `تم تجديد اشتراك ${t.slug} شهرًا وإعادة توقيع الترخيص!`)} className="bravo-btn rounded-lg bg-amber-400 text-black px-2.5 py-1 text-[11px] font-extrabold">
+                <div key={t.tenantId} className="flex items-center justify-between pt-1.5 border-t border-white/20 text-white/95">
+                  <span><strong>{t.companyName}</strong> ({t.slug}) — متبقي <span className="font-num font-bold text-white">{t.daysLeft} يوم</span> ({String(t.endsAt).slice(0, 10)})</span>
+                  <button type="button" onClick={() => void act({ action: 'renew', tenantId: t.tenantId, durationMonths: 1 }, `تم تجديد اشتراك ${t.slug} شهرًا وإعادة توقيع الترخيص!`)} className="bravo-btn rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-extrabold shadow-xs">
                     تجديد +1 شهر
                   </button>
                 </div>

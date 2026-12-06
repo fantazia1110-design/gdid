@@ -678,11 +678,11 @@ button:hover > .bravo-icon-3d {
 
 .bravo-table-bar {
   padding: 0.9rem 1.25rem;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-medium);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 9%, var(--bg-elevated)) 0%,
-    color-mix(in srgb, var(--table-accent) 4%, var(--bg-surface)) 100%
+    var(--bg-elevated-2) 0%,
+    var(--bg-elevated) 100%
   );
 }
 
@@ -710,16 +710,20 @@ button:hover > .bravo-icon-3d {
   font-size: 11.5px;
   font-weight: 800;
   line-height: 1.35;
-  color: var(--text-secondary);
+  color: #ffffff;
   white-space: nowrap;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 13%, var(--bg-elevated-2)) 0%,
-    color-mix(in srgb, var(--table-accent) 9%, var(--bg-elevated)) 100%
+    color-mix(in srgb, var(--table-accent) 76%, #020617) 0%,
+    color-mix(in srgb, var(--table-accent) 56%, #020617) 100%
   );
-  border-bottom: 1px solid color-mix(in srgb, var(--table-accent) 38%, var(--border-medium));
-  border-inline-end: 1px solid var(--border-subtle);
+  border-bottom: 2px solid color-mix(in srgb, var(--table-accent) 88%, #020617);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
   vertical-align: middle;
+}
+
+.bravo-table thead th .bravo-th-sub {
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .bravo-table thead th:last-child {
@@ -727,17 +731,21 @@ button:hover > .bravo-icon-3d {
 }
 
 .bravo-table thead th[data-sorted="true"] {
-  color: var(--table-accent);
-  background: color-mix(in srgb, var(--table-accent) 20%, var(--bg-elevated));
+  color: #ffffff;
+  background: linear-gradient(
+    180deg,
+    var(--table-accent) 0%,
+    color-mix(in srgb, var(--table-accent) 72%, #020617) 100%
+  );
 }
 
 .bravo-table thead th.bravo-col-emphasis {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 20%, var(--bg-elevated-2)) 0%,
-    color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated)) 100%
+    var(--table-accent) 0%,
+    color-mix(in srgb, var(--table-accent) 68%, #020617) 100%
   );
-  color: var(--text-primary);
+  color: #ffffff;
 }
 
 .bravo-table tbody tr {
@@ -746,15 +754,15 @@ button:hover > .bravo-icon-3d {
 }
 
 .bravo-table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--bg-elevated) 54%, var(--bg-surface));
+  background: var(--bg-elevated);
 }
 
 .bravo-table tbody tr:hover {
-  background: color-mix(in srgb, var(--table-accent) 11%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--table-accent) 18%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr[data-selected="true"] {
-  background: color-mix(in srgb, var(--table-accent) 16%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--table-accent) 24%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr[data-selected="true"] td:first-child {
@@ -769,7 +777,7 @@ button:hover > .bravo-icon-3d {
   padding: 0.875rem 1rem;
   vertical-align: middle;
   border-bottom: 1px solid var(--border-subtle);
-  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 75%, var(--bg-surface));
+  border-inline-end: 1px solid var(--border-subtle);
 }
 
 .bravo-table tbody td:last-child {
@@ -781,19 +789,19 @@ button:hover > .bravo-icon-3d {
 }
 
 .bravo-table tbody td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 7%, var(--bg-surface));
+  background: color-mix(in srgb, var(--table-accent) 12%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr:nth-child(even) td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 9%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--table-accent) 16%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr:hover td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--table-accent) 24%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr.bravo-row-group-start td {
-  border-top: 1.5px solid var(--row-group-border, color-mix(in srgb, var(--table-accent) 36%, var(--border-medium)));
+  border-top: 2px solid var(--row-group-border, color-mix(in srgb, var(--table-accent) 55%, var(--border-medium)));
 }
 
 .bravo-table tfoot td {
@@ -802,11 +810,11 @@ button:hover > .bravo-icon-3d {
   font-weight: 800;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated)) 0%,
-    color-mix(in srgb, var(--table-accent) 11%, var(--bg-elevated-2)) 100%
+    var(--bg-elevated-2) 0%,
+    var(--bg-elevated) 100%
   );
-  border-top: 2px solid color-mix(in srgb, var(--table-accent) 52%, var(--border-medium));
-  border-inline-end: 1px solid var(--border-subtle);
+  border-top: 2px solid var(--table-accent);
+  border-inline-end: 1px solid var(--border-medium);
 }
 
 .bravo-table tfoot td:last-child {
@@ -816,8 +824,8 @@ button:hover > .bravo-icon-3d {
 .bravo-table tfoot td.bravo-col-emphasis {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 24%, var(--bg-elevated)) 0%,
-    color-mix(in srgb, var(--table-accent) 18%, var(--bg-elevated-2)) 100%
+    color-mix(in srgb, var(--table-accent) 26%, var(--bg-elevated-2)) 0%,
+    color-mix(in srgb, var(--table-accent) 20%, var(--bg-elevated)) 100%
   );
 }
 
@@ -889,32 +897,40 @@ button:hover > .bravo-icon-3d {
 /* Light Professional Theme Refinements for Unified Tables */
 [data-theme="light_professional"] .bravo-table-shell {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.13);
+  border-color: #cbd5e1;
 }
 [data-theme="light_professional"] .bravo-table thead th {
-  background: color-mix(in srgb, var(--table-accent) 8%, #f1f5f9);
-  color: #334155;
-  border-bottom-color: color-mix(in srgb, var(--table-accent) 32%, #cbd5e1);
-  border-inline-end-color: rgba(15, 23, 42, 0.08);
+  background: linear-gradient(
+    180deg,
+    var(--table-accent) 0%,
+    color-mix(in srgb, var(--table-accent) 72%, #020617) 100%
+  );
+  color: #ffffff;
+  border-bottom-color: color-mix(in srgb, var(--table-accent) 60%, #020617);
+  border-inline-end-color: rgba(255, 255, 255, 0.22);
 }
 [data-theme="light_professional"] .bravo-table tbody tr:nth-child(even) {
-  background: rgba(15, 23, 42, 0.022);
+  background: #f4f7fb;
 }
 [data-theme="light_professional"] .bravo-table tbody tr:hover {
-  background: color-mix(in srgb, var(--table-accent) 7%, #f8fafc);
+  background: color-mix(in srgb, var(--table-accent) 10%, #eef2f6);
 }
 [data-theme="light_professional"] .bravo-table tbody td {
-  border-bottom-color: rgba(15, 23, 42, 0.08);
-  border-inline-end-color: rgba(15, 23, 42, 0.06);
+  border-bottom-color: #dbe3ed;
+  border-inline-end-color: #e2e8f0;
+}
+[data-theme="light_professional"] .bravo-table tbody td.bravo-col-emphasis {
+  background: color-mix(in srgb, var(--table-accent) 9%, #f8fafc);
 }
 [data-theme="light_professional"] .bravo-table tfoot td {
-  background: color-mix(in srgb, var(--table-accent) 10%, #f1f5f9);
-  border-top-color: color-mix(in srgb, var(--table-accent) 45%, #94a3b8);
+  background: #e8eef5;
+  border-top-color: var(--table-accent);
+  border-inline-end-color: #cbd5e1;
 }
 [data-theme="light_professional"] .bravo-code-chip {
-  background: #f1f5f9;
-  border-color: rgba(15, 23, 42, 0.1);
-  color: #475569;
+  background: #eef2f6;
+  border-color: #cbd5e1;
+  color: #334155;
 }
 
 @media print {
@@ -949,6 +965,9 @@ button:hover > .bravo-icon-3d {
     border-bottom: 1.5px solid #94a3b8 !important;
     border-inline-end: 1px solid #cbd5e1 !important;
     backdrop-filter: none !important;
+  }
+  .bravo-table thead th .bravo-th-sub {
+    color: #475569 !important;
   }
   .bravo-table tbody tr:nth-child(even) {
     background: #f8fafc !important;

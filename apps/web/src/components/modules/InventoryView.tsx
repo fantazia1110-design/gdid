@@ -371,7 +371,14 @@ export function InventoryView() {
             تحويل دقيق
           </button>
           {convResult && (
-            <div className={`rounded-xl border p-3.5 font-bold ${convResult.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/40 bg-rose-500/10 text-rose-300'}`}>
+            <div
+              className="rounded-xl border border-white/20 p-3.5 font-extrabold text-white shadow-sm"
+              style={{
+                background: convResult.ok
+                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
+                  : 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
+              }}
+            >
               {convResult.text}
             </div>
           )}

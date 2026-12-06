@@ -177,9 +177,10 @@ export function PosView() {
                 setCashVal(String(Number(activeShift.expected_cash)));
                 setShiftModal('close');
               }}
-              className="bravo-btn rounded-xl border border-rose-500/35 bg-rose-500/12 text-rose-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              className="bravo-btn rounded-xl border border-white/20 text-white px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs"
+              style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
             >
-              <Icon3D name="lock" className="h-4 w-4" /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
+              <Icon3D name="lock" className="h-4 w-4" glow={false} /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
             </button>
           ) : (
             <button
@@ -188,9 +189,10 @@ export function PosView() {
                 setCashVal('2000');
                 setShiftModal('open');
               }}
-              className="bravo-btn rounded-xl border border-emerald-500/35 bg-emerald-500/12 text-emerald-400 px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              className="bravo-btn rounded-xl border border-white/20 text-white px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs"
+              style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
             >
-              <Icon3D name="unlock" className="h-4 w-4" /> فتح وردية كاشير
+              <Icon3D name="unlock" className="h-4 w-4" glow={false} /> فتح وردية كاشير
             </button>
           )
         }

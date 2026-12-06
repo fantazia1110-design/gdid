@@ -49,7 +49,12 @@ export function ReportsView() {
             <div key={d.key} className="rounded-xl border p-3 flex flex-col justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
               <span className="text-xs font-bold">{d.label}</span>
               <div className="flex gap-1.5">
-                <button type="button" onClick={() => void downloadExport(d.key, 'xls')} className="bravo-btn flex-1 text-center rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void downloadExport(d.key, 'xls')}
+                  className="bravo-btn flex-1 text-center rounded-lg border border-white/20 text-white py-1 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                >
                   <Icon3D name="download" className="h-3.5 w-3.5" glow={false} /> XLS
                 </button>
                 <button type="button" onClick={() => void downloadExport(d.key, 'csv')} className="bravo-btn flex-1 text-center rounded-lg border py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>

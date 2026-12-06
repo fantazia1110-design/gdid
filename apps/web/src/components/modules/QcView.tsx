@@ -129,10 +129,20 @@ export function QcView() {
             key: 'act', header: 'اعتماد / عزل', align: 'center',
             render: (r) => (
               <div className="inline-flex gap-1.5">
-                <button type="button" onClick={() => void decide(r.id, 'approved')} className="bravo-btn rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void decide(r.id, 'approved')}
+                  className="bravo-btn rounded-lg border border-white/20 text-white px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                >
                   <Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} /> اعتماد
                 </button>
-                <button type="button" onClick={() => void decide(r.id, 'rejected')} className="bravo-btn rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/35 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void decide(r.id, 'rejected')}
+                  className="bravo-btn rounded-lg border border-white/20 text-white px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-xs"
+                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+                >
                   <Icon3D name="toast_error" className="h-3.5 w-3.5" glow={false} /> رفض وعزل
                 </button>
               </div>
