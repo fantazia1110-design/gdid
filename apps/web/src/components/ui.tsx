@@ -716,98 +716,21 @@ export function DataTable<T extends object>({
 
   return (
     <div className="space-y-3">
-      {/* Subtle Desktop Table Toolbar */}
-      <div className="hidden md:flex items-center justify-between text-xs no-print" style={{ color: 'var(--text-muted)' }}>
-        <div className="flex items-center gap-2.5">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-num font-bold text-[11px] border"
-            style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-          >
-            {sorted.length} سجل
-          </span>
-          {selected.size > 0 && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold font-num"
-              style={{
-                background: 'color-mix(in srgb, var(--accent) 16%, transparent)',
-                color: 'var(--accent)',
-              }}
-            >
-              محدد: {selected.size}
-            </span>
-          )}
-        </div>
-        <div className="relative flex items-center gap-2">
-          {enablePrint && (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
-            >
-              <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowColMenu((v) => !v)}
-            className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
-          >
-            <Icon3D name="columns" className="h-4 w-4" glow={false} /> الأعمدة
-          </button>
-          <AnimatePresence>
-            {showColMenu && (
-              <motion.div
-                initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                transition={{ duration: 0.14 }}
-                className="absolute top-9 end-0 z-30 w-52 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
-                style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
-              >
-                {columns.map((c) => (
-                  <label
-                    key={c.key}
-                    className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors"
-                    style={{ color: 'var(--text-primary)' }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={!hiddenCols.has(c.key)}
-                      onChange={() => {
-                        setHiddenCols((prev) => {
-                          const n = new Set(prev);
-                          if (n.has(c.key)) n.delete(c.key);
-                          else if (n.size < columns.length - 1) n.add(c.key);
-                          return n;
-                        });
-                      }}
-                    />
-                    <span className="truncate">{c.header}</span>
-                  </label>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
       {/* Mobile Touch Cards (<768px) */}
-      <div className="grid grid-cols-1 gap-3 md:hidden">
+      <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
         {paged.map((row, idx) => {
           const rid = String((row as Record<string, unknown>).id ?? idx);
           return mobileCard ? (
             <div key={rid}>{mobileCard(row)}</div>
           ) : (
-            <div key={rid} className="bravo-card p-4 space-y-2.5">
+            <div key={rid} className="bravo-table-shell p-4 space-y-2.5">
               {visibleCols.map((c) => (
                 <div
                   key={c.key}
                   className="flex items-center justify-between gap-3 text-xs pb-2 last:pb-0 border-b last:border-b-0"
                   style={{ borderColor: 'var(--border-subtle)' }}
                 >
-                  <span className="shrink-0 font-semibold" style={{ color: 'var(--text-muted)' }}>
+                  <span className="shrink-0 font-bold" style={{ color: 'var(--text-muted)' }}>
                     {c.header}
                   </span>
                   <div className="min-w-0 text-end">{c.render(row)}</div>
@@ -818,16 +741,100 @@ export function DataTable<T extends object>({
         })}
       </div>
 
-      {/* Desktop / Tablet Sleek Frosted Table */}
-      <div className="hidden md:block bravo-card overflow-hidden">
-        <div className="overflow-x-auto max-h-[68vh]">
-          <table className="w-full text-[13px] border-collapse">
-            <thead
-              className="sticky top-0 z-10 backdrop-blur-md"
-              style={{ background: 'color-mix(in srgb, var(--bg-elevated) 92%, transparent)' }}
+      {/* Desktop / Tablet Unified Luxury Table */}
+      <div className="hidden md:block print:block bravo-table-shell !overflow-visible">
+        {/* Integrated Table Control Bar */}
+        <div
+          className="bravo-table-bar flex items-center justify-between gap-3 text-xs no-print rounded-t-[calc(var(--radius-card)-1px)]"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold text-[11px] border"
+              style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
             >
-              <tr className="border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                <th className="w-10 px-4 py-3.5 text-center no-print">
+              <span className="font-num font-extrabold" style={{ color: 'var(--accent)' }}>{sorted.length}</span>
+              <span>سجل</span>
+            </span>
+            {selected.size > 0 && (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold border"
+                style={{
+                  background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                  borderColor: 'color-mix(in srgb, var(--accent) 34%, transparent)',
+                  color: 'var(--accent)',
+                }}
+              >
+                <span>محدد:</span>
+                <span className="font-num">{selected.size}</span>
+              </span>
+            )}
+          </div>
+          <div className="relative flex items-center gap-2">
+            {enablePrint && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+              >
+                <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowColMenu((v) => !v)}
+              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+            >
+              <Icon3D name="columns" className="h-4 w-4" glow={false} /> الأعمدة
+            </button>
+            <AnimatePresence>
+              {showColMenu && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute top-9 end-0 z-40 w-56 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
+                  style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+                >
+                  {columns.map((c) => (
+                    <label
+                      key={c.key}
+                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors hover:bg-white/5"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-3.5 w-3.5 cursor-pointer"
+                        style={{ accentColor: 'var(--accent)' }}
+                        checked={!hiddenCols.has(c.key)}
+                        onChange={() => {
+                          setHiddenCols((prev) => {
+                            const n = new Set(prev);
+                            if (n.has(c.key)) n.delete(c.key);
+                            else if (n.size < columns.length - 1) n.add(c.key);
+                            return n;
+                          });
+                        }}
+                      />
+                      <span className="truncate">{c.header}</span>
+                    </label>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        <div
+          className={`bravo-table-scroll max-h-[68vh] ${
+            totalPages > 1 ? '' : 'rounded-b-[calc(var(--radius-card)-1px)]'
+          }`}
+        >
+          <table className="bravo-table">
+            <thead>
+              <tr>
+                <th className="w-11 text-center no-print">
                   <input
                     type="checkbox"
                     checked={paged.length > 0 && paged.every((r, i) => selected.has(String((r as Record<string, unknown>).id ?? i)))}
@@ -842,20 +849,22 @@ export function DataTable<T extends object>({
                   return (
                     <th
                       key={c.key}
-                      className={`px-4 py-3.5 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap ${
+                      data-sorted={isSorted ? 'true' : undefined}
+                      className={
                         c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                      }`}
-                      style={{ color: isSorted ? 'var(--accent)' : 'var(--text-muted)' }}
+                      }
                     >
                       {c.sortValue ? (
                         <button
                           type="button"
                           onClick={() => toggleSort(c.key)}
-                          className="inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-100"
+                          className={`inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-[var(--text-primary)] ${
+                            c.align === 'end' ? 'flex-row-reverse' : ''
+                          }`}
                         >
-                          {c.header}
+                          <span>{c.header}</span>
                           {isSorted ? (
-                            sortDir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            sortDir === 'asc' ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />
                           ) : (
                             <ArrowUpDown className="h-3 w-3 opacity-45" />
                           )}
@@ -873,21 +882,8 @@ export function DataTable<T extends object>({
                 const rid = String((row as Record<string, unknown>).id ?? idx);
                 const isSel = selected.has(rid);
                 return (
-                  <tr
-                    key={rid}
-                    className="border-b last:border-b-0 transition-colors duration-150"
-                    style={{
-                      borderColor: 'var(--border-subtle)',
-                      background: isSel ? 'color-mix(in srgb, var(--accent) 9%, transparent)' : 'transparent',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isSel) e.currentTarget.style.background = 'var(--surface-hover)';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isSel) e.currentTarget.style.background = 'transparent';
-                    }}
-                  >
-                    <td className="px-4 py-3.5 text-center no-print">
+                  <tr key={rid} data-selected={isSel ? 'true' : undefined}>
+                    <td className="text-center no-print">
                       <input
                         type="checkbox"
                         checked={isSel}
@@ -904,9 +900,9 @@ export function DataTable<T extends object>({
                     {visibleCols.map((c) => (
                       <td
                         key={c.key}
-                        className={`px-4 py-3.5 ${
+                        className={
                           c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                        }`}
+                        }
                       >
                         {c.render(row)}
                       </td>
@@ -917,13 +913,49 @@ export function DataTable<T extends object>({
             </tbody>
           </table>
         </div>
+
+        {/* Integrated Desktop Pagination Footer */}
+        {totalPages > 1 && (
+          <div
+            className="bravo-table-footer flex items-center justify-between text-xs no-print rounded-b-[calc(var(--radius-card)-1px)]"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span>صفحة</span>
+              <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{safePage}</strong>
+              <span>من</span>
+              <span className="font-num">{totalPages}</span>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-35"
+              >
+                <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> السابق
+              </button>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-35"
+              >
+                التالي <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Pill Pagination */}
+      {/* Mobile Pagination (<768px) */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs no-print pt-1" style={{ color: 'var(--text-muted)' }}>
-          <span className="font-num">
-            صفحة <strong style={{ color: 'var(--text-primary)' }}>{safePage}</strong> من {totalPages}
+        <div className="flex md:hidden items-center justify-between text-xs no-print pt-1" style={{ color: 'var(--text-muted)' }}>
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span>صفحة</span>
+            <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{safePage}</strong>
+            <span>من</span>
+            <span className="font-num">{totalPages}</span>
           </span>
           <div className="flex items-center gap-1.5">
             <button

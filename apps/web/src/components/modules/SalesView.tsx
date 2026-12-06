@@ -226,26 +226,47 @@ export function SalesView() {
               <span><strong>الطرف:</strong> {printInv.partner_name}</span>
               <span><strong>الدفع:</strong> {printInv.payment_method}</span>
             </div>
-            <table className="w-full text-xs border" style={{ borderColor: 'var(--border-subtle)' }}>
-              <thead style={{ background: 'var(--bg-elevated)' }}>
-                <tr>
-                  <th className="px-3 py-2 text-start">البيان</th>
-                  <th className="px-3 py-2 text-end">الكمية</th>
-                  <th className="px-3 py-2 text-end">السعر</th>
-                  <th className="px-3 py-2 text-end">الإجمالي</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-                {(printInv.items || []).map((l) => (
-                  <tr key={l.id}>
-                    <td className="px-3 py-2 font-bold">{l.description}</td>
-                    <td className="px-3 py-2 text-end font-num">{fmtNum(l.qty, 2)} {l.uom_code}</td>
-                    <td className="px-3 py-2 text-end font-num">{fmtMoney(l.unit_price, printInv.currency_code)}</td>
-                    <td className="px-3 py-2 text-end font-num font-bold">{fmtMoney(l.line_total, printInv.currency_code)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="bravo-table-shell">
+              <div className="bravo-table-scroll">
+                <table className="bravo-table bravo-table-compact">
+                  <thead>
+                    <tr>
+                      <th className="w-11 text-center">#</th>
+                      <th className="text-start">البيان</th>
+                      <th className="text-end">الكمية</th>
+                      <th className="text-end">السعر</th>
+                      <th className="text-end bravo-col-emphasis">الإجمالي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(printInv.items || []).map((l, idx) => (
+                      <tr key={l.id}>
+                        <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                          {idx + 1}
+                        </td>
+                        <td className="font-bold">{l.description}</td>
+                        <td className="text-end whitespace-nowrap">
+                          <span className="font-num font-semibold">{fmtNum(l.qty, 2)}</span>
+                          <span className="bravo-unit-tag">{l.uom_code}</span>
+                        </td>
+                        <td className="text-end font-num whitespace-nowrap">{fmtMoney(l.unit_price, printInv.currency_code)}</td>
+                        <td className="text-end font-num font-extrabold bravo-col-emphasis whitespace-nowrap">
+                          {fmtMoney(l.line_total, printInv.currency_code)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={4} className="text-start">المجموع الفرعي للبنود</td>
+                      <td className="text-end font-num bravo-col-emphasis whitespace-nowrap">
+                        {fmtMoney(printInv.subtotal, printInv.currency_code)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
             <div className="flex justify-end">
               <div className="w-64 space-y-1.5 rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
                 <div className="flex justify-between"><span>المجموع الفرعي</span><span className="font-num">{fmtMoney(printInv.subtotal, printInv.currency_code)}</span></div>

@@ -237,37 +237,73 @@ export function AccountingView() {
       )}
 
       {data && tab === 'trial' && (
-        <div className="bravo-card p-5 space-y-3 text-xs">
-          <div className="flex justify-between items-center">
-            <h3 className="text-sm font-extrabold">ميزان المراجعة (Trial Balance)</h3>
-            <span className="inline-flex items-center gap-1 text-emerald-400 font-bold"><Icon3D name="toast_success" className="h-4 w-4" /> {data.trialBalance.isBalanced ? 'متوازن رياضيًا' : 'غير متوازن'}</span>
+        <div className="bravo-table-shell">
+          <div className="bravo-table-bar flex flex-wrap justify-between items-center gap-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-extrabold">ميزان المراجعة (Trial Balance)</h3>
+              <span
+                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+                style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+              >
+                <span className="font-num font-extrabold" style={{ color: 'var(--accent)' }}>
+                  {(data.trialBalance.lines || []).length}
+                </span>
+                <span>حساب</span>
+              </span>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold ${
+                data.trialBalance.isBalanced
+                  ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                  : 'border-rose-400/35 bg-rose-500/15 text-rose-300'
+              }`}
+            >
+              <Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} />
+              {data.trialBalance.isBalanced ? 'متوازن رياضيًا' : 'غير متوازن'}
+            </span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead style={{ background: 'var(--bg-elevated)' }}>
+          <div className="bravo-table-scroll">
+            <table className="bravo-table">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 text-start">الحساب</th>
-                  <th className="px-3 py-2 text-end">مجموع مدين</th>
-                  <th className="px-3 py-2 text-end">مجموع دائن</th>
-                  <th className="px-3 py-2 text-end">الرصيد الختامي</th>
+                  <th className="w-28 text-center">رمز الحساب</th>
+                  <th className="text-start min-w-[220px]">اسم الحساب</th>
+                  <th className="text-end">مجموع مدين</th>
+                  <th className="text-end">مجموع دائن</th>
+                  <th className="text-end bravo-col-emphasis">الرصيد الختامي</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+              <tbody>
                 {(data.trialBalance.lines || []).map((l) => (
                   <tr key={l.code}>
-                    <td className="px-3 py-2"><strong className="font-num">{l.code}</strong> — {l.name_ar}</td>
-                    <td className="px-3 py-2 text-end font-num">{fmtMoney(l.total_debit)}</td>
-                    <td className="px-3 py-2 text-end font-num">{fmtMoney(l.total_credit)}</td>
-                    <td className="px-3 py-2 text-end font-num font-bold text-amber-400">{fmtMoney(l.ending_balance)}</td>
+                    <td className="text-center whitespace-nowrap">
+                      <span className="bravo-code-chip" dir="ltr">{l.code}</span>
+                    </td>
+                    <td className="font-bold">{l.name_ar}</td>
+                    <td className="text-end font-num whitespace-nowrap">{fmtMoney(l.total_debit)}</td>
+                    <td className="text-end font-num whitespace-nowrap">{fmtMoney(l.total_credit)}</td>
+                    <td className="text-end font-num font-extrabold text-amber-400 bravo-col-emphasis whitespace-nowrap">
+                      {fmtMoney(l.ending_balance)}
+                    </td>
                   </tr>
                 ))}
-                <tr style={{ background: 'var(--bg-elevated)' }} className="font-extrabold">
-                  <td className="px-3 py-2.5">الإجمالي</td>
-                  <td className="px-3 py-2.5 text-end font-num text-emerald-400">{fmtMoney(data.trialBalance.totalDebit)}</td>
-                  <td className="px-3 py-2.5 text-end font-num text-sky-400">{fmtMoney(data.trialBalance.totalCredit)}</td>
-                  <td />
-                </tr>
               </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={2} className="text-start text-[13.5px]">الإجمالي الكلي</td>
+                  <td className="text-end font-num text-emerald-400 whitespace-nowrap">
+                    {fmtMoney(data.trialBalance.totalDebit)}
+                  </td>
+                  <td className="text-end font-num text-sky-400 whitespace-nowrap">
+                    {fmtMoney(data.trialBalance.totalCredit)}
+                  </td>
+                  <td className="text-end bravo-col-emphasis whitespace-nowrap">
+                    <span className="text-[11px] font-bold text-emerald-400">
+                      {data.trialBalance.isBalanced ? 'الفرق 0.00' : 'راجع القيد'}
+                    </span>
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>

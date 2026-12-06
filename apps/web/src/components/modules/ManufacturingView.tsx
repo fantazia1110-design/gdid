@@ -324,33 +324,72 @@ export function ManufacturingView() {
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-subtle)' }}>
-              <table className="w-full text-xs">
-                <thead style={{ background: 'var(--bg-elevated)' }}>
-                  <tr>
-                    <th className="px-3 py-2 text-start">الصنف</th>
-                    <th className="px-3 py-2 text-center">الدور</th>
-                    <th className="px-3 py-2 text-end">مطلوب</th>
-                    <th className="px-3 py-2 text-end">محجوز</th>
-                    <th className="px-3 py-2 text-end">مصروف فعلي</th>
-                    <th className="px-3 py-2 text-end">نقص</th>
-                    <th className="px-3 py-2 text-end">متوسط التكلفة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-                  {detail.materials.map((m) => (
-                    <tr key={m.id}>
-                      <td className="px-3 py-2 font-bold">{m.item_code} — {m.item_name_ar}</td>
-                      <td className="px-3 py-2 text-center"><span className="rounded px-1.5 py-0.5 text-[10px] bg-white/10">{m.material_role === 'packaging' ? 'تعبئة' : 'خام'}</span></td>
-                      <td className="px-3 py-2 text-end font-num">{fmtNum(m.required_qty, 3)} {m.uom_code}</td>
-                      <td className="px-3 py-2 text-end font-num text-amber-400">{fmtNum(m.reserved_qty, 3)}</td>
-                      <td className="px-3 py-2 text-end font-num text-emerald-400 font-bold">{fmtNum(m.issued_qty, 3)}</td>
-                      <td className="px-3 py-2 text-end font-num text-rose-400">{Number(m.shortage_qty) > 0 ? fmtNum(m.shortage_qty, 2) : '—'}</td>
-                      <td className="px-3 py-2 text-end font-num">{fmtMoney(Number(m.actual_unit_cost) > 0 ? m.actual_unit_cost : m.planned_unit_cost)}</td>
+            <div className="bravo-table-shell">
+              <div className="bravo-table-bar flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold">خامات ومواد أمر التصنيع</span>
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
+                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                >
+                  <span className="font-num font-extrabold" style={{ color: 'var(--accent)' }}>{detail.materials.length}</span>
+                  <span>صنف</span>
+                </span>
+              </div>
+              <div className="bravo-table-scroll">
+                <table className="bravo-table bravo-table-compact">
+                  <thead>
+                    <tr>
+                      <th className="w-11 text-center">#</th>
+                      <th className="text-start min-w-[200px]">الصنف</th>
+                      <th className="text-center">الدور</th>
+                      <th className="text-end">مطلوب</th>
+                      <th className="text-end">محجوز</th>
+                      <th className="text-end bravo-col-emphasis">مصروف فعلي</th>
+                      <th className="text-end">نقص</th>
+                      <th className="text-end">متوسط التكلفة</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {detail.materials.map((m, idx) => (
+                      <tr key={m.id}>
+                        <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                          {idx + 1}
+                        </td>
+                        <td>
+                          <div className="font-bold leading-snug">{m.item_name_ar}</div>
+                          <span className="bravo-code-chip mt-1" dir="ltr">{m.item_code}</span>
+                        </td>
+                        <td className="text-center whitespace-nowrap">
+                          <span
+                            className="inline-flex items-center rounded-md border px-2 py-0.5 text-[10.5px] font-bold"
+                            style={{
+                              background: m.material_role === 'packaging' ? 'rgba(192, 132, 252, 0.14)' : 'rgba(56, 189, 248, 0.14)',
+                              borderColor: m.material_role === 'packaging' ? 'rgba(192, 132, 252, 0.34)' : 'rgba(56, 189, 248, 0.34)',
+                              color: m.material_role === 'packaging' ? '#d8b4fe' : '#7dd3fc',
+                            }}
+                          >
+                            {m.material_role === 'packaging' ? 'تعبئة' : 'خام'}
+                          </span>
+                        </td>
+                        <td className="text-end whitespace-nowrap">
+                          <span className="font-num font-semibold">{fmtNum(m.required_qty, 3)}</span>
+                          <span className="bravo-unit-tag">{m.uom_code}</span>
+                        </td>
+                        <td className="text-end font-num text-amber-400 whitespace-nowrap">{fmtNum(m.reserved_qty, 3)}</td>
+                        <td className="text-end font-num text-emerald-400 font-extrabold bravo-col-emphasis whitespace-nowrap">
+                          {fmtNum(m.issued_qty, 3)}
+                        </td>
+                        <td className="text-end font-num whitespace-nowrap" style={{ color: Number(m.shortage_qty) > 0 ? '#fb7185' : 'var(--text-muted)' }}>
+                          {Number(m.shortage_qty) > 0 ? fmtNum(m.shortage_qty, 2) : '—'}
+                        </td>
+                        <td className="text-end font-num font-bold whitespace-nowrap">
+                          {fmtMoney(Number(m.actual_unit_cost) > 0 ? m.actual_unit_cost : m.planned_unit_cost)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div>

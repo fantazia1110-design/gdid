@@ -638,6 +638,268 @@ button:hover > .bravo-icon-3d {
   transform: scale(1.05);
 }
 
+/* ============================================================================
+   UNIFIED LUXURY TABLE SYSTEM (.bravo-table-shell / .bravo-table)
+   Shared across DataTable (all 12 modules) and all specialized inline tables
+   ============================================================================ */
+.bravo-table-shell {
+  position: relative;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-card);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  box-shadow: var(--shadow-elev);
+  overflow: hidden;
+  --table-accent: var(--accent);
+}
+
+.bravo-table-shell::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--table-accent) 65%, transparent) 24%,
+    var(--table-accent) 50%,
+    color-mix(in srgb, var(--table-accent) 65%, transparent) 76%,
+    transparent 100%
+  );
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 20;
+}
+
+[data-glass="off"] .bravo-table-shell {
+  background: var(--bg-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-shadows="off"] .bravo-table-shell {
+  box-shadow: none;
+}
+
+.bravo-table-bar {
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--table-accent) 3.5%, var(--bg-surface));
+}
+
+.bravo-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+}
+
+.bravo-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.bravo-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 0.85rem 1rem;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--table-accent) 8%, var(--bg-elevated));
+  border-bottom: 1px solid color-mix(in srgb, var(--table-accent) 30%, var(--border-medium));
+  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 85%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  vertical-align: middle;
+}
+
+.bravo-table thead th:last-child {
+  border-inline-end: none;
+}
+
+.bravo-table thead th[data-sorted="true"] {
+  color: var(--table-accent);
+  background: color-mix(in srgb, var(--table-accent) 14%, var(--bg-elevated));
+}
+
+.bravo-table thead th.bravo-col-emphasis {
+  background: color-mix(in srgb, var(--table-accent) 13%, var(--bg-elevated));
+  color: var(--text-primary);
+}
+
+.bravo-table tbody tr {
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.bravo-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.bravo-table tbody tr:hover {
+  background: color-mix(in srgb, var(--table-accent) 7.5%, var(--surface-hover));
+}
+
+.bravo-table tbody tr[data-selected="true"] {
+  background: color-mix(in srgb, var(--table-accent) 12%, transparent);
+}
+
+.bravo-table tbody tr[data-selected="true"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--table-accent);
+}
+
+[dir="rtl"] .bravo-table tbody tr[data-selected="true"] td:first-child {
+  box-shadow: inset -3px 0 0 var(--table-accent);
+}
+
+.bravo-table tbody td {
+  padding: 0.875rem 1rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-subtle);
+  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 52%, transparent);
+}
+
+.bravo-table tbody td:last-child {
+  border-inline-end: none;
+}
+
+.bravo-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.bravo-table tbody td.bravo-col-emphasis {
+  background: color-mix(in srgb, var(--table-accent) 4.2%, transparent);
+}
+
+.bravo-table tbody tr:hover td.bravo-col-emphasis {
+  background: color-mix(in srgb, var(--table-accent) 9%, transparent);
+}
+
+.bravo-table tbody tr.bravo-row-group-start td {
+  border-top: 1px solid var(--row-group-border, color-mix(in srgb, var(--table-accent) 28%, var(--border-medium)));
+}
+
+.bravo-table tfoot td {
+  padding: 0.95rem 1rem;
+  vertical-align: middle;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--table-accent) 10.5%, var(--bg-elevated));
+  border-top: 2px solid color-mix(in srgb, var(--table-accent) 42%, var(--border-medium));
+  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 80%, transparent);
+}
+
+.bravo-table tfoot td:last-child {
+  border-inline-end: none;
+}
+
+.bravo-table tfoot td.bravo-col-emphasis {
+  background: color-mix(in srgb, var(--table-accent) 16%, var(--bg-elevated));
+}
+
+.bravo-table-compact {
+  font-size: 12.5px;
+}
+
+.bravo-table-compact thead th {
+  padding: 0.68rem 0.85rem;
+  font-size: 11px;
+}
+
+.bravo-table-compact tbody td {
+  padding: 0.68rem 0.85rem;
+}
+
+.bravo-table-compact tfoot td {
+  padding: 0.75rem 0.85rem;
+}
+
+.bravo-table-footer {
+  padding: 0.72rem 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-elevated) 55%, var(--bg-surface));
+}
+
+.bravo-table input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--table-accent);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+/* Crisp inline monospace code pill & subtle unit suffix tag */
+.bravo-code-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.48rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-pill);
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: 1.45;
+}
+
+.bravo-unit-tag {
+  font-family: var(--font-cairo), var(--font-jakarta), sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-inline-start: 0.28rem;
+}
+
+.bravo-th-sub {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 1px;
+  letter-spacing: 0;
+}
+
+/* Light Professional Theme Refinements for Unified Tables */
+[data-theme="light_professional"] .bravo-table-shell {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.13);
+}
+[data-theme="light_professional"] .bravo-table thead th {
+  background: color-mix(in srgb, var(--table-accent) 8%, #f1f5f9);
+  color: #334155;
+  border-bottom-color: color-mix(in srgb, var(--table-accent) 32%, #cbd5e1);
+  border-inline-end-color: rgba(15, 23, 42, 0.08);
+}
+[data-theme="light_professional"] .bravo-table tbody tr:nth-child(even) {
+  background: rgba(15, 23, 42, 0.022);
+}
+[data-theme="light_professional"] .bravo-table tbody tr:hover {
+  background: color-mix(in srgb, var(--table-accent) 7%, #f8fafc);
+}
+[data-theme="light_professional"] .bravo-table tbody td {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  border-inline-end-color: rgba(15, 23, 42, 0.06);
+}
+[data-theme="light_professional"] .bravo-table tfoot td {
+  background: color-mix(in srgb, var(--table-accent) 10%, #f1f5f9);
+  border-top-color: color-mix(in srgb, var(--table-accent) 45%, #94a3b8);
+}
+[data-theme="light_professional"] .bravo-code-chip {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #475569;
+}
+
 @media print {
   body {
     background: #ffffff !important;
@@ -647,13 +909,48 @@ button:hover > .bravo-icon-3d {
   .no-print, nav, aside, header {
     display: none !important;
   }
-  .bravo-card {
+  .bravo-card,
+  .bravo-table-shell {
     background: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     color: #0f172a !important;
     break-inside: avoid;
+  }
+  .bravo-table-shell::before {
+    display: none !important;
+  }
+  .bravo-table-bar {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+  }
+  .bravo-table thead th {
+    position: static !important;
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-bottom: 1.5px solid #94a3b8 !important;
+    border-inline-end: 1px solid #cbd5e1 !important;
+    backdrop-filter: none !important;
+  }
+  .bravo-table tbody tr:nth-child(even) {
+    background: #f8fafc !important;
+  }
+  .bravo-table tbody td {
+    color: #0f172a !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+    border-inline-end: 1px solid #e2e8f0 !important;
+  }
+  .bravo-table tfoot td {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    border-top: 2px solid #475569 !important;
+    border-inline-end: 1px solid #cbd5e1 !important;
+  }
+  .bravo-code-chip {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #334155 !important;
   }
   .print-only {
     display: block !important;

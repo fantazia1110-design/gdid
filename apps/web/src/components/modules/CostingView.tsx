@@ -388,41 +388,102 @@ export function CostingView() {
         </div>
       </div>
 
-      {/* Multi-Scenario Comparison Table */}
-      <div className="bravo-card p-5 space-y-3">
-        <h3 className="text-sm font-extrabold">مقارنة السيناريوهات المحفوظة ({scenarios.length})</h3>
+      {/* Multi-Scenario Comparison Table (Unified Luxury Table) */}
+      <div className="bravo-table-shell">
+        <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-extrabold">مقارنة السيناريوهات المحفوظة</h3>
+            <span
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+              style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+            >
+              <span className="font-num font-extrabold" style={{ color: 'var(--accent)' }}>{scenarios.length}</span>
+              <span>سيناريو</span>
+            </span>
+          </div>
+          {scenarios.length > 0 && (
+            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              مقارنة فورية لتكلفة القطعة وهامش الربح وصافي ربح الطلبية
+            </span>
+          )}
+        </div>
         {scenarios.length === 0 ? (
-          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>احفظ سيناريوهين أو أكثر للمقارنة الفورية بين تكلفة القطعة وهامش الربح ونقطة التعادل.</p>
+          <p className="p-5 text-xs" style={{ color: 'var(--text-muted)' }}>
+            احفظ سيناريوهين أو أكثر للمقارنة الفورية بين تكلفة القطعة وهامش الربح ونقطة التعادل.
+          </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead style={{ background: 'var(--bg-elevated)' }}>
+          <div className="bravo-table-scroll">
+            <table className="bravo-table bravo-table-compact">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 text-start">السيناريو</th>
-                  <th className="px-3 py-2 text-end">الوزن (kg)</th>
-                  <th className="px-3 py-2 text-end">القطع الصافية</th>
-                  <th className="px-3 py-2 text-end">إجمالي الطلبية</th>
-                  <th className="px-3 py-2 text-end">تكلفة القطعة</th>
-                  <th className="px-3 py-2 text-end">سعر البيع</th>
-                  <th className="px-3 py-2 text-end">ربح الطلبية</th>
-                  <th className="px-3 py-2 text-end">الهامش %</th>
-                  <th className="px-3 py-2 text-center">إجراء</th>
+                  <th className="w-12 text-center">#</th>
+                  <th className="text-start min-w-[160px]">السيناريو</th>
+                  <th className="text-end">
+                    الوزن
+                    <span className="bravo-th-sub">كجم (kg)</span>
+                  </th>
+                  <th className="text-end">القطع الصافية</th>
+                  <th className="text-end">إجمالي الطلبية</th>
+                  <th className="text-end bravo-col-emphasis">تكلفة القطعة</th>
+                  <th className="text-end">سعر البيع</th>
+                  <th className="text-end">ربح الطلبية</th>
+                  <th className="text-end">الهامش %</th>
+                  <th className="text-center">إجراء</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-                {scenarios.map((s) => (
-                  <tr key={s.id} className="hover:bg-white/[0.03]">
-                    <td className="px-3 py-2.5 font-bold">{s.name}</td>
-                    <td className="px-3 py-2.5 text-end font-num">{fmtNum(s.input.orderWeightKg, 1)}</td>
-                    <td className="px-3 py-2.5 text-end font-num">{fmtNum(s.result.expectedUnitsAfterWaste, 0)}</td>
-                    <td className="px-3 py-2.5 text-end font-num">{fmtMoney(s.result.totalOrderCost)}</td>
-                    <td className="px-3 py-2.5 text-end font-num font-bold text-amber-400">{fmtMoney(s.result.unitCost)}</td>
-                    <td className="px-3 py-2.5 text-end font-num">{fmtMoney(s.result.effectiveSellingPrice)}</td>
-                    <td className="px-3 py-2.5 text-end font-num font-bold text-emerald-400">{fmtMoney(s.result.orderProfit)}</td>
-                    <td className="px-3 py-2.5 text-end font-num">{fmtNum(s.result.profitMarginPct, 1)}%</td>
-                    <td className="px-3 py-2.5 text-center space-x-1 space-x-reverse">
-                      <button type="button" onClick={() => setForm(s.input)} className="text-sky-400 hover:underline font-bold">تحميل</button>
-                      <button type="button" onClick={() => void deleteScenario(s.id)} className="text-rose-400 hover:underline font-bold">حذف</button>
+              <tbody>
+                {scenarios.map((s, idx) => (
+                  <tr key={s.id}>
+                    <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                      {idx + 1}
+                    </td>
+                    <td className="font-bold">{s.name}</td>
+                    <td className="text-end whitespace-nowrap">
+                      <span className="font-num font-semibold">{fmtNum(s.input.orderWeightKg, 1)}</span>
+                      <span className="bravo-unit-tag">كجم</span>
+                    </td>
+                    <td className="text-end font-num font-semibold whitespace-nowrap">
+                      {fmtNum(s.result.expectedUnitsAfterWaste, 0)}
+                    </td>
+                    <td className="text-end font-num whitespace-nowrap">{fmtMoney(s.result.totalOrderCost)}</td>
+                    <td className="text-end font-num font-extrabold text-amber-400 bravo-col-emphasis whitespace-nowrap">
+                      {fmtMoney(s.result.unitCost)}
+                    </td>
+                    <td className="text-end font-num whitespace-nowrap">{fmtMoney(s.result.effectiveSellingPrice)}</td>
+                    <td className="text-end font-num font-extrabold text-emerald-400 whitespace-nowrap">
+                      {fmtMoney(s.result.orderProfit)}
+                    </td>
+                    <td className="text-end whitespace-nowrap">
+                      <span
+                        className="font-num inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-extrabold"
+                        style={{
+                          background: 'rgba(16, 185, 129, 0.12)',
+                          borderColor: 'rgba(16, 185, 129, 0.28)',
+                          color: '#34d399',
+                        }}
+                      >
+                        {fmtNum(s.result.profitMarginPct, 1)}%
+                      </span>
+                    </td>
+                    <td className="text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setForm(s.input)}
+                          className="rounded-lg border px-2.5 py-1 text-[11px] font-bold text-sky-400 transition-colors hover:bg-sky-500/15"
+                          style={{ borderColor: 'rgba(56, 189, 248, 0.3)' }}
+                        >
+                          تحميل
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteScenario(s.id)}
+                          className="rounded-lg border px-2.5 py-1 text-[11px] font-bold text-rose-400 transition-colors hover:bg-rose-500/15"
+                          style={{ borderColor: 'rgba(251, 113, 133, 0.3)' }}
+                        >
+                          حذف
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
