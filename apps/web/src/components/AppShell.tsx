@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setDrawerOpen(false);
       }
     };
-    const onPointer = (e: MouseEvent) => {
+    const onPointer = (e: PointerEvent) => {
       if (themeRef.current && !themeRef.current.contains(e.target as Node)) {
         setThemeMenuOpen(false);
       }
@@ -130,10 +130,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     };
     window.addEventListener('keydown', onKey);
-    window.addEventListener('mousedown', onPointer);
+    window.addEventListener('pointerdown', onPointer);
     return () => {
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mousedown', onPointer);
+      window.removeEventListener('pointerdown', onPointer);
     };
   }, []);
 
@@ -428,7 +428,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Glass Executive Top Bar */}
         <header
-          className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
+          className="sticky top-0 z-40 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
           style={{
             background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
             borderColor: 'var(--border-subtle)',
@@ -455,7 +455,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div ref={worldRef} className="relative shrink-0">
                 <button
                   type="button"
-                  onClick={() => setWorldMenuOpen((v) => !v)}
+                  onClick={() => {
+                    setThemeMenuOpen(false);
+                    setWorldMenuOpen((v) => !v);
+                  }}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/25 h-9 px-3 text-xs font-extrabold text-white transition-all hover:brightness-110 cursor-pointer shadow-xs"
                   style={{
                     background: worldCfg.gradient,
@@ -478,7 +481,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 5, scale: 0.96 }}
                       transition={{ type: 'spring', stiffness: 500, damping: 34 }}
-                      className="bravo-popover absolute start-0 mt-2 w-72 p-2.5 z-50 space-y-1.5"
+                      className="bravo-popover absolute start-0 top-full mt-2 w-72 max-w-[calc(100vw-1rem)] p-2.5 z-[60] space-y-1.5"
+                      style={{ position: 'absolute' }}
                     >
                       <div
                         className="flex items-center justify-between px-2 py-1 border-b"
@@ -681,6 +685,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => {
+                  setWorldMenuOpen(false);
                   if (themeMenuOpen && (studioTab === 'fonts' || studioTab === 'numbers')) {
                     setThemeMenuOpen(false);
                   } else {
@@ -701,6 +706,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => {
+                  setWorldMenuOpen(false);
                   if (themeMenuOpen && studioTab === 'colors') {
                     setThemeMenuOpen(false);
                   } else {
@@ -724,7 +730,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 6, scale: 0.96 }}
                     transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                    className="bravo-popover absolute top-12 end-0 z-50 w-[320px] sm:w-[354px] p-3.5 space-y-3"
+                    className="bravo-popover absolute top-full mt-2 end-0 z-[60] w-[320px] sm:w-[354px] max-w-[calc(100vw-1rem)] p-3.5 space-y-3"
+                    style={{ position: 'absolute' }}
                   >
                     {/* Studio Popover Header */}
                     <div className="flex items-center justify-between gap-2">
@@ -747,7 +754,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => setThemeMenuOpen(false)}
-                        className="bravo-modal-close !h-7 !w-7 !rounded-lg"
+                        className="bravo-modal-close h-7 w-7 rounded-lg"
                         aria-label="Close appearance menu"
                       >
                         <X className="h-3.5 w-3.5" />

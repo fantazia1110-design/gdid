@@ -715,11 +715,12 @@ export function BravoSelect({
   const [mounted, setMounted] = useState(false);
   const [pos, setPos] = useState<{
     top: number;
+    bottom: number;
     left: number;
     width: number;
     openUp: boolean;
     maxH: number;
-  }>({ top: 0, left: 0, width: 220, openUp: false, maxH: 280 });
+  }>({ top: 0, bottom: 0, left: 0, width: 220, openUp: false, maxH: 280 });
 
   useEffect(() => {
     setMounted(true);
@@ -749,33 +750,55 @@ export function BravoSelect({
     );
   }, [options, query]);
 
-  const computePosition = useCallback(() => {
+  const measurePosition = useCallback(() => {
     const el = triggerRef.current;
-    if (!el) return;
+    if (!el) return null;
     const rect = el.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    if (rect.width === 0 && rect.height === 0) return null;
+
     const isRtl = (dir || document.documentElement.dir || (isAr ? 'rtl' : 'ltr')) === 'rtl';
-    const desiredW = Math.min(Math.max(rect.width, menuMinWidth ?? 196), vw - 16);
+    const desiredW = Math.min(Math.max(rect.width, menuMinWidth ?? 210), vw - 16);
     let left = isRtl ? rect.right - desiredW : rect.left;
     if (left < 8) left = 8;
     if (left + desiredW > vw - 8) left = Math.max(8, vw - desiredW - 8);
 
-    const spaceBelow = vh - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
-    const estHeight = Math.min(340, options.length * 40 + (showSearch ? 62 : 20));
+    const spaceBelow = Math.max(0, vh - rect.bottom - 12);
+    const spaceAbove = Math.max(0, rect.top - 12);
+    const estHeight = Math.min(340, Math.max(1, options.length) * 40 + (showSearch ? 62 : 20));
     const openUp = spaceBelow < Math.min(220, estHeight) && spaceAbove > spaceBelow;
     const avail = openUp ? spaceAbove : spaceBelow;
-    const maxH = Math.max(120, Math.min(280, avail - (showSearch ? 64 : 18)));
+    const maxH = Math.max(120, Math.min(280, avail - (showSearch ? 62 : 18)));
 
-    setPos({
-      top: openUp ? rect.top - 6 : rect.bottom + 6,
+    return {
+      top: Math.max(8, rect.bottom + 6),
+      bottom: Math.max(8, vh - rect.top + 6),
       left,
       width: desiredW,
       openUp,
       maxH,
-    });
+      outOfView: rect.bottom < 0 || rect.top > vh,
+    };
   }, [dir, isAr, menuMinWidth, options.length, showSearch]);
+
+  const computePosition = useCallback(() => {
+    const m = measurePosition();
+    if (!m) return;
+    if (m.outOfView) {
+      setOpen(false);
+      setQuery('');
+      return;
+    }
+    setPos({
+      top: m.top,
+      bottom: m.bottom,
+      left: m.left,
+      width: m.width,
+      openUp: m.openUp,
+      maxH: m.maxH,
+    });
+  }, [measurePosition]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -794,8 +817,12 @@ export function BravoSelect({
 
   useEffect(() => {
     if (!open) return;
-    const onResizeOrScroll = () => computePosition();
-    const onPointerDown = (e: MouseEvent) => {
+    const onResize = () => computePosition();
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
+      computePosition();
+    };
+    const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
@@ -839,14 +866,14 @@ export function BravoSelect({
         setQuery('');
       }
     };
-    window.addEventListener('resize', onResizeOrScroll);
-    window.addEventListener('scroll', onResizeOrScroll, true);
-    document.addEventListener('mousedown', onPointerDown, true);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('resize', onResizeOrScroll);
-      window.removeEventListener('scroll', onResizeOrScroll, true);
-      document.removeEventListener('mousedown', onPointerDown, true);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
   }, [open, computePosition, filtered, hiIdx, onChange, onValueChange, name, showSearch]);
@@ -870,11 +897,14 @@ export function BravoSelect({
   const isCell = className.includes('bravo-input-cell');
   const baseClass =
     variant === 'ghost'
-      ? 'bravo-select-ghost inline-flex items-center justify-between gap-2 text-start cursor-pointer select-none'
-      : 'bravo-input inline-flex items-center justify-between gap-2 text-start cursor-pointer select-none';
+      ? 'bravo-select-ghost inline-flex items-center justify-between gap-2 text-start cursor-pointer select-none min-w-0'
+      : 'bravo-input inline-flex items-center justify-between gap-2 text-start cursor-pointer select-none min-w-0';
 
-  // Strip redundant `bravo-input` from incoming className to avoid duplication
-  const cleanExtra = className.replace(/\bbravo-input\b/g, '').trim();
+  const cleanExtra = className
+    .replace(/\bbravo-input\b/g, '')
+    .replace(/\bbravo-input-cell\b/g, '')
+    .replace(/\btruncate\b/g, '')
+    .trim();
   const displayLabel =
     selectedOpt?.label ||
     placeholder ||
@@ -882,9 +912,30 @@ export function BravoSelect({
     (isAr ? '— اختر —' : '— Select —');
   const isPlaceholder = !selectedOpt || selectedOpt.value === '';
 
+  const toggleOpen = () => {
+    if (disabled) return;
+    if (open) {
+      setOpen(false);
+      setQuery('');
+      return;
+    }
+    const m = measurePosition();
+    if (m) {
+      setPos({
+        top: m.top,
+        bottom: m.bottom,
+        left: m.left,
+        width: m.width,
+        openUp: m.openUp,
+        maxH: m.maxH,
+      });
+    }
+    setOpen(true);
+  };
+
   return (
     <div
-      className={`relative ${cleanExtra.includes('w-full') ? 'w-full block' : 'inline-block max-w-full'}`}
+      className={`relative min-w-0 ${cleanExtra.includes('w-full') ? 'w-full block' : 'inline-block max-w-full'}`}
       dir={dir}
     >
       {required && (
@@ -906,13 +957,7 @@ export function BravoSelect({
         aria-expanded={open}
         aria-label={ariaLabel}
         data-open={open ? 'true' : 'false'}
-        onClick={() => {
-          if (disabled) return;
-          setOpen((v) => {
-            if (v) setQuery('');
-            return !v;
-          });
-        }}
+        onClick={toggleOpen}
         className={`bravo-select-trigger ${baseClass} ${isCell ? 'bravo-input-cell' : 'px-3 py-1.5'} ${cleanExtra}`}
         style={style}
       >
@@ -947,13 +992,13 @@ export function BravoSelect({
                 initial={{ opacity: 0, y: pos.openUp ? 6 : -6, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.openUp ? 4 : -4, scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.7 }}
+                transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                 className="bravo-popover fixed z-[140] p-1.5 no-print"
                 style={{
-                  top: pos.top,
+                  position: 'fixed',
+                  ...(pos.openUp ? { bottom: pos.bottom } : { top: pos.top }),
                   left: pos.left,
                   width: pos.width,
-                  transform: pos.openUp ? 'translateY(-100%)' : undefined,
                   transformOrigin: pos.openUp ? 'bottom center' : 'top center',
                 }}
               >
@@ -1029,6 +1074,7 @@ export function BravoSelect({
                           data-selected={isSel ? 'true' : 'false'}
                           data-highlighted={isHi ? 'true' : 'false'}
                           data-opt-idx={idx}
+                          onMouseDown={(e) => e.preventDefault()}
                           onMouseEnter={() => setHiIdx(idx)}
                           onClick={() => handleSelect(opt)}
                           className={`bravo-option ${isSel ? 'bravo-option-active' : ''} ${
@@ -1252,27 +1298,70 @@ export function DataTable<T extends object>({
     () => new Set(columns.filter((c) => c.defaultVisible === false).map((c) => c.key))
   );
   const [showColMenu, setShowColMenu] = useState(false);
+  const [colMounted, setColMounted] = useState(false);
+  const [colPos, setColPos] = useState<{ top: number; left: number; openUp: boolean; bottom: number }>({
+    top: 0,
+    left: 0,
+    openUp: false,
+    bottom: 0,
+  });
+  const colBtnRef = useRef<HTMLButtonElement>(null);
   const colMenuRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    setColMounted(true);
+  }, []);
+
+  const measureColMenu = useCallback(() => {
+    const el = colBtnRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = 256;
+    const isRtl = document.documentElement.dir === 'rtl';
+    let left = isRtl ? rect.left : rect.right - w;
+    if (left < 8) left = 8;
+    if (left + w > vw - 8) left = Math.max(8, vw - w - 8);
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    return {
+      top: Math.max(8, rect.bottom + 8),
+      bottom: Math.max(8, vh - rect.top + 8),
+      left,
+      openUp,
+    };
+  }, []);
+
+  useEffect(() => {
     if (!showColMenu) return;
-    const onDown = (e: MouseEvent) => {
-      if (colMenuRef.current && !colMenuRef.current.contains(e.target as Node)) {
-        setShowColMenu(false);
-      }
+    const onPos = (e: Event) => {
+      if (e.target instanceof Node && colMenuRef.current?.contains(e.target)) return;
+      const m = measureColMenu();
+      if (m) setColPos(m);
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (colBtnRef.current?.contains(t) || colMenuRef.current?.contains(t)) return;
+      setShowColMenu(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setShowColMenu(false);
     };
-    document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', onPos);
+    window.addEventListener('scroll', onPos, true);
+    document.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', onPos);
+      window.removeEventListener('scroll', onPos, true);
+      document.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
     };
-  }, [showColMenu]);
+  }, [showColMenu, measureColMenu]);
 
   const visibleCols = useMemo(() => columns.filter((c) => !hiddenCols.has(c.key)), [columns, hiddenCols]);
 
@@ -1344,7 +1433,7 @@ export function DataTable<T extends object>({
       </div>
 
       {/* Desktop / Tablet Unified Luxury Table */}
-      <div className="hidden md:block print:block bravo-table-shell !overflow-visible">
+      <div className="hidden md:block print:block bravo-table-shell overflow-visible!">
         {/* Integrated Table Control Bar */}
         <div
           className="bravo-table-bar flex items-center justify-between gap-3 text-xs no-print rounded-t-[calc(var(--radius-card)-1px)]"
@@ -1370,7 +1459,7 @@ export function DataTable<T extends object>({
               </span>
             )}
           </div>
-          <div ref={colMenuRef} className="relative flex items-center gap-2">
+          <div className="relative flex items-center gap-2">
             {enablePrint && (
               <button
                 type="button"
@@ -1381,8 +1470,15 @@ export function DataTable<T extends object>({
               </button>
             )}
             <button
+              ref={colBtnRef}
               type="button"
-              onClick={() => setShowColMenu((v) => !v)}
+              onClick={() => {
+                if (!showColMenu) {
+                  const m = measureColMenu();
+                  if (m) setColPos(m);
+                }
+                setShowColMenu((v) => !v);
+              }}
               aria-expanded={showColMenu}
               className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
               style={
@@ -1409,85 +1505,95 @@ export function DataTable<T extends object>({
                 style={{ color: 'var(--text-muted)' }}
               />
             </button>
-            <AnimatePresence>
-              {showColMenu && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 34 }}
-                  className="bravo-popover absolute top-10 end-0 z-50 w-64 p-2 space-y-1.5"
-                >
-                  <div
-                    className="flex items-center justify-between gap-2 px-2 py-1.5 border-b"
-                    style={{ borderColor: 'var(--border-subtle)' }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-extrabold">إظهار / إخفاء الأعمدة</span>
-                      <span
-                        className="font-num rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold text-white"
-                        style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+            {colMounted &&
+              createPortal(
+                <AnimatePresence>
+                  {showColMenu && (
+                    <motion.div
+                      ref={colMenuRef}
+                      initial={{ opacity: 0, y: colPos.openUp ? 6 : -6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: colPos.openUp ? 4 : -4, scale: 0.96 }}
+                      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                      className="bravo-popover fixed z-[130] w-64 p-2 space-y-1.5 no-print"
+                      style={{
+                        position: 'fixed',
+                        ...(colPos.openUp ? { bottom: colPos.bottom } : { top: colPos.top }),
+                        left: colPos.left,
+                      }}
+                    >
+                      <div
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 border-b"
+                        style={{ borderColor: 'var(--border-subtle)' }}
                       >
-                        {visibleCols.length}/{columns.length}
-                      </span>
-                    </div>
-                    {hiddenCols.size > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setHiddenCols(new Set())}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer transition hover:brightness-115"
-                        style={{ color: 'var(--accent-bright)', background: 'var(--surface-pill)' }}
-                      >
-                        <RotateCcw className="h-2.5 w-2.5" />
-                        الكل
-                      </button>
-                    )}
-                  </div>
-                  <div className="bravo-menu-scroll max-h-64 overflow-y-auto space-y-0.5 pe-0.5">
-                    {columns.map((c) => {
-                      const isVis = !hiddenCols.has(c.key);
-                      const isLastVis = isVis && visibleCols.length <= 1;
-                      return (
-                        <button
-                          key={c.key}
-                          type="button"
-                          disabled={isLastVis}
-                          onClick={() => {
-                            setHiddenCols((prev) => {
-                              const n = new Set(prev);
-                              if (n.has(c.key)) n.delete(c.key);
-                              else if (n.size < columns.length - 1) n.add(c.key);
-                              return n;
-                            });
-                          }}
-                          className={`bravo-option py-1.5 ${isLastVis ? 'opacity-55 cursor-not-allowed' : ''}`}
-                        >
-                          <span className="truncate text-xs font-bold">{c.header}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-extrabold">إظهار / إخفاء الأعمدة</span>
                           <span
-                            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all"
-                            style={
-                              isVis
-                                ? {
-                                    background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
-                                    borderColor: 'rgba(255,255,255,0.28)',
-                                    color: '#ffffff',
-                                    boxShadow: '0 4px 10px -4px color-mix(in srgb, var(--accent) 75%, transparent)',
-                                  }
-                                : {
-                                    background: 'var(--bg-elevated)',
-                                    borderColor: 'var(--border-medium)',
-                                  }
-                            }
+                            className="font-num rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold text-white"
+                            style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
                           >
-                            {isVis && <Check className="h-3 w-3 stroke-[3]" />}
+                            {visibleCols.length}/{columns.length}
                           </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
+                        </div>
+                        {hiddenCols.size > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setHiddenCols(new Set())}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer transition hover:brightness-115"
+                            style={{ color: 'var(--accent-bright)', background: 'var(--surface-pill)' }}
+                          >
+                            <RotateCcw className="h-2.5 w-2.5" />
+                            الكل
+                          </button>
+                        )}
+                      </div>
+                      <div className="bravo-menu-scroll max-h-64 overflow-y-auto space-y-0.5 pe-0.5">
+                        {columns.map((c) => {
+                          const isVis = !hiddenCols.has(c.key);
+                          const isLastVis = isVis && visibleCols.length <= 1;
+                          return (
+                            <button
+                              key={c.key}
+                              type="button"
+                              disabled={isLastVis}
+                              onClick={() => {
+                                setHiddenCols((prev) => {
+                                  const n = new Set(prev);
+                                  if (n.has(c.key)) n.delete(c.key);
+                                  else if (n.size < columns.length - 1) n.add(c.key);
+                                  return n;
+                                });
+                              }}
+                              className={`bravo-option py-1.5 ${isLastVis ? 'opacity-55 cursor-not-allowed' : ''}`}
+                            >
+                              <span className="truncate text-xs font-bold">{c.header}</span>
+                              <span
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all"
+                                style={
+                                  isVis
+                                    ? {
+                                        background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                                        borderColor: 'rgba(255,255,255,0.28)',
+                                        color: '#ffffff',
+                                        boxShadow: '0 4px 10px -4px color-mix(in srgb, var(--accent) 75%, transparent)',
+                                      }
+                                    : {
+                                        background: 'var(--bg-elevated)',
+                                        borderColor: 'var(--border-medium)',
+                                      }
+                                }
+                              >
+                                {isVis && <Check className="h-3 w-3 stroke-[3]" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>,
+                document.body
               )}
-            </AnimatePresence>
           </div>
         </div>
 
