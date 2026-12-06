@@ -10,9 +10,10 @@ import {
   type SettingItemSpec,
   type SettingsEngineId,
 } from '@bravo/core/client';
-import { useApp } from '../AppContext';
+import { useApp, type NavSectionId } from '../AppContext';
 import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
+import { SECTION_THEMES } from '@/lib/section-themes';
 
 export function SettingsView() {
   const {
@@ -27,6 +28,11 @@ export function SettingsView() {
     setUiFont,
     numFont,
     setNumFont,
+    sectionTheming,
+    setSectionTheming,
+    activeSection,
+    setActiveSection,
+    tr,
     applyServerSettingsMap,
     toast,
     tenantSwitchCounter,
@@ -264,7 +270,84 @@ export function SettingsView() {
 
           <div className="lg:col-span-8 space-y-4">
             {activeEngine === 'theme' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <>
+                <div className="bravo-card rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold">
+                        {locale === 'ar'
+                          ? 'نظام الهوية اللونية المخصصة لكل قسم (17 قسمًا)'
+                          : 'Dedicated Per-Section Color Engine (17 Modules)'}
+                      </h3>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar'
+                          ? 'يمنح كل قسم في القائمة الجانبية خلفية ليلية/نهارية مخصصة، وتدرج أزرار ورؤوس جداول ونوافذ وتوهج محيطي فريد — اضغط على أي قسم للانتقال والمعاينة فورًا.'
+                          : 'Gives every sidebar module its own dark & light canvas, ambient glows, buttons, table headers, dropdowns, and modals — click any swatch to preview.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSectionTheming(!sectionTheming)}
+                      className={`bravo-btn rounded-xl px-4 py-2 text-xs font-extrabold border ${
+                        sectionTheming ? 'bravo-btn-primary' : 'bravo-btn-ghost'
+                      }`}
+                    >
+                      {sectionTheming
+                        ? locale === 'ar' ? 'مُفعّل (17 لونًا)' : 'Enabled (17 Colors)'
+                        : locale === 'ar' ? 'مُعطّل (لون موحد)' : 'Disabled (Unified)'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+                    {(
+                      [
+                        ['dashboard', 'dashboard'],
+                        ['formulations', 'formulations'],
+                        ['costing', 'costing'],
+                        ['inventory', 'inventory'],
+                        ['manufacturing', 'manufacturing'],
+                        ['qc', 'qc'],
+                        ['purchasing', 'purchasing'],
+                        ['sales', 'sales'],
+                        ['pos', 'pos'],
+                        ['partners', 'partners'],
+                        ['accounting', 'accounting'],
+                        ['reports', 'reports'],
+                        ['courses', 'courses'],
+                        ['control_plane', 'controlPlane'],
+                        ['sync_center', 'syncCenter'],
+                        ['update_center', 'updateCenter'],
+                        ['settings', 'settings'],
+                      ] as [NavSectionId, string][]
+                    ).map(([sid, labelKey]) => {
+                      const st = SECTION_THEMES[sid];
+                      const isCur = sid === activeSection;
+                      return (
+                        <button
+                          key={sid}
+                          type="button"
+                          onClick={() => {
+                            if (!sectionTheming) setSectionTheming(true);
+                            setActiveSection(sid);
+                          }}
+                          className="rounded-xl border border-white/25 p-2.5 text-start text-white transition-transform hover:scale-[1.03] cursor-pointer relative overflow-hidden"
+                          style={{
+                            background: st.gradient,
+                            boxShadow: isCur
+                              ? `0 0 0 2px #ffffff, 0 10px 24px -10px ${st.glow}`
+                              : `0 8px 18px -12px ${st.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
+                            opacity: sectionTheming ? 1 : 0.55,
+                          }}
+                        >
+                          <div className="text-[11px] font-extrabold truncate leading-tight">{tr(labelKey)}</div>
+                          <div className="text-[9.5px] font-semibold text-white/85 truncate mt-0.5">
+                            {locale === 'ar' ? st.toneNameAr : st.toneNameEn}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {LUXURY_THEMES.map((th) => {
                   const active = visual.theme === th.id;
                   const [bgHex, accentHex, secHex] = th.previewSwatches;
@@ -326,7 +409,8 @@ export function SettingsView() {
                     </button>
                   );
                 })}
-              </div>
+                </div>
+              </>
             )}
 
             {activeEngine === 'theme' && (

@@ -161,6 +161,8 @@ interface AppContextValue {
   setUiFont: (f: UiFontId) => void;
   numFont: NumFontId;
   setNumFont: (f: NumFontId) => void;
+  sectionTheming: boolean;
+  setSectionTheming: (enabled: boolean) => void;
   visual: VisualConfig;
   setVisual: React.Dispatch<React.SetStateAction<VisualConfig>>;
   setTheme: (preset: ThemePresetId) => void;
@@ -243,6 +245,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [numeralStyle, setNumeralStyleState] = useState<NumeralStyle>('western');
   const [uiFont, setUiFontState] = useState<UiFontId>(DEFAULT_UI_FONT);
   const [numFont, setNumFontState] = useState<NumFontId>(DEFAULT_NUM_FONT);
+  const [sectionTheming, setSectionThemingState] = useState<boolean>(true);
   const [visual, setVisual] = useState<VisualConfig>(DEFAULT_VISUAL);
   const [browserOnline, setBrowserOnline] = useState(true);
   const [simulatedOffline, setSimulatedOffline] = useState(false);
@@ -277,6 +280,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.dir = rtl ? 'rtl' : 'ltr';
     root.setAttribute('data-theme', visual.theme);
     root.setAttribute('data-world', activeWorld || 'hub');
+    root.setAttribute('data-section', user && activeWorld && sectionTheming ? activeSection : 'none');
     root.setAttribute('data-page-anim', visual.pageTransitions ? 'on' : 'off');
     root.setAttribute('data-hover', visual.hoverEffects ? 'on' : 'off');
     root.setAttribute('data-press', visual.pressRipple ? 'on' : 'off');
@@ -301,7 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--font-num-tracking', numPreset.letterSpacing);
     root.setAttribute('data-ui-font', uiFont);
     root.setAttribute('data-num-font', numFont);
-  }, [activeWorld, locale, rtl, visual, uiFont, numFont]);
+  }, [activeWorld, activeSection, user, sectionTheming, locale, rtl, visual, uiFont, numFont]);
 
   // Network listeners + initial queue load
   useEffect(() => {
@@ -317,6 +321,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isValidUiFont(savedUiFont)) setUiFontState(savedUiFont);
     const savedNumFont = readSafeStorage('local', 'bravo_num_font_v1');
     if (isValidNumFont(savedNumFont)) setNumFontState(savedNumFont);
+    const savedSecTheme = readSafeStorage('local', 'bravo_section_theming_v1');
+    if (savedSecTheme === 'off') setSectionThemingState(false);
+    else if (savedSecTheme === 'on') setSectionThemingState(true);
     const savedViews = readSafeStorage('local', 'bravo_view_modes');
     if (savedViews) {
       try { setViewModes(JSON.parse(savedViews)); } catch { /* ignore */ }
@@ -340,6 +347,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setNumeralStyle = useCallback((s: NumeralStyle) => {
     setNumeralStyleState(s);
     writeSafeStorage('local', 'bravo_numerals', s);
+  }, []);
+
+  const setSectionTheming = useCallback((enabled: boolean) => {
+    setSectionThemingState(enabled);
+    writeSafeStorage('local', 'bravo_section_theming_v1', enabled ? 'on' : 'off');
   }, []);
 
   const setUiFont = useCallback((f: UiFontId) => {
@@ -813,6 +825,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUiFont,
         numFont,
         setNumFont,
+        sectionTheming,
+        setSectionTheming,
         visual,
         setVisual,
         setTheme,

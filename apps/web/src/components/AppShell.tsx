@@ -21,6 +21,7 @@ import { BravoLogo, BravoSelect } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
+import { SECTION_THEMES, getSectionTheme } from '@/lib/section-themes';
 
 interface NavItem {
   id: NavSectionId;
@@ -72,6 +73,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setUiFont,
     numFont,
     setNumFont,
+    sectionTheming,
+    setSectionTheming,
     visual,
     setTheme,
     tr,
@@ -98,6 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const themeRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
+  const activeSecTheme = getSectionTheme(activeSection);
 
   const visibleNav = useMemo(
     () => NAV_ITEMS.filter((i) => !i.superAdminOnly || user?.isSuperAdmin),
@@ -190,7 +194,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
             {items.map((item) => {
               const active = activeSection === item.id;
-              const accent = worldCfg ? 'var(--accent)' : item.accent || 'var(--accent)';
+              const secT = getSectionTheme(item.id);
+              const accent = sectionTheming ? secT.accent : 'var(--accent)';
               return (
                 <button
                   key={item.id}
@@ -201,32 +206,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     if (closeOnClick) setDrawerOpen(false);
                   }}
                   className={`group relative w-full flex items-center ${
-                    compact ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
-                  } rounded-xl text-[13px] font-bold transition-colors cursor-pointer`}
+                    compact ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-2'
+                  } rounded-xl text-[13px] font-bold transition-all cursor-pointer`}
                   style={{
                     color: active ? '#ffffff' : 'var(--text-secondary)',
+                    ['--nav-item-accent' as string]: accent,
                   }}
                 >
                   {active && (
                     <motion.span
                       layoutId={`nav-pill-${scope}`}
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-xl border border-white/20"
+                      className="absolute inset-0 rounded-xl border border-white/28"
                       style={{
-                        background: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 68%, #020617) 100%)`,
-                        boxShadow: `0 10px 24px -10px color-mix(in srgb, ${accent} 78%, transparent), inset 0 1px 0 rgba(255,255,255,0.28)`,
+                        background: sectionTheming
+                          ? secT.gradient
+                          : `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 68%, #020617) 100%)`,
+                        boxShadow: sectionTheming
+                          ? `0 12px 26px -10px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.34)`
+                          : `0 10px 24px -10px color-mix(in srgb, ${accent} 78%, transparent), inset 0 1px 0 rgba(255,255,255,0.28)`,
                       }}
                     />
                   )}
                   {!active && (
-                    <span
-                      className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"
-                      style={{ background: 'var(--surface-hover)' }}
-                    />
+                    <span className="bravo-nav-hover-tint absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" />
                   )}
                   <span
-                    className="relative z-10 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                    style={{ color: active ? '#ffffff' : undefined }}
+                    className={`relative z-10 flex shrink-0 items-center justify-center rounded-[10px] border transition-transform duration-200 group-hover:scale-105 ${
+                      compact ? 'h-9 w-9' : 'h-8 w-8'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            background: 'rgba(0,0,0,0.22)',
+                            borderColor: 'rgba(255,255,255,0.3)',
+                            color: '#ffffff',
+                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18)',
+                          }
+                        : sectionTheming
+                          ? {
+                              background: secT.gradient,
+                              borderColor: 'rgba(255,255,255,0.22)',
+                              color: '#ffffff',
+                              boxShadow: `0 6px 14px -8px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
+                            }
+                          : {
+                              background: 'var(--surface-pill)',
+                              borderColor: 'var(--border-subtle)',
+                            }
+                    }
                   >
                     {item.icon}
                   </span>
@@ -238,6 +266,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     >
                       {tr(item.labelKey)}
                     </span>
+                  )}
+                  {!compact && active && !(item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0)) && (
+                    <span
+                      aria-hidden="true"
+                      className="relative z-10 h-2 w-2 shrink-0 rounded-full bg-white"
+                      style={{ boxShadow: '0 0 8px rgba(255,255,255,0.85)' }}
+                    />
+                  )}
+                  {!compact && !active && sectionTheming && !(item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0)) && (
+                    <span
+                      aria-hidden="true"
+                      className="relative z-10 h-1.5 w-1.5 shrink-0 rounded-full opacity-55 group-hover:opacity-100 group-hover:scale-125 transition-all"
+                      style={{ background: secT.bright }}
+                    />
                   )}
                   {!compact && item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0) && (
                     <span
@@ -264,14 +306,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bravo-ambient flex">
       {/* Desktop Luxury Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
       <aside
-        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
+        className={`bravo-shell-sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
           collapsed ? 'w-[78px]' : 'w-[78px] lg:w-[276px]'
         }`}
         style={{
-          background: 'var(--bg-glass-strong)',
+          background: sectionTheming
+            ? `linear-gradient(180deg, color-mix(in srgb, ${activeSecTheme.accent} 13%, var(--bg-glass-strong)) 0%, var(--bg-glass-strong) 42%, color-mix(in srgb, ${activeSecTheme.deep} 14%, var(--bg-glass-strong)) 100%)`
+            : 'var(--bg-glass-strong)',
           borderColor: 'var(--border-subtle)',
         }}
       >
+        {/* Active Section Luminous Side Edge Accent */}
+        {sectionTheming && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-0 w-[2px] opacity-80"
+            style={{ background: activeSecTheme.gradient }}
+          />
+        )}
         {/* Brand Identity Header */}
         <div
           className="h-[68px] flex items-center justify-between px-3.5 border-b"
@@ -428,12 +480,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Glass Executive Top Bar */}
         <header
-          className="sticky top-0 z-40 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
+          className="bravo-shell-topbar sticky top-0 z-40 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
           style={{
-            background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
+            background: sectionTheming
+              ? `linear-gradient(90deg, color-mix(in srgb, ${activeSecTheme.accent} 12%, var(--bg-surface)) 0%, color-mix(in srgb, var(--bg-surface) 84%, transparent) 55%, color-mix(in srgb, ${activeSecTheme.deep} 12%, var(--bg-surface)) 100%)`
+              : 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
             borderColor: 'var(--border-subtle)',
           }}
         >
+          {/* Active Section Luminous Top Bar */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] z-10"
+            style={{
+              background: sectionTheming
+                ? `linear-gradient(90deg, ${activeSecTheme.deep} 0%, ${activeSecTheme.bright} 50%, ${activeSecTheme.deep} 100%)`
+                : 'linear-gradient(90deg, var(--accent-deep) 0%, var(--accent-bright) 50%, var(--accent-deep) 100%)',
+            }}
+          />
           {/* Start: Menu trigger + Breadcrumb / Tenant Switcher */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
@@ -571,9 +635,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Desktop Current Section Breadcrumb */}
             <div className="hidden lg:flex items-center gap-2 min-w-0">
               {worldCfg && <span className="text-xs opacity-35 select-none">/</span>}
-              <span className="text-[13.5px] font-extrabold truncate" style={{ color: 'var(--text-primary)' }}>
-                {tr(currentItem?.labelKey || 'dashboard')}
-              </span>
+              {sectionTheming ? (
+                <span
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-2.5 py-1 text-[12.5px] font-extrabold text-white truncate max-w-[240px]"
+                  style={{
+                    background: activeSecTheme.gradient,
+                    boxShadow: `0 6px 18px -10px ${activeSecTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
+                  }}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0 bg-white"
+                    style={{ boxShadow: '0 0 6px rgba(255,255,255,0.9)' }}
+                  />
+                  <span className="truncate">{tr(currentItem?.labelKey || 'dashboard')}</span>
+                  <span className="hidden 2xl:inline text-[9.5px] font-bold opacity-85 border-s border-white/25 ps-1.5 shrink-0">
+                    {locale === 'ar' ? activeSecTheme.toneNameAr : activeSecTheme.toneNameEn}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-[13.5px] font-extrabold truncate" style={{ color: 'var(--text-primary)' }}>
+                  {tr(currentItem?.labelKey || 'dashboard')}
+                </span>
+              )}
             </div>
 
             {/* Tenant Database Switcher — Luxury Custom Dropdown */}
@@ -799,9 +882,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       })}
                     </div>
 
-                    {/* Tab 1: Solid Gradient Color Themes */}
+                    {/* Tab 1: Per-Section 17 Color Engine + Solid Base Themes */}
                     {studioTab === 'colors' && (
-                      <div className="bravo-menu-scroll space-y-1.5 max-h-[340px] overflow-y-auto pe-0.5">
+                      <div className="bravo-menu-scroll space-y-2 max-h-[370px] overflow-y-auto pe-0.5">
+                        {/* Per-Section Signature Color Toggle Card */}
+                        <button
+                          type="button"
+                          onClick={() => setSectionTheming(!sectionTheming)}
+                          className="w-full rounded-xl border p-2.5 text-start transition-all cursor-pointer space-y-2"
+                          style={
+                            sectionTheming
+                              ? {
+                                  background: activeSecTheme.gradient,
+                                  borderColor: 'rgba(255,255,255,0.32)',
+                                  color: '#ffffff',
+                                  boxShadow: `0 10px 24px -12px ${activeSecTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
+                                }
+                              : {
+                                  background: 'var(--bg-elevated)',
+                                  borderColor: 'var(--border-medium)',
+                                  color: 'var(--text-primary)',
+                                }
+                          }
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[11.5px] font-extrabold leading-tight truncate">
+                                {locale === 'ar' ? 'لون وخلفية مخصصة لكل قسم' : 'Dedicated Color per Section'}
+                              </div>
+                              <div
+                                className="text-[9.5px] font-semibold mt-0.5 truncate"
+                                style={{ color: sectionTheming ? 'rgba(255,255,255,0.88)' : 'var(--text-muted)' }}
+                              >
+                                {sectionTheming
+                                  ? locale === 'ar'
+                                    ? `الحالي: ${activeSecTheme.toneNameAr} · 17 هوية لونية`
+                                    : `Active: ${activeSecTheme.toneNameEn} · 17 palettes`
+                                  : locale === 'ar'
+                                    ? 'مُعطّل — يستخدم لون الثيم الموحد بالأسفل'
+                                    : 'Off — using single global theme below'}
+                              </div>
+                            </div>
+                            <span
+                              className="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-extrabold border"
+                              style={
+                                sectionTheming
+                                  ? { background: 'rgba(0,0,0,0.22)', borderColor: 'rgba(255,255,255,0.35)', color: '#ffffff' }
+                                  : { background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                              }
+                            >
+                              {sectionTheming ? (locale === 'ar' ? 'مُفعّل' : 'ON') : locale === 'ar' ? 'مُعطّل' : 'OFF'}
+                            </span>
+                          </div>
+                          {/* 17-Gemstone Spectrum Bar */}
+                          <div className="flex gap-0.5 h-2 rounded-full overflow-hidden p-[1px] bg-black/25">
+                            {(Object.keys(SECTION_THEMES) as NavSectionId[]).map((sid) => (
+                              <span
+                                key={sid}
+                                className="flex-1 h-full rounded-[2px] transition-all"
+                                style={{
+                                  background: SECTION_THEMES[sid].accent,
+                                  opacity: sid === activeSection ? 1 : 0.78,
+                                  transform: sid === activeSection ? 'scaleY(1.25)' : undefined,
+                                }}
+                                title={locale === 'ar' ? SECTION_THEMES[sid].toneNameAr : SECTION_THEMES[sid].toneNameEn}
+                              />
+                            ))}
+                          </div>
+                        </button>
+
+                        <div className="px-1 pt-0.5 text-[9.5px] font-extrabold uppercase tracking-wider flex items-center justify-between" style={{ color: 'var(--text-muted)' }}>
+                          <span>{locale === 'ar' ? 'الثيم الأساسي (ليلي / نهاري)' : 'Base Mode (Dark / Light)'}</span>
+                          {sectionTheming && (
+                            <span className="text-[9px] font-bold opacity-80">
+                              {visual.theme === 'light_professional'
+                                ? locale === 'ar' ? '17 خلفية نهارية' : '17 light rooms'
+                                : locale === 'ar' ? '17 خلفية ليلية' : '17 dark rooms'}
+                            </span>
+                          )}
+                        </div>
+
                         {LUXURY_THEMES.map((th) => {
                           const active = visual.theme === th.id;
                           return (
@@ -1066,24 +1226,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {mobileTabs.map((id) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
           const active = activeSection === id;
+          const secT = getSectionTheme(id);
           return (
             <button
               key={id}
               type="button"
               onClick={() => setActiveSection(id)}
               className="relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold min-w-0 rounded-xl cursor-pointer"
-              style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
+              style={{ color: active ? '#ffffff' : 'var(--text-muted)' }}
             >
               {active && (
                 <motion.span
                   layoutId="mobile-dock-pill"
                   transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                  className="absolute inset-0.5 rounded-xl"
-                  style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}
+                  className="absolute inset-0.5 rounded-xl border border-white/25"
+                  style={{
+                    background: sectionTheming
+                      ? secT.gradient
+                      : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                    boxShadow: sectionTheming
+                      ? `0 8px 18px -8px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.3)`
+                      : '0 8px 18px -8px color-mix(in srgb, var(--accent) 75%, transparent)',
+                  }}
                 />
               )}
               <span className="relative z-10">{item.icon}</span>
-              <span className="relative z-10 truncate max-w-full px-0.5">{tr(item.labelKey)}</span>
+              <span className={`relative z-10 truncate max-w-full px-0.5 ${active ? 'font-extrabold text-white' : ''}`}>
+                {tr(item.labelKey)}
+              </span>
+              {!active && sectionTheming && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 end-2 h-1.5 w-1.5 rounded-full opacity-80"
+                  style={{ background: secT.accent }}
+                />
+              )}
             </button>
           );
         })}
@@ -1329,7 +1506,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {cmdMatches.map((item, idx) => {
                   const isHi = idx === cmdIdx;
                   const isCur = item.id === activeSection;
-                  const itemColor = item.accent || 'var(--accent)';
+                  const secT = getSectionTheme(item.id);
                   return (
                     <button
                       key={item.id}
@@ -1340,19 +1517,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         setCmdOpen(false);
                       }}
                       className={`bravo-option px-3 py-2.5 ${isHi ? 'bravo-option-active' : ''}`}
+                      style={
+                        isHi && sectionTheming
+                          ? {
+                              background: secT.gradient,
+                              borderColor: 'rgba(255,255,255,0.28)',
+                              boxShadow: `0 10px 22px -12px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
+                            }
+                          : undefined
+                      }
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         <span
-                          className="flex h-8 w-8 items-center justify-center rounded-xl shrink-0 border border-white/20 text-white shadow-sm"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl shrink-0 border border-white/25 text-white shadow-sm"
                           style={{
                             background: isHi
                               ? 'rgba(0,0,0,0.22)'
-                              : `linear-gradient(135deg, ${itemColor} 0%, color-mix(in srgb, ${itemColor} 65%, #020617) 100%)`,
+                              : sectionTheming
+                                ? secT.gradient
+                                : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                            boxShadow: !isHi && sectionTheming ? `0 6px 14px -8px ${secT.glow}` : undefined,
                           }}
                         >
                           {item.icon}
                         </span>
-                        <span className="truncate font-extrabold text-xs">{tr(item.labelKey)}</span>
+                        <span className="min-w-0 flex flex-col text-start">
+                          <span className="truncate font-extrabold text-xs">{tr(item.labelKey)}</span>
+                          {sectionTheming && (
+                            <span
+                              className="text-[9.5px] font-semibold truncate"
+                              style={{ color: isHi ? 'rgba(255,255,255,0.85)' : 'var(--text-muted)' }}
+                            >
+                              {locale === 'ar' ? secT.toneNameAr : secT.toneNameEn}
+                            </span>
+                          )}
+                        </span>
                       </span>
                       <span className="inline-flex items-center gap-2 shrink-0">
                         {isCur && (

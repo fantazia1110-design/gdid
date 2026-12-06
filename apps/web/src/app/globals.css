@@ -1065,6 +1065,334 @@ input[type="checkbox"] {
   background-image: none;
 }
 
+/* ============================================================================
+   17-SECTION SIGNATURE COLOR ENGINE (DARK OBSIDIAN + LIGHT GEMSTONE ROOMS)
+   Every sidebar module gets its own dedicated background canvas, glass shells,
+   layered ambient radials, dot matrix, borders, accents, buttons, tables,
+   inputs, dropdowns, modals, and scrollbar glows.
+   Specificity (0,3,0) cleanly overrides [data-theme][data-world] (0,2,0)
+   while staying completely inactive on Login / WorldSelector (data-section="none").
+   ============================================================================ */
+
+/* Smooth ambient & surface transition when switching between sections */
+.bravo-ambient,
+.bravo-shell-sidebar,
+.bravo-shell-topbar {
+  transition:
+    background-color 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-page-anim="off"] .bravo-ambient,
+[data-page-anim="off"] .bravo-shell-sidebar,
+[data-page-anim="off"] .bravo-shell-topbar {
+  transition: none;
+}
+
+/* Shared derived tokens for all dark-mode section rooms */
+[data-theme][data-world][data-section]:not([data-section="none"]) {
+  --accent-contrast: #ffffff;
+  --table-accent: var(--accent);
+  --bg-glass: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  --bg-glass-strong: color-mix(in srgb, var(--bg-surface) 92%, #000000);
+  --border-subtle: color-mix(in srgb, var(--accent-bright) 18%, rgba(255, 255, 255, 0.07));
+  --border-medium: color-mix(in srgb, var(--accent-bright) 30%, rgba(255, 255, 255, 0.11));
+  --border-strong: color-mix(in srgb, var(--accent-bright) 58%, transparent);
+  --surface-hover: color-mix(in srgb, var(--accent-bright) 11%, rgba(255, 255, 255, 0.03));
+  --surface-pill: color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.04));
+  --dot-color: color-mix(in srgb, var(--accent-bright) 15%, transparent);
+  --shadow-elev-1:
+    0 1px 0 0 color-mix(in srgb, var(--accent-bright) 18%, rgba(255, 255, 255, 0.06)) inset,
+    0 14px 32px -14px rgba(0, 0, 0, 0.7),
+    0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+  --shadow-elev-hover:
+    0 1px 0 0 color-mix(in srgb, var(--accent-bright) 32%, rgba(255, 255, 255, 0.12)) inset,
+    0 24px 50px -18px rgba(0, 0, 0, 0.8),
+    0 0 0 1px color-mix(in srgb, var(--accent-bright) 48%, transparent),
+    0 0 42px -14px color-mix(in srgb, var(--accent) 56%, transparent);
+}
+
+/* --- Core Modules (6) --- */
+/* 1. Dashboard — Royal Gold */
+[data-theme][data-world][data-section="dashboard"] {
+  --bg-base: #110c04;
+  --bg-surface: #1a1206;
+  --bg-elevated: #241909;
+  --bg-elevated-2: #2f210c;
+  --accent: #d97706;
+  --accent-bright: #fbbf24;
+  --accent-deep: #92400e;
+  --accent-secondary: #f59e0b;
+}
+
+/* 2. Formulations — Royal Amethyst */
+[data-theme][data-world][data-section="formulations"] {
+  --bg-base: #0b0518;
+  --bg-surface: #130927;
+  --bg-elevated: #1c0f38;
+  --bg-elevated-2: #26164a;
+  --accent: #7c3aed;
+  --accent-bright: #c4b5fd;
+  --accent-deep: #4c1d95;
+  --accent-secondary: #a855f7;
+}
+
+/* 3. Costing — Burnt Copper */
+[data-theme][data-world][data-section="costing"] {
+  --bg-base: #140803;
+  --bg-surface: #1f0d05;
+  --bg-elevated: #2c1308;
+  --bg-elevated-2: #391a0b;
+  --accent: #ea580c;
+  --accent-bright: #fdba74;
+  --accent-deep: #9a3412;
+  --accent-secondary: #f97316;
+}
+
+/* 4. Inventory — Deep Emerald */
+[data-theme][data-world][data-section="inventory"] {
+  --bg-base: #03120c;
+  --bg-surface: #061d14;
+  --bg-elevated: #0a291d;
+  --bg-elevated-2: #0f3627;
+  --accent: #059669;
+  --accent-bright: #6ee7b7;
+  --accent-deep: #065f46;
+  --accent-secondary: #10b981;
+}
+
+/* 5. Manufacturing — Ruby Crimson */
+[data-theme][data-world][data-section="manufacturing"] {
+  --bg-base: #14040a;
+  --bg-surface: #200711;
+  --bg-elevated: #2d0c18;
+  --bg-elevated-2: #3c1121;
+  --accent: #e11d48;
+  --accent-bright: #fda4af;
+  --accent-deep: #881337;
+  --accent-secondary: #f43f5e;
+}
+
+/* 6. Quality Control — Lab Cyan */
+[data-theme][data-world][data-section="qc"] {
+  --bg-base: #031016;
+  --bg-surface: #061a24;
+  --bg-elevated: #0a2533;
+  --bg-elevated-2: #0f3244;
+  --accent: #0891b2;
+  --accent-bright: #67e8f9;
+  --accent-deep: #155e75;
+  --accent-secondary: #06b6d4;
+}
+
+/* --- Trade & Finance Modules (7) --- */
+/* 7. Purchasing — Deep Indigo */
+[data-theme][data-world][data-section="purchasing"] {
+  --bg-base: #07081c;
+  --bg-surface: #0e102e;
+  --bg-elevated: #161842;
+  --bg-elevated-2: #1f2258;
+  --accent: #4f46e5;
+  --accent-bright: #a5b4fc;
+  --accent-deep: #312e81;
+  --accent-secondary: #6366f1;
+}
+
+/* 8. Sales — Electric Sky */
+[data-theme][data-world][data-section="sales"] {
+  --bg-base: #030e19;
+  --bg-surface: #061729;
+  --bg-elevated: #0a223b;
+  --bg-elevated-2: #0f2e4f;
+  --accent: #0284c7;
+  --accent-bright: #7dd3fc;
+  --accent-deep: #075985;
+  --accent-secondary: #0ea5e9;
+}
+
+/* 9. POS — Fresh Jade */
+[data-theme][data-world][data-section="pos"] {
+  --bg-base: #031208;
+  --bg-surface: #061e0d;
+  --bg-elevated: #0a2b14;
+  --bg-elevated-2: #0f391c;
+  --accent: #16a34a;
+  --accent-bright: #86efac;
+  --accent-deep: #166534;
+  --accent-secondary: #22c55e;
+}
+
+/* 10. Partners — Orchid Rose */
+[data-theme][data-world][data-section="partners"] {
+  --bg-base: #14040e;
+  --bg-surface: #210717;
+  --bg-elevated: #2f0c21;
+  --bg-elevated-2: #3e112c;
+  --accent: #db2777;
+  --accent-bright: #f9a8d4;
+  --accent-deep: #831843;
+  --accent-secondary: #ec4899;
+}
+
+/* 11. Accounting — Cobalt Sapphire */
+[data-theme][data-world][data-section="accounting"] {
+  --bg-base: #040b1b;
+  --bg-surface: #08132c;
+  --bg-elevated: #0d1d40;
+  --bg-elevated-2: #132856;
+  --accent: #2563eb;
+  --accent-bright: #93c5fd;
+  --accent-deep: #1e3a8a;
+  --accent-secondary: #3b82f6;
+}
+
+/* 12. Reports — Executive Teal */
+[data-theme][data-world][data-section="reports"] {
+  --bg-base: #031211;
+  --bg-surface: #061e1c;
+  --bg-elevated: #0a2b28;
+  --bg-elevated-2: #0f3935;
+  --accent: #0d9488;
+  --accent-bright: #5eead4;
+  --accent-deep: #115e59;
+  --accent-secondary: #14b8a6;
+}
+
+/* 13. Courses / Academy — Imperial Marigold */
+[data-theme][data-world][data-section="courses"] {
+  --bg-base: #120e03;
+  --bg-surface: #1d1605;
+  --bg-elevated: #292008;
+  --bg-elevated-2: #362a0b;
+  --accent: #b47806;
+  --accent-bright: #fde047;
+  --accent-deep: #713f12;
+  --accent-secondary: #eab308;
+}
+
+/* --- Platform Modules (4) --- */
+/* 14. Control Plane — Sovereign Fuchsia */
+[data-theme][data-world][data-section="control_plane"] {
+  --bg-base: #120417;
+  --bg-surface: #1d0726;
+  --bg-elevated: #2a0c36;
+  --bg-elevated-2: #381148;
+  --accent: #c026d3;
+  --accent-bright: #f0abfc;
+  --accent-deep: #701a75;
+  --accent-secondary: #d946ef;
+}
+
+/* 15. Sync Center — Electric Lime */
+[data-theme][data-world][data-section="sync_center"] {
+  --bg-base: #0a1203;
+  --bg-surface: #111e06;
+  --bg-elevated: #182b09;
+  --bg-elevated-2: #213a0d;
+  --accent: #4d7c0f;
+  --accent-bright: #bef264;
+  --accent-deep: #365314;
+  --accent-secondary: #84cc16;
+}
+
+/* 16. Update Center — Release Vermilion */
+[data-theme][data-world][data-section="update_center"] {
+  --bg-base: #150404;
+  --bg-surface: #220707;
+  --bg-elevated: #300b0b;
+  --bg-elevated-2: #401010;
+  --accent: #dc2626;
+  --accent-bright: #fca5a5;
+  --accent-deep: #7f1d1d;
+  --accent-secondary: #ef4444;
+}
+
+/* 17. Settings — Platinum Slate */
+[data-theme][data-world][data-section="settings"] {
+  --bg-base: #080c14;
+  --bg-surface: #0f1623;
+  --bg-elevated: #172133;
+  --bg-elevated-2: #202d45;
+  --accent: #475569;
+  --accent-bright: #cbd5e1;
+  --accent-deep: #1e293b;
+  --accent-secondary: #64748b;
+}
+
+/* --- Light Professional Mode: 17 Soft Luminous Gemstone Canvases --- */
+[data-theme="light_professional"][data-world][data-section]:not([data-section="none"]) {
+  --bg-base: color-mix(in srgb, var(--accent) 10%, #f8fafc);
+  --bg-surface: color-mix(in srgb, var(--accent) 4.5%, #ffffff);
+  --bg-elevated: color-mix(in srgb, var(--accent) 8.5%, #ffffff);
+  --bg-elevated-2: color-mix(in srgb, var(--accent) 13%, #ffffff);
+  --bg-glass: color-mix(in srgb, var(--accent) 5%, rgba(255, 255, 255, 0.92));
+  --bg-glass-strong: color-mix(in srgb, var(--accent) 6.5%, rgba(255, 255, 255, 0.97));
+  --text-primary: #0b1220;
+  --text-secondary: color-mix(in srgb, var(--accent-deep) 24%, #334155);
+  --text-muted: color-mix(in srgb, var(--accent-deep) 20%, #64748b);
+  --accent-contrast: #ffffff;
+  --border-subtle: color-mix(in srgb, var(--accent) 19%, rgba(15, 23, 42, 0.08));
+  --border-medium: color-mix(in srgb, var(--accent) 30%, rgba(15, 23, 42, 0.12));
+  --border-strong: color-mix(in srgb, var(--accent) 56%, transparent);
+  --surface-hover: color-mix(in srgb, var(--accent) 10%, rgba(15, 23, 42, 0.02));
+  --surface-pill: color-mix(in srgb, var(--accent) 12%, #ffffff);
+  --dot-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  --shadow-elev-1:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 26px -14px color-mix(in srgb, var(--accent) 26%, rgba(15, 23, 42, 0.12));
+  --shadow-elev-hover:
+    0 16px 34px -14px color-mix(in srgb, var(--accent) 36%, rgba(15, 23, 42, 0.16)),
+    0 0 0 1px color-mix(in srgb, var(--accent) 44%, transparent);
+}
+
+/* Vivid Multi-Radial Section Ambient Canvas (Dark) */
+[data-world][data-section]:not([data-section="none"]) .bravo-ambient {
+  background-color: var(--bg-base);
+  background-image:
+    radial-gradient(ellipse 76% 48% at 10% -4%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 64%),
+    radial-gradient(ellipse 58% 44% at 92% 6%, color-mix(in srgb, var(--accent-bright) 19%, transparent), transparent 62%),
+    radial-gradient(ellipse 62% 44% at 50% 108%, color-mix(in srgb, var(--accent-deep) 30%, transparent), transparent 66%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+  background-attachment: fixed;
+}
+
+/* Soft Luminous Gemstone Ambient Canvas (Light) */
+[data-theme="light_professional"][data-world][data-section]:not([data-section="none"]) .bravo-ambient {
+  background-color: var(--bg-base);
+  background-image:
+    radial-gradient(ellipse 74% 46% at 10% -6%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
+    radial-gradient(ellipse 56% 42% at 92% 4%, color-mix(in srgb, var(--accent-secondary) 14%, transparent), transparent 62%),
+    radial-gradient(ellipse 60% 40% at 50% 108%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 66%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+  background-attachment: fixed;
+}
+
+/* Respect ambient-off toggle */
+[data-ambient="off"][data-world][data-section] .bravo-ambient {
+  background-image: none;
+}
+
+/* Adaptive section kicker contrast (luminous bright in dark, deep gemstone in light) */
+.bravo-section-kicker {
+  color: var(--accent-bright);
+}
+[data-theme="light_professional"] .bravo-section-kicker {
+  color: var(--accent);
+}
+
+/* Sidebar per-section subtle tinted hover without overriding active solid gradient */
+.bravo-nav-hover-tint {
+  background: color-mix(in srgb, var(--nav-item-accent, var(--accent)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nav-item-accent, var(--accent)) 32%, transparent);
+}
+[data-theme="light_professional"] .bravo-nav-hover-tint {
+  background: color-mix(in srgb, var(--nav-item-accent, var(--accent)) 11%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--nav-item-accent, var(--accent)) 28%, transparent);
+}
+
 /* 3D Colorful SVG Icons — silky depth lift & specular pop on hover */
 .bravo-icon-3d {
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);

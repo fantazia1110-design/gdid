@@ -21,6 +21,7 @@ import {
 import { useApp } from './AppContext';
 import { Icon3D, type Icon3DName } from './Icons3D';
 import { WORLD_MAP } from '@/lib/worlds';
+import { getSectionTheme } from '@/lib/section-themes';
 
 /**
  * Bespoke geometric BRAVO Atelier monogram (hexagonal crystal flacon & precision axis).
@@ -255,27 +256,50 @@ export function SectionHeader({
   icon?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
-  const { activeWorld, locale, activeSection } = useApp();
+  const { activeWorld, locale, activeSection, sectionTheming } = useApp();
   const isGlobalSys = ['control_plane', 'sync_center', 'update_center', 'settings'].includes(activeSection);
   const wCfg = activeWorld && !isGlobalSys ? WORLD_MAP[activeWorld] : null;
-  const color = accentVar || wCfg?.hex || 'var(--accent)';
+  const secTheme = getSectionTheme(activeSection);
+  const useSec = Boolean(sectionTheming && activeWorld);
+  const color = useSec ? secTheme.accent : accentVar || wCfg?.hex || 'var(--accent)';
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
-      style={{ borderColor: 'var(--border-subtle)' }}
+      className="relative mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
+      style={{
+        borderColor: useSec
+          ? `color-mix(in srgb, ${secTheme.accent} 32%, var(--border-subtle))`
+          : 'var(--border-subtle)',
+      }}
     >
+      {useSec && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full opacity-85"
+          style={{
+            background: `linear-gradient(90deg, transparent 0%, ${secTheme.bright} 28%, ${secTheme.accent} 55%, transparent 100%)`,
+          }}
+        />
+      )}
       <div className="flex items-start gap-3.5 min-w-0">
         {icon && (
           <div
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-white"
-            style={{
-              background: solidGradientFor(color).bg,
-              borderColor: solidGradientFor(color).border,
-              boxShadow: solidGradientFor(color).shadow,
-            }}
+            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-white transition-all duration-300"
+            style={
+              useSec
+                ? {
+                    background: secTheme.gradient,
+                    borderColor: 'rgba(255,255,255,0.28)',
+                    boxShadow: `0 12px 28px -10px ${secTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.34)`,
+                  }
+                : {
+                    background: solidGradientFor(color).bg,
+                    borderColor: solidGradientFor(color).border,
+                    boxShadow: solidGradientFor(color).shadow,
+                  }
+            }
           >
             {icon}
           </div>
@@ -283,8 +307,8 @@ export function SectionHeader({
         <div className="min-w-0 space-y-0.5">
           {kicker && (
             <div
-              className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em]"
-              style={{ color }}
+              className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] ${useSec ? 'bravo-section-kicker' : ''}`}
+              style={useSec ? undefined : { color }}
             >
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
               {kicker}
