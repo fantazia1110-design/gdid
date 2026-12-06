@@ -23,7 +23,7 @@ import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
 import { useApp } from '../AppContext';
 import { assetUrl } from '@/lib/static-preview';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
-import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
+import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 const PHASE_STYLES: Record<string, { color: string; bar: string; bg: string; border: string; label: string }> = {
   A: {
@@ -636,7 +636,7 @@ export function FormulationsView() {
                 </div>
               )}
               {rows.length > 1 && detFormula && (
-                <select
+                <BravoSelect
                   value={detFormula.id}
                   onChange={(e) => void openDetail(e.target.value)}
                   aria-label="Switch formulation"
@@ -647,7 +647,7 @@ export function FormulationsView() {
                       {r.code} — {isAr ? r.name_ar : r.name_en}
                     </option>
                   ))}
-                </select>
+                </BravoSelect>
               )}
             </div>
 
@@ -2478,7 +2478,15 @@ export function FormulationsView() {
       )}
 
       {/* Create New Formulation Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={locale === 'ar' ? 'إنشاء تركيبة صناعية جديدة' : 'Create New Formulation'} maxWidth="max-w-3xl">
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={locale === 'ar' ? 'إنشاء تركيبة صناعية جديدة' : 'Create New Formulation'}
+        subtitle={locale === 'ar' ? 'إدخال معادلة بنسبة 100.00% دقيقة وربطها بخامات المخزون' : 'Define a balanced 100.00% industrial formula linked to inventory'}
+        icon={<Icon3D name="formulations" className="h-5 w-5" glow={false} />}
+        accent="#2563eb"
+        maxWidth="max-w-3xl"
+      >
         <form onSubmit={handleCreateFormula} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -2487,7 +2495,7 @@ export function FormulationsView() {
             </div>
             <div>
               <label className="font-bold block mb-1">القسم الرئيسي</label>
-              <select
+              <BravoSelect
                 value={newF.department}
                 onChange={(e) => {
                   const dept = e.target.value as 'detergents' | 'cosmetics' | 'perfumes';
@@ -2499,15 +2507,15 @@ export function FormulationsView() {
                 <option value="detergents">قسم المنظفات</option>
                 <option value="cosmetics">قسم مستحضرات التجميل</option>
                 <option value="perfumes">قسم العطور</option>
-              </select>
+              </BravoSelect>
             </div>
             <div>
               <label className="font-bold block mb-1">التصنيف الفرعي</label>
-              <select value={newF.subcategory} onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })} className="bravo-input w-full px-3 py-2">
+              <BravoSelect value={newF.subcategory} onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })} className="bravo-input w-full px-3 py-2">
                 {categories.filter((c) => c.department === newF.department).map((c) => (
                   <option key={c.code} value={c.code}>{c.name_ar}</option>
                 ))}
-              </select>
+              </BravoSelect>
             </div>
           </div>
 
@@ -2577,7 +2585,7 @@ export function FormulationsView() {
                         {idx + 1}
                       </td>
                       <td>
-                        <select
+                        <BravoSelect
                           value={ing.itemId}
                           onChange={(e) => {
                             const arr = [...newF.ingredients];
@@ -2589,7 +2597,7 @@ export function FormulationsView() {
                           {rawItems.map((r) => (
                             <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
                           ))}
-                        </select>
+                        </BravoSelect>
                       </td>
                       <td>
                         <input
@@ -2652,7 +2660,15 @@ export function FormulationsView() {
       </Modal>
 
       {/* New Version Modal */}
-      <Modal open={versionOpen} onClose={() => setVersionOpen(false)} title="إنشاء واعتماد إصدار جديد للتركيبة" maxWidth="max-w-xl">
+      <Modal
+        open={versionOpen}
+        onClose={() => setVersionOpen(false)}
+        title="إنشاء واعتماد إصدار جديد للتركيبة"
+        subtitle="يحفظ سجل الإصدارات السابقة دون تعديل التشغيلات التاريخية"
+        icon={<Icon3D name="layers" className="h-5 w-5" glow={false} />}
+        accent="#7c3aed"
+        maxWidth="max-w-xl"
+      >
         <form onSubmit={handleCreateVersion} className="space-y-3 text-xs">
           <div>
             <label className="font-bold block mb-1">ملخص التعديلات</label>
@@ -2689,7 +2705,7 @@ export function FormulationsView() {
                         {idx + 1}
                       </td>
                       <td>
-                        <select
+                        <BravoSelect
                           value={ing.itemId}
                           onChange={(e) => {
                             const c = [...verIngs];
@@ -2699,7 +2715,7 @@ export function FormulationsView() {
                           className="bravo-input bravo-input-cell w-full"
                         >
                           {rawItems.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
-                        </select>
+                        </BravoSelect>
                       </td>
                       <td>
                         <div className="bravo-input-group bravo-input-group-sm">
@@ -2731,15 +2747,23 @@ export function FormulationsView() {
       </Modal>
 
       {/* Custom Subcategory Modal */}
-      <Modal open={catOpen} onClose={() => setCatOpen(false)} title="إضافة تصنيف فرعي جديد" maxWidth="max-w-md">
+      <Modal
+        open={catOpen}
+        onClose={() => setCatOpen(false)}
+        title="إضافة تصنيف فرعي جديد"
+        subtitle="تنظيم التركيبات داخل أحد الأقسام الصناعية الثلاثة"
+        icon={<Icon3D name="grid" className="h-5 w-5" glow={false} />}
+        accent="#0d9488"
+        maxWidth="max-w-md"
+      >
         <form onSubmit={handleAddCategory} className="space-y-3 text-xs">
           <div>
             <label className="font-bold block mb-1">القسم الرئيسي</label>
-            <select value={newCat.department} onChange={(e) => setNewCat({ ...newCat, department: e.target.value as 'detergents' | 'cosmetics' | 'perfumes' })} className="bravo-input w-full px-3 py-2">
+            <BravoSelect value={newCat.department} onChange={(e) => setNewCat({ ...newCat, department: e.target.value as 'detergents' | 'cosmetics' | 'perfumes' })} className="bravo-input w-full px-3 py-2">
               <option value="detergents">المنظفات</option>
               <option value="cosmetics">مستحضرات التجميل</option>
               <option value="perfumes">العطور</option>
-            </select>
+            </BravoSelect>
           </div>
           <div>
             <label className="font-bold block mb-1">الكود البرمجي</label>

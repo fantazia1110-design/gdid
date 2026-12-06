@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, ViewToggle } from '../ui';
+import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
 
 interface MoRow {
   id: string; order_no: string; department: string; formula_code: string; formula_name_ar: string;
@@ -447,7 +447,7 @@ export function ManufacturingView() {
         )}
       </Modal>
 
-      <Modal open={completeOpen} onClose={() => setCompleteOpen(false)} title="إتمام أمر التصنيع واستلام المنتج النهائي" maxWidth="max-w-md">
+      <Modal open={completeOpen} onClose={() => setCompleteOpen(false)} title="إتمام أمر التصنيع واستلام المنتج النهائي" subtitle="ترحيل المنتج النهائي وحساب الانحراف الفعلي للتكلفة" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-md">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -475,12 +475,12 @@ export function ManufacturingView() {
         </form>
       </Modal>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="فتح أمر تصنيع جديد (مسودة — دون خصم مخزون)">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="فتح أمر تصنيع جديد" subtitle="يُنشأ كمسودة وفحص فوري للمخزون دون خصم خامات" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} accent="#2563eb">
         <form onSubmit={handleCreate} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">التركيبة المعتمدة</label><select value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">{formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">التركيبة المعتمدة</label><BravoSelect value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">{formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar}</option>)}</BravoSelect></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="font-bold block mb-1">المستودع</label><select required value={newMo.warehouseId} onChange={(e) => setNewMo({ ...newMo, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
-            <div><label className="font-bold block mb-1">المنتج النهائي</label><select value={newMo.finishedItemId} onChange={(e) => setNewMo({ ...newMo, finishedItemId: e.target.value })} className="bravo-input w-full px-3 py-2"><option value="">— اختياري —</option>{fgItems.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</select></div>
+            <div><label className="font-bold block mb-1">المستودع</label><BravoSelect required value={newMo.warehouseId} onChange={(e) => setNewMo({ ...newMo, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
+            <div><label className="font-bold block mb-1">المنتج النهائي</label><BravoSelect value={newMo.finishedItemId} onChange={(e) => setNewMo({ ...newMo, finishedItemId: e.target.value })} className="bravo-input w-full px-3 py-2"><option value="">— اختياري —</option>{fgItems.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div><label className="font-bold block mb-1">الوزن (kg)</label><input type="number" step="0.5" required value={newMo.plannedWeightKg} onChange={(e) => setNewMo({ ...newMo, plannedWeightKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
@@ -517,9 +517,9 @@ export function ManufacturingView() {
                           {idx + 1}
                         </td>
                         <td>
-                          <select value={pk.itemId} onChange={(e) => { const a = [...newMo.packaging]; a[idx].itemId = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input bravo-input-cell w-full">
+                          <BravoSelect value={pk.itemId} onChange={(e) => { const a = [...newMo.packaging]; a[idx].itemId = e.target.value; setNewMo({ ...newMo, packaging: a }); }} className="bravo-input bravo-input-cell w-full">
                             {packItems.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}
-                          </select>
+                          </BravoSelect>
                         </td>
                         <td>
                           <div className="bravo-input-group bravo-input-group-sm">

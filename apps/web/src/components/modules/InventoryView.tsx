@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, ArrowLeftRight, SlidersHorizontal } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
+import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 interface InvItem {
   id: string; code: string; barcode: string; name_ar: string; name_en: string;
@@ -224,15 +224,15 @@ export function InventoryView() {
         {tab === 'items' && (
           <div className="flex flex-wrap gap-2">
             {!activeWorld && (
-              <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
+              <BravoSelect value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
                 <option value="all">كل الأقسام</option>
                 <option value="detergents">المنظفات</option>
                 <option value="cosmetics">التجميل</option>
                 <option value="perfumes">العطور</option>
                 <option value="general">عام</option>
-              </select>
+              </BravoSelect>
             )}
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
+            <BravoSelect value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
               <option value="all">كل الأنواع</option>
               <option value="raw_material">مواد خام</option>
               <option value="chemical">كيماويات</option>
@@ -242,7 +242,7 @@ export function InventoryView() {
               <option value="label">استيكرات</option>
               <option value="carton">كراتين</option>
               <option value="finished_good">منتجات نهائية</option>
-            </select>
+            </BravoSelect>
           </div>
         )}
       </div>
@@ -369,15 +369,15 @@ export function InventoryView() {
               </div>
               <div>
                 <label className="bravo-field-label"><span>من وحدة</span></label>
-                <select value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
+                <BravoSelect value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
                   {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
-                </select>
+                </BravoSelect>
               </div>
               <div>
                 <label className="bravo-field-label"><span>إلى وحدة</span></label>
-                <select value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
+                <BravoSelect value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
                   {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
-                </select>
+                </BravoSelect>
               </div>
               <div>
                 <label className="bravo-field-label"><span>الكثافة النوعية</span></label>
@@ -409,23 +409,23 @@ export function InventoryView() {
       )}
 
       {/* Modals */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة صنف جديد للمخزون">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة صنف جديد للمخزون" subtitle="تعريف خامة أو عبوة أو منتج نهائي بسياسة صرف FEFO / FIFO" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} accent="#059669">
         <form onSubmit={submitItem} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div><label className="font-bold block mb-1">الكود</label><input required dir="ltr" value={itemForm.code} onChange={(e) => setItemForm({ ...itemForm, code: e.target.value })} className="bravo-input w-full px-3 py-2" placeholder="RM-NEW-01" /></div>
             <div>
               <label className="font-bold block mb-1">النوع</label>
-              <select value={itemForm.itemType} onChange={(e) => setItemForm({ ...itemForm, itemType: e.target.value })} className="bravo-input w-full px-3 py-2">
+              <BravoSelect value={itemForm.itemType} onChange={(e) => setItemForm({ ...itemForm, itemType: e.target.value })} className="bravo-input w-full px-3 py-2">
                 <option value="raw_material">مادة خام</option><option value="chemical">مادة كيميائية</option><option value="oil">زيت</option><option value="fragrance">عطر مركز</option>
                 <option value="bottle">زجاجة/عبوة</option><option value="jar">برطمان</option><option value="jerrycan">جركن</option><option value="cap">غطاء</option>
                 <option value="label">استيكر</option><option value="carton">كرتونة</option><option value="finished_good">منتج نهائي</option>
-              </select>
+              </BravoSelect>
             </div>
             <div>
               <label className="font-bold block mb-1">القسم</label>
-              <select value={itemForm.department} onChange={(e) => setItemForm({ ...itemForm, department: e.target.value })} className="bravo-input w-full px-3 py-2">
+              <BravoSelect value={itemForm.department} onChange={(e) => setItemForm({ ...itemForm, department: e.target.value })} className="bravo-input w-full px-3 py-2">
                 <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option><option value="general">عام</option>
-              </select>
+              </BravoSelect>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -435,16 +435,16 @@ export function InventoryView() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="font-bold block mb-1">الوحدة</label>
-              <select value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2">
+              <BravoSelect value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2">
                 {['kg', 'g', 'l', 'ml', 'pcs', 'pack', 'carton'].map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
+              </BravoSelect>
             </div>
             <div><label className="font-bold block mb-1">الكثافة g/ml</label><input type="number" step="0.001" value={itemForm.densityGPerMl} onChange={(e) => setItemForm({ ...itemForm, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div>
               <label className="font-bold block mb-1">السياسة</label>
-              <select value={itemForm.allocationPolicy} onChange={(e) => setItemForm({ ...itemForm, allocationPolicy: e.target.value })} className="bravo-input w-full px-3 py-2">
+              <BravoSelect value={itemForm.allocationPolicy} onChange={(e) => setItemForm({ ...itemForm, allocationPolicy: e.target.value })} className="bravo-input w-full px-3 py-2">
                 <option value="FEFO">FEFO (الأقرب انتهاءً)</option><option value="FIFO">FIFO (الوارد أولاً)</option>
-              </select>
+              </BravoSelect>
             </div>
             <div><label className="font-bold block mb-1">موقع الرف</label><input value={itemForm.rackLocation} onChange={(e) => setItemForm({ ...itemForm, rackLocation: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           </div>
@@ -461,31 +461,51 @@ export function InventoryView() {
         </form>
       </Modal>
 
-      <Modal open={whOpen} onClose={() => setWhOpen(false)} title="إنشاء مستودع جديد" maxWidth="max-w-md">
-        <form onSubmit={submitWarehouse} className="space-y-3 text-xs">
-          <input required dir="ltr" placeholder="WH-COLD" value={whForm.code} onChange={(e) => setWhForm({ ...whForm, code: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input required placeholder="الاسم بالعربية (مثلاً: مخزن التبريد والتعتيق)" value={whForm.nameAr} onChange={(e) => setWhForm({ ...whForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input required dir="ltr" placeholder="English Name" value={whForm.nameEn} onChange={(e) => setWhForm({ ...whForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input placeholder="الموقع" value={whForm.location} onChange={(e) => setWhForm({ ...whForm, location: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input placeholder="أمين المستودع" value={whForm.managerName} onChange={(e) => setWhForm({ ...whForm, managerName: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء</button></div>
+      <Modal open={whOpen} onClose={() => setWhOpen(false)} title="إنشاء مستودع جديد" subtitle="إضافة موقع تخزيني مستقل مع أمين مستودع" icon={<Icon3D name="building" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-md">
+        <form onSubmit={submitWarehouse} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="bravo-field-label"><span>كود المستودع</span></label>
+              <input required dir="ltr" placeholder="WH-COLD" value={whForm.code} onChange={(e) => setWhForm({ ...whForm, code: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+            </div>
+            <div>
+              <label className="bravo-field-label"><span>أمين المستودع</span></label>
+              <input placeholder="اسم المسؤول" value={whForm.managerName} onChange={(e) => setWhForm({ ...whForm, managerName: e.target.value })} className="bravo-input w-full px-3 py-2" />
+            </div>
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>الاسم بالعربية</span></label>
+            <input required placeholder="مثلاً: مخزن التبريد والتعتيق" value={whForm.nameAr} onChange={(e) => setWhForm({ ...whForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>الاسم بالإنجليزية</span></label>
+            <input required dir="ltr" placeholder="Cold & Maceration Warehouse" value={whForm.nameEn} onChange={(e) => setWhForm({ ...whForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>الموقع / العنوان</span></label>
+            <input placeholder="المنطقة الصناعية / الدور" value={whForm.location} onChange={(e) => setWhForm({ ...whForm, location: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setWhOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء المستودع</button>
+          </div>
         </form>
       </Modal>
 
-      <Modal open={trfOpen} onClose={() => setTrfOpen(false)} title="تحويل مخزني بين المستودعات" maxWidth="max-w-md">
+      <Modal open={trfOpen} onClose={() => setTrfOpen(false)} title="تحويل مخزني بين المستودعات" subtitle="حركة قيد مزدوج بين المستودع المرسل والمستلم" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} accent="#7c3aed" maxWidth="max-w-md">
         <form onSubmit={submitTransfer} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">الصنف</label><select value={trfForm.itemId} onChange={(e) => setTrfForm({ ...trfForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar} ({fmtNum(i.qty_available, 1)})</option>)}</select></div>
-          <div><label className="font-bold block mb-1">من مستودع</label><select value={trfForm.fromWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, fromWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
-          <div><label className="font-bold block mb-1">إلى مستودع</label><select value={trfForm.toWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, toWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={trfForm.itemId} onChange={(e) => setTrfForm({ ...trfForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar} ({fmtNum(i.qty_available, 1)})</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">من مستودع</label><BravoSelect value={trfForm.fromWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, fromWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">إلى مستودع</label><BravoSelect value={trfForm.toWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, toWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.01" required value={trfForm.qty} onChange={(e) => setTrfForm({ ...trfForm, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تنفيذ التحويل</button></div>
         </form>
       </Modal>
 
-      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="تسوية جرد مخزني (+ وارد / - منصرف)" maxWidth="max-w-md">
+      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="تسوية جرد مخزني (+ وارد / - منصرف)" subtitle="تُوثّق الحركة تلقائيًا في دفتر الأستاذ المخزني وسجل التدقيق" icon={<Icon3D name="scale" className="h-5 w-5" glow={false} />} accent="#d97706" maxWidth="max-w-md">
         <form onSubmit={submitAdjust} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">الصنف</label><select value={adjForm.itemId} onChange={(e) => setAdjForm({ ...adjForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</select></div>
-          <div><label className="font-bold block mb-1">المستودع</label><select value={adjForm.warehouseId} onChange={(e) => setAdjForm({ ...adjForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={adjForm.itemId} onChange={(e) => setAdjForm({ ...adjForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">المستودع</label><BravoSelect value={adjForm.warehouseId} onChange={(e) => setAdjForm({ ...adjForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">فارق الكمية (+ أو -)</label><input type="number" step="0.01" required value={adjForm.deltaQty} onChange={(e) => setAdjForm({ ...adjForm, deltaQty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           <div><label className="font-bold block mb-1">السبب الموثق</label><input required value={adjForm.reason} onChange={(e) => setAdjForm({ ...adjForm, reason: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">اعتماد التسوية</button></div>

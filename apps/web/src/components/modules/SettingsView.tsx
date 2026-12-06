@@ -11,7 +11,7 @@ import {
   type SettingsEngineId,
 } from '@bravo/core/client';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
+import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
 
 export function SettingsView() {
@@ -544,7 +544,7 @@ export function SettingsView() {
                           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${val ? 'end-0.5' : 'start-0.5'}`} />
                         </button>
                       ) : s.type === 'select' && s.options ? (
-                        <select
+                        <BravoSelect
                           value={String(val)}
                           onChange={(e) => void saveSetting(s.engine, s.key, e.target.value)}
                           className="bravo-input px-3 py-1.5 text-xs font-bold"
@@ -554,7 +554,7 @@ export function SettingsView() {
                               {locale === 'ar' ? o.labelAr : o.labelEn}
                             </option>
                           ))}
-                        </select>
+                        </BravoSelect>
                       ) : s.type === 'color' ? (
                         <input
                           type="color"
@@ -669,11 +669,11 @@ export function SettingsView() {
           <div className="bravo-card p-4 space-y-3">
             <h4 className="font-extrabold">العملات وأسعار الصرف التاريخية ({currencies.length})</h4>
             <form onSubmit={updateFx} className="flex gap-2">
-              <select value={fxForm.code} onChange={(e) => setFxForm({ ...fxForm, code: e.target.value })} className="bravo-input px-2.5 py-1.5">
+              <BravoSelect value={fxForm.code} onChange={(e) => setFxForm({ ...fxForm, code: e.target.value })} className="bravo-input px-2.5 py-1.5">
                 {currencies.filter((c) => !c.is_base).map((c) => (
                   <option key={c.code} value={c.code}>{c.code}</option>
                 ))}
-              </select>
+              </BravoSelect>
               <input type="number" step="0.0001" required value={fxForm.rateToBase} onChange={(e) => setFxForm({ ...fxForm, rateToBase: e.target.value })} className="bravo-input font-num flex-1 px-2.5 py-1.5" />
               <button type="submit" className="bravo-btn bravo-btn-primary rounded-lg px-3">حفظ السعر</button>
             </form>
@@ -714,17 +714,32 @@ export function SettingsView() {
         />
       )}
 
-      <Modal open={userOpen} onClose={() => setUserOpen(false)} title="إنشاء مستخدم مستقل جديد" maxWidth="max-w-md">
-        <form onSubmit={createUser} className="space-y-3 text-xs">
-          <input required placeholder="الاسم الكامل" value={uForm.fullName} onChange={(e) => setUForm({ ...uForm, fullName: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input type="email" dir="ltr" required placeholder="user@company.com" value={uForm.email} onChange={(e) => setUForm({ ...uForm, email: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input type="password" dir="ltr" required minLength={8} placeholder="كلمة مرور (8+ أحرف)" value={uForm.password} onChange={(e) => setUForm({ ...uForm, password: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <select value={uForm.roleCode} onChange={(e) => setUForm({ ...uForm, roleCode: e.target.value })} className="bravo-input w-full px-3 py-2">
-            {usersData?.roles.map((r) => (
-              <option key={r.code} value={r.code}>{r.name_ar} ({r.code})</option>
-            ))}
-          </select>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء وتخصيص مقعد</button></div>
+      <Modal open={userOpen} onClose={() => setUserOpen(false)} title="إنشاء مستخدم مستقل جديد" subtitle="تعيين حساب دخول وصلاحية RBAC وتخصيص مقعد بالترخيص" icon={<Icon3D name="settings" className="h-5 w-5" glow={false} />} accent="#7c3aed" maxWidth="max-w-md">
+        <form onSubmit={createUser} className="space-y-3.5 text-xs">
+          <div>
+            <label className="bravo-field-label"><span>الاسم الكامل</span></label>
+            <input required placeholder="الاسم الثلاثي" value={uForm.fullName} onChange={(e) => setUForm({ ...uForm, fullName: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>البريد الإلكتروني</span></label>
+            <input type="email" dir="ltr" required placeholder="user@company.com" value={uForm.email} onChange={(e) => setUForm({ ...uForm, email: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>كلمة المرور</span></label>
+            <input type="password" dir="ltr" required minLength={8} placeholder="8+ أحرف وأرقام" value={uForm.password} onChange={(e) => setUForm({ ...uForm, password: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>الدور والصلاحية (RBAC)</span></label>
+            <BravoSelect value={uForm.roleCode} onChange={(e) => setUForm({ ...uForm, roleCode: e.target.value })} className="bravo-input w-full px-3 py-2">
+              {usersData?.roles.map((r) => (
+                <option key={r.code} value={r.code}>{r.name_ar} ({r.code})</option>
+              ))}
+            </BravoSelect>
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setUserOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء وتخصيص مقعد</button>
+          </div>
         </form>
       </Modal>
     </div>

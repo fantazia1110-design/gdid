@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface PartnerRow {
   id: string; code: string; partner_type: 'customer' | 'supplier' | 'both'; name: string;
@@ -110,36 +110,128 @@ export function PartnersView() {
         ]}
       />
 
-      <Modal open={Boolean(stmt)} onClose={() => setStmt(null)} title={stmt ? `كشف حساب: ${stmt.partner.name}` : ''} maxWidth="max-w-3xl">
+      <Modal
+        open={Boolean(stmt)}
+        onClose={() => setStmt(null)}
+        title={stmt ? `كشف حساب: ${stmt.partner.name}` : ''}
+        subtitle={stmt ? `كود الحساب ${stmt.partner.code} — ملخص الفواتير والمدفوعات الموثق` : undefined}
+        icon={<Icon3D name="partners" className="h-5 w-5" glow={false} />}
+        accent="#0284c7"
+        maxWidth="max-w-3xl"
+      >
         {stmt && (
           <div className="space-y-4 text-xs">
-            <div className="flex justify-between items-center rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
-              <div><strong>الكود:</strong> {stmt.partner.code} · <strong>الحد الائتماني:</strong> {fmtMoney(stmt.partner.credit_limit)}</div>
-              <div className="font-num font-extrabold text-sm text-amber-400">الرصيد: {fmtMoney(stmt.partner.balance)}</div>
-            </div>
-            <div>
-              <h4 className="font-extrabold mb-1.5">الفواتير ({stmt.invoices?.length ?? 0})</h4>
-              <div className="space-y-1">
-                {(stmt.invoices || []).map((i, idx) => (
-                  <div key={idx} className="flex justify-between rounded-lg px-3 py-2 border" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <span className="font-num font-bold">{i.invoice_no} ({String(i.issued_at).slice(0, 10)})</span>
-                    <span className="font-num">الإجمالي: {fmtMoney(i.total)} · المدفوع: {fmtMoney(i.paid_amount)}</span>
-                  </div>
-                ))}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">كود الشريك</div>
+                <div className="font-num text-base font-extrabold mt-0.5" dir="ltr">{stmt.partner.code}</div>
+              </div>
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">الحد الائتماني</div>
+                <div className="font-num text-base font-extrabold mt-0.5">{fmtMoney(stmt.partner.credit_limit)}</div>
+              </div>
+              <div
+                className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
+              >
+                <div className="text-[10.5px] font-bold text-white/85">الرصيد الحالي</div>
+                <div className="font-num text-base font-extrabold mt-0.5">{fmtMoney(stmt.partner.balance)}</div>
               </div>
             </div>
-            <div>
-              <h4 className="font-extrabold mb-1.5">السندات والمدفوعات ({stmt.payments?.length ?? 0})</h4>
-              <div className="space-y-1">
-                {(stmt.payments || []).map((p, idx) => (
-                  <div key={idx} className="flex justify-between rounded-lg px-3 py-2 border" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <span className="font-num font-bold">{p.payment_no} · {p.method}</span>
-                    <span className="font-num text-emerald-400 font-bold">{fmtMoney(p.amount)}</span>
-                  </div>
-                ))}
+
+            <div className="bravo-table-shell">
+              <div className="bravo-table-bar flex items-center justify-between gap-2">
+                <h4 className="font-extrabold text-xs">الفواتير</h4>
+                <span
+                  className="font-num rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/20"
+                  style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+                >
+                  {stmt.invoices?.length ?? 0}
+                </span>
+              </div>
+              <div className="bravo-table-scroll">
+                <table className="bravo-table bravo-table-compact">
+                  <thead>
+                    <tr>
+                      <th className="w-9 text-center">#</th>
+                      <th className="text-start">رقم الفاتورة</th>
+                      <th className="text-center">التاريخ</th>
+                      <th className="text-end">الإجمالي</th>
+                      <th className="text-end bravo-col-emphasis">المدفوع</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(stmt.invoices || []).length === 0 ? (
+                      <tr><td colSpan={5} className="text-center py-4 opacity-60">لا توجد فواتير مسجلة</td></tr>
+                    ) : (
+                      (stmt.invoices || []).map((i, idx) => (
+                        <tr key={idx}>
+                          <td className="text-center font-num text-[11px] opacity-65">{idx + 1}</td>
+                          <td><span className="bravo-code-chip" dir="ltr">{i.invoice_no}</span></td>
+                          <td className="text-center font-num text-[11px]">{String(i.issued_at).slice(0, 10)}</td>
+                          <td className="text-end font-num font-bold">{fmtMoney(i.total)}</td>
+                          <td className="text-end font-num font-extrabold text-emerald-400 bravo-col-emphasis">{fmtMoney(i.paid_amount)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
-            <div className="flex justify-end no-print">
+
+            <div className="bravo-table-shell">
+              <div className="bravo-table-bar flex items-center justify-between gap-2">
+                <h4 className="font-extrabold text-xs">السندات والمدفوعات</h4>
+                <span
+                  className="font-num rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/20"
+                  style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+                >
+                  {stmt.payments?.length ?? 0}
+                </span>
+              </div>
+              <div className="bravo-table-scroll">
+                <table className="bravo-table bravo-table-compact">
+                  <thead>
+                    <tr>
+                      <th className="w-9 text-center">#</th>
+                      <th className="text-start">رقم السند</th>
+                      <th className="text-center">طريقة الدفع</th>
+                      <th className="text-end bravo-col-emphasis">المبلغ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(stmt.payments || []).length === 0 ? (
+                      <tr><td colSpan={4} className="text-center py-4 opacity-60">لا توجد مدفوعات مسجلة</td></tr>
+                    ) : (
+                      (stmt.payments || []).map((p, idx) => (
+                        <tr key={idx}>
+                          <td className="text-center font-num text-[11px] opacity-65">{idx + 1}</td>
+                          <td><span className="bravo-code-chip" dir="ltr">{p.payment_no}</span></td>
+                          <td className="text-center">
+                            <span
+                              className="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white border border-white/20"
+                              style={{ background: 'linear-gradient(135deg, #475569, #334155)' }}
+                            >
+                              {p.method}
+                            </span>
+                          </td>
+                          <td className="text-end font-num font-extrabold text-emerald-400 bravo-col-emphasis">{fmtMoney(p.amount)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1 no-print">
+              <button type="button" onClick={() => setStmt(null)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إغلاق</button>
               <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 inline-flex items-center gap-1.5">
                 <Icon3D name="printer" className="h-4 w-4" /> طباعة كشف الحساب
               </button>
@@ -148,15 +240,15 @@ export function PartnersView() {
         )}
       </Modal>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة عميل أو مورد" maxWidth="max-w-md">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة عميل أو مورد" subtitle="تعريف بطاقة شريك تجاري والحد الائتماني المعتمد" icon={<Icon3D name="partners" className="h-5 w-5" glow={false} />} accent="#2563eb" maxWidth="max-w-md">
         <form onSubmit={submit} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">الكود</label><input required dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="CUS-010" className="bravo-input w-full px-3 py-2" /></div>
             <div>
               <label className="font-bold block mb-1">النوع</label>
-              <select value={form.partnerType} onChange={(e) => setForm({ ...form, partnerType: e.target.value as 'customer' | 'supplier' | 'both' })} className="bravo-input w-full px-3 py-2">
+              <BravoSelect value={form.partnerType} onChange={(e) => setForm({ ...form, partnerType: e.target.value as 'customer' | 'supplier' | 'both' })} className="bravo-input w-full px-3 py-2">
                 <option value="customer">عميل</option><option value="supplier">مورد</option><option value="both">عميل ومورد</option>
-              </select>
+              </BravoSelect>
             </div>
           </div>
           <div><label className="font-bold block mb-1">الاسم التجاري</label><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>

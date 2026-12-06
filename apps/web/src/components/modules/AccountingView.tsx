@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
+import { DataTable, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface AcctBalance {
   code: string; name_ar: string; name_en: string; account_type: string;
@@ -160,12 +160,12 @@ export function AccountingView() {
           <div className="sm:col-span-2"><label className="font-bold block mb-1">تسجيل مصروف سريع (قيد مزدوج تلقائي)</label><input required value={expForm.description} onChange={(e) => setExpForm({ ...expForm, description: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           <div>
             <label className="font-bold block mb-1">بند المصروف</label>
-            <select value={expForm.accountCode} onChange={(e) => setExpForm({ ...expForm, accountCode: e.target.value })} className="bravo-input w-full px-2.5 py-2">
+            <BravoSelect value={expForm.accountCode} onChange={(e) => setExpForm({ ...expForm, accountCode: e.target.value })} className="bravo-input w-full px-2.5 py-2">
               <option value="5200">5200 — مصروفات تشغيلية وإدارية</option>
               <option value="5210">5210 — الكهرباء والمياه والطاقة</option>
               <option value="5220">5220 — مصروف الإهلاك</option>
               <option value="5230">5230 — التسويق والشحن</option>
-            </select>
+            </BravoSelect>
           </div>
           <div><label className="font-bold block mb-1">المبلغ</label><input type="number" step="0.01" required value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl py-2.5">ترحيل فوري</button>
@@ -645,7 +645,7 @@ export function AccountingView() {
         </div>
       )}
 
-      <Modal open={jOpen} onClose={() => setJOpen(false)} title="إنشاء وترحيل قيد يومية مزدوج" maxWidth="max-w-2xl">
+      <Modal open={jOpen} onClose={() => setJOpen(false)} title="إنشاء وترحيل قيد يومية مزدوج" subtitle="يشترط تساوي إجمالي المدين والدائن قبل الترحيل للأستاذ العام" icon={<Icon3D name="accounting" className="h-5 w-5" glow={false} />} accent="#2563eb" maxWidth="max-w-2xl">
         <form onSubmit={postJournal} className="space-y-4 text-xs">
           <div>
             <label className="bravo-field-label"><span>البيان / وصف القيد المحاسبي</span></label>
@@ -695,9 +695,9 @@ export function AccountingView() {
                         {i + 1}
                       </td>
                       <td>
-                        <select value={l.accountCode} onChange={(e) => { const a = [...jForm.lines]; a[i].accountCode = e.target.value; setJForm({ ...jForm, lines: a }); }} className="bravo-input bravo-input-cell w-full">
+                        <BravoSelect value={l.accountCode} onChange={(e) => { const a = [...jForm.lines]; a[i].accountCode = e.target.value; setJForm({ ...jForm, lines: a }); }} className="bravo-input bravo-input-cell w-full">
                           {leafAccounts.map((ac) => <option key={ac.code} value={ac.code}>{ac.code} — {ac.name_ar}</option>)}
-                        </select>
+                        </BravoSelect>
                       </td>
                       <td>
                         <div className="bravo-input-group bravo-input-group-sm">
@@ -744,7 +744,7 @@ export function AccountingView() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(revModal)} onClose={() => setRevModal(null)} title={`عكس القيد المرحّل ${revModal?.entryNo}`} maxWidth="max-w-md">
+      <Modal open={Boolean(revModal)} onClose={() => setRevModal(null)} title={`عكس القيد المرحّل ${revModal?.entryNo}`} subtitle="توليد قيد عكسي موثق وفق معايير النزاهة المحاسبية" icon={<Icon3D name="lock" className="h-5 w-5" glow={false} />} accent="#e11d48" maxWidth="max-w-md">
         <form onSubmit={reverseEntry} className="space-y-3 text-xs">
           <p style={{ color: 'var(--text-muted)' }}>وفق قواعد النزاهة المحاسبية، لا يُعدَّل القيد المرحّل مباشرة؛ سيتم توليد قيد عكسي موثق بسجل التدقيق.</p>
           <input required value={revReason} onChange={(e) => setRevReason(e.target.value)} className="bravo-input w-full px-3 py-2" />

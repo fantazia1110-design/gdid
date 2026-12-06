@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { assetUrl } from '@/lib/static-preview';
-import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface CourseRow {
   id: string; code: string; content_type: string; title_ar: string; title_en: string;
@@ -123,7 +123,7 @@ export function CoursesView() {
         />
       </div>
 
-      <Modal open={Boolean(sellTarget)} onClose={() => setSellTarget(null)} title={`إصدار ترخيص: ${sellTarget?.title_ar}`} maxWidth="max-w-md">
+      <Modal open={Boolean(sellTarget)} onClose={() => setSellTarget(null)} title={`إصدار ترخيص: ${sellTarget?.title_ar}`} subtitle="تسجيل بيانات المتدرب وتوليد إيصال ورخصة الوصول" icon={<Icon3D name="courses" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-md">
         <form onSubmit={sellCourse} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">اسم المشتري / المتدرب</label><input required value={buyer.buyerName} onChange={(e) => setBuyer({ ...buyer, buyerName: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           <div><label className="font-bold block mb-1">البريد الإلكتروني</label><input type="email" dir="ltr" required value={buyer.buyerEmail} onChange={(e) => setBuyer({ ...buyer, buyerEmail: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
@@ -131,24 +131,51 @@ export function CoursesView() {
         </form>
       </Modal>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة دورة أو كتاب صناعي" maxWidth="max-w-md">
-        <form onSubmit={addCourse} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-2">
-            <input required dir="ltr" placeholder="CRS-005" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="bravo-input px-3 py-2" />
-            <select value={form.contentType} onChange={(e) => setForm({ ...form, contentType: e.target.value })} className="bravo-input px-3 py-2">
-              <option value="course">دورة تدريبية</option><option value="book">كتاب رقمي PDF</option><option value="bundle">باقة شاملة</option>
-            </select>
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة دورة أو كتاب صناعي" subtitle="نشر محتوى تعليمي أو كتيّب تركيبات في الأكاديمية" icon={<Icon3D name="courses" className="h-5 w-5" glow={false} />} accent="#d97706" maxWidth="max-w-md">
+        <form onSubmit={addCourse} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="bravo-field-label"><span>الكود</span></label>
+              <input required dir="ltr" placeholder="CRS-005" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+            </div>
+            <div>
+              <label className="bravo-field-label"><span>نوع المحتوى</span></label>
+              <BravoSelect value={form.contentType} onChange={(e) => setForm({ ...form, contentType: e.target.value })} className="bravo-input w-full px-3 py-2">
+                <option value="course">دورة تدريبية</option><option value="book">كتاب رقمي PDF</option><option value="bundle">باقة شاملة</option>
+              </BravoSelect>
+            </div>
           </div>
-          <input required placeholder="العنوان بالعربية" value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <input required dir="ltr" placeholder="English Title" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <div className="grid grid-cols-2 gap-2">
-            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="bravo-input px-3 py-2">
-              <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option>
-            </select>
-            <input type="number" required placeholder="السعر" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="bravo-input font-num px-3 py-2" />
+          <div>
+            <label className="bravo-field-label"><span>العنوان بالعربية</span></label>
+            <input required placeholder="صناعة المنظفات الاحترافية..." value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
           </div>
-          <textarea placeholder="الوصف العلمي..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">نشر</button></div>
+          <div>
+            <label className="bravo-field-label"><span>العنوان بالإنجليزية</span></label>
+            <input required dir="ltr" placeholder="English Title" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="bravo-field-label"><span>التصنيف</span></label>
+              <BravoSelect value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="bravo-input w-full px-3 py-2">
+                <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option>
+              </BravoSelect>
+            </div>
+            <div>
+              <label className="bravo-field-label"><span>السعر</span></label>
+              <div className="bravo-input-group">
+                <input type="number" required placeholder="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="bravo-input-bare font-num text-end" />
+                <span className="bravo-input-unit">ج.م</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label className="bravo-field-label"><span>الوصف العلمي</span></label>
+            <textarea placeholder="نبذة عن المحاور والتطبيقات..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">نشر المحتوى</button>
+          </div>
         </form>
       </Modal>
     </div>

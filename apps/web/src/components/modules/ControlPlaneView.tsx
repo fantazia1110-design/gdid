@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, PauseCircle, PlayCircle, RefreshCw, ArrowRightLeft } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, KpiCard, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, KpiCard, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface TenantItem {
   id: string; slug: string; company_name: string; db_name: string; db_version: number; status: string;
@@ -192,19 +192,19 @@ export function ControlPlaneView() {
         </>
       )}
 
-      <Modal open={provOpen} onClose={() => setProvOpen(false)} title="إنشاء شركة جديدة + قاعدة PostgreSQL مستقلة (public)" maxWidth="max-w-lg">
+      <Modal open={provOpen} onClose={() => setProvOpen(false)} title="إنشاء شركة جديدة + قاعدة PostgreSQL مستقلة" subtitle="تخصيص بيئة معزولة (public) مع ترخيص موقّع رقميًا Ed25519" icon={<Icon3D name="control_plane" className="h-5 w-5" glow={false} />} accent="#7c3aed" maxWidth="max-w-lg">
         <form onSubmit={provisionTenant} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">الكود (Slug)</label><input required dir="ltr" placeholder="royal-scents" value={prov.slug} onChange={(e) => setProv({ ...prov, slug: e.target.value.toLowerCase() })} className="bravo-input w-full px-3 py-2" /></div>
-            <div><label className="font-bold block mb-1">العملة</label><select value={prov.baseCurrency} onChange={(e) => setProv({ ...prov, baseCurrency: e.target.value })} className="bravo-input w-full px-3 py-2">{['EGP', 'SAR', 'AED', 'KWD', 'QAR', 'USD', 'EUR'].map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
+            <div><label className="font-bold block mb-1">العملة</label><BravoSelect value={prov.baseCurrency} onChange={(e) => setProv({ ...prov, baseCurrency: e.target.value })} className="bravo-input w-full px-3 py-2">{['EGP', 'SAR', 'AED', 'KWD', 'QAR', 'USD', 'EUR'].map((c) => <option key={c} value={c}>{c}</option>)}</BravoSelect></div>
           </div>
           <div><label className="font-bold block mb-1">اسم الشركة</label><input required value={prov.companyName} onChange={(e) => setProv({ ...prov, companyName: e.target.value })} placeholder="مصنع رويال للعطور والتجميل" className="bravo-input w-full px-3 py-2" /></div>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="font-bold block mb-1">نوع البيع</label>
-              <select value={prov.saleType} onChange={(e) => setProv({ ...prov, saleType: e.target.value as 'monthly' | 'annual' | 'lifetime' })} className="bravo-input w-full px-2.5 py-2">
+              <BravoSelect value={prov.saleType} onChange={(e) => setProv({ ...prov, saleType: e.target.value as 'monthly' | 'annual' | 'lifetime' })} className="bravo-input w-full px-2.5 py-2">
                 <option value="monthly">شهري</option><option value="annual">سنوي</option><option value="lifetime">مدى الحياة</option>
-              </select>
+              </BravoSelect>
             </div>
             <div><label className="font-bold block mb-1">المقاعد</label><input type="number" min={1} required value={prov.seatLimit} onChange={(e) => setProv({ ...prov, seatLimit: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">السعر (USD)</label><input type="number" min={0} required value={prov.priceAmount} onChange={(e) => setProv({ ...prov, priceAmount: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>

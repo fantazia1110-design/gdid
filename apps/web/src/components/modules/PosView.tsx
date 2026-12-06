@@ -458,35 +458,70 @@ export function PosView() {
         </div>
       )}
 
-      <Modal open={Boolean(receipt)} onClose={() => setReceipt(null)} title="إيصال نقطة البيع" maxWidth="max-w-sm">
+      <Modal
+        open={Boolean(receipt)}
+        onClose={() => setReceipt(null)}
+        title="إيصال نقطة البيع"
+        subtitle={receipt ? `${receipt.invoiceNo} · دفع ${receipt.method}` : undefined}
+        icon={<Icon3D name="pos" className="h-5 w-5" glow={false} />}
+        accent="#10b981"
+        maxWidth="max-w-sm"
+      >
         {receipt && (
           <div className="space-y-4 text-xs text-center">
-            <div className="space-y-0.5">
-              <div className="font-extrabold text-base">{user?.companyName}</div>
-              <div className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <div
+              className="rounded-2xl border border-white/20 p-3.5 text-white shadow-md"
+              style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+            >
+              <div className="font-extrabold text-sm">{user?.companyName}</div>
+              <div className="font-num text-[11px] text-white/85 mt-0.5">
                 {receipt.invoiceNo} · {receipt.method}
               </div>
             </div>
-            <div className="border-y py-3 space-y-2 text-start" style={{ borderColor: 'var(--border-subtle)' }}>
-              {receipt.lines.map((l) => (
-                <div key={l.item.id} className="flex justify-between gap-2">
-                  <span>
-                    {l.qty}× {l.item.name_ar}
-                  </span>
-                  <span className="font-num font-bold">{fmtMoney(Number(l.item.sale_price) * l.qty)}</span>
-                </div>
-              ))}
+            <div className="bravo-table-shell text-start">
+              <table className="bravo-table bravo-table-compact">
+                <thead>
+                  <tr>
+                    <th className="text-start">الصنف</th>
+                    <th className="w-12 text-center">الكمية</th>
+                    <th className="text-end">الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipt.lines.map((l) => (
+                    <tr key={l.item.id}>
+                      <td className="font-bold">{l.item.name_ar}</td>
+                      <td className="text-center font-num font-bold">{l.qty}×</td>
+                      <td className="text-end font-num font-extrabold">{fmtMoney(Number(l.item.sale_price) * l.qty)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={2} className="font-extrabold">الإجمالي النهائي</td>
+                    <td className="text-end font-num text-sm font-extrabold bravo-col-emphasis">
+                      {fmtMoney(receipt.total)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-            <div className="text-xl font-num font-extrabold" style={{ color: 'var(--accent)' }}>
-              {fmtMoney(receipt.total)}
+            <div className="flex gap-2 no-print">
+              <button
+                type="button"
+                onClick={() => setReceipt(null)}
+                className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2.5 font-bold"
+              >
+                إغلاق
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="bravo-btn bravo-btn-primary flex-1 rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5"
+              >
+                <Icon3D name="printer" className="h-4 w-4" /> طباعة الإيصال
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5 no-print"
-            >
-              <Icon3D name="printer" className="h-4 w-4" /> طباعة الإيصال
-            </button>
           </div>
         )}
       </Modal>
@@ -495,6 +530,9 @@ export function PosView() {
         open={Boolean(shiftModal)}
         onClose={() => setShiftModal(null)}
         title={shiftModal === 'open' ? 'فتح وردية كاشير' : 'إغلاق وردية ومطابقة الدرج'}
+        subtitle={shiftModal === 'open' ? 'تحديد العهدة الافتتاحية لبدء عمليات البيع' : 'تسجيل الجرد الفعلي لحساب الفائض أو العجز'}
+        icon={<Icon3D name="pos" className="h-5 w-5" glow={false} />}
+        accent={shiftModal === 'open' ? '#059669' : '#d97706'}
         maxWidth="max-w-sm"
       >
         <form onSubmit={handleShift} className="space-y-4 text-xs">

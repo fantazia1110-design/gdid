@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface QcRow {
   id: string; inspection_no: string; inspection_type: string; item_code: string | null; item_name_ar: string | null;
@@ -151,21 +151,21 @@ export function QcView() {
         ]}
       />
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء فحص جودة مخبري جديد" maxWidth="max-w-md">
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء فحص جودة مخبري جديد" subtitle="تسجيل قراءات pH واللزوجة وتوثيق حالة التشغيلة" icon={<Icon3D name="qc" className="h-5 w-5" glow={false} />} accent="#0d9488" maxWidth="max-w-md">
         <form onSubmit={createInspection} className="space-y-3 text-xs">
           <div>
             <label className="font-bold block mb-1">نوع الفحص</label>
-            <select value={form.inspectionType} onChange={(e) => setForm({ ...form, inspectionType: e.target.value as 'incoming' | 'in_process' | 'final' })} className="bravo-input w-full px-3 py-2">
+            <BravoSelect value={form.inspectionType} onChange={(e) => setForm({ ...form, inspectionType: e.target.value as 'incoming' | 'in_process' | 'final' })} className="bravo-input w-full px-3 py-2">
               <option value="incoming">فحص وارد خامات</option>
               <option value="in_process">فحص أثناء التشغيل</option>
               <option value="final">فحص منتج نهائي</option>
-            </select>
+            </BravoSelect>
           </div>
           <div>
             <label className="font-bold block mb-1">التشغيلة / اللوت</label>
-            <select value={form.batchId} onChange={(e) => setForm({ ...form, batchId: e.target.value })} className="bravo-input w-full px-3 py-2">
+            <BravoSelect value={form.batchId} onChange={(e) => setForm({ ...form, batchId: e.target.value })} className="bravo-input w-full px-3 py-2">
               {batches.map((b) => <option key={b.id} value={b.id}>{b.lot_number} — {b.item_name_ar} ({b.status})</option>)}
-            </select>
+            </BravoSelect>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">قراءة pH</label><input value={form.phMeasured} onChange={(e) => setForm({ ...form, phMeasured: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>

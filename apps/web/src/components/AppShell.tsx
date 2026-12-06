@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { LUXURY_THEMES } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
-import { BravoLogo } from './ui';
+import { BravoLogo, BravoSelect } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
@@ -94,6 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [cmdIdx, setCmdIdx] = useState(0);
   const themeRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
@@ -464,20 +465,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="truncate max-w-[115px] sm:max-w-[155px]">
                     {getWorldTitle(worldCfg.id, locale)}
                   </span>
-                  <ChevronDown className="h-3 w-3 opacity-85 shrink-0" />
+                  <ChevronDown
+                    className={`h-3 w-3 opacity-85 shrink-0 transition-transform duration-200 ${
+                      worldMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
                 <AnimatePresence>
                   {worldMenuOpen && (
                     <motion.div
                       initial={{ opacity: 0, y: 8, scale: 0.96 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute start-0 mt-2 w-64 rounded-2xl border p-2 shadow-2xl backdrop-blur-2xl z-50 space-y-1"
-                      style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+                      exit={{ opacity: 0, y: 5, scale: 0.96 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+                      className="bravo-popover absolute start-0 mt-2 w-72 p-2.5 z-50 space-y-1.5"
                     >
-                      <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                        {locale === 'ar' ? 'تبديل العالم الصناعي' : 'Switch Industrial World'}
+                      <div
+                        className="flex items-center justify-between px-2 py-1 border-b"
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                      >
+                        <span className="text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                          {locale === 'ar' ? 'تبديل العالم الصناعي' : 'Switch Industrial World'}
+                        </span>
+                        <span
+                          className="font-num rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold text-white"
+                          style={{ background: worldCfg.gradient }}
+                        >
+                          3
+                        </span>
                       </div>
                       {WORLD_LIST.map((w) => {
                         const isCur = w.id === worldCfg.id;
@@ -489,36 +504,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               setWorldMenuOpen(false);
                               if (!isCur) enterWorld(w.id, activeSection);
                             }}
-                            className={`w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-start transition-all cursor-pointer ${
-                              isCur ? 'text-white border-white/25 shadow-xs' : 'border-transparent hover:bg-[var(--surface-hover)]'
+                            className={`w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-start transition-all cursor-pointer ${
+                              isCur ? 'text-white border-white/25' : 'border-transparent hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]'
                             }`}
-                            style={isCur ? { background: w.gradient } : undefined}
+                            style={
+                              isCur
+                                ? {
+                                    background: w.gradient,
+                                    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.26), 0 10px 22px -12px ${w.glow}`,
+                                  }
+                                : undefined
+                            }
                           >
-                            <Icon3D name={w.icon} className="h-6 w-6 shrink-0" glow={false} />
+                            <span
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
+                              style={
+                                isCur
+                                  ? { background: 'rgba(0,0,0,0.2)', borderColor: 'rgba(255,255,255,0.28)' }
+                                  : { background: w.gradient, borderColor: 'rgba(255,255,255,0.2)' }
+                              }
+                            >
+                              <Icon3D name={w.icon} className="h-5 w-5" glow={false} />
+                            </span>
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-extrabold truncate" style={{ color: isCur ? '#ffffff' : 'var(--text-primary)' }}>
                                 {getWorldTitle(w.id, locale)}
                               </div>
-                              <div className="text-[9.5px] font-num" style={{ color: isCur ? 'rgba(255,255,255,0.85)' : 'var(--text-muted)' }}>
+                              <div className="text-[10px] font-num mt-0.5" style={{ color: isCur ? 'rgba(255,255,255,0.88)' : 'var(--text-muted)' }}>
                                 {locale === 'ar' ? `${w.shortAr} فقط · ${w.costCenter}` : `${w.shortEn} only · ${w.costCenter}`}
                               </div>
                             </div>
-                            {isCur && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
+                            {isCur && (
+                              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
+                                <Check className="h-3 w-3 stroke-[2.8]" />
+                              </span>
+                            )}
                           </button>
                         );
                       })}
-                      <div className="pt-1 mt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="pt-1.5 mt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                         <button
                           type="button"
                           onClick={() => {
                             setWorldMenuOpen(false);
                             exitToWorldSelector();
                           }}
-                          className="w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-extrabold transition-colors hover:brightness-110 cursor-pointer"
+                          className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-[11px] font-extrabold text-white transition-all hover:brightness-110 cursor-pointer shadow-sm"
                           style={{
-                            background: 'var(--surface-pill)',
-                            borderColor: 'var(--border-subtle)',
-                            color: 'var(--text-primary)',
+                            background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
                           }}
                         >
                           <Icon3D name="grid" className="h-3.5 w-3.5" glow={false} />
@@ -539,32 +572,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </div>
 
-            {/* Tenant Database Switcher (shown compactly without raw slug clutter) */}
+            {/* Tenant Database Switcher — Luxury Custom Dropdown */}
             {user?.isSuperAdmin && availableTenants.length > 1 && (
               <>
                 <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-medium)' }} />
-                <div
-                  className="hidden md:inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 transition-colors"
-                  style={{
-                    background: 'var(--surface-pill)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                >
-                  <Icon3D name="building" className="h-4 w-4 shrink-0" glow={false} />
-                  <select
+                <div className="hidden md:block shrink-0">
+                  <BravoSelect
+                    variant="ghost"
                     value={user.tenantSlug}
-                    onChange={(e) => void switchTenant(e.target.value)}
-                    className="bg-transparent text-xs font-bold outline-none max-w-[165px] truncate cursor-pointer appearance-none pe-1"
-                    style={{ color: 'var(--text-primary)' }}
+                    onValueChange={(slug) => void switchTenant(slug)}
+                    prefixIcon={<Icon3D name="building" className="h-4 w-4" glow={false} />}
+                    className="h-9 px-2.5 text-xs font-bold max-w-[205px]"
+                    menuMinWidth={240}
                     aria-label="Active Company"
-                  >
-                    {availableTenants.map((t) => (
-                      <option key={t.slug} value={t.slug} style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
-                        {t.company_name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="h-3 w-3 opacity-55 shrink-0 pointer-events-none" />
+                    options={availableTenants.map((t) => ({
+                      value: t.slug,
+                      label: t.company_name,
+                      hint: t.slug,
+                    }))}
+                  />
                 </div>
               </>
             )}
@@ -694,20 +720,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <AnimatePresence>
                 {themeMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                    transition={{ duration: 0.16 }}
-                    className="absolute top-12 end-0 z-50 w-[310px] sm:w-[336px] rounded-2xl border p-3 shadow-2xl backdrop-blur-2xl space-y-2.5"
-                    style={{
-                      background: 'var(--bg-glass-strong)',
-                      borderColor: 'var(--border-medium)',
-                    }}
+                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                    className="bravo-popover absolute top-12 end-0 z-50 w-[320px] sm:w-[354px] p-3.5 space-y-3"
                   >
+                    {/* Studio Popover Header */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/25 text-white shadow-sm"
+                          style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                        >
+                          <Icon3D name="palette" className="h-4 w-4" glow={false} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold truncate">
+                            {locale === 'ar' ? 'استوديو المظهر والخطوط' : 'Appearance & Type Studio'}
+                          </div>
+                          <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                            {locale === 'ar' ? 'معاينة فورية بدون إنترنت' : 'Instant offline live preview'}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setThemeMenuOpen(false)}
+                        className="bravo-modal-close !h-7 !w-7 !rounded-lg"
+                        aria-label="Close appearance menu"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
                     {/* Studio Tabs: Colors / Fonts / Numbers */}
                     <div
-                      className="grid grid-cols-3 gap-1 rounded-xl border p-1 text-[11px] font-bold"
-                      style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                      className="grid grid-cols-3 gap-1 rounded-xl border p-1 text-[11px] font-extrabold"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     >
                       {([
                         { id: 'colors', ar: 'الألوان (6)', en: 'Themes' },
@@ -720,11 +770,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             key={tb.id}
                             type="button"
                             onClick={() => setStudioTab(tb.id)}
-                            className="rounded-lg py-1.5 px-2 transition-colors cursor-pointer whitespace-nowrap"
-                            style={{
-                              background: active ? 'var(--accent)' : 'transparent',
-                              color: active ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                            }}
+                            className="rounded-lg py-1.5 px-2 transition-all cursor-pointer whitespace-nowrap border"
+                            style={
+                              active
+                                ? {
+                                    background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                                    color: '#ffffff',
+                                    borderColor: 'rgba(255,255,255,0.25)',
+                                    boxShadow: '0 6px 14px -8px color-mix(in srgb, var(--accent) 85%, transparent)',
+                                  }
+                                : {
+                                    background: 'transparent',
+                                    color: 'var(--text-muted)',
+                                    borderColor: 'transparent',
+                                  }
+                            }
                           >
                             {locale === 'ar' ? tb.ar : tb.en}
                           </button>
@@ -734,7 +794,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     {/* Tab 1: Solid Gradient Color Themes */}
                     {studioTab === 'colors' && (
-                      <div className="space-y-1.5 max-h-[340px] overflow-y-auto">
+                      <div className="bravo-menu-scroll space-y-1.5 max-h-[340px] overflow-y-auto pe-0.5">
                         {LUXURY_THEMES.map((th) => {
                           const active = visual.theme === th.id;
                           return (
@@ -742,29 +802,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               key={th.id}
                               type="button"
                               onClick={() => setTheme(th.id)}
-                              className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer border"
-                              style={{
-                                background: active
-                                  ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
-                                  : 'var(--bg-surface)',
-                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                              }}
+                              className={`bravo-option py-2.5 px-3 ${active ? 'bravo-option-active' : ''}`}
+                              style={
+                                !active
+                                  ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                                  : undefined
+                              }
                             >
                               <span className="inline-flex items-center gap-2 truncate">
-                                {active ? (
-                                  <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />
-                                ) : (
-                                  <span className="h-3.5 w-3.5 shrink-0" />
-                                )}
-                                <span className="truncate">
+                                <span
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border"
+                                  style={
+                                    active
+                                      ? { background: 'rgba(255,255,255,0.22)', borderColor: 'rgba(255,255,255,0.35)' }
+                                      : { background: th.previewSwatches[1], borderColor: 'rgba(255,255,255,0.25)' }
+                                  }
+                                >
+                                  {active && <Check className="h-3 w-3 text-white stroke-[3]" />}
+                                </span>
+                                <span className="truncate font-extrabold">
                                   {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
                                 </span>
                               </span>
                               <span
-                                className="h-5 w-14 rounded-lg border shrink-0"
+                                className="h-5 w-14 rounded-lg border shrink-0 shadow-inner"
                                 style={{
                                   background: `linear-gradient(135deg, ${th.previewSwatches[0]} 0%, ${th.previewSwatches[1]} 52%, ${th.previewSwatches[2]} 100%)`,
-                                  borderColor: 'var(--border-medium)',
+                                  borderColor: active ? 'rgba(255,255,255,0.45)' : 'var(--border-medium)',
                                 }}
                               />
                             </button>
@@ -775,7 +839,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     {/* Tab 2: Arabic & UI Font Families */}
                     {studioTab === 'fonts' && (
-                      <div className="space-y-1.5 max-h-[350px] overflow-y-auto">
+                      <div className="bravo-menu-scroll space-y-1.5 max-h-[350px] overflow-y-auto pe-0.5">
                         {UI_FONT_PRESETS.map((fp) => {
                           const active = uiFont === fp.id;
                           return (
@@ -783,32 +847,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               key={fp.id}
                               type="button"
                               onClick={() => setUiFont(fp.id)}
-                              className="w-full text-start rounded-xl px-3 py-2.5 transition-colors cursor-pointer border space-y-1"
+                              className={`w-full text-start rounded-xl px-3 py-2.5 transition-all cursor-pointer border space-y-1 ${
+                                active ? 'bravo-option-active' : 'hover:bg-[var(--surface-hover)]'
+                              }`}
                               style={{
                                 fontFamily: fp.cssFamily,
-                                background: active
-                                  ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
-                                  : 'var(--bg-surface)',
-                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                                ...(!active
+                                  ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                                  : {}),
                               }}
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                                  {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                  {active && (
+                                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-white">
+                                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                    </span>
+                                  )}
                                   <span>{locale === 'ar' ? fp.nameAr : fp.nameEn}</span>
                                 </span>
                                 <span
-                                  className="rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold"
-                                  style={{
-                                    background: 'var(--surface-pill)',
-                                    borderColor: 'var(--border-subtle)',
-                                    color: 'var(--text-muted)',
-                                  }}
+                                  className="rounded-full border px-2 py-0.5 text-[9.5px] font-bold"
+                                  style={
+                                    active
+                                      ? { background: 'rgba(0,0,0,0.22)', borderColor: 'rgba(255,255,255,0.28)', color: '#ffffff' }
+                                      : { background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                                  }
                                 >
                                   {locale === 'ar' ? fp.tagAr : fp.tagEn}
                                 </span>
                               </div>
-                              <div className="text-[11.5px] truncate" style={{ color: 'var(--text-secondary)' }}>
+                              <div
+                                className="text-[11.5px] truncate"
+                                style={{ color: active ? 'rgba(255,255,255,0.9)' : 'var(--text-secondary)' }}
+                              >
                                 {locale === 'ar' ? `${fp.sampleAr} · جدول المكونات والأوزان` : 'Balanced Industrial Formulation Sheet'}
                               </div>
                             </button>
@@ -822,9 +894,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <div className="space-y-2">
                         <div
                           className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
-                          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                         >
-                          <span className="text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                          <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
                             {locale === 'ar' ? 'نظام الأرقام' : 'Digit Script'}
                           </span>
                           <div
@@ -834,29 +906,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <button
                               type="button"
                               onClick={() => setNumeralStyle('western')}
-                              className="rounded-md px-2.5 py-1 cursor-pointer transition-colors"
-                              style={{
-                                background: numeralStyle === 'western' ? 'var(--accent)' : 'transparent',
-                                color: numeralStyle === 'western' ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                              }}
+                              className="rounded-md px-2.5 py-1 cursor-pointer transition-all"
+                              style={
+                                numeralStyle === 'western'
+                                  ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
+                                  : { background: 'transparent', color: 'var(--text-muted)' }
+                              }
                             >
                               123
                             </button>
                             <button
                               type="button"
                               onClick={() => setNumeralStyle('arabic_indic')}
-                              className="rounded-md px-2.5 py-1 cursor-pointer transition-colors"
-                              style={{
-                                background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'transparent',
-                                color: numeralStyle === 'arabic_indic' ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                              }}
+                              className="rounded-md px-2.5 py-1 cursor-pointer transition-all"
+                              style={
+                                numeralStyle === 'arabic_indic'
+                                  ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
+                                  : { background: 'transparent', color: 'var(--text-muted)' }
+                              }
                             >
                               ١٢٣
                             </button>
                           </div>
                         </div>
 
-                        <div className="space-y-1.5 max-h-[290px] overflow-y-auto">
+                        <div className="bravo-menu-scroll space-y-1.5 max-h-[290px] overflow-y-auto pe-0.5">
                           {NUM_FONT_PRESETS.map((np) => {
                             const active = numFont === np.id;
                             return (
@@ -864,31 +938,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 key={np.id}
                                 type="button"
                                 onClick={() => setNumFont(np.id)}
-                                className="w-full text-start rounded-xl px-3 py-2 transition-colors cursor-pointer border space-y-1"
-                                style={{
-                                  background: active
-                                    ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
-                                    : 'var(--bg-surface)',
-                                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                                }}
+                                className={`w-full text-start rounded-xl px-3 py-2 transition-all cursor-pointer border space-y-1 ${
+                                  active ? 'bravo-option-active' : 'hover:bg-[var(--surface-hover)]'
+                                }`}
+                                style={
+                                  !active
+                                    ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                                    : undefined
+                                }
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                                    {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                    {active && (
+                                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-white">
+                                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                      </span>
+                                    )}
                                     <span>{locale === 'ar' ? np.nameAr : np.nameEn}</span>
                                   </span>
-                                  <span className="text-[9.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                  <span
+                                    className="text-[9.5px] font-bold"
+                                    style={{ color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-muted)' }}
+                                  >
                                     {locale === 'ar' ? np.tagAr : np.tagEn}
                                   </span>
                                 </div>
                                 <div
-                                  className="text-[13px] font-bold flex items-center justify-between gap-2"
+                                  className="text-[13px] font-extrabold flex items-center justify-between gap-2"
                                   dir="ltr"
                                   style={{
                                     fontFamily: np.cssFamily,
                                     letterSpacing: np.letterSpacing,
                                     fontVariantNumeric: 'tabular-nums lining-nums',
-                                    color: active ? 'var(--accent-bright)' : 'var(--text-secondary)',
+                                    color: active ? '#ffffff' : 'var(--text-secondary)',
                                   }}
                                 >
                                   <span>{numeralStyle === 'arabic_indic' ? '٧٢,٥٠٠.٠' : '72,500.0'}</span>
@@ -903,7 +985,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
 
                     <div
-                      className="pt-2 border-t text-[10px] text-center"
+                      className="pt-2 border-t text-[10px] font-semibold text-center"
                       style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
                     >
                       {locale === 'ar'
@@ -1016,30 +1098,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex no-print"
+            className="bravo-modal-backdrop fixed inset-0 z-[85] flex no-print"
             onClick={() => setDrawerOpen(false)}
           >
             <motion.div
               initial={{ x: locale === 'ar' ? '100%' : '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: locale === 'ar' ? '100%' : '-100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="w-[300px] max-w-[86vw] h-full flex flex-col border-e shadow-2xl"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-medium)' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+              className="bravo-modal-panel relative w-[308px] max-w-[88vw] h-full flex flex-col border-0 border-e"
+              style={{ borderColor: 'var(--border-medium)' }}
               onClick={(e) => e.stopPropagation()}
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[3px] z-10"
+                style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))' }}
+              />
               <div
                 className="h-16 flex items-center justify-between px-4 border-b"
-                style={{ borderColor: 'var(--border-subtle)' }}
+                style={{
+                  borderColor: 'var(--border-medium)',
+                  background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
+                }}
               >
                 <div className="flex items-center gap-2.5 font-extrabold text-sm">
-                  <BravoLogo className="h-7 w-7" />
+                  <span
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/25"
+                    style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                  >
+                    <BravoLogo className="h-5 w-5" />
+                  </span>
                   <span>BRAVO <span className="bravo-text-gradient">ERP 2027</span></span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="bravo-btn bravo-btn-ghost rounded-xl p-1.5"
+                  className="bravo-modal-close"
+                  aria-label="Close drawer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1054,7 +1150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         setDrawerOpen(false);
                         exitToWorldSelector();
                       }}
-                      className="font-bold underline cursor-pointer"
+                      className="font-extrabold underline cursor-pointer"
                       style={{ color: worldCfg.hexBright }}
                     >
                       {locale === 'ar' ? 'الشاشات الثلاث' : 'All 3 Screens'}
@@ -1071,9 +1167,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             setDrawerOpen(false);
                             if (!isCur) enterWorld(w.id, activeSection);
                           }}
-                          className="flex flex-col items-center gap-1 rounded-xl border p-2 text-[9.5px] font-extrabold cursor-pointer"
+                          className="flex flex-col items-center gap-1 rounded-xl border p-2 text-[9.5px] font-extrabold cursor-pointer transition hover:brightness-110"
                           style={{
-                            background: isCur ? w.gradient : 'var(--surface-pill)',
+                            background: isCur ? w.gradient : 'var(--bg-elevated)',
                             borderColor: isCur ? 'rgba(255,255,255,0.28)' : 'var(--border-subtle)',
                             color: isCur ? '#ffffff' : 'var(--text-secondary)',
                           }}
@@ -1088,26 +1184,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
               {user?.isSuperAdmin && availableTenants.length > 0 && (
                 <div className="p-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <select
+                  <BravoSelect
                     value={user.tenantSlug}
-                    onChange={(e) => {
-                      void switchTenant(e.target.value);
+                    onValueChange={(slug) => {
+                      void switchTenant(slug);
                       setDrawerOpen(false);
                     }}
-                    className="bravo-input w-full px-3 py-2 text-xs font-bold"
-                  >
-                    {availableTenants.map((t) => (
-                      <option key={t.slug} value={t.slug}>
-                        {t.company_name.slice(0, 24)} ({t.slug})
-                      </option>
-                    ))}
-                  </select>
+                    prefixIcon={<Icon3D name="building" className="h-4 w-4" glow={false} />}
+                    className="w-full px-3 py-2 text-xs font-bold"
+                    options={availableTenants.map((t) => ({
+                      value: t.slug,
+                      label: t.company_name,
+                      hint: t.slug,
+                    }))}
+                  />
                 </div>
               )}
               {renderNavButtons(false, 'drawer', true)}
               <div
                 className="p-3.5 border-t flex items-center justify-between gap-2"
-                style={{ borderColor: 'var(--border-subtle)' }}
+                style={{
+                  borderColor: 'var(--border-medium)',
+                  background: 'var(--bg-elevated)',
+                }}
               >
                 <div className="text-xs truncate">
                   <div className="font-extrabold truncate">{user?.fullName}</div>
@@ -1118,10 +1217,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={logoutUser}
-                  className="rounded-xl p-2 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                  className="bravo-btn rounded-xl p-2 text-white border border-white/20 hover:brightness-110 cursor-pointer"
+                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
                   title={tr('logout')}
                 >
-                  <Icon3D name="logout" className="h-4 w-4" />
+                  <Icon3D name="logout" className="h-4 w-4" glow={false} />
                 </button>
               </div>
             </motion.div>
@@ -1136,27 +1236,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[65] flex items-start justify-center bg-black/70 backdrop-blur-md pt-[10vh] px-4 no-print"
+            className="bravo-modal-backdrop fixed inset-0 z-[95] flex items-start justify-center pt-[9vh] px-4 no-print"
             onClick={() => setCmdOpen(false)}
           >
             <motion.div
-              initial={{ opacity: 0, y: -16, scale: 0.96 }}
+              initial={{ opacity: 0, y: -18, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.97 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className="w-full max-w-xl rounded-2xl border overflow-hidden shadow-2xl"
-              style={{
-                background: 'var(--bg-glass-strong)',
-                borderColor: 'var(--border-medium)',
-                boxShadow: '0 30px 90px -12px rgba(0,0,0,0.85), 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent)',
-              }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Command Palette"
+              className="bravo-modal-panel w-full max-w-xl rounded-[22px] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[3px] z-10"
+                style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))' }}
+              />
               <div
                 className="flex items-center gap-3 px-4 py-3.5 border-b"
-                style={{ borderColor: 'var(--border-subtle)' }}
+                style={{
+                  borderColor: 'var(--border-medium)',
+                  background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
+                }}
               >
-                <Icon3D name="search" className="h-5 w-5" />
+                <span
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/20 text-white"
+                  style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                >
+                  <Icon3D name="search" className="h-4 w-4" glow={false} />
+                </span>
                 <input
                   autoFocus
                   type="text"
@@ -1164,15 +1275,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onChange={(e) => {
                     setCmdQuery(e.target.value);
                     setGlobalSearch(e.target.value);
+                    setCmdIdx(0);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && cmdMatches[0]) {
-                      setActiveSection(cmdMatches[0].id);
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setCmdIdx((i) => (cmdMatches.length === 0 ? 0 : (i + 1) % cmdMatches.length));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setCmdIdx((i) => (cmdMatches.length === 0 ? 0 : (i - 1 + cmdMatches.length) % cmdMatches.length));
+                    } else if (e.key === 'Enter' && cmdMatches[cmdIdx]) {
+                      e.preventDefault();
+                      setActiveSection(cmdMatches[cmdIdx].id);
                       setCmdOpen(false);
                     }
                   }}
                   placeholder={locale === 'ar' ? 'اكتب اسم القسم أو كود الصنف / التركيبة...' : 'Type a module name, SKU, or formula...'}
-                  className="flex-1 bg-transparent text-sm outline-none font-medium"
+                  className="flex-1 bg-transparent text-sm outline-none font-bold"
                 />
                 {globalSearch && (
                   <button
@@ -1180,50 +1299,74 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => {
                       setCmdQuery('');
                       setGlobalSearch('');
+                      setCmdIdx(0);
                     }}
-                    className="text-[11px] font-bold px-2 py-0.5 rounded-lg"
-                    style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+                    className="text-[11px] font-extrabold px-2.5 py-1 rounded-lg border cursor-pointer hover:brightness-110"
+                    style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                   >
                     مسح
                   </button>
                 )}
                 <kbd
-                  className="font-num text-[10px] px-1.5 py-0.5 rounded-md border"
-                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                  className="font-num text-[10px] font-bold px-2 py-0.5 rounded-lg border"
+                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
                 >
                   ESC
                 </kbd>
               </div>
-              <div className="max-h-[52vh] overflow-y-auto p-2 space-y-0.5">
-                {cmdMatches.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveSection(item.id);
-                      setCmdOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer"
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                  >
-                    <span className="flex items-center gap-3 min-w-0">
-                      <span
-                        className="flex h-8 w-8 items-center justify-center rounded-lg shrink-0"
-                        style={{
-                          background: `color-mix(in srgb, ${item.accent || 'var(--accent)'} 14%, transparent)`,
-                          color: item.accent || 'var(--accent)',
-                        }}
-                      >
-                        {item.icon}
+              <div className="px-4 py-1.5 flex items-center justify-between text-[10.5px] font-extrabold border-b" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                <span>{locale === 'ar' ? 'الأقسام والوحدات' : 'Modules & Navigation'}</span>
+                <span className="font-num">{cmdMatches.length}</span>
+              </div>
+              <div className="bravo-menu-scroll max-h-[50vh] overflow-y-auto p-2 space-y-1">
+                {cmdMatches.map((item, idx) => {
+                  const isHi = idx === cmdIdx;
+                  const isCur = item.id === activeSection;
+                  const itemColor = item.accent || 'var(--accent)';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onMouseEnter={() => setCmdIdx(idx)}
+                      onClick={() => {
+                        setActiveSection(item.id);
+                        setCmdOpen(false);
+                      }}
+                      className={`bravo-option px-3 py-2.5 ${isHi ? 'bravo-option-active' : ''}`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="flex h-8 w-8 items-center justify-center rounded-xl shrink-0 border border-white/20 text-white shadow-sm"
+                          style={{
+                            background: isHi
+                              ? 'rgba(0,0,0,0.22)'
+                              : `linear-gradient(135deg, ${itemColor} 0%, color-mix(in srgb, ${itemColor} 65%, #020617) 100%)`,
+                          }}
+                        >
+                          {item.icon}
+                        </span>
+                        <span className="truncate font-extrabold text-xs">{tr(item.labelKey)}</span>
                       </span>
-                      <span className="truncate">{tr(item.labelKey)}</span>
-                    </span>
-                    <ArrowUpLeft className="h-3.5 w-3.5 opacity-45 shrink-0" />
-                  </button>
-                ))}
+                      <span className="inline-flex items-center gap-2 shrink-0">
+                        {isCur && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[9.5px] font-extrabold border"
+                            style={
+                              isHi
+                                ? { background: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.3)', color: '#fff' }
+                                : { background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--accent-bright)' }
+                            }
+                          >
+                            {locale === 'ar' ? 'الحالي' : 'Active'}
+                          </span>
+                        )}
+                        <ArrowUpLeft className={`h-3.5 w-3.5 shrink-0 ${isHi ? 'text-white' : 'opacity-45'}`} />
+                      </span>
+                    </button>
+                  );
+                })}
                 {cmdMatches.length === 0 && (
-                  <div className="py-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <div className="py-10 text-center text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
                     {locale === 'ar'
                       ? `تم تطبيق البحث العام "${cmdQuery}" داخل الجداول`
                       : `Global filter "${cmdQuery}" applied to active view`}
@@ -1231,10 +1374,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               <div
-                className="px-4 py-2.5 border-t flex items-center justify-between text-[10px] font-medium"
-                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                className="px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold"
+                style={{ borderColor: 'var(--border-medium)', background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}
               >
-                <span>{locale === 'ar' ? 'اضغط Enter للانتقال السريع' : 'Press Enter to jump'}</span>
+                <div className="flex items-center gap-2">
+                  <kbd className="font-num rounded-md border px-1.5 py-0.5 text-[9.5px]" style={{ borderColor: 'var(--border-subtle)' }}>↑↓</kbd>
+                  <span>{locale === 'ar' ? 'للتنقل' : 'Navigate'}</span>
+                  <kbd className="font-num rounded-md border px-1.5 py-0.5 text-[9.5px]" style={{ borderColor: 'var(--border-subtle)' }}>Enter</kbd>
+                  <span>{locale === 'ar' ? 'للفتح' : 'Open'}</span>
+                </div>
                 <div className="flex items-center gap-1.5">
                   {LUXURY_THEMES.map((th) => (
                     <button
@@ -1242,10 +1390,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       type="button"
                       title={th.nameAr}
                       onClick={() => setTheme(th.id)}
-                      className="h-4 w-4 rounded-full border cursor-pointer transition-transform hover:scale-125"
+                      className="h-4.5 w-4.5 rounded-full border-2 cursor-pointer transition-transform hover:scale-125 shadow-sm"
                       style={{
-                        background: th.previewSwatches[1] || th.previewSwatches[0],
-                        borderColor: visual.theme === th.id ? '#fff' : 'rgba(255,255,255,0.2)',
+                        background: `linear-gradient(135deg, ${th.previewSwatches[0]}, ${th.previewSwatches[1]})`,
+                        borderColor: visual.theme === th.id ? '#ffffff' : 'rgba(255,255,255,0.2)',
                       }}
                     />
                   ))}

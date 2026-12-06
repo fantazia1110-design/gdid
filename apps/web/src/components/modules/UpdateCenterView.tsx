@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Pause, RotateCcw } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { Modal, SectionHeader, StatusBadge } from '../ui';
+import { Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 export function UpdateCenterView() {
   const { apiFetch, toast } = useApp();
@@ -161,11 +161,11 @@ export function UpdateCenterView() {
         </div>
       )}
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء إصدار جديد موقّع رقميًا (Ed25519 + SHA-256)" maxWidth="max-w-lg">
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء إصدار جديد موقّع رقميًا" subtitle="توقيع Ed25519 + بصمة SHA-256 لنشر آمن عبر القنوات" icon={<Icon3D name="update_center" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-lg">
         <form onSubmit={createRel} className="space-y-3 text-xs">
           <div className="grid grid-cols-3 gap-2">
             <div><label className="font-bold block mb-1">الإصدار</label><input required dir="ltr" value={form.version} onChange={(e) => setForm({ ...form, version: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">القناة</label><select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as 'stable' | 'beta' | 'security_critical' })} className="bravo-input w-full px-2.5 py-2"><option value="stable">Stable</option><option value="beta">Beta / Canary</option><option value="security_critical">Security Critical</option></select></div>
+            <div><label className="font-bold block mb-1">القناة</label><BravoSelect value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as 'stable' | 'beta' | 'security_critical' })} className="bravo-input w-full px-2.5 py-2"><option value="stable">Stable</option><option value="beta">Beta / Canary</option><option value="security_critical">Security Critical</option></BravoSelect></div>
             <div><label className="font-bold block mb-1">Schema v</label><input type="number" min={1} value={form.dbMigrationVersion} onChange={(e) => setForm({ ...form, dbMigrationVersion: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
           </div>
           <textarea required rows={3} placeholder="سجل التغييرات (Changelog)" value={form.changelogAr} onChange={(e) => setForm({ ...form, changelogAr: e.target.value })} className="bravo-input w-full px-3 py-2" />

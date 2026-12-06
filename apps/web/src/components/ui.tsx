@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   X,
@@ -10,7 +11,12 @@ import {
   ZoomIn,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ArrowUpLeft,
+  Check,
+  Search,
+  Sparkles,
+  RotateCcw,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { Icon3D, type Icon3DName } from './Icons3D';
@@ -592,11 +598,478 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
   );
 }
 
+/* ============================================================================
+   BODY SCROLL LOCK HELPER (Reference-counted for overlapping overlays)
+   ============================================================================ */
+let modalLockCount = 0;
+function lockBodyScroll() {
+  if (typeof document === 'undefined') return;
+  modalLockCount += 1;
+  if (modalLockCount === 1) {
+    document.body.style.overflow = 'hidden';
+  }
+}
+function unlockBodyScroll() {
+  if (typeof document === 'undefined') return;
+  modalLockCount = Math.max(0, modalLockCount - 1);
+  if (modalLockCount === 0) {
+    document.body.style.overflow = '';
+  }
+}
+
+/* ============================================================================
+   BRAVO SELECT — Luxury Portal-Rendered, Searchable, RTL/LTR Custom Dropdown
+   Drop-in replacement for native <select> supporting <option> children!
+   ============================================================================ */
+export interface BravoSelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  hint?: string;
+}
+
+function flattenText(node: React.ReactNode): string {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(flattenText).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return flattenText(node.props.children);
+  }
+  return '';
+}
+
+function extractOptionsFromChildren(children: React.ReactNode): BravoSelectOption[] {
+  const list: BravoSelectOption[] = [];
+  const walk = (nodes: React.ReactNode) => {
+    React.Children.forEach(nodes, (child) => {
+      if (!React.isValidElement<{ value?: string | number; disabled?: boolean; children?: React.ReactNode }>(child)) {
+        return;
+      }
+      if (child.type === 'option') {
+        const label = flattenText(child.props.children).trim();
+        const rawVal = child.props.value !== undefined ? String(child.props.value) : label;
+        list.push({
+          value: rawVal,
+          label,
+          disabled: Boolean(child.props.disabled),
+        });
+      } else if (child.props.children) {
+        walk(child.props.children);
+      }
+    });
+  };
+  walk(children);
+  return list;
+}
+
+export function BravoSelect({
+  value,
+  onChange,
+  onValueChange,
+  options: optionsProp,
+  children,
+  className = '',
+  style,
+  placeholder,
+  disabled = false,
+  required = false,
+  searchable,
+  searchPlaceholder,
+  prefixIcon,
+  variant = 'input',
+  menuMinWidth,
+  'aria-label': ariaLabel,
+  id,
+  name,
+  dir,
+}: {
+  value?: string | number;
+  onChange?: (e: { target: { value: string; name?: string } }) => void;
+  onValueChange?: (value: string) => void;
+  options?: BravoSelectOption[];
+  children?: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+  placeholder?: string;
+  disabled?: boolean;
+  required?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  prefixIcon?: React.ReactNode;
+  variant?: 'input' | 'ghost';
+  menuMinWidth?: number;
+  'aria-label'?: string;
+  id?: string;
+  name?: string;
+  dir?: 'rtl' | 'ltr' | 'auto';
+}) {
+  const { locale } = useApp();
+  const isAr = locale === 'ar';
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [hiIdx, setHiIdx] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const [pos, setPos] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    openUp: boolean;
+    maxH: number;
+  }>({ top: 0, left: 0, width: 220, openUp: false, maxH: 280 });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const options = useMemo(
+    () => (optionsProp ? optionsProp : extractOptionsFromChildren(children)),
+    [optionsProp, children]
+  );
+
+  const strValue = value !== undefined && value !== null ? String(value) : '';
+  const selectedOpt = useMemo(
+    () => options.find((o) => o.value === strValue) ?? null,
+    [options, strValue]
+  );
+
+  const showSearch = searchable !== undefined ? searchable : options.length >= 6;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (o) =>
+        o.label.toLowerCase().includes(q) ||
+        o.value.toLowerCase().includes(q) ||
+        (o.hint && o.hint.toLowerCase().includes(q))
+    );
+  }, [options, query]);
+
+  const computePosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isRtl = (dir || document.documentElement.dir || (isAr ? 'rtl' : 'ltr')) === 'rtl';
+    const desiredW = Math.min(Math.max(rect.width, menuMinWidth ?? 196), vw - 16);
+    let left = isRtl ? rect.right - desiredW : rect.left;
+    if (left < 8) left = 8;
+    if (left + desiredW > vw - 8) left = Math.max(8, vw - desiredW - 8);
+
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const estHeight = Math.min(340, options.length * 40 + (showSearch ? 62 : 20));
+    const openUp = spaceBelow < Math.min(220, estHeight) && spaceAbove > spaceBelow;
+    const avail = openUp ? spaceAbove : spaceBelow;
+    const maxH = Math.max(120, Math.min(280, avail - (showSearch ? 64 : 18)));
+
+    setPos({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left,
+      width: desiredW,
+      openUp,
+      maxH,
+    });
+  }, [dir, isAr, menuMinWidth, options.length, showSearch]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    computePosition();
+    const curIdx = Math.max(0, options.findIndex((o) => o.value === strValue));
+    setHiIdx(curIdx);
+    const raf = requestAnimationFrame(() => {
+      if (showSearch && searchRef.current) {
+        searchRef.current.focus({ preventScroll: true });
+      }
+      const activeRow = listRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
+      activeRow?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [open, computePosition, options, strValue, showSearch]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onResizeOrScroll = () => computePosition();
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+      setQuery('');
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        setQuery('');
+        triggerRef.current?.focus();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setHiIdx((prev) => (filtered.length === 0 ? 0 : (prev + 1) % filtered.length));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setHiIdx((prev) => (filtered.length === 0 ? 0 : (prev - 1 + filtered.length) % filtered.length));
+      } else if (e.key === 'Home') {
+        if (!showSearch || document.activeElement !== searchRef.current) {
+          e.preventDefault();
+          setHiIdx(0);
+        }
+      } else if (e.key === 'End') {
+        if (!showSearch || document.activeElement !== searchRef.current) {
+          e.preventDefault();
+          setHiIdx(Math.max(0, filtered.length - 1));
+        }
+      } else if (e.key === 'Enter') {
+        const pick = filtered[hiIdx];
+        if (pick && !pick.disabled) {
+          e.preventDefault();
+          onValueChange?.(pick.value);
+          onChange?.({ target: { value: pick.value, name } });
+          setOpen(false);
+          setQuery('');
+          triggerRef.current?.focus();
+        }
+      } else if (e.key === 'Tab') {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    window.addEventListener('resize', onResizeOrScroll);
+    window.addEventListener('scroll', onResizeOrScroll, true);
+    document.addEventListener('mousedown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('resize', onResizeOrScroll);
+      window.removeEventListener('scroll', onResizeOrScroll, true);
+      document.removeEventListener('mousedown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [open, computePosition, filtered, hiIdx, onChange, onValueChange, name, showSearch]);
+
+  useEffect(() => {
+    if (!open) return;
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-opt-idx="${hiIdx}"]`);
+    row?.scrollIntoView({ block: 'nearest' });
+  }, [hiIdx, open]);
+
+  const handleSelect = (opt: BravoSelectOption) => {
+    if (opt.disabled) return;
+    onValueChange?.(opt.value);
+    onChange?.({ target: { value: opt.value, name } });
+    setOpen(false);
+    setQuery('');
+    triggerRef.current?.focus();
+  };
+
+  // Preserve sizing/width utility classes while ensuring flex trigger layout
+  const isCell = className.includes('bravo-input-cell');
+  const baseClass =
+    variant === 'ghost'
+      ? 'bravo-select-ghost inline-flex items-center justify-between gap-2 text-start cursor-pointer select-none'
+      : 'bravo-input inline-flex items-center justify-between gap-2 text-start cursor-pointer select-none';
+
+  // Strip redundant `bravo-input` from incoming className to avoid duplication
+  const cleanExtra = className.replace(/\bbravo-input\b/g, '').trim();
+  const displayLabel =
+    selectedOpt?.label ||
+    placeholder ||
+    options[0]?.label ||
+    (isAr ? '— اختر —' : '— Select —');
+  const isPlaceholder = !selectedOpt || selectedOpt.value === '';
+
+  return (
+    <div
+      className={`relative ${cleanExtra.includes('w-full') ? 'w-full block' : 'inline-block max-w-full'}`}
+      dir={dir}
+    >
+      {required && (
+        <input
+          tabIndex={-1}
+          aria-hidden="true"
+          required
+          value={strValue}
+          onChange={() => {}}
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+        />
+      )}
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        data-open={open ? 'true' : 'false'}
+        onClick={() => {
+          if (disabled) return;
+          setOpen((v) => {
+            if (v) setQuery('');
+            return !v;
+          });
+        }}
+        className={`bravo-select-trigger ${baseClass} ${isCell ? 'bravo-input-cell' : 'px-3 py-1.5'} ${cleanExtra}`}
+        style={style}
+      >
+        <span className="inline-flex items-center gap-2 min-w-0 flex-1">
+          {prefixIcon && <span className="shrink-0 inline-flex items-center">{prefixIcon}</span>}
+          <span
+            className="truncate leading-snug"
+            style={
+              isPlaceholder && selectedOpt?.value === ''
+                ? { color: 'var(--text-secondary)', fontWeight: 600 }
+                : undefined
+            }
+          >
+            {displayLabel}
+          </span>
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          style={{ color: open ? 'var(--accent-bright)' : 'var(--text-muted)' }}
+        />
+      </button>
+
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                ref={menuRef}
+                data-bravo-select-open="true"
+                role="listbox"
+                dir={dir || (isAr ? 'rtl' : 'ltr')}
+                initial={{ opacity: 0, y: pos.openUp ? 6 : -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: pos.openUp ? 4 : -4, scale: 0.97 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.7 }}
+                className="bravo-popover fixed z-[140] p-1.5 no-print"
+                style={{
+                  top: pos.top,
+                  left: pos.left,
+                  width: pos.width,
+                  transform: pos.openUp ? 'translateY(-100%)' : undefined,
+                  transformOrigin: pos.openUp ? 'bottom center' : 'top center',
+                }}
+              >
+                {showSearch && (
+                  <div
+                    className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 mb-1.5"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-medium)',
+                    }}
+                  >
+                    <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                    <input
+                      ref={searchRef}
+                      type="text"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setHiIdx(0);
+                      }}
+                      placeholder={searchPlaceholder || (isAr ? 'بحث سريع داخل القائمة...' : 'Filter options...')}
+                      className="flex-1 min-w-0 bg-transparent text-xs font-semibold outline-none"
+                      style={{ color: 'var(--text-primary)' }}
+                    />
+                    {query ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery('');
+                          setHiIdx(0);
+                          searchRef.current?.focus();
+                        }}
+                        className="rounded-md p-0.5 cursor-pointer hover:bg-white/10"
+                        style={{ color: 'var(--text-muted)' }}
+                        aria-label="Clear search"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    ) : (
+                      <span
+                        className="font-num rounded-md px-1.5 py-0.5 text-[10px] font-extrabold shrink-0"
+                        style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+                      >
+                        {options.length}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  ref={listRef}
+                  className="bravo-menu-scroll overflow-y-auto space-y-0.5 pe-0.5"
+                  style={{ maxHeight: pos.maxH }}
+                >
+                  {filtered.length === 0 ? (
+                    <div
+                      className="py-5 px-3 text-center text-xs font-semibold"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {isAr ? 'لا توجد خيارات مطابقة' : 'No matching options'}
+                    </div>
+                  ) : (
+                    filtered.map((opt, idx) => {
+                      const isSel = opt.value === strValue;
+                      const isHi = idx === hiIdx;
+                      return (
+                        <button
+                          key={`${opt.value}-${idx}`}
+                          type="button"
+                          role="option"
+                          disabled={opt.disabled}
+                          aria-selected={isSel}
+                          data-selected={isSel ? 'true' : 'false'}
+                          data-highlighted={isHi ? 'true' : 'false'}
+                          data-opt-idx={idx}
+                          onMouseEnter={() => setHiIdx(idx)}
+                          onClick={() => handleSelect(opt)}
+                          className={`bravo-option ${isSel ? 'bravo-option-active' : ''} ${
+                            opt.disabled ? 'opacity-40 cursor-not-allowed' : ''
+                          }`}
+                        >
+                          <span className="truncate flex-1 leading-snug">{opt.label}</span>
+                          {opt.hint && (
+                            <span
+                              className="text-[10px] font-num shrink-0"
+                              style={{ color: isSel ? 'rgba(255,255,255,0.82)' : 'var(--text-muted)' }}
+                            >
+                              {opt.hint}
+                            </span>
+                          )}
+                          {isSel && (
+                            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
+                              <Check className="h-3 w-3 stroke-[2.8]" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+    </div>
+  );
+}
+
 export function Modal({
   open,
   onClose,
   title,
   subtitle,
+  icon,
+  accent,
   children,
   maxWidth = 'max-w-2xl',
 }: {
@@ -604,19 +1077,44 @@ export function Modal({
   onClose: () => void;
   title: string;
   subtitle?: string;
+  icon?: React.ReactNode;
+  accent?: string;
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
+    lockBodyScroll();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (document.querySelector('[data-bravo-select-open="true"]')) return;
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unlockBodyScroll();
+    };
   }, [open, onClose]);
 
-  return (
+  const badgeGradient = accent
+    ? solidGradientFor(accent).bg
+    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)';
+
+  const rimGradient = accent
+    ? `linear-gradient(90deg, ${accent}, color-mix(in srgb, ${accent} 65%, #ffffff), ${accent})`
+    : 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))';
+
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -624,69 +1122,98 @@ export function Modal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4"
+          className="bravo-modal-backdrop fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            initial={{ opacity: 0, y: 28, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className={`relative w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-2xl border overflow-hidden`}
-            style={{
-              background: 'var(--bg-glass-strong)',
-              borderColor: 'var(--border-medium)',
-              boxShadow:
-                '0 1px 0 var(--specular-top) inset, 0 32px 90px -16px rgba(0,0,0,0.82), 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent)',
-            }}
+            exit={{ opacity: 0, y: 18, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.85 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className={`bravo-modal-panel w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-[26px] sm:rounded-[22px] overflow-hidden`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Top accent signature rim */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-              style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))' }}
+              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] z-10"
+              style={{ background: rimGradient }}
             />
+            {/* Soft specular ambient halo behind header */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-16 inset-x-10 h-28 rounded-full opacity-20 blur-2xl"
+              style={{ background: badgeGradient }}
+            />
+
             {/* Mobile drag handle */}
-            <div className="sm:hidden flex justify-center pt-3 pb-0.5">
-              <span className="h-1 w-10 rounded-full" style={{ background: 'var(--border-medium)' }} />
+            <div className="sm:hidden flex justify-center pt-3 pb-0.5 relative z-10">
+              <span className="h-1.5 w-11 rounded-full" style={{ background: 'var(--border-medium)' }} />
             </div>
+
+            {/* Luxury Elevated Header */}
             <div
-              className="flex items-center justify-between gap-3 px-6 py-4 border-b"
+              className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b"
               style={{
                 borderColor: 'var(--border-medium)',
-                background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
+                background: 'linear-gradient(180deg, color-mix(in srgb, var(--bg-elevated-2) 85%, transparent) 0%, color-mix(in srgb, var(--bg-elevated) 55%, transparent) 100%)',
               }}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-3 min-w-0">
                 <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0"
-                  style={{ background: 'var(--accent-bright)', boxShadow: '0 0 10px var(--accent)' }}
-                />
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white border border-white/25 shadow-md"
+                  style={{
+                    background: badgeGradient,
+                    boxShadow: '0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,0.28)',
+                  }}
+                >
+                  {icon || <Sparkles className="h-4 w-4" />}
+                </span>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-[17px] font-extrabold truncate">{title}</h3>
+                  <h3 className="text-[15px] sm:text-[17px] font-extrabold leading-snug truncate">
+                    {title}
+                  </h3>
                   {subtitle && (
-                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-[11.5px] truncate mt-0.5 font-medium" style={{ color: 'var(--text-muted)' }}>
                       {subtitle}
                     </p>
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="bravo-btn rounded-xl p-2 no-print hover:brightness-115"
-                style={{ background: 'var(--surface-pill)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0 no-print">
+                <kbd
+                  className="hidden sm:inline-flex items-center rounded-lg border px-2 py-0.5 font-num text-[10px] font-bold select-none"
+                  style={{
+                    background: 'var(--surface-pill)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  ESC
+                </kbd>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="bravo-modal-close"
+                  aria-label="Close"
+                  title="إغلاق (ESC)"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <div className="bravo-modal-body flex-1 overflow-y-auto p-6">{children}</div>
+
+            <div className="bravo-modal-body bravo-menu-scroll relative z-10 flex-1 overflow-y-auto p-5 sm:p-6">
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -725,8 +1252,27 @@ export function DataTable<T extends object>({
     () => new Set(columns.filter((c) => c.defaultVisible === false).map((c) => c.key))
   );
   const [showColMenu, setShowColMenu] = useState(false);
+  const colMenuRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!showColMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (colMenuRef.current && !colMenuRef.current.contains(e.target as Node)) {
+        setShowColMenu(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowColMenu(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showColMenu]);
 
   const visibleCols = useMemo(() => columns.filter((c) => !hiddenCols.has(c.key)), [columns, hiddenCols]);
 
@@ -824,7 +1370,7 @@ export function DataTable<T extends object>({
               </span>
             )}
           </div>
-          <div className="relative flex items-center gap-2">
+          <div ref={colMenuRef} className="relative flex items-center gap-2">
             {enablePrint && (
               <button
                 type="button"
@@ -837,43 +1383,108 @@ export function DataTable<T extends object>({
             <button
               type="button"
               onClick={() => setShowColMenu((v) => !v)}
+              aria-expanded={showColMenu}
               className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+              style={
+                showColMenu
+                  ? {
+                      borderColor: 'var(--accent-bright)',
+                      boxShadow: '0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)',
+                    }
+                  : undefined
+              }
             >
-              <Icon3D name="columns" className="h-4 w-4" glow={false} /> الأعمدة
+              <Icon3D name="columns" className="h-4 w-4" glow={false} />
+              <span>الأعمدة</span>
+              {hiddenCols.size > 0 && (
+                <span
+                  className="font-num rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold text-white"
+                  style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                >
+                  {visibleCols.length}/{columns.length}
+                </span>
+              )}
+              <ChevronDown
+                className={`h-3 w-3 transition-transform duration-200 ${showColMenu ? 'rotate-180' : ''}`}
+                style={{ color: 'var(--text-muted)' }}
+              />
             </button>
             <AnimatePresence>
               {showColMenu && (
                 <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                  transition={{ duration: 0.14 }}
-                  className="absolute top-9 end-0 z-40 w-56 rounded-2xl border p-2.5 shadow-2xl space-y-1 backdrop-blur-xl"
-                  style={{ background: 'var(--bg-glass-strong)', borderColor: 'var(--border-medium)' }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+                  className="bravo-popover absolute top-10 end-0 z-50 w-64 p-2 space-y-1.5"
                 >
-                  {columns.map((c) => (
-                    <label
-                      key={c.key}
-                      className="flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors hover:bg-white/5"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-3.5 w-3.5 cursor-pointer"
-                        style={{ accentColor: 'var(--accent)' }}
-                        checked={!hiddenCols.has(c.key)}
-                        onChange={() => {
-                          setHiddenCols((prev) => {
-                            const n = new Set(prev);
-                            if (n.has(c.key)) n.delete(c.key);
-                            else if (n.size < columns.length - 1) n.add(c.key);
-                            return n;
-                          });
-                        }}
-                      />
-                      <span className="truncate">{c.header}</span>
-                    </label>
-                  ))}
+                  <div
+                    className="flex items-center justify-between gap-2 px-2 py-1.5 border-b"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-extrabold">إظهار / إخفاء الأعمدة</span>
+                      <span
+                        className="font-num rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold text-white"
+                        style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                      >
+                        {visibleCols.length}/{columns.length}
+                      </span>
+                    </div>
+                    {hiddenCols.size > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHiddenCols(new Set())}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer transition hover:brightness-115"
+                        style={{ color: 'var(--accent-bright)', background: 'var(--surface-pill)' }}
+                      >
+                        <RotateCcw className="h-2.5 w-2.5" />
+                        الكل
+                      </button>
+                    )}
+                  </div>
+                  <div className="bravo-menu-scroll max-h-64 overflow-y-auto space-y-0.5 pe-0.5">
+                    {columns.map((c) => {
+                      const isVis = !hiddenCols.has(c.key);
+                      const isLastVis = isVis && visibleCols.length <= 1;
+                      return (
+                        <button
+                          key={c.key}
+                          type="button"
+                          disabled={isLastVis}
+                          onClick={() => {
+                            setHiddenCols((prev) => {
+                              const n = new Set(prev);
+                              if (n.has(c.key)) n.delete(c.key);
+                              else if (n.size < columns.length - 1) n.add(c.key);
+                              return n;
+                            });
+                          }}
+                          className={`bravo-option py-1.5 ${isLastVis ? 'opacity-55 cursor-not-allowed' : ''}`}
+                        >
+                          <span className="truncate text-xs font-bold">{c.header}</span>
+                          <span
+                            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all"
+                            style={
+                              isVis
+                                ? {
+                                    background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                                    borderColor: 'rgba(255,255,255,0.28)',
+                                    color: '#ffffff',
+                                    boxShadow: '0 4px 10px -4px color-mix(in srgb, var(--accent) 75%, transparent)',
+                                  }
+                                : {
+                                    background: 'var(--bg-elevated)',
+                                    borderColor: 'var(--border-medium)',
+                                  }
+                            }
+                          >
+                            {isVis && <Check className="h-3 w-3 stroke-[3]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1065,27 +1676,31 @@ export function ToastContainer() {
   const tone = {
     success: {
       bg: 'linear-gradient(135deg, #059669 0%, #047857 55%, #065f46 100%)',
-      border: '#10b981',
+      border: 'rgba(52, 211, 153, 0.55)',
+      glow: 'rgba(16, 185, 129, 0.45)',
       icon: <Icon3D name="toast_success" className="h-5 w-5" glow={false} />,
     },
     error: {
       bg: 'linear-gradient(135deg, #e11d48 0%, #be123c 55%, #881337 100%)',
-      border: '#fb7185',
+      border: 'rgba(251, 113, 133, 0.55)',
+      glow: 'rgba(244, 63, 94, 0.45)',
       icon: <Icon3D name="toast_error" className="h-5 w-5" glow={false} />,
     },
     warning: {
       bg: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
-      border: '#f59e0b',
+      border: 'rgba(251, 191, 36, 0.55)',
+      glow: 'rgba(245, 158, 11, 0.45)',
       icon: <Icon3D name="toast_warning" className="h-5 w-5" glow={false} />,
     },
     info: {
       bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 55%, #075985 100%)',
-      border: '#38bdf8',
+      border: 'rgba(56, 189, 248, 0.55)',
+      glow: 'rgba(14, 165, 233, 0.45)',
       icon: <Icon3D name="toast_info" className="h-5 w-5" glow={false} />,
     },
   };
   return (
-    <div className="fixed bottom-20 md:bottom-6 end-5 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print">
+    <div className="fixed bottom-20 md:bottom-6 end-5 z-[160] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none no-print">
       <AnimatePresence mode="popLayout">
         {toasts.map((t) => {
           const cfg = tone[t.kind];
@@ -1095,24 +1710,38 @@ export function ToastContainer() {
               layout
               initial={{ opacity: 0, y: 18, scale: 0.92 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 24, scale: 0.94 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="pointer-events-auto relative overflow-hidden rounded-2xl border px-4 py-3.5 text-xs sm:text-[13px] font-bold text-white flex items-center gap-3 shadow-2xl"
+              exit={{ opacity: 0, x: 28, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 440, damping: 30 }}
+              className="pointer-events-auto relative overflow-hidden rounded-2xl border px-4 py-3.5 text-xs sm:text-[13px] font-bold text-white flex items-center gap-3"
               style={{
                 background: cfg.bg,
                 borderColor: cfg.border,
+                boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), 0 18px 42px -12px ${cfg.glow}, 0 10px 24px -10px rgba(0,0,0,0.65)`,
               }}
             >
-              {cfg.icon}
-              <span className="flex-1 leading-snug text-white">{t.message}</span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-6 -end-6 h-20 w-20 rounded-full bg-white/15 blur-xl"
+              />
+              <span className="relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                {cfg.icon}
+              </span>
+              <span className="relative z-10 flex-1 leading-snug text-white">{t.message}</span>
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
-                className="rounded-lg p-1 text-white/80 hover:text-white hover:bg-black/20 transition-colors cursor-pointer"
+                className="relative z-10 rounded-lg p-1.5 text-white/80 hover:text-white hover:bg-black/25 transition-colors cursor-pointer"
                 aria-label="Dismiss"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
+              <motion.span
+                aria-hidden="true"
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: 4.4, ease: 'linear' }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] origin-left bg-white/45"
+              />
             </motion.div>
           );
         })}
@@ -1123,52 +1752,76 @@ export function ToastContainer() {
 
 export function ImageLightbox() {
   const { lightboxImage, setLightboxImage } = useApp();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     if (!lightboxImage) return;
+    lockBodyScroll();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxImage(null);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unlockBodyScroll();
+    };
   }, [lightboxImage, setLightboxImage]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {lightboxImage && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-xl p-4 no-print"
+          className="bravo-modal-backdrop fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 no-print"
           onClick={() => setLightboxImage(null)}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            className="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-3"
+            initial={{ opacity: 0, scale: 0.9, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.92, y: 8 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+            className="bravo-modal-panel relative max-w-4xl max-h-[90vh] flex flex-col items-center overflow-hidden rounded-[22px] p-2.5 sm:p-3 gap-2.5"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setLightboxImage(null)}
-              className="absolute -top-3 -end-3 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 backdrop-blur cursor-pointer"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            <div className="w-full flex items-center justify-between gap-3 px-2 pt-0.5">
+              <span className="text-xs sm:text-sm font-extrabold truncate">
+                {lightboxImage.caption || 'معاينة الصورة'}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <kbd
+                  className="hidden sm:inline-flex rounded-lg border px-2 py-0.5 font-num text-[10px] font-bold"
+                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                >
+                  ESC
+                </kbd>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  className="bravo-modal-close"
+                  aria-label="Close preview"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
             <img
               src={lightboxImage.src}
               alt={lightboxImage.caption || 'Preview'}
-              className="max-h-[80vh] max-w-full rounded-2xl object-contain border border-white/15 shadow-2xl"
+              className="max-h-[78vh] max-w-full rounded-2xl object-contain border border-white/15 shadow-2xl bg-black/30"
             />
-            {lightboxImage.caption && (
-              <p className="text-sm text-slate-200 font-semibold">{lightboxImage.caption}</p>
-            )}
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

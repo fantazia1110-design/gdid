@@ -33,7 +33,7 @@ import {
 } from 'recharts';
 import { calculateCosting, type CostingEngineInput, type CostingEngineOutput } from '@bravo/core/client';
 import { useApp } from '../AppContext';
-import { KpiCard, SectionHeader } from '../ui';
+import { KpiCard, SectionHeader, BravoSelect } from '../ui';
 
 interface SavedScenario {
   id: string;
@@ -538,7 +538,7 @@ export function CostingView() {
                   {formulas.length} تركيبة
                 </span>
               </label>
-              <select
+              <BravoSelect
                 value={selectedFormulaId}
                 onChange={(e) => void loadFromFormula(e.target.value)}
                 className="bravo-input w-full px-3 py-2"
@@ -549,7 +549,7 @@ export function CostingView() {
                     {f.code} — {f.name_ar}
                   </option>
                 ))}
-              </select>
+              </BravoSelect>
             </div>
 
             <div className="lg:col-span-7">

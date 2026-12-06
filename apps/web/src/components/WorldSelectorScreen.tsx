@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpLeft, ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight } from 'lucide-react';
 import { useApp } from './AppContext';
-import { BravoLogo } from './ui';
+import { BravoLogo, BravoSelect } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, type IndustrialWorld } from '@/lib/worlds';
 
@@ -163,26 +163,20 @@ export function WorldSelectorScreen() {
             <span className="hidden sm:block h-4 w-px" style={{ background: 'var(--border-medium)' }} />
 
             {user?.isSuperAdmin && availableTenants.length > 1 ? (
-              <div
-                className="inline-flex items-center gap-2 rounded-xl border h-9 px-3"
-                style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}
-              >
-                <Icon3D name="building" className="h-4 w-4 shrink-0" glow={false} />
-                <select
-                  value={user.tenantSlug}
-                  onChange={(e) => void switchTenant(e.target.value)}
-                  className="bg-transparent text-xs font-bold outline-none max-w-[170px] sm:max-w-[230px] truncate cursor-pointer appearance-none pe-1"
-                  style={{ color: 'var(--text-primary)' }}
-                  aria-label="Active Company"
-                >
-                  {availableTenants.map((t) => (
-                    <option key={t.slug} value={t.slug} style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
-                      {t.company_name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="h-3.5 w-3.5 opacity-55 shrink-0 pointer-events-none" />
-              </div>
+              <BravoSelect
+                variant="ghost"
+                value={user.tenantSlug}
+                onValueChange={(slug) => void switchTenant(slug)}
+                prefixIcon={<Icon3D name="building" className="h-4 w-4" glow={false} />}
+                className="h-9 px-3 text-xs font-bold max-w-[200px] sm:max-w-[250px]"
+                menuMinWidth={250}
+                aria-label="Active Company"
+                options={availableTenants.map((t) => ({
+                  value: t.slug,
+                  label: t.company_name,
+                  hint: t.slug,
+                }))}
+              />
             ) : (
               <div
                 className="inline-flex items-center gap-2 text-xs font-bold truncate max-w-[220px]"

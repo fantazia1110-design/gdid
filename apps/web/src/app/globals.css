@@ -657,6 +657,204 @@ input[type="number"].bravo-input-bare::-webkit-outer-spin-button {
   margin-bottom: 0.35rem;
 }
 
+/* ============================================================================
+   LUXURY POPOVERS, DROPDOWNS, MODALS & CUSTOM SELECT SYSTEM
+   ============================================================================ */
+.bravo-popover {
+  position: relative;
+  border-radius: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--accent-bright) 24%, var(--border-medium));
+  background: color-mix(in srgb, var(--bg-surface) 92%, rgba(2, 6, 23, 0.96));
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 24px 64px -14px rgba(0, 0, 0, 0.84),
+    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 12px 34px -18px color-mix(in srgb, var(--accent) 42%, transparent);
+  overflow: hidden;
+}
+
+.bravo-popover::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep));
+  pointer-events: none;
+  z-index: 2;
+}
+
+[data-theme="light_professional"] .bravo-popover {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: #cbd5e1;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 22px 52px -14px rgba(15, 23, 42, 0.22),
+    0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
+/* Luxury Modal Panel & Backdrop */
+.bravo-modal-backdrop {
+  background: radial-gradient(
+    circle at 50% 18%,
+    color-mix(in srgb, var(--accent) 16%, rgba(4, 7, 15, 0.72)) 0%,
+    rgba(2, 5, 12, 0.88) 72%
+  );
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+}
+
+[data-theme="light_professional"] .bravo-modal-backdrop {
+  background: radial-gradient(
+    circle at 50% 18%,
+    color-mix(in srgb, var(--accent) 10%, rgba(15, 23, 42, 0.36)) 0%,
+    rgba(15, 23, 42, 0.56) 72%
+  );
+}
+
+.bravo-modal-panel {
+  position: relative;
+  border: 1.5px solid color-mix(in srgb, var(--accent-bright) 28%, var(--border-medium));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-elevated) 96%, #020617) 0%,
+    color-mix(in srgb, var(--bg-surface) 98%, #020617) 100%
+  );
+  backdrop-filter: blur(30px) saturate(160%);
+  -webkit-backdrop-filter: blur(30px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 36px 100px -18px rgba(0, 0, 0, 0.9),
+    0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 0 60px -24px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+[data-theme="light_professional"] .bravo-modal-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border-color: #cbd5e1;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 32px 80px -16px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.bravo-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  width: 2.15rem;
+  border-radius: 11px;
+  border: 1px solid var(--border-medium);
+  background: var(--surface-pill);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.bravo-modal-close:hover {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.bravo-modal-close:active {
+  transform: scale(0.95);
+}
+
+/* Custom Dropdown Option Rows */
+.bravo-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.54rem 0.72rem;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: start;
+  color: var(--text-primary);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 130ms ease,
+    border-color 130ms ease,
+    transform 130ms ease,
+    color 130ms ease;
+}
+
+.bravo-option:hover,
+.bravo-option[data-highlighted="true"] {
+  background: var(--surface-hover);
+  border-color: var(--border-subtle);
+}
+
+.bravo-option-active,
+.bravo-option-active:hover,
+.bravo-option-active[data-highlighted="true"] {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 8px 20px -10px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+
+/* Custom thin luxury scrollbars inside modals & popovers */
+.bravo-menu-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--border-medium)) transparent;
+}
+.bravo-menu-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.bravo-menu-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bravo-menu-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 42%, var(--border-medium));
+}
+.bravo-menu-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-bright);
+}
+
+/* Trigger open state glow for BravoSelect */
+.bravo-select-trigger[data-open="true"] {
+  border-color: var(--accent-bright);
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Ghost compact trigger variant (topbars) */
+.bravo-select-ghost {
+  background: var(--surface-pill);
+  border: 1px solid var(--border-medium);
+  color: var(--text-primary);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.bravo-select-ghost:hover {
+  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--accent-bright) 48%, var(--border-medium));
+}
+[data-theme="light_professional"] .bravo-select-ghost {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
 /* Subtle Checkbox Styling */
 input[type="checkbox"] {
   accent-color: var(--accent);

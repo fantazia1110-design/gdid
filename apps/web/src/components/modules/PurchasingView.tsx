@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 export function PurchasingView() {
   const { apiFetch, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
@@ -200,11 +200,11 @@ export function PurchasingView() {
         />
       )}
 
-      <Modal open={poOpen} onClose={() => setPoOpen(false)} title="إنشاء أمر شراء جديد" maxWidth="max-w-md">
+      <Modal open={poOpen} onClose={() => setPoOpen(false)} title="إنشاء أمر شراء جديد" subtitle="إصدار PO موثق مرتبط بالمورد والمستودع المستلم" icon={<Icon3D name="purchasing" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-md">
         <form onSubmit={createPo} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">المورد</label><select value={poForm.supplierId} onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-          <div><label className="font-bold block mb-1">المستودع المستلم</label><select value={poForm.warehouseId} onChange={(e) => setPoForm({ ...poForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</select></div>
-          <div><label className="font-bold block mb-1">الصنف</label><select value={poForm.itemId} onChange={(e) => { const it = items.find((x) => x.id === e.target.value); setPoForm({ ...poForm, itemId: e.target.value, unitPrice: it ? String(Number(it.purchase_price)) : poForm.unitPrice }); }} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">المورد</label><BravoSelect value={poForm.supplierId} onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">المستودع المستلم</label><BravoSelect value={poForm.warehouseId} onChange={(e) => setPoForm({ ...poForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={poForm.itemId} onChange={(e) => { const it = items.find((x) => x.id === e.target.value); setPoForm({ ...poForm, itemId: e.target.value, unitPrice: it ? String(Number(it.purchase_price)) : poForm.unitPrice }); }} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
           <div className="grid grid-cols-3 gap-2">
             <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.1" required value={poForm.qty} onChange={(e) => setPoForm({ ...poForm, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={poForm.unitPrice} onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
@@ -214,10 +214,10 @@ export function PurchasingView() {
         </form>
       </Modal>
 
-      <Modal open={quoteOpen} onClose={() => setQuoteOpen(false)} title="إضافة عرض سعر مورد" maxWidth="max-w-md">
+      <Modal open={quoteOpen} onClose={() => setQuoteOpen(false)} title="إضافة عرض سعر مورد" subtitle="حفظ السعر ومدة التوريد للمقارنة قبل إصدار أمر الشراء" icon={<Icon3D name="purchasing" className="h-5 w-5" glow={false} />} accent="#d97706" maxWidth="max-w-md">
         <form onSubmit={addQuote} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">المورد</label><select value={qForm.supplierId} onChange={(e) => setQForm({ ...qForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-          <div><label className="font-bold block mb-1">الصنف</label><select value={qForm.itemId} onChange={(e) => setQForm({ ...qForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</select></div>
+          <div><label className="font-bold block mb-1">المورد</label><BravoSelect value={qForm.supplierId} onChange={(e) => setQForm({ ...qForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={qForm.itemId} onChange={(e) => setQForm({ ...qForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
           <div className="grid grid-cols-3 gap-2">
             <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={qForm.qty} onChange={(e) => setQForm({ ...qForm, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={qForm.unitPrice} onChange={(e) => setQForm({ ...qForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
