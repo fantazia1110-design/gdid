@@ -4,11 +4,19 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
   Download,
+  Eye,
+  Gauge,
   Loader2,
   Plus,
-  Eye,
+  ShieldCheck,
+  Thermometer,
   Trash2,
+  UserCheck,
+  Wrench,
 } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
@@ -349,17 +357,52 @@ export function FormulationsView() {
     : [];
   const totalIngCostNum = detScaled ? Math.max(0.0001, Number(detScaled.totalIngredientCost)) : 1;
   const equipmentList = detFormula?.equipment_required
-    ? detFormula.equipment_required.split(/[،,]+/).map((s) => s.trim()).filter(Boolean)
+    ? detFormula.equipment_required
+        .split(/[،,]+/)
+        .map((s) => s.replace(/[.،,;؛\s]+$/g, '').trim())
+        .filter(Boolean)
     : [];
   const specsList = detFormula?.final_specs
     ? detFormula.final_specs.split('|').map((s) => {
-        const part = s.trim();
+        const part = s.replace(/[.،,;؛\s]+$/g, '').trim();
         const idx = part.indexOf(':');
         return idx > 0
           ? { key: part.slice(0, idx).trim(), value: part.slice(idx + 1).trim() }
           : { key: '', value: part };
       }).filter((x) => x.value)
     : [];
+  const totalMixMinutes = detSteps.reduce((acc, s) => acc + (Number(s.stirring_minutes) || 0), 0);
+  const stepTemps = detSteps.map((s) => Number(s.temperature_c)).filter((n) => Number.isFinite(n));
+  const minStepTemp = stepTemps.length ? Math.min(...stepTemps) : null;
+  const maxStepTemp = stepTemps.length ? Math.max(...stepTemps) : null;
+  const maxStepRpm = detSteps.reduce((acc, s) => Math.max(acc, Number(s.stirring_rpm) || 0), 0);
+  const safetyText = (detFormula?.safety_precautions || '').trim();
+  const isFlammableSafety = /اشتعال|ATEX|لهب|شرر/i.test(safetyText);
+  const safetyBadgeText = /ISO\s*22716/i.test(safetyText)
+    ? 'GMP ISO 22716'
+    : /ATEX/i.test(safetyText)
+      ? 'ATEX · قابل للاشتعال'
+      : 'GMP · سلامة معملية';
+  const safetyKeywords: Array<{ test: RegExp; ar: string; en: string }> = [
+    { test: /تعقيم|معقم/i, ar: 'تعقيم الأسطح', en: 'Surface sanitization' },
+    { test: /قفازات/i, ar: 'قفازات واقية', en: 'Protective gloves' },
+    { test: /كمامة/i, ar: 'كمامة معملية', en: 'Lab mask' },
+    { test: /نظارة/i, ar: 'نظارة واقية', en: 'Safety goggles' },
+    { test: /تهوية|أبخرة/i, ar: 'تهوية مستمرة', en: 'Ventilation' },
+    { test: /شرر|لهب|اشتعال/i, ar: 'منع مصادر الشرر', en: 'No ignition sources' },
+  ];
+  const safetyTags = safetyKeywords.filter((k) => k.test.test(safetyText));
+  const formatStepCount = (n: number) => {
+    if (!isAr) return `${fmtNum(n, 0)} ${n === 1 ? 'standard lab step' : 'standard lab steps'}`;
+    if (n === 1) return 'خطوة قياسية واحدة للتنفيذ داخل المعمل';
+    if (n === 2) return 'خطوتان قياسيتان للتنفيذ داخل المعمل';
+    return `${fmtNum(n, 0)} خطوات قياسية للتنفيذ داخل المعمل`;
+  };
+  const formatVersionDate = (raw?: string) => {
+    if (!raw) return '—';
+    const d = String(raw).slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : String(raw);
+  };
 
   const isDetailPage = Boolean(selectedId);
 
@@ -1564,286 +1607,833 @@ export function FormulationsView() {
                 </div>
               </div>
 
-              {/* 5. Preparation Timeline & Safety / Equipment / Quality Specs */}
+              {/* 5. Preparation Timeline (SOP) & Safety / Equipment / Quality Specs */}
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                {/* Preparation Steps Timeline */}
-                <div className="bravo-card p-5 sm:p-6 xl:col-span-7 space-y-4">
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="flex h-9 w-9 items-center justify-center rounded-xl border"
-                        style={{
-                          background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-elevated))`,
-                          borderColor: `color-mix(in srgb, ${activeAccent} 36%, transparent)`,
-                        }}
-                      >
-                        <Icon3D name="manufacturing" className="h-5 w-5" glow={false} />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-extrabold">
-                          {isAr ? 'طريقة التحضير وترتيب الإضافة' : 'Preparation Procedure & Sequence'}
-                        </h3>
-                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? `${fmtNum(detSteps.length, 0)} خطوات قياسية للتنفيذ داخل المعمل` : `${fmtNum(detSteps.length, 0)} standard lab steps`}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {detSteps.length === 0 ? (
-                    <p className="text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>
-                      {isAr ? 'لا توجد خطوات تحضير مسجّلة بعد.' : 'No preparation steps recorded yet.'}
-                    </p>
-                  ) : (
-                    <div className="space-y-4">
-                      {detSteps.map((st, sIdx) => (
-                        <div key={st.id} className="relative flex items-start gap-3.5">
-                          {/* Step Number & Vertical Line */}
-                          <div className="flex flex-col items-center shrink-0">
+                {/* Preparation Steps Timeline — Unified Shell */}
+                <div
+                  className="bravo-table-shell xl:col-span-7"
+                  style={{ '--table-accent': activeAccent } as React.CSSProperties}
+                >
+                  <div className="bravo-table-bar p-5 pb-4 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 items-center justify-center rounded-xl border shrink-0"
+                          style={{
+                            background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-elevated))`,
+                            borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
+                          }}
+                        >
+                          <Icon3D name="manufacturing" className="h-5 w-5" glow={false} />
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm sm:text-[15.5px] font-extrabold tracking-tight">
+                              {isAr ? 'طريقة التحضير وترتيب الإضافة' : 'Preparation Procedure & Sequence'}
+                            </h3>
                             <span
-                              className="font-num flex h-8 w-8 items-center justify-center rounded-full border text-xs font-black"
+                              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
                               style={{
-                                background: `color-mix(in srgb, ${activeAccent} 18%, var(--bg-elevated))`,
-                                borderColor: `color-mix(in srgb, ${activeAccent} 48%, transparent)`,
-                                color: `color-mix(in srgb, ${activeAccentBright} 90%, var(--text-primary))`,
+                                background: 'var(--surface-pill)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-secondary)',
                               }}
                             >
-                              {st.step_no}
+                              <span className="font-num font-extrabold" style={{ color: activeAccentBright }}>
+                                {detSteps.length}
+                              </span>
+                              <span>{isAr ? (detSteps.length === 2 ? 'خطوتان' : detSteps.length === 1 ? 'خطوة' : 'خطوات') : 'steps'}</span>
                             </span>
-                            {sIdx < detSteps.length - 1 && (
-                              <span
-                                className="w-px flex-1 min-h-[28px] mt-1.5"
-                                style={{ background: `color-mix(in srgb, ${activeAccent} 28%, var(--border-subtle))` }}
-                              />
-                            )}
                           </div>
+                          <p className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                            {formatStepCount(detSteps.length)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
 
-                          {/* Step Card */}
-                          <div
-                            className="flex-1 rounded-2xl border p-4 space-y-2.5"
-                            style={{
-                              background: 'color-mix(in srgb, var(--bg-elevated) 72%, transparent)',
-                              borderColor: 'var(--border-subtle)',
-                            }}
-                          >
-                            <div className="text-[13.5px] font-extrabold leading-snug" style={{ color: 'var(--text-primary)' }}>
-                              {st.title}
+                    {/* Executive Process Summary Strip */}
+                    {detSteps.length > 0 && (
+                      <div className="grid grid-cols-3 gap-2.5 pt-1">
+                        <div
+                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
+                          style={{
+                            background: 'rgba(56, 189, 248, 0.07)',
+                            borderColor: 'rgba(56, 189, 248, 0.22)',
+                          }}
+                        >
+                          <Clock className="h-4 w-4 shrink-0 text-sky-400" />
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+                              {isAr ? 'إجمالي الزمن' : 'Total Time'}
                             </div>
-                            <p className="text-xs sm:text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                              {st.instruction}
-                            </p>
+                            <div className="text-xs sm:text-[13px] font-extrabold text-sky-300">
+                              <span className="font-num">{fmtNum(totalMixMinutes, 0)}</span>{' '}
+                              <span className="text-[10.5px] font-bold">{isAr ? 'دقيقة' : 'min'}</span>
+                            </div>
+                          </div>
+                        </div>
 
-                            {/* Clearly Separated Parameter Chips */}
-                            <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-300">
-                                <Icon3D name="clock" className="h-3.5 w-3.5" glow={false} />
-                                <span className="font-num">{fmtNum(st.stirring_minutes, 0)}</span>
-                                <span>{isAr ? 'دقيقة' : 'min'}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1 rounded-xl border border-purple-400/25 bg-purple-500/10 px-2.5 py-1 text-[11px] font-bold text-purple-200">
-                                <span className="font-num">{fmtNum(st.stirring_rpm, 0)}</span>
-                                <span className="font-num text-[10px] opacity-85">RPM</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
-                                <Icon3D name="thermometer" className="h-3.5 w-3.5" glow={false} />
-                                <span className="font-num">{Number(st.temperature_c).toFixed(1)}°C</span>
-                              </span>
-                              {st.equipment && (
+                        <div
+                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
+                          style={{
+                            background: 'rgba(192, 132, 252, 0.07)',
+                            borderColor: 'rgba(192, 132, 252, 0.22)',
+                          }}
+                        >
+                          <Gauge className="h-4 w-4 shrink-0 text-purple-400" />
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+                              {isAr ? 'أقصى سرعة' : 'Peak Speed'}
+                            </div>
+                            <div className="text-xs sm:text-[13px] font-extrabold text-purple-300">
+                              <span className="font-num">{fmtNum(maxStepRpm, 0)}</span>{' '}
+                              <span className="font-num text-[10px] font-bold opacity-85">RPM</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div
+                          className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
+                          style={{
+                            background: 'rgba(245, 158, 11, 0.07)',
+                            borderColor: 'rgba(245, 158, 11, 0.22)',
+                          }}
+                        >
+                          <Thermometer className="h-4 w-4 shrink-0 text-amber-400" />
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--text-muted)' }}>
+                              {isAr ? 'نطاق الحرارة' : 'Temp Range'}
+                            </div>
+                            <div className="text-xs sm:text-[13px] font-extrabold text-amber-300 font-num" dir="ltr">
+                              {minStepTemp !== null && maxStepTemp !== null
+                                ? minStepTemp === maxStepTemp
+                                  ? `${minStepTemp.toFixed(0)}°C`
+                                  : `${minStepTemp.toFixed(0)}°–${maxStepTemp.toFixed(0)}°C`
+                                : '—'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-5 sm:p-6">
+                    {detSteps.length === 0 ? (
+                      <p className="text-xs py-6 text-center" style={{ color: 'var(--text-muted)' }}>
+                        {isAr ? 'لا توجد خطوات تحضير مسجّلة بعد.' : 'No preparation steps recorded yet.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-5">
+                        {detSteps.map((st, sIdx) => {
+                          const stepMins = Number(st.stirring_minutes) || 0;
+                          const timeShare = totalMixMinutes > 0 ? Math.round((stepMins / totalMixMinutes) * 100) : 0;
+                          return (
+                            <div key={st.id} className="relative flex items-stretch gap-3.5 sm:gap-4">
+                              {/* Vertical Timeline Rail */}
+                              <div className="flex flex-col items-center shrink-0">
                                 <span
-                                  className="inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold"
+                                  className="font-num flex h-9 w-9 items-center justify-center rounded-xl border text-xs font-black shadow-sm shrink-0"
                                   style={{
-                                    background: 'var(--surface-pill)',
+                                    background: `linear-gradient(145deg, color-mix(in srgb, ${activeAccent} 26%, var(--bg-elevated)), color-mix(in srgb, ${activeAccent} 10%, var(--bg-surface)))`,
+                                    borderColor: `color-mix(in srgb, ${activeAccent} 52%, transparent)`,
+                                    color: activeAccentBright,
+                                  }}
+                                >
+                                  {String(st.step_no).padStart(2, '0')}
+                                </span>
+                                {sIdx < detSteps.length - 1 && (
+                                  <span
+                                    className="w-[2px] flex-1 min-h-[28px] my-2 rounded-full"
+                                    style={{
+                                      background: `linear-gradient(180deg, color-mix(in srgb, ${activeAccent} 48%, transparent), color-mix(in srgb, ${activeAccent} 14%, transparent))`,
+                                    }}
+                                  />
+                                )}
+                              </div>
+
+                              {/* Structured SOP Step Card */}
+                              <div
+                                className="flex-1 min-w-0 rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors"
+                                style={{
+                                  background: 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)',
+                                  borderColor: 'var(--border-medium)',
+                                  boxShadow: `inset ${rtl ? '-3px' : '3px'} 0 0 color-mix(in srgb, ${activeAccent} 68%, transparent)`,
+                                }}
+                              >
+                                {/* Step Header */}
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="space-y-1 min-w-0">
+                                    <div className="flex items-center gap-2 text-[10.5px] font-bold" style={{ color: activeAccentBright }}>
+                                      <span>
+                                        {isAr ? `الخطوة ${st.step_no} من ${detSteps.length}` : `Step ${st.step_no} of ${detSteps.length}`}
+                                      </span>
+                                    </div>
+                                    <h4 className="text-[14.5px] sm:text-[15.5px] font-extrabold leading-snug" style={{ color: 'var(--text-primary)' }}>
+                                      {st.title}
+                                    </h4>
+                                  </div>
+                                  {timeShare > 0 && (
+                                    <span
+                                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold shrink-0"
+                                      style={{
+                                        background: 'var(--surface-pill)',
+                                        borderColor: 'var(--border-subtle)',
+                                        color: 'var(--text-secondary)',
+                                      }}
+                                    >
+                                      <span className="font-num font-extrabold text-sky-300">{timeShare}%</span>
+                                      <span>{isAr ? 'من الزمن' : 'of time'}</span>
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Instruction Body */}
+                                <p
+                                  className="text-[13px] sm:text-[13.5px] leading-7 rounded-xl border px-3.5 py-2.5"
+                                  style={{
+                                    background: 'color-mix(in srgb, var(--bg-surface) 70%, transparent)',
                                     borderColor: 'var(--border-subtle)',
                                     color: 'var(--text-secondary)',
                                   }}
                                 >
-                                  {st.equipment}
-                                </span>
-                              )}
+                                  {st.instruction}
+                                </p>
+
+                                {/* 4 Dedicated Labelled Parameter Tiles */}
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
+                                  <div
+                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    style={{
+                                      background: 'rgba(56, 189, 248, 0.08)',
+                                      borderColor: 'rgba(56, 189, 248, 0.24)',
+                                    }}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-sky-300/85">
+                                      <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                                      <span>{isAr ? 'الزمن' : 'Duration'}</span>
+                                    </div>
+                                    <div className="text-[13px] font-black text-sky-300 whitespace-nowrap">
+                                      <span className="font-num">{fmtNum(st.stirring_minutes, 0)}</span>{' '}
+                                      <span className="text-[11px] font-bold">{isAr ? 'دقيقة' : 'min'}</span>
+                                    </div>
+                                  </div>
+
+                                  <div
+                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    style={{
+                                      background: 'rgba(192, 132, 252, 0.08)',
+                                      borderColor: 'rgba(192, 132, 252, 0.24)',
+                                    }}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-purple-300/85">
+                                      <Gauge className="h-3.5 w-3.5 shrink-0 text-purple-400" />
+                                      <span>{isAr ? 'سرعة الخلط' : 'Speed'}</span>
+                                    </div>
+                                    <div className="text-[13px] font-black text-purple-200 whitespace-nowrap" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
+                                      <span className="font-num">{fmtNum(st.stirring_rpm, 0)}</span>{' '}
+                                      <span className="font-num text-[10.5px] font-bold opacity-85">RPM</span>
+                                    </div>
+                                  </div>
+
+                                  <div
+                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    style={{
+                                      background: 'rgba(245, 158, 11, 0.08)',
+                                      borderColor: 'rgba(245, 158, 11, 0.24)',
+                                    }}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-300/85">
+                                      <Thermometer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                      <span>{isAr ? 'درجة الحرارة' : 'Temperature'}</span>
+                                    </div>
+                                    <div className="text-[13px] font-black text-amber-300 whitespace-nowrap font-num" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
+                                      {Number(st.temperature_c).toFixed(1)} °C
+                                    </div>
+                                  </div>
+
+                                  <div
+                                    className="rounded-xl border px-3 py-2.5 space-y-1"
+                                    style={{
+                                      background: 'var(--surface-pill)',
+                                      borderColor: 'var(--border-medium)',
+                                    }}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                                      <Wrench className="h-3.5 w-3.5 shrink-0" style={{ color: activeAccentBright }} />
+                                      <span>{isAr ? 'الأداة / الجهاز' : 'Equipment'}</span>
+                                    </div>
+                                    <div
+                                      className="text-[12px] font-extrabold leading-snug truncate"
+                                      title={st.equipment || '—'}
+                                      style={{ color: 'var(--text-primary)' }}
+                                    >
+                                      {st.equipment || '—'}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        </div>
-                      ))}
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Proportional Time Distribution Footer */}
+                  {detSteps.length > 1 && totalMixMinutes > 0 && (
+                    <div className="bravo-table-footer space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        <span>{isAr ? 'توزيع زمن التحضير عبر الخطوات' : 'Time Distribution Across Steps'}</span>
+                        <span style={{ color: 'var(--text-primary)' }}>
+                          <span className="font-num font-extrabold text-sky-300">{fmtNum(totalMixMinutes, 0)}</span>{' '}
+                          {isAr ? 'دقيقة إجمالي' : 'min total'}
+                        </span>
+                      </div>
+                      <div
+                        className="h-2 w-full rounded-full overflow-hidden flex gap-1 p-0.5 border"
+                        style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                      >
+                        {detSteps.map((st, idx) => {
+                          const share = Math.max(8, ((Number(st.stirring_minutes) || 0) / totalMixMinutes) * 100);
+                          const palette = ['#38bdf8', '#c084fc', '#f59e0b', '#10b981', '#fb7185'];
+                          const col = palette[idx % palette.length];
+                          return (
+                            <div
+                              key={st.id}
+                              title={`${st.step_no}. ${st.title} — ${fmtNum(st.stirring_minutes, 0)} ${isAr ? 'دقيقة' : 'min'}`}
+                              className="h-full rounded-full"
+                              style={{ width: `${share}%`, background: col, opacity: 0.88 }}
+                            />
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
 
-                {/* Right Column: Safety + Equipment + Final Quality Specs */}
-                <div className="xl:col-span-5 space-y-4">
-                  {/* Safety Precautions */}
+                {/* Right Column: Safety (GMP) + Equipment Checklist + Final QC Table */}
+                <div className="xl:col-span-5 space-y-5">
+                  {/* Safety Precautions (GMP) */}
                   <div
-                    className="rounded-2xl border p-5 space-y-2.5"
+                    className="bravo-table-shell"
                     style={{
-                      background: 'linear-gradient(155deg, color-mix(in srgb, #f59e0b 14%, var(--bg-elevated)), color-mix(in srgb, #f59e0b 5%, var(--bg-surface)))',
-                      borderColor: 'color-mix(in srgb, #f59e0b 36%, transparent)',
-                    }}
+                      '--table-accent': isFlammableSafety ? '#f43f5e' : '#f59e0b',
+                      borderColor: isFlammableSafety
+                        ? 'color-mix(in srgb, #f43f5e 38%, transparent)'
+                        : 'color-mix(in srgb, #f59e0b 38%, transparent)',
+                    } as React.CSSProperties}
                   >
-                    <div className="flex items-center gap-2 text-sm font-extrabold text-amber-300">
-                      <Icon3D name="alert" className="h-5 w-5" glow={false} />
-                      <span>{isAr ? 'احتياطات السلامة (GMP)' : 'Safety Precautions (GMP)'}</span>
+                    <div
+                      className="bravo-table-bar flex flex-wrap items-center justify-between gap-2"
+                      style={{
+                        background: isFlammableSafety
+                          ? 'linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(244, 63, 94, 0.04))'
+                          : 'linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04))',
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="flex h-8 w-8 items-center justify-center rounded-xl border shrink-0"
+                          style={{
+                            background: isFlammableSafety ? 'rgba(244, 63, 94, 0.16)' : 'rgba(245, 158, 11, 0.16)',
+                            borderColor: isFlammableSafety ? 'rgba(244, 63, 94, 0.36)' : 'rgba(245, 158, 11, 0.36)',
+                          }}
+                        >
+                          <Icon3D name="alert" className="h-4.5 w-4.5" glow={false} />
+                        </span>
+                        <div>
+                          <h3 className={`text-sm font-extrabold ${isFlammableSafety ? 'text-rose-300' : 'text-amber-300'}`}>
+                            {isAr ? 'احتياطات السلامة (GMP)' : 'Safety Precautions (GMP)'}
+                          </h3>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                          isFlammableSafety
+                            ? 'border-rose-400/35 bg-rose-500/15 text-rose-300'
+                            : 'border-amber-400/35 bg-amber-500/15 text-amber-300'
+                        }`}
+                      >
+                        <ShieldCheck className="h-3 w-3 shrink-0" />
+                        <span>{safetyBadgeText}</span>
+                      </span>
                     </div>
-                    <p className="text-xs sm:text-[13px] leading-7" style={{ color: 'var(--text-primary)' }}>
-                      {detFormula.safety_precautions || '—'}
-                    </p>
+
+                    <div className="p-4 sm:p-5 space-y-3">
+                      <p className="text-[13px] leading-7 font-medium" style={{ color: 'var(--text-primary)' }}>
+                        {safetyText || '—'}
+                      </p>
+                      {safetyTags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                          {safetyTags.map((tg) => (
+                            <span
+                              key={tg.en}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                                isFlammableSafety
+                                  ? 'border-rose-400/25 bg-rose-500/10 text-rose-200'
+                                  : 'border-amber-400/25 bg-amber-500/10 text-amber-200'
+                              }`}
+                            >
+                              <CheckCircle2 className="h-3 w-3 shrink-0 opacity-85" />
+                              <span>{isAr ? tg.ar : tg.en}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Equipment Required */}
-                  <div className="bravo-card p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-extrabold">
-                      <Icon3D name="layers" className="h-4 w-4" glow={false} />
-                      <span>{isAr ? 'المعدات المطلوبة' : 'Required Equipment'}</span>
+                  {/* Equipment Required — Clean Numbered Table */}
+                  <div
+                    className="bravo-table-shell"
+                    style={{ '--table-accent': activeAccent } as React.CSSProperties}
+                  >
+                    <div className="bravo-table-bar flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="flex h-8 w-8 items-center justify-center rounded-xl border shrink-0"
+                          style={{
+                            background: `color-mix(in srgb, ${activeAccent} 14%, var(--bg-elevated))`,
+                            borderColor: `color-mix(in srgb, ${activeAccent} 34%, transparent)`,
+                          }}
+                        >
+                          <Icon3D name="layers" className="h-4 w-4" glow={false} />
+                        </span>
+                        <h3 className="text-sm font-extrabold">
+                          {isAr ? 'المعدات المطلوبة' : 'Required Equipment'}
+                        </h3>
+                      </div>
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                      >
+                        <span className="font-num font-extrabold" style={{ color: activeAccentBright }}>
+                          {equipmentList.length}
+                        </span>
+                        <span>{isAr ? (equipmentList.length === 2 ? 'معدتان' : 'معدات') : 'items'}</span>
+                      </span>
                     </div>
+
                     {equipmentList.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {equipmentList.map((eq) => (
-                          <span
-                            key={eq}
-                            className="rounded-xl border px-3 py-1.5 text-xs font-bold"
-                            style={{
-                              background: 'var(--surface-pill)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-secondary)',
-                            }}
-                          >
-                            {eq}
-                          </span>
-                        ))}
+                      <div className="bravo-table-scroll">
+                        <table className="bravo-table bravo-table-compact">
+                          <thead>
+                            <tr>
+                              <th className="w-12 text-center">#</th>
+                              <th className="text-start">{isAr ? 'الجهاز / المعدة المعملية' : 'Lab Equipment'}</th>
+                              <th className="w-24 text-center">{isAr ? 'التصنيف' : 'Type'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {equipmentList.map((eq, idx) => (
+                              <tr key={`${eq}-${idx}`}>
+                                <td className="text-center whitespace-nowrap">
+                                  <span
+                                    className="font-num inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-md border px-1 text-[11px] font-extrabold"
+                                    style={{
+                                      background: 'var(--surface-pill)',
+                                      borderColor: 'var(--border-subtle)',
+                                      color: 'var(--text-secondary)',
+                                    }}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                </td>
+                                <td className="font-bold text-[12.5px] leading-snug" style={{ color: 'var(--text-primary)' }}>
+                                  {eq}
+                                </td>
+                                <td className="text-center whitespace-nowrap">
+                                  <span
+                                    className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                                    style={{
+                                      background: `color-mix(in srgb, ${activeAccent} 10%, transparent)`,
+                                      borderColor: `color-mix(in srgb, ${activeAccent} 26%, transparent)`,
+                                      color: activeAccentBright,
+                                    }}
+                                  >
+                                    <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                    <span>{isAr ? 'أساسي' : 'Required'}</span>
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     ) : (
-                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>—</p>
+                      <p className="p-5 text-xs text-center" style={{ color: 'var(--text-muted)' }}>—</p>
                     )}
                   </div>
 
-                  {/* Final Quality Specifications */}
-                  <div className="bravo-card p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-extrabold">
-                      <Icon3D name="qc" className="h-4 w-4" glow={false} />
-                      <span>{isAr ? 'المواصفات النهائية للجودة' : 'Final Quality Specifications'}</span>
+                  {/* Final Quality Specifications — Unified Compact Table */}
+                  <div
+                    className="bravo-table-shell"
+                    style={{ '--table-accent': '#10b981' } as React.CSSProperties}
+                  >
+                    <div className="bravo-table-bar flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="flex h-8 w-8 items-center justify-center rounded-xl border shrink-0"
+                          style={{
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            borderColor: 'rgba(16, 185, 129, 0.34)',
+                          }}
+                        >
+                          <Icon3D name="qc" className="h-4 w-4" glow={false} />
+                        </span>
+                        <h3 className="text-sm font-extrabold">
+                          {isAr ? 'المواصفات النهائية للجودة' : 'Final Quality Specifications'}
+                        </h3>
+                      </div>
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                      >
+                        <span className="font-num font-extrabold text-emerald-400">{specsList.length}</span>
+                        <span>{isAr ? 'معايير' : 'specs'}</span>
+                      </span>
                     </div>
+
                     {specsList.length > 0 ? (
-                      <div className="divide-y rounded-xl border overflow-hidden" style={{ borderColor: 'var(--border-subtle)' }}>
-                        {specsList.map((sp, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
-                            style={{ background: idx % 2 === 0 ? 'color-mix(in srgb, var(--bg-elevated) 55%, transparent)' : 'transparent' }}
-                          >
-                            {sp.key ? (
-                              <>
-                                <span className="font-bold" style={{ color: 'var(--text-muted)' }}>{sp.key}</span>
-                                <span className="font-extrabold text-end" style={{ color: 'var(--text-primary)' }}>{sp.value}</span>
-                              </>
-                            ) : (
-                              <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{sp.value}</span>
-                            )}
-                          </div>
-                        ))}
+                      <div className="bravo-table-scroll">
+                        <table className="bravo-table bravo-table-compact">
+                          <thead>
+                            <tr>
+                              <th className="w-12 text-center">#</th>
+                              <th className="text-start">{isAr ? 'المعيار / الفحص' : 'Parameter'}</th>
+                              <th className="text-end">{isAr ? 'القيمة المستهدفة' : 'Target Spec'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {specsList.map((sp, idx) => {
+                              const isPass = /مطابق|pass|ok|compliant/i.test(sp.value);
+                              const isNumericSpec = /^[\d.,–\-+\s°%a-zA-Z/]+$/.test(sp.value);
+                              return (
+                                <tr key={idx}>
+                                  <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                                    {idx + 1}
+                                  </td>
+                                  {sp.key ? (
+                                    <>
+                                      <td className="font-bold text-[12.5px]" style={{ color: 'var(--text-secondary)' }}>
+                                        {sp.key}
+                                      </td>
+                                      <td className="text-end whitespace-nowrap">
+                                        {isPass ? (
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
+                                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                            <span>{sp.value}</span>
+                                          </span>
+                                        ) : isNumericSpec ? (
+                                          <span
+                                            className="font-num inline-flex items-center rounded-lg border px-2.5 py-0.5 text-[12px] font-extrabold"
+                                            dir="ltr"
+                                            style={{
+                                              background: 'var(--surface-pill)',
+                                              borderColor: 'var(--border-medium)',
+                                              color: 'var(--text-primary)',
+                                            }}
+                                          >
+                                            {sp.value}
+                                          </span>
+                                        ) : (
+                                          <span className="font-extrabold text-[12.5px]" style={{ color: 'var(--text-primary)' }}>
+                                            {sp.value}
+                                          </span>
+                                        )}
+                                      </td>
+                                    </>
+                                  ) : (
+                                    <td colSpan={2} className="font-bold text-[12.5px]" style={{ color: 'var(--text-primary)' }}>
+                                      {sp.value}
+                                    </td>
+                                  )}
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     ) : (
-                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>—</p>
+                      <p className="p-5 text-xs text-center" style={{ color: 'var(--text-muted)' }}>—</p>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* 6. Version History & Side-by-Side Diff */}
-              <div className="bravo-card p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <div className="flex items-center gap-2.5">
-                    <Icon3D name="compare" className="h-5 w-5" glow={false} />
-                    <h3 className="text-sm font-extrabold">
-                      {isAr ? 'سجل الإصدارات' : 'Version History'}
-                    </h3>
+              {/* 6. Version History & Side-by-Side Diff — Unified Luxury Table */}
+              <div
+                className="bravo-table-shell"
+                style={{ '--table-accent': activeAccent } as React.CSSProperties}
+              >
+                <div className="bravo-table-bar p-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
                     <span
-                      className="font-num rounded-full border px-2 py-0.5 text-[11px] font-extrabold"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border shrink-0"
                       style={{
-                        background: 'var(--surface-pill)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-secondary)',
+                        background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-elevated))`,
+                        borderColor: `color-mix(in srgb, ${activeAccent} 36%, transparent)`,
                       }}
                     >
-                      {detVersions.length}
+                      <Icon3D name="compare" className="h-5 w-5" glow={false} />
                     </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm sm:text-[15.5px] font-extrabold tracking-tight">
+                          {isAr ? 'سجل الإصدارات والاعتمادات' : 'Version History & Approvals'}
+                        </h3>
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+                          style={{
+                            background: 'var(--surface-pill)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          <span className="font-num font-extrabold" style={{ color: activeAccentBright }}>
+                            {detVersions.length}
+                          </span>
+                          <span>{isAr ? (detVersions.length === 1 ? 'إصدار' : detVersions.length === 2 ? 'إصداران' : 'إصدارات') : 'versions'}</span>
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                        {isAr
+                          ? 'تتبّع تاريخ التعديلات المعتمدة وتطور تكلفة الكيلوجرام لكل إصدار'
+                          : 'Audit trail of approved formula revisions and cost per kg changes'}
+                      </p>
+                    </div>
                   </div>
                   {detVersions.length >= 2 && (
                     <button
                       type="button"
                       onClick={() => void runVersionDiff(detFormula.id, detVersions[1].version_no, detVersions[0].version_no)}
-                      className="bravo-btn rounded-xl border h-8 px-3 text-xs font-bold"
-                      style={{ borderColor: activeAccent, color: activeAccentBright }}
+                      className="bravo-btn rounded-xl border h-9 px-3.5 text-xs font-extrabold inline-flex items-center gap-1.5"
+                      style={{
+                        background: `color-mix(in srgb, ${activeAccent} 12%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${activeAccent} 45%, transparent)`,
+                        color: activeAccentBright,
+                      }}
                     >
-                      {isAr
-                        ? `مقارنة v${detVersions[1].version_no} مع v${detVersions[0].version_no}`
-                        : `Compare v${detVersions[1].version_no} vs v${detVersions[0].version_no}`}
+                      {isAr ? (
+                        <>
+                          <span>مقارنة</span>
+                          <span className="font-num" dir="ltr">v{detVersions[1].version_no} ↔ v{detVersions[0].version_no}</span>
+                        </>
+                      ) : (
+                        <>Compare v{detVersions[1].version_no} ↔ v{detVersions[0].version_no}</>
+                      )}
                     </button>
                   )}
                 </div>
 
-                <div className="space-y-2.5">
-                  {detVersions.map((v) => (
+                {/* Mobile Version Cards (<768px) */}
+                <div className="p-3.5 space-y-2.5 md:hidden print:hidden">
+                  {detVersions.map((v, idx) => (
                     <div
                       key={v.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-[13px]"
+                      className="rounded-2xl border p-3.5 space-y-2.5"
                       style={{
-                        background: 'color-mix(in srgb, var(--bg-elevated) 72%, transparent)',
-                        borderColor: 'var(--border-subtle)',
+                        background: 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)',
+                        borderColor: idx === 0 ? `color-mix(in srgb, ${activeAccent} 38%, var(--border-subtle))` : 'var(--border-subtle)',
                       }}
                     >
-                      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                        <span
-                          className="font-num inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-black shrink-0"
-                          style={{
-                            background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-surface))`,
-                            borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
-                            color: `color-mix(in srgb, ${activeAccentBright} 90%, var(--text-primary))`,
-                          }}
-                        >
-                          v{v.version_no}
-                        </span>
-                        <StatusBadge status={v.status} />
-                        <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                          {v.change_summary}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="font-num inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-black"
+                            dir="ltr"
+                            style={{
+                              background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-surface))`,
+                              borderColor: `color-mix(in srgb, ${activeAccent} 38%, transparent)`,
+                              color: activeAccentBright,
+                            }}
+                          >
+                            v{v.version_no}
+                          </span>
+                          <StatusBadge status={v.status} />
+                        </div>
+                        <span className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {formatVersionDate(v.created_at)}
                         </span>
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-3 text-xs shrink-0">
-                        <span className="font-num font-extrabold text-emerald-400">
-                          {fmtMoney(v.cost_per_kg)} / {isAr ? 'كجم' : 'kg'}
+                      <p className="text-[13px] font-bold leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                        {v.change_summary}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+                        <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                          <UserCheck className="h-3.5 w-3.5 opacity-70" />
+                          <span>{v.approved_by || '—'}</span>
                         </span>
-                        {v.approved_by && (
-                          <>
-                            <span className="opacity-30">·</span>
-                            <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
-                              {v.approved_by}
-                            </span>
-                          </>
-                        )}
+                        <span className="font-extrabold text-emerald-400">
+                          <span className="font-num">{fmtMoney(v.cost_per_kg)}</span>
+                          <span className="bravo-unit-tag">/ {isAr ? 'كجم' : 'kg'}</span>
+                        </span>
                       </div>
                     </div>
                   ))}
                 </div>
 
+                {/* Desktop & Print Unified Version History Table */}
+                <div className="hidden md:block print:block bravo-table-scroll">
+                  <table className="bravo-table">
+                    <thead>
+                      <tr>
+                        <th className="w-28 text-center">{isAr ? 'الإصدار' : 'Version'}</th>
+                        <th className="w-32 text-center">{isAr ? 'الحالة' : 'Status'}</th>
+                        <th className="text-start min-w-[260px]">{isAr ? 'ملخص التغيير والاعتماد' : 'Change Summary'}</th>
+                        <th className="text-end w-44 bravo-col-emphasis">
+                          {isAr ? 'تكلفة الكيلو' : 'Cost / kg'}
+                          <span className="bravo-th-sub">{isAr ? 'لكل 1 كجم' : 'per 1 kg'}</span>
+                        </th>
+                        <th className="text-start w-44">{isAr ? 'المُعتمِد' : 'Approved By'}</th>
+                        <th className="text-center w-32">{isAr ? 'التاريخ' : 'Date'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detVersions.map((v, idx) => (
+                        <tr key={v.id}>
+                          <td
+                            className="text-center whitespace-nowrap"
+                            style={
+                              idx === 0
+                                ? { boxShadow: `inset ${rtl ? '-3px' : '3px'} 0 0 ${activeAccent}` }
+                                : undefined
+                            }
+                          >
+                            <div className="inline-flex items-center gap-1.5">
+                              <span
+                                className="font-num inline-flex h-7 min-w-[2.4rem] items-center justify-center rounded-lg border px-2 text-xs font-black"
+                                dir="ltr"
+                                style={{
+                                  background: `color-mix(in srgb, ${activeAccent} 16%, var(--bg-surface))`,
+                                  borderColor: `color-mix(in srgb, ${activeAccent} 40%, transparent)`,
+                                  color: activeAccentBright,
+                                }}
+                              >
+                                v{v.version_no}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="text-center whitespace-nowrap">
+                            <StatusBadge status={v.status} />
+                          </td>
+                          <td className="font-bold text-[13px] leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                            {v.change_summary}
+                          </td>
+                          <td className="text-end whitespace-nowrap bravo-col-emphasis">
+                            <span className="font-num text-[13.5px] font-black text-emerald-400">
+                              {fmtMoney(v.cost_per_kg)}
+                            </span>
+                            <span className="bravo-unit-tag">/ {isAr ? 'كجم' : 'kg'}</span>
+                          </td>
+                          <td className="whitespace-nowrap">
+                            {v.approved_by ? (
+                              <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                                <span
+                                  className="flex h-6 w-6 items-center justify-center rounded-full border shrink-0"
+                                  style={{
+                                    background: 'var(--surface-pill)',
+                                    borderColor: 'var(--border-medium)',
+                                    color: activeAccentBright,
+                                  }}
+                                >
+                                  <UserCheck className="h-3.5 w-3.5" />
+                                </span>
+                                <span>{v.approved_by}</span>
+                              </span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>—</span>
+                            )}
+                          </td>
+                          <td className="text-center whitespace-nowrap">
+                            <span
+                              className="inline-flex items-center gap-1.5 text-[11.5px]"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              <Calendar className="h-3.5 w-3.5 opacity-65 shrink-0" />
+                              <span className="font-num font-semibold" dir="ltr">
+                                {formatVersionDate(v.created_at)}
+                              </span>
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
                 {diffResult && (
-                  <div className="rounded-2xl border border-sky-500/35 bg-sky-500/8 p-4 space-y-2.5 text-xs">
-                    <div className="font-extrabold flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        {isAr ? 'مقارنة الإصدارات:' : 'Version Diff:'}{' '}
-                        <span className="font-num">v{String(diffResult.fromVersion)} → v{String(diffResult.toVersion)}</span>
+                  <div className="p-4 sm:p-5 border-t space-y-3" style={{ borderColor: 'var(--border-subtle)', background: 'rgba(56, 189, 248, 0.04)' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                      <span className="inline-flex items-center gap-2 text-sky-300">
+                        <span>{isAr ? 'نتيجة مقارنة الإصدارات:' : 'Version Diff Result:'}</span>
+                        <span className="bravo-code-chip" dir="ltr">
+                          v{String(diffResult.fromVersion)} → v{String(diffResult.toVersion)}
+                        </span>
                       </span>
-                      <span className="font-num text-amber-300">
-                        {isAr ? 'فرق التكلفة/كجم:' : 'Delta/kg:'} {fmtMoney(String(diffResult.deltaTotalCostPerKg))} ({String(diffResult.deltaCostPct)}%)
+                      <span className="inline-flex items-center gap-1.5 text-amber-300">
+                        <span>{isAr ? 'فرق التكلفة/كجم:' : 'Delta/kg:'}</span>
+                        <span className="font-num">{fmtMoney(String(diffResult.deltaTotalCostPerKg))}</span>
+                        <span className="font-num text-[11px] opacity-85" dir="ltr">({String(diffResult.deltaCostPct)}%)</span>
                       </span>
                     </div>
-                    {((diffResult.lines as { itemId: string; itemName: string; status: string; oldPct: string; newPct: string; deltaPct: string }[]) || []).map((l) => (
-                      <div key={l.itemId} className="flex items-center justify-between gap-3 py-1.5 border-t border-white/10">
-                        <span className="font-bold">
-                          {l.itemName} <span className="text-[10.5px] opacity-65 font-normal">({l.status})</span>
-                        </span>
-                        <span className="font-num font-bold">
-                          {fmtNum(l.oldPct, 2)}% → {fmtNum(l.newPct, 2)}% ({Number(l.deltaPct) >= 0 ? '+' : ''}{fmtNum(l.deltaPct, 2)}%)
-                        </span>
-                      </div>
-                    ))}
+                    <div className="bravo-table-scroll rounded-xl border" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <table className="bravo-table bravo-table-compact">
+                        <thead>
+                          <tr>
+                            <th className="text-start">{isAr ? 'المادة الخام' : 'Raw Material'}</th>
+                            <th className="text-center w-28">{isAr ? 'التغيير' : 'Change'}</th>
+                            <th className="text-end w-24">{isAr ? 'السابق %' : 'Old %'}</th>
+                            <th className="text-end w-24">{isAr ? 'الجديد %' : 'New %'}</th>
+                            <th className="text-end w-28 bravo-col-emphasis">{isAr ? 'الفرق %' : 'Delta %'}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {((diffResult.lines as { itemId: string; itemName: string; status: string; oldPct: string; newPct: string; deltaPct: string }[]) || []).map((l) => {
+                            const delta = Number(l.deltaPct);
+                            const statusLabel = isAr
+                              ? l.status === 'added'
+                                ? 'مضاف'
+                                : l.status === 'removed'
+                                  ? 'محذوف'
+                                  : l.status === 'changed' || l.status === 'modified'
+                                    ? 'معدّل'
+                                    : 'ثابت'
+                              : l.status;
+                            return (
+                              <tr key={l.itemId}>
+                                <td className="font-bold">{l.itemName}</td>
+                                <td className="text-center whitespace-nowrap">
+                                  <span
+                                    className="inline-flex items-center rounded-md border px-2 py-0.5 text-[10.5px] font-bold"
+                                    style={{
+                                      background: delta > 0 ? 'rgba(16,185,129,0.14)' : delta < 0 ? 'rgba(251,113,133,0.14)' : 'var(--surface-pill)',
+                                      borderColor: delta > 0 ? 'rgba(16,185,129,0.32)' : delta < 0 ? 'rgba(251,113,133,0.32)' : 'var(--border-subtle)',
+                                      color: delta > 0 ? '#6ee7b7' : delta < 0 ? '#fda4af' : 'var(--text-muted)',
+                                    }}
+                                  >
+                                    {statusLabel}
+                                  </span>
+                                </td>
+                                <td className="text-end font-num" style={{ color: 'var(--text-muted)' }}>
+                                  {fmtNum(l.oldPct, 2)}%
+                                </td>
+                                <td className="text-end font-num font-bold">{fmtNum(l.newPct, 2)}%</td>
+                                <td
+                                  className={`text-end font-num font-extrabold bravo-col-emphasis ${
+                                    delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : ''
+                                  }`}
+                                  dir="ltr"
+                                >
+                                  {delta >= 0 ? '+' : ''}{fmtNum(l.deltaPct, 2)}%
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )}
               </div>

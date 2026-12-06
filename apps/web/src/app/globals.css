@@ -220,22 +220,27 @@
 }
 
 /* Light-theme safety overrides for legacy Tailwind dark-tinted utility classes used inside module cards */
+[data-theme="light_professional"] .text-amber-200,
 [data-theme="light_professional"] .text-amber-300,
 [data-theme="light_professional"] .text-amber-400 {
   color: #b45309;
 }
+[data-theme="light_professional"] .text-emerald-200,
 [data-theme="light_professional"] .text-emerald-300,
 [data-theme="light_professional"] .text-emerald-400 {
   color: #047857;
 }
+[data-theme="light_professional"] .text-sky-200,
 [data-theme="light_professional"] .text-sky-300,
 [data-theme="light_professional"] .text-sky-400 {
   color: #0369a1;
 }
+[data-theme="light_professional"] .text-rose-200,
 [data-theme="light_professional"] .text-rose-300,
 [data-theme="light_professional"] .text-rose-400 {
   color: #be123c;
 }
+[data-theme="light_professional"] .text-purple-200,
 [data-theme="light_professional"] .text-purple-300,
 [data-theme="light_professional"] .text-purple-400 {
   color: #7e22ce;
