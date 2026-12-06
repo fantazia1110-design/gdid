@@ -86,6 +86,49 @@ export async function recordAudit(
   );
 }
 
+export type IsolatedDepartment = 'detergents' | 'cosmetics' | 'perfumes';
+const VALID_ISOLATED_DEPTS = new Set<string>(['detergents', 'cosmetics', 'perfumes']);
+
+export function normalizeDepartment(dep?: string | null): IsolatedDepartment | null {
+  if (!dep) return null;
+  const cleaned = dep.trim().toLowerCase();
+  if (cleaned === 'all' || cleaned === '') return null;
+  return VALID_ISOLATED_DEPTS.has(cleaned) ? (cleaned as IsolatedDepartment) : null;
+}
+
+export function deptToCostCenter(dep?: string | null): string | null {
+  const d = normalizeDepartment(dep);
+  if (d === 'detergents') return 'CC-DET';
+  if (d === 'cosmetics') return 'CC-COS';
+  if (d === 'perfumes') return 'CC-PER';
+  return null;
+}
+
+export function deptToRevenueAccount(dep?: string | null): string {
+  const d = normalizeDepartment(dep);
+  if (d === 'detergents') return '4110';
+  if (d === 'cosmetics') return '4120';
+  if (d === 'perfumes') return '4130';
+  return '4100';
+}
+
+export function assertSameDepartment(
+  actual: string | null | undefined,
+  expected: string | null | undefined,
+  entityLabel = 'السجل'
+): void {
+  const exp = normalizeDepartment(expected);
+  if (!exp) return;
+  const act = (actual || '').trim().toLowerCase();
+  if (act !== exp) {
+    throw new DomainError(
+      'DEPARTMENT_ISOLATION_VIOLATION',
+      `ممنوع التداخل بين الأقسام: ${entityLabel} ينتمي إلى قسم (${act || 'غير محدد'}) ولا يمكن الوصول إليه أو ربطه من داخل قسم (${exp}).`,
+      403
+    );
+  }
+}
+
 export function makeDocNumber(prefix: string): string {
   const d = new Date();
   const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;

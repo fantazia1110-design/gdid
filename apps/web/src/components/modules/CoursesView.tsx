@@ -59,7 +59,7 @@ export function CoursesView() {
     try {
       await apiFetch('/api/v1/courses', {
         method: 'POST',
-        body: JSON.stringify({ ...form, price: Number(form.price), lessonsCount: Number(form.lessonsCount) }),
+        body: JSON.stringify({ ...form, category: activeWorld || form.category, price: Number(form.price), lessonsCount: Number(form.lessonsCount) }),
       });
       toast('تم نشر الدورة/الكتاب بنجاح', 'success');
       setAddOpen(false);
@@ -155,10 +155,26 @@ export function CoursesView() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="bravo-field-label"><span>التصنيف</span></label>
-              <BravoSelect value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="bravo-input w-full px-3 py-2">
-                <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option>
-              </BravoSelect>
+              <label className="bravo-field-label"><span>التصنيف (القسم)</span></label>
+              {activeWorld ? (
+                <div
+                  className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white border border-white/20"
+                  style={{
+                    background:
+                      activeWorld === 'detergents'
+                        ? 'linear-gradient(135deg, #0284c7, #0369a1)'
+                        : activeWorld === 'cosmetics'
+                          ? 'linear-gradient(135deg, #db2777, #9d174d)'
+                          : 'linear-gradient(135deg, #d97706, #92400e)',
+                  }}
+                >
+                  {activeWorld === 'detergents' ? 'قسم المنظفات (مستقل)' : activeWorld === 'cosmetics' ? 'قسم التجميل (مستقل)' : 'قسم العطور (مستقل)'}
+                </div>
+              ) : (
+                <BravoSelect value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="bravo-input w-full px-3 py-2">
+                  <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option>
+                </BravoSelect>
+              )}
             </div>
             <div>
               <label className="bravo-field-label"><span>السعر</span></label>

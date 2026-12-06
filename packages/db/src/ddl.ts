@@ -959,6 +959,33 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_audit_date_mod ON public.audit_logs(created_at, module);
+
+-- Strict per-department physical ownership columns (idempotent for existing DB upgrades)
+ALTER TABLE public.warehouses ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.qc_inspections ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.partners ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.purchase_requests ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.supplier_quotes ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.purchase_orders ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.sales_orders ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.journal_entries ADD COLUMN IF NOT EXISTS department TEXT;
+ALTER TABLE public.pos_shifts ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.costing_scenarios ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+
+CREATE INDEX IF NOT EXISTS idx_warehouses_dept ON public.warehouses(department);
+CREATE INDEX IF NOT EXISTS idx_partners_dept ON public.partners(department);
+CREATE INDEX IF NOT EXISTS idx_pr_dept ON public.purchase_requests(department);
+CREATE INDEX IF NOT EXISTS idx_sq_dept ON public.supplier_quotes(department);
+CREATE INDEX IF NOT EXISTS idx_po_dept ON public.purchase_orders(department);
+CREATE INDEX IF NOT EXISTS idx_so_dept ON public.sales_orders(department);
+CREATE INDEX IF NOT EXISTS idx_je_dept ON public.journal_entries(department);
+CREATE INDEX IF NOT EXISTS idx_shifts_dept ON public.pos_shifts(department);
+CREATE INDEX IF NOT EXISTS idx_invoices_dept ON public.invoices(department);
+CREATE INDEX IF NOT EXISTS idx_payments_dept ON public.payments(department);
+CREATE INDEX IF NOT EXISTS idx_qc_dept ON public.qc_inspections(department);
+CREATE INDEX IF NOT EXISTS idx_costing_dept ON public.costing_scenarios(department);
 `;
 
 export interface TenantMigrationStep {

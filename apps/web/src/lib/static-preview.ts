@@ -298,11 +298,18 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     });
   }
 
-  // Detail endpoints (with exact dynamic auto-scaling on ?scaleKg=)
+  // Detail endpoints (with strict world isolation + dynamic auto-scaling on ?scaleKg=)
   const fMatch = path.match(/^\/api\/v1\/formulations\/([^/]+)$/);
   if (fMatch) {
     const detail = tenant.formulaDetails?.[fMatch[1]];
     if (method === 'GET' && detail) {
+      const fDept = String(((detail.formula as Record<string, unknown>)?.department) || '');
+      if (!scopeAll && world && fDept && fDept !== world) {
+        return jsonResp(
+          { error: { code: 'DEPARTMENT_ISOLATION_VIOLATION', message: 'ممنوع التداخل بين الأقسام: هذه التركيبة تنتمي لقسم آخر.' } },
+          403
+        );
+      }
       const qScale = Number(u.searchParams.get('scaleKg'));
       const baseScaled = detail.scaled as {
         targetWeightKg: string;
@@ -367,7 +374,16 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
   const mMatch = path.match(/^\/api\/v1\/manufacturing\/([^/]+)$/);
   if (mMatch) {
     const detail = tenant.moDetails?.[mMatch[1]];
-    if (method === 'GET' && detail) return jsonResp(detail);
+    if (method === 'GET' && detail) {
+      const mDept = String(((detail.order as Record<string, unknown>)?.department) || '');
+      if (!scopeAll && world && mDept && mDept !== world) {
+        return jsonResp(
+          { error: { code: 'DEPARTMENT_ISOLATION_VIOLATION', message: 'ممنوع التداخل بين الأقسام: أمر التصنيع ينتمي لقسم آخر.' } },
+          403
+        );
+      }
+      return jsonResp(detail);
+    }
   }
 
   // Unit converter interactive preview

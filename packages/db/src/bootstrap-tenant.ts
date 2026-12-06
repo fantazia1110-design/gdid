@@ -173,15 +173,17 @@ export async function bootstrapTenantDatabase(
     }
   }
 
-  // 9. Default Main Warehouse
-  const whId = generateUuid();
+  // 9. Default Dedicated Warehouses (strictly isolated per industrial department)
+  const whDetId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.warehouses (id, code, name_ar, name_en, location, manager_name)
-     VALUES ($1, 'WH-MAIN', 'المستودع الرئيسي للخامات', 'Main Raw Materials Warehouse', $2, $3)
+    `INSERT INTO public.warehouses (id, code, name_ar, name_en, department, location, manager_name) VALUES
+       ($1, 'WH-DET-RM', 'مستودع خامات المنظفات', 'Detergents Raw Materials Warehouse', 'detergents', $4, $5),
+       ($2, 'WH-COS-RM', 'مستودع خامات التجميل (GMP)', 'Cosmetics GMP Raw Materials Warehouse', 'cosmetics', $4, $5),
+       ($3, 'WH-PER-RM', 'مستودع زيوت وكحول العطور (ATEX)', 'Perfumes ATEX Oils & Alcohol Warehouse', 'perfumes', $4, $5)
      ON CONFLICT (code) DO NOTHING`,
-    [whId, options.companyName, options.adminName]
+    [whDetId, generateUuid(), generateUuid(), options.companyName, options.adminName]
   );
-  const actualWh = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-MAIN'`);
+  const actualWh = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-DET-RM'`);
 
   // 10. Company Admin User (hashed with scrypt)
   const adminId = generateUuid();
@@ -198,7 +200,7 @@ export async function bootstrapTenantDatabase(
 
   return {
     adminUserId: actualAdmin[0]?.id ?? adminId,
-    defaultWarehouseId: actualWh[0]?.id ?? whId,
+    defaultWarehouseId: actualWh[0]?.id ?? whDetId,
     fiscalPeriodId: existingFp[0]?.id ?? fpId,
   };
 }

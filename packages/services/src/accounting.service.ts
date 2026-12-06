@@ -9,7 +9,13 @@ import {
   type JournalLineInput,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager, type TenantConnection } from '@bravo/db';
-import { DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, deptToCostCenter, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+
+const DEPT_EXCLUSIVE_REV_ACCOUNTS: Record<string, string> = {
+  '4110': 'detergents',
+  '4120': 'cosmetics',
+  '4130': 'perfumes',
+};
 
 export async function postJournalEntryInternal(
   conn: TenantConnection,
@@ -18,6 +24,7 @@ export async function postJournalEntryInternal(
     description: string;
     docType?: string;
     docId?: string;
+    department?: string | null;
     currencyCode?: string;
     exchangeRate?: string | number;
     lines: JournalLineInput[];
@@ -78,13 +85,15 @@ export async function postJournalEntryInternal(
     }
   }
 
+  const entryDept = normalizeDepartment(input.department);
+  const fallbackCc = deptToCostCenter(entryDept);
   const id = generateUuid();
   const entryNo = makeDocNumber('JE');
   await conn.queryRaw(
-    `INSERT INTO public.journal_entries (id, entry_no, entry_date, fiscal_period_id, description, doc_type, doc_id, currency_code, exchange_rate, status, is_immutable, reverses_id, total_debit, total_credit, created_by, operation_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'posted',TRUE,$10,$11,$12,$13,$14)`,
+    `INSERT INTO public.journal_entries (id, entry_no, department, entry_date, fiscal_period_id, description, doc_type, doc_id, currency_code, exchange_rate, status, is_immutable, reverses_id, total_debit, total_credit, created_by, operation_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'posted',TRUE,$11,$12,$13,$14,$15)`,
     [
-      id, entryNo, entryDate.toISOString(), fp?.id ?? null,
+      id, entryNo, entryDept, entryDate.toISOString(), fp?.id ?? null,
       input.description.trim(), input.docType || 'manual', input.docId || '',
       input.currencyCode || 'EGP', String(input.exchangeRate ?? '1.000000'),
       input.reversesId ?? null, validated.totalDebit, validated.totalCredit,
@@ -96,7 +105,7 @@ export async function postJournalEntryInternal(
     await conn.queryRaw(
       `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, partner_id, description, debit, credit)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [generateUuid(), id, line.accountCode, line.costCenterCode, line.partnerId, line.description, line.debit, line.credit]
+      [generateUuid(), id, line.accountCode, line.costCenterCode || fallbackCc, line.partnerId, line.description, line.debit, line.credit]
     );
   }
 
@@ -105,13 +114,31 @@ export async function postJournalEntryInternal(
 
 export async function createManualJournal(
   ctx: AuthContext,
-  input: { entryDate?: string; description: string; currencyCode?: string; exchangeRate?: string | number; lines: JournalLineInput[]; operationId?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  input: { entryDate?: string; description: string; department?: string; currencyCode?: string; exchangeRate?: string | number; lines: JournalLineInput[]; operationId?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'accounting', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
-  const res = await postJournalEntryInternal(conn, { ...input, docType: 'manual', createdBy: ctx.fullName });
-  await recordAudit(conn, ctx, { action: 'JOURNAL_POSTED', module: 'accounting', entityType: 'journal_entry', entityId: res.id, after: res });
+  const dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department);
+  const forcedCc = deptToCostCenter(dep);
+  const scopedLines = input.lines.map((l) => {
+    if (dep) {
+      const ownerDept = DEPT_EXCLUSIVE_REV_ACCOUNTS[l.accountCode];
+      if (ownerDept && ownerDept !== dep) {
+        assertSameDepartment(ownerDept, dep, `حساب الإيراد (${l.accountCode})`);
+      }
+    }
+    return forcedCc ? { ...l, costCenterCode: forcedCc } : l;
+  });
+  const res = await postJournalEntryInternal(conn, {
+    ...input,
+    department: dep,
+    lines: scopedLines,
+    docType: 'manual',
+    createdBy: ctx.fullName,
+  });
+  await recordAudit(conn, ctx, { action: 'JOURNAL_POSTED', module: 'accounting', entityType: 'journal_entry', entityId: res.id, after: { ...res, department: dep } });
   return res;
 }
 
@@ -141,7 +168,8 @@ export async function reverseJournalEntry(
   ctx: AuthContext,
   entryId: string,
   reason: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'accounting', 'cancel');
   if (!reason || reason.trim().length < 3) {
@@ -149,10 +177,14 @@ export async function reverseJournalEntry(
   }
   const conn = await openVerifiedTenant(ctx, manager);
   const rows = await conn.queryRaw<{
-    id: string; entry_no: string; description: string; status: string; reversed_by_id: string | null; currency_code: string; exchange_rate: string;
+    id: string; entry_no: string; department: string | null; description: string; status: string; reversed_by_id: string | null; currency_code: string; exchange_rate: string;
   }>('SELECT * FROM public.journal_entries WHERE id = $1', [entryId]);
   const orig = rows[0];
   if (!orig) throw new DomainError('NOT_FOUND', 'Journal entry not found', 404);
+  const dep = normalizeDepartment(departmentScope);
+  if (dep) {
+    assertSameDepartment(orig.department, dep, 'القيد المحاسبي');
+  }
   if (orig.status === 'reversed' || orig.reversed_by_id) {
     throw new DomainError('ALREADY_REVERSED', `Journal entry '${orig.entry_no}' was already reversed.`, 409);
   }
@@ -177,6 +209,7 @@ export async function reverseJournalEntry(
     description: `قيد عكسي للقيد ${orig.entry_no} — السبب: ${reason.trim()}`,
     docType: 'reversal',
     docId: orig.id,
+    department: orig.department,
     currencyCode: orig.currency_code,
     exchangeRate: orig.exchange_rate,
     lines: revLines,
@@ -232,14 +265,15 @@ export async function getAccountingOverview(
 ) {
   requirePerm(ctx, 'accounting', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
-  const cc = options?.department ? DEPT_COST_CENTER[options.department] ?? null : null;
+  const dep = normalizeDepartment(options?.department);
+  const cc = dep ? DEPT_COST_CENTER[dep] ?? null : null;
 
   const modeSetting = await conn.queryRaw<{ value_json: string }>(
     `SELECT value_json FROM public.settings WHERE engine = 'permissions_workflow' AND key = 'accountingMode' AND section_scope = 'global'`
   );
   const activeMode = options?.mode ?? (modeSetting[0] ? JSON.parse(modeSetting[0].value_json) : 'full');
 
-  const accounts = await conn.queryRaw<{
+  const rawAccounts = await conn.queryRaw<{
     id: string; code: string; parent_code: string | null; name_ar: string; name_en: string;
     account_type: string; normal_balance: string; level: number; is_group: boolean;
     is_active: boolean; is_simplified_visible: boolean;
@@ -251,6 +285,14 @@ export async function getAccountingOverview(
     FROM public.accounts a
     ORDER BY a.code ASC
   `, cc ? [cc] : []);
+
+  // Hide sibling departments' dedicated revenue accounts (4110/4120/4130) when scoped to one department
+  const accounts = dep
+    ? rawAccounts.filter((a) => {
+        const owner = DEPT_EXCLUSIVE_REV_ACCOUNTS[a.code];
+        return !owner || owner === dep;
+      })
+    : rawAccounts;
 
   const trialBalance = accounts
     .filter((a) => !a.is_group && (toDec(a.sum_debit).gt(0) || toDec(a.sum_credit).gt(0)))

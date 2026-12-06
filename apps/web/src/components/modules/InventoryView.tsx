@@ -81,6 +81,7 @@ export function InventoryView() {
         method: 'POST',
         body: JSON.stringify({
           ...itemForm,
+          department: activeWorld || itemForm.department,
           densityGPerMl: itemForm.densityGPerMl ? Number(itemForm.densityGPerMl) : null,
           initialExpiry: itemForm.initialExpiry || null,
         }),
@@ -96,7 +97,7 @@ export function InventoryView() {
   const submitWarehouse = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'create_warehouse', ...whForm }) });
+      await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'create_warehouse', ...whForm, ...(activeWorld ? { department: activeWorld } : {}) }) });
       toast('تم إنشاء المستودع الجديد', 'success');
       setWhOpen(false);
       void load();
@@ -229,7 +230,6 @@ export function InventoryView() {
                 <option value="detergents">المنظفات</option>
                 <option value="cosmetics">التجميل</option>
                 <option value="perfumes">العطور</option>
-                <option value="general">عام</option>
               </BravoSelect>
             )}
             <BravoSelect value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
@@ -423,9 +423,25 @@ export function InventoryView() {
             </div>
             <div>
               <label className="font-bold block mb-1">القسم</label>
-              <BravoSelect value={itemForm.department} onChange={(e) => setItemForm({ ...itemForm, department: e.target.value })} className="bravo-input w-full px-3 py-2">
-                <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option><option value="general">عام</option>
-              </BravoSelect>
+              {activeWorld ? (
+                <div
+                  className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white border border-white/20"
+                  style={{
+                    background:
+                      activeWorld === 'detergents'
+                        ? 'linear-gradient(135deg, #0284c7, #0369a1)'
+                        : activeWorld === 'cosmetics'
+                          ? 'linear-gradient(135deg, #db2777, #9d174d)'
+                          : 'linear-gradient(135deg, #d97706, #92400e)',
+                  }}
+                >
+                  {activeWorld === 'detergents' ? 'قسم المنظفات (مستقل)' : activeWorld === 'cosmetics' ? 'قسم التجميل (مستقل)' : 'قسم العطور (مستقل)'}
+                </div>
+              ) : (
+                <BravoSelect value={itemForm.department} onChange={(e) => setItemForm({ ...itemForm, department: e.target.value })} className="bravo-input w-full px-3 py-2">
+                  <option value="detergents">المنظفات</option><option value="cosmetics">التجميل</option><option value="perfumes">العطور</option>
+                </BravoSelect>
+              )}
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

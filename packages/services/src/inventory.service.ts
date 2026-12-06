@@ -11,7 +11,7 @@ import {
   toDec,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager, type TenantConnection } from '@bravo/db';
-import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 
 export async function listInventory(
   ctx: AuthContext,
@@ -21,7 +21,11 @@ export async function listInventory(
   requirePerm(ctx, 'inventory', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
 
-  const warehouses = await conn.queryRaw('SELECT * FROM public.warehouses ORDER BY code ASC');
+  const dep = normalizeDepartment(filters?.department);
+  const warehouses = await conn.queryRaw(
+    `SELECT * FROM public.warehouses ${dep ? 'WHERE department = $1' : ''} ORDER BY code ASC`,
+    dep ? [dep] : []
+  );
   const rawItems = await conn.queryRaw<{
     id: string; code: string; barcode: string; name_ar: string; name_en: string;
     item_type: string; department: string; category_code: string; uom_code: string;
@@ -61,15 +65,13 @@ export async function listInventory(
       return true;
     });
 
-  const dep = filters?.department && filters.department !== 'all' ? filters.department : null;
-
   const batches = await conn.queryRaw(
     `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy, i.department,
             w.code AS warehouse_code, w.name_ar AS warehouse_name_ar
      FROM public.stock_batches b
      JOIN public.items i ON i.id = b.item_id
      JOIN public.warehouses w ON w.id = b.warehouse_id
-     ${dep ? 'WHERE i.department = $1' : ''}
+     ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}
      ORDER BY b.status ASC, b.expiry_date ASC NULLS LAST, b.received_date ASC`,
     dep ? [dep] : []
   );
@@ -80,7 +82,7 @@ export async function listInventory(
      JOIN public.items i ON i.id = m.item_id
      JOIN public.warehouses w ON w.id = m.warehouse_id
      LEFT JOIN public.stock_batches b ON b.id = m.batch_id
-     ${dep ? 'WHERE i.department = $1' : ''}
+     ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}
      ORDER BY m.created_at DESC LIMIT 120`,
     dep ? [dep] : []
   );
@@ -112,31 +114,48 @@ export async function listInventory(
 
 export async function createWarehouse(
   ctx: AuthContext,
-  input: { code: string; nameAr: string; nameEn: string; location?: string; managerName?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  input: { code: string; nameAr: string; nameEn: string; department?: string; location?: string; managerName?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'inventory', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department) ?? 'detergents';
   const id = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.warehouses (id, code, name_ar, name_en, location, manager_name) VALUES ($1,$2,$3,$4,$5,$6)`,
-    [id, input.code.trim().toUpperCase(), input.nameAr, input.nameEn, input.location ?? '', input.managerName ?? '']
+    `INSERT INTO public.warehouses (id, code, name_ar, name_en, department, location, manager_name) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [id, input.code.trim().toUpperCase(), input.nameAr, input.nameEn, dep, input.location ?? '', input.managerName ?? '']
   );
-  await recordAudit(conn, ctx, { action: 'WAREHOUSE_CREATED', module: 'inventory', entityType: 'warehouse', entityId: id, after: input });
-  return { id, ...input };
+  await recordAudit(conn, ctx, { action: 'WAREHOUSE_CREATED', module: 'inventory', entityType: 'warehouse', entityId: id, after: { ...input, department: dep } });
+  return { id, ...input, department: dep };
 }
 
-export async function createItem(ctx: AuthContext, rawInput: unknown, manager: MultiTenantDbManager = getDbManager()) {
+export async function createItem(
+  ctx: AuthContext,
+  rawInput: unknown,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
   requirePerm(ctx, 'inventory', 'create');
-  const input = createItemSchema.parse(rawInput);
+  const parsed = createItemSchema.parse(rawInput);
+  const scopedDept = normalizeDepartment(departmentScope);
+  const itemDept = scopedDept ?? normalizeDepartment(parsed.department) ?? 'detergents';
+  const input = { ...parsed, department: itemDept };
   const conn = await openVerifiedTenant(ctx, manager);
 
   const dup = await conn.queryRaw('SELECT id FROM public.items WHERE code = $1', [input.code.trim().toUpperCase()]);
   if (dup.length > 0) throw new DomainError('DUPLICATE_ITEM_CODE', `Item code '${input.code}' already exists.`, 409);
 
   let whId = input.defaultWarehouseId;
-  if (!whId) {
-    const whs = await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses ORDER BY created_at ASC LIMIT 1');
+  if (whId) {
+    const whRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [whId]);
+    if (!whRow[0]) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+    assertSameDepartment(whRow[0].department, itemDept, 'المستودع');
+  } else {
+    const whs = await conn.queryRaw<{ id: string }>(
+      'SELECT id FROM public.warehouses WHERE department = $1 ORDER BY created_at ASC LIMIT 1',
+      [itemDept]
+    );
     whId = whs[0]?.id;
   }
 
@@ -447,13 +466,25 @@ export async function issueStockByPolicyInternal(
 export async function transferStock(
   ctx: AuthContext,
   input: { itemId: string; fromWarehouseId: string; toWarehouseId: string; qty: string | number; notes?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'inventory', 'issue');
   if (input.fromWarehouseId === input.toWarehouseId) {
     throw new DomainError('SAME_WAREHOUSE', 'Source and destination warehouses must be different.');
   }
   const conn = await openVerifiedTenant(ctx, manager);
+  const [itRows, fromRows, toRows] = await Promise.all([
+    conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [input.itemId]),
+    conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [input.fromWarehouseId]),
+    conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [input.toWarehouseId]),
+  ]);
+  if (!itRows[0]) throw new DomainError('NOT_FOUND', 'Item not found', 404);
+  if (!fromRows[0] || !toRows[0]) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+  const targetDept = normalizeDepartment(departmentScope) ?? normalizeDepartment(itRows[0].department);
+  assertSameDepartment(itRows[0].department, targetDept, 'الصنف');
+  assertSameDepartment(fromRows[0].department, targetDept, 'المستودع المصدر');
+  assertSameDepartment(toRows[0].department, targetDept, 'المستودع الوجهة');
   const transferRef = `TRF-${Date.now().toString().slice(-6)}`;
   const issued = await issueStockByPolicyInternal(conn, {
     itemId: input.itemId,
@@ -489,10 +520,20 @@ export async function transferStock(
 export async function adjustStock(
   ctx: AuthContext,
   input: { itemId: string; warehouseId: string; deltaQty: string | number; unitCost?: string | number; reason: string; lotNumber?: string; expiryDate?: string | null },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'inventory', 'edit');
   const conn = await openVerifiedTenant(ctx, manager);
+  const [itRows, whRows] = await Promise.all([
+    conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [input.itemId]),
+    conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [input.warehouseId]),
+  ]);
+  if (!itRows[0]) throw new DomainError('NOT_FOUND', 'Item not found', 404);
+  if (!whRows[0]) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+  const targetDept = normalizeDepartment(departmentScope) ?? normalizeDepartment(itRows[0].department);
+  assertSameDepartment(itRows[0].department, targetDept, 'الصنف');
+  assertSameDepartment(whRows[0].department, targetDept, 'المستودع');
   const delta = toDec(input.deltaQty);
   if (delta.isZero()) throw new DomainError('ZERO_ADJUSTMENT', 'Adjustment delta cannot be 0.');
 

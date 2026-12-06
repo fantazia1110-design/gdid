@@ -19,19 +19,20 @@ export const GET = withApi(async (req) => {
 
 export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
   const body = await req.json();
   switch (body?.action) {
     case 'pos_checkout':
-      return NextResponse.json(await posCheckout(ctx, body), { status: 201 });
+      return NextResponse.json(await posCheckout(ctx, body, undefined, scope), { status: 201 });
     case 'open_shift':
-      return NextResponse.json(await openPosShift(ctx, body.openingCash ?? 0), { status: 201 });
+      return NextResponse.json(await openPosShift(ctx, body.openingCash ?? 0, undefined, scope), { status: 201 });
     case 'close_shift':
-      return NextResponse.json(await closePosShift(ctx, String(body.shiftId), body.countedCash ?? 0, body.notes));
+      return NextResponse.json(await closePosShift(ctx, String(body.shiftId), body.countedCash ?? 0, body.notes, undefined, scope));
     case 'record_payment':
-      return NextResponse.json(await recordStandalonePayment(ctx, body), { status: 201 });
+      return NextResponse.json(await recordStandalonePayment(ctx, body, undefined, scope), { status: 201 });
     case 'create_order':
-      return NextResponse.json(await createSalesOrderOrQuote(ctx, body), { status: 201 });
+      return NextResponse.json(await createSalesOrderOrQuote(ctx, body, undefined, scope), { status: 201 });
     default:
-      return NextResponse.json(await createInvoice(ctx, body), { status: 201 });
+      return NextResponse.json(await createInvoice(ctx, body, { departmentScope: scope }), { status: 201 });
   }
 });

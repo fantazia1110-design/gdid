@@ -13,7 +13,7 @@ import {
   toDec,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { issueStockByPolicyInternal, receiveBatchInternal, selectBatchesByPolicy } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
 
@@ -44,7 +44,8 @@ export async function listManufacturingOrders(
 export async function getManufacturingOrderDetail(
   ctx: AuthContext,
   moId: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
@@ -63,6 +64,7 @@ export async function getManufacturingOrderDetail(
   );
   const order = rows[0];
   if (!order) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+  assertSameDepartment(String(order.department ?? ''), departmentScope, 'أمر التصنيع');
 
   const materials = await conn.queryRaw<{
     id: string; item_id: string; material_role: string; required_qty: string; reserved_qty: string;
@@ -125,7 +127,8 @@ export async function getManufacturingOrderDetail(
 export async function createManufacturingOrder(
   ctx: AuthContext,
   rawInput: unknown,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'create');
   const input = createMoSchema.parse(rawInput);
@@ -136,6 +139,18 @@ export async function createManufacturingOrder(
   }>('SELECT * FROM public.formulations WHERE id = $1', [input.formulationId]);
   const formula = fRows[0];
   if (!formula) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(formula.department, departmentScope, 'التركيبة');
+
+  const whRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [input.warehouseId]);
+  if (!whRow[0]) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+  assertSameDepartment(whRow[0].department, formula.department, 'المستودع');
+
+  const fgId = input.finishedItemId ?? formula.finished_item_id;
+  if (fgId) {
+    const fgRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [fgId]);
+    if (!fgRow[0]) throw new DomainError('NOT_FOUND', 'Finished item not found', 404);
+    assertSameDepartment(fgRow[0].department, formula.department, 'المنتج النهائي');
+  }
 
   const fvRows = await conn.queryRaw<{ id: string }>(
     'SELECT id FROM public.formulation_versions WHERE formulation_id = $1 AND version_no = $2',
@@ -172,11 +187,12 @@ export async function createManufacturingOrder(
   let plannedPkgCost = toDec(0);
   const pkgLines: { itemId: string; role: string; reqQty: string; cost: string; uom: string }[] = [];
   for (const pk of input.packagingItems) {
-    const pRows = await conn.queryRaw<{ avg_cost: string; uom_code: string }>(
-      'SELECT avg_cost::text, uom_code FROM public.items WHERE id = $1',
+    const pRows = await conn.queryRaw<{ avg_cost: string; uom_code: string; department: string }>(
+      'SELECT avg_cost::text, uom_code, department FROM public.items WHERE id = $1',
       [pk.itemId]
     );
     if (!pRows[0]) continue;
+    assertSameDepartment(pRows[0].department, formula.department, 'مادة التغليف');
     const req = mul(plannedUnits, pk.qtyPerUnit);
     plannedPkgCost = plannedPkgCost.plus(mul(req, pRows[0].avg_cost));
     pkgLines.push({ itemId: pk.itemId, role: pk.role, reqQty: roundQty(req, 4), cost: pRows[0].avg_cost, uom: pRows[0].uom_code });
@@ -242,16 +258,18 @@ export async function createManufacturingOrder(
 export async function convertShortagesToPurchaseRequest(
   ctx: AuthContext,
   moId: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'purchasing', 'create');
-  const detail = await getManufacturingOrderDetail(ctx, moId, manager);
+  const detail = await getManufacturingOrderDetail(ctx, moId, manager, departmentScope);
   if (detail.shortages.length === 0) {
     throw new DomainError('NO_SHORTAGES', 'All required materials are currently available in warehouses.');
   }
   const conn = await openVerifiedTenant(ctx, manager);
   const prId = generateUuid();
   const reqNo = makeDocNumber('PR');
+  const moDept = String(detail.order.department || 'detergents');
   const items = detail.shortages.map((s) => ({
     itemId: s.item_id,
     itemCode: s.item_code,
@@ -260,12 +278,12 @@ export async function convertShortagesToPurchaseRequest(
     uom: s.uom_code,
   }));
   await conn.queryRaw(
-    `INSERT INTO public.purchase_requests (id, request_no, source_mo_id, status, items_json, notes, requested_by)
-     VALUES ($1,$2,$3,'open',$4,$5,$6)`,
-    [prId, reqNo, moId, JSON.stringify(items), `نواقص تلقائية من أمر التصنيع ${String(detail.order.order_no)}`, ctx.fullName]
+    `INSERT INTO public.purchase_requests (id, request_no, department, source_mo_id, status, items_json, notes, requested_by)
+     VALUES ($1,$2,$3,$4,'open',$5,$6,$7)`,
+    [prId, reqNo, moDept, moId, JSON.stringify(items), `نواقص تلقائية من أمر التصنيع ${String(detail.order.order_no)}`, ctx.fullName]
   );
-  await recordAudit(conn, ctx, { action: 'SHORTAGES_CONVERTED_TO_PR', module: 'manufacturing', entityType: 'purchase_request', entityId: prId, after: { moId, reqNo, count: items.length } });
-  return { id: prId, requestNo: reqNo, items };
+  await recordAudit(conn, ctx, { action: 'SHORTAGES_CONVERTED_TO_PR', module: 'manufacturing', entityType: 'purchase_request', entityId: prId, after: { moId, reqNo, department: moDept, count: items.length } });
+  return { id: prId, requestNo: reqNo, department: moDept, items };
 }
 
 /**
@@ -275,16 +293,18 @@ export async function convertShortagesToPurchaseRequest(
 export async function approveAndReserveMo(
   ctx: AuthContext,
   moId: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'approve');
   const conn = await openVerifiedTenant(ctx, manager);
-  const rows = await conn.queryRaw<{ id: string; order_no: string; status: string }>(
-    'SELECT id, order_no, status FROM public.manufacturing_orders WHERE id = $1',
+  const rows = await conn.queryRaw<{ id: string; order_no: string; status: string; department: string }>(
+    'SELECT id, order_no, status, department FROM public.manufacturing_orders WHERE id = $1',
     [moId]
   );
   const mo = rows[0];
   if (!mo) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+  assertSameDepartment(mo.department, departmentScope, 'أمر التصنيع');
   if (mo.status !== 'draft') throw new DomainError('INVALID_STATE', `Only draft orders can be approved (current: ${mo.status}).`, 409);
 
   const mats = await conn.queryRaw<{ id: string; item_id: string; required_qty: string; reserved_qty: string }>(
@@ -342,7 +362,8 @@ export async function issueMaterialsAndStartMo(
   moId: string,
   actualLines?: { itemId: string; actualQty: string | number; wasteQty?: string | number }[],
   actualOverhead?: string | number,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'issue');
   const conn = await openVerifiedTenant(ctx, manager);
@@ -351,6 +372,7 @@ export async function issueMaterialsAndStartMo(
   }>('SELECT id, order_no, status, department, planned_overhead::text FROM public.manufacturing_orders WHERE id = $1', [moId]);
   const mo = rows[0];
   if (!mo) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+  assertSameDepartment(mo.department, departmentScope, 'أمر التصنيع');
   if (!['approved', 'in_progress'].includes(mo.status)) {
     throw new DomainError('INVALID_STATE', `MO must be approved before issuing materials (current: ${mo.status}).`, 409);
   }
@@ -424,6 +446,7 @@ export async function issueMaterialsAndStartMo(
       description: `صرف خامات لأمر التصنيع ${mo.order_no}`,
       docType: 'manufacturing_issue',
       docId: moId,
+      department: mo.department,
       lines,
       createdBy: ctx.fullName,
     });
@@ -438,10 +461,16 @@ export async function updateMoStage(
   moId: string,
   stageId: string,
   input: { status: 'pending' | 'running' | 'done' | 'failed'; operatorName?: string; temperatureC?: number; stirringRpm?: number; notes?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'edit');
   const conn = await openVerifiedTenant(ctx, manager);
+  if (departmentScope) {
+    const moRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.manufacturing_orders WHERE id = $1', [moId]);
+    if (!moRow[0]) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+    assertSameDepartment(moRow[0].department, departmentScope, 'أمر التصنيع');
+  }
   await conn.queryRaw(
     `UPDATE public.mo_stages
      SET status = $1,
@@ -465,7 +494,8 @@ export async function completeManufacturingOrder(
   ctx: AuthContext,
   moId: string,
   input: { completedUnits: number; scrapUnits?: number; actualOverhead?: string | number; targetWarehouseId?: string; isPartial?: boolean; bypassQcGate?: boolean },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'approve');
   const conn = await openVerifiedTenant(ctx, manager);
@@ -476,6 +506,7 @@ export async function completeManufacturingOrder(
   }>('SELECT * FROM public.manufacturing_orders WHERE id = $1', [moId]);
   const mo = rows[0];
   if (!mo) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+  assertSameDepartment(mo.department, departmentScope, 'أمر التصنيع');
   if (!['in_progress', 'qc_pending'].includes(mo.status)) {
     throw new DomainError('INVALID_STATE', `MO must be in_progress or qc_pending to complete (current: ${mo.status}).`, 409);
   }
@@ -499,10 +530,10 @@ export async function completeManufacturingOrder(
       );
       if (pendingQc.length === 0) {
         await conn.queryRaw(
-          `INSERT INTO public.qc_inspections (id, inspection_no, inspection_type, mo_id, item_id, formulation_id, lot_number, status, parameters_json, inspector_name, notes)
-           VALUES ($1,$2,'final',$3,$4,$5,$6,'pending',$7,$8,'تم إنشاؤه تلقائيًا قبل اعتماد المنتج النهائي')`,
+          `INSERT INTO public.qc_inspections (id, inspection_no, department, inspection_type, mo_id, item_id, formulation_id, lot_number, status, parameters_json, inspector_name, notes)
+           VALUES ($1,$2,$3,'final',$4,$5,$6,$7,'pending',$8,$9,'تم إنشاؤه تلقائيًا قبل اعتماد المنتج النهائي')`,
           [
-            generateUuid(), makeDocNumber('QC'), moId, mo.finished_item_id, mo.formulation_id, mo.output_lot_number,
+            generateUuid(), makeDocNumber('QC'), mo.department, moId, mo.finished_item_id, mo.formulation_id, mo.output_lot_number,
             JSON.stringify([
               { name: 'الأس الهيدروجيني pH', spec: 'ضمن المواصفة', actual: '', passed: false },
               { name: 'اللزوجة والكثافة', spec: 'ضمن المواصفة', actual: '', passed: false },
@@ -528,8 +559,16 @@ export async function completeManufacturingOrder(
   const unitCost = div(totalActualCost, Math.max(1, newCompletedTotal));
 
   let fgWhId = input.targetWarehouseId;
-  if (!fgWhId) {
-    const fgWh = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-FG' LIMIT 1`);
+  if (fgWhId) {
+    const tWh = await conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [fgWhId]);
+    if (!tWh[0]) throw new DomainError('NOT_FOUND', 'Target warehouse not found', 404);
+    assertSameDepartment(tWh[0].department, mo.department, 'مستودع الاستلام');
+  } else {
+    const deptCode = mo.department === 'detergents' ? 'DET' : mo.department === 'cosmetics' ? 'COS' : 'PER';
+    const fgWh = await conn.queryRaw<{ id: string }>(
+      `SELECT id FROM public.warehouses WHERE code = $1 AND department = $2 LIMIT 1`,
+      [`WH-${deptCode}-FG`, mo.department]
+    );
     fgWhId = fgWh[0]?.id ?? mo.warehouse_id;
   }
 
@@ -590,6 +629,7 @@ export async function completeManufacturingOrder(
       description: `استلام إنتاج تام الصنع لأمر التصنيع ${mo.order_no} (${input.completedUnits} وحدة)`,
       docType: 'manufacturing_receipt',
       docId: moId,
+      department: mo.department,
       lines,
       createdBy: ctx.fullName,
     });
@@ -631,12 +671,17 @@ export async function cancelManufacturingOrder(
   ctx: AuthContext,
   moId: string,
   reason: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'cancel');
   const conn = await openVerifiedTenant(ctx, manager);
-  const rows = await conn.queryRaw<{ order_no: string; status: string }>('SELECT order_no, status FROM public.manufacturing_orders WHERE id = $1', [moId]);
+  const rows = await conn.queryRaw<{ order_no: string; status: string; department: string }>(
+    'SELECT order_no, status, department FROM public.manufacturing_orders WHERE id = $1',
+    [moId]
+  );
   if (!rows[0]) throw new DomainError('NOT_FOUND', 'MO not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'أمر التصنيع');
   if (rows[0].status === 'completed') throw new DomainError('CANNOT_CANCEL_COMPLETED', 'Cannot cancel a completed order.', 409);
 
   await releaseUnusedReservations(conn, moId, rows[0].order_no, ctx.fullName);
@@ -652,16 +697,18 @@ export async function createReworkOrder(
   ctx: AuthContext,
   parentMoId: string,
   reworkWeightKg: number,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'manufacturing', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
-  const pRows = await conn.queryRaw<{ formulation_id: string; warehouse_id: string; finished_item_id: string | null; unit_weight_g: string; order_no: string }>(
-    'SELECT formulation_id, warehouse_id, finished_item_id, unit_weight_g::text, order_no FROM public.manufacturing_orders WHERE id = $1',
+  const pRows = await conn.queryRaw<{ formulation_id: string; warehouse_id: string; finished_item_id: string | null; unit_weight_g: string; order_no: string; department: string }>(
+    'SELECT formulation_id, warehouse_id, finished_item_id, unit_weight_g::text, order_no, department FROM public.manufacturing_orders WHERE id = $1',
     [parentMoId]
   );
   const parent = pRows[0];
   if (!parent) throw new DomainError('NOT_FOUND', 'Parent MO not found', 404);
+  assertSameDepartment(parent.department, departmentScope, 'أمر التصنيع الأصلي');
 
   const created = await createManufacturingOrder(ctx, {
     formulationId: parent.formulation_id,
@@ -670,7 +717,7 @@ export async function createReworkOrder(
     plannedWeightKg: reworkWeightKg,
     unitWeightG: parent.unit_weight_g,
     notes: `أمر إعادة تشغيل (Rework) مرتبط بالأمر ${parent.order_no}`,
-  }, manager);
+  }, manager, departmentScope);
 
   await conn.queryRaw('UPDATE public.manufacturing_orders SET parent_mo_id = $1 WHERE id = $2', [parentMoId, created.order.id]);
   return created;

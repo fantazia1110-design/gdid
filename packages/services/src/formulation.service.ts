@@ -9,7 +9,7 @@ import {
   validatePercentagesSum,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 
 export async function listFormulations(
   ctx: AuthContext,
@@ -61,7 +61,8 @@ export async function getFormulationDetail(
   ctx: AuthContext,
   formulationId: string,
   targetScaleKg?: number,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'formulations', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
@@ -69,6 +70,7 @@ export async function getFormulationDetail(
   const fRows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.formulations WHERE id = $1', [formulationId]);
   const formula = fRows[0];
   if (!formula) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(String(formula.department ?? ''), departmentScope, 'التركيبة');
 
   const versions = await conn.queryRaw<{
     id: string; version_no: number; change_summary: string; status: string;
@@ -124,10 +126,13 @@ export async function getFormulationDetail(
 export async function createFormulation(
   ctx: AuthContext,
   rawInput: unknown,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'formulations', 'create');
-  const input = createFormulationSchema.parse(rawInput);
+  const parsed = createFormulationSchema.parse(rawInput);
+  const forcedDept = normalizeDepartment(departmentScope) ?? parsed.department;
+  const input = { ...parsed, department: forcedDept };
   const conn = await openVerifiedTenant(ctx, manager);
 
   const pctCheck = validatePercentagesSum(input.ingredients);
@@ -144,15 +149,16 @@ export async function createFormulation(
   const dup = await conn.queryRaw('SELECT id FROM public.formulations WHERE code = $1', [code]);
   if (dup.length > 0) throw new DomainError('DUPLICATE_CODE', `Formulation code '${code}' already exists.`, 409);
 
-  // Pull live cost & density for every ingredient from tenant inventory
+  // Pull live cost & density for every ingredient from tenant inventory (strictly same department!)
   const enriched = [];
   for (const ing of input.ingredients) {
-    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; avg_cost: string; density_g_ml: string | null }>(
-      'SELECT id, code, name_ar, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
+      'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
       [ing.itemId]
     );
     const it = itRows[0];
     if (!it) throw new DomainError('ITEM_NOT_FOUND', `Ingredient item '${ing.itemId}' not found.`, 404);
+    assertSameDepartment(it.department, forcedDept, `المكوّن (${it.code})`);
     enriched.push({
       itemId: it.id,
       itemCode: it.code,
@@ -222,17 +228,19 @@ export async function createFormulationVersion(
     ingredients: { itemId: string; additionOrder: number; phase?: string; percentage: string | number; notes?: string }[];
     steps?: { stepNo: number; title: string; instruction: string; stirringMinutes: number; stirringRpm: number; temperatureC: number; equipment?: string }[];
   },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'formulations', 'edit');
   const conn = await openVerifiedTenant(ctx, manager);
 
-  const fRows = await conn.queryRaw<{ id: string; code: string; base_batch_size_kg: string; density_g_ml: string | null; current_version: number }>(
-    'SELECT id, code, base_batch_size_kg::text, density_g_ml::text, current_version FROM public.formulations WHERE id = $1',
+  const fRows = await conn.queryRaw<{ id: string; code: string; department: string; base_batch_size_kg: string; density_g_ml: string | null; current_version: number }>(
+    'SELECT id, code, department, base_batch_size_kg::text, density_g_ml::text, current_version FROM public.formulations WHERE id = $1',
     [formulationId]
   );
   const formula = fRows[0];
   if (!formula) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(formula.department, departmentScope, 'التركيبة');
 
   const pctCheck = validatePercentagesSum(input.ingredients);
   if (!pctCheck.isBalanced) {
@@ -247,11 +255,12 @@ export async function createFormulationVersion(
 
   const enriched = [];
   for (const ing of input.ingredients) {
-    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; avg_cost: string; density_g_ml: string | null }>(
-      'SELECT id, code, name_ar, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
+      'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
       [ing.itemId]
     );
     if (!itRows[0]) throw new DomainError('ITEM_NOT_FOUND', `Item ${ing.itemId} not found`, 404);
+    assertSameDepartment(itRows[0].department, formula.department, `المكوّن (${itRows[0].code})`);
     enriched.push({
       itemId: itRows[0].id,
       itemCode: itRows[0].code,
@@ -315,10 +324,16 @@ export async function compareFormulationVersions(
   formulationId: string,
   fromVersion: number,
   toVersion: number,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'formulations', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
+  if (departmentScope) {
+    const fRows = await conn.queryRaw<{ department: string }>('SELECT department FROM public.formulations WHERE id = $1', [formulationId]);
+    if (!fRows[0]) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+    assertSameDepartment(fRows[0].department, departmentScope, 'التركيبة');
+  }
 
   const loadIngs = async (vNo: number) => {
     return conn.queryRaw<{
@@ -350,15 +365,17 @@ export async function compareFormulationVersions(
 export async function createCustomCategory(
   ctx: AuthContext,
   input: { code: string; department: 'detergents' | 'cosmetics' | 'perfumes'; nameAr: string; nameEn: string },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'formulations', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = normalizeDepartment(departmentScope) ?? input.department;
   const id = generateUuid();
-  const color = INDUSTRIAL_DEPARTMENTS[input.department].primaryColor;
+  const color = INDUSTRIAL_DEPARTMENTS[dep].primaryColor;
   await conn.queryRaw(
     `INSERT INTO public.categories (id, code, department, name_ar, name_en, color_hex, is_custom) VALUES ($1,$2,$3,$4,$5,$6,TRUE)`,
-    [id, input.code.trim().toLowerCase().replace(/\s+/g, '_'), input.department, input.nameAr, input.nameEn, color]
+    [id, input.code.trim().toLowerCase().replace(/\s+/g, '_'), dep, input.nameAr, input.nameEn, color]
   );
-  return { id, ...input, colorHex: color };
+  return { id, ...input, department: dep, colorHex: color };
 }

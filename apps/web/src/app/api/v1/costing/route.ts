@@ -10,11 +10,11 @@ export const GET = withApi(async (req) => {
 
 export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
   const body = await req.json();
   if (body?.action === 'delete' && body?.id) {
-    return NextResponse.json(await deleteCostingScenario(ctx, String(body.id)));
+    return NextResponse.json(await deleteCostingScenario(ctx, String(body.id), undefined, scope));
   }
-  const scope = extractDepartmentScope(req);
-  if (scope && !body?.department) body.department = scope;
-  return NextResponse.json(await runCostingCalculation(ctx, body));
+  if (scope) body.department = scope;
+  return NextResponse.json(await runCostingCalculation(ctx, body, undefined, scope));
 });

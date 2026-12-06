@@ -11,5 +11,6 @@ export const GET = withApi(async (req) => {
 export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const body = await req.json();
-  return NextResponse.json(await createManufacturingOrder(ctx, body), { status: 201 });
+  const scope = extractDepartmentScope(req);
+  return NextResponse.json(await createManufacturingOrder(ctx, body, undefined, scope), { status: 201 });
 });

@@ -49,22 +49,25 @@ const DEFAULT_PREP_STEP: DraftPrepStep = {
 };
 
 const PREP_STEP_TEMPLATES: {
-  id: 'detergents' | 'cosmetics' | 'perfumes';
+  id: string;
+  department: 'detergents' | 'cosmetics' | 'perfumes';
   labelAr: string;
   labelEn: string;
   bg: string;
   steps: DraftPrepStep[];
 }[] = [
+  // === DETERGENTS SOP TEMPLATES ===
   {
-    id: 'detergents',
-    labelAr: 'قالب منظفات (3 خطوات)',
-    labelEn: 'Detergent SOP (3 steps)',
+    id: 'det-liquid',
+    department: 'detergents',
+    labelAr: 'سائل أطباق / جل غسيل (3 خطوات)',
+    labelEn: 'Liquid Detergent SOP (3 steps)',
     bg: 'linear-gradient(135deg, #0284c7, #0369a1)',
     steps: [
       {
         stepNo: 1,
         title: 'إذابة المواد الفعالة (الطور A)',
-        instruction: 'شحن 70% من الماء المقطر في الخزان ثم إضافة المادة الفعالة تدريجيًا مع تقليب بطيء لتفادي الرغوة الزائدة.',
+        instruction: 'شحن 70% من الماء RO في الخزان ثم إضافة المادة الفعالة تدريجيًا مع تقليب بطيء لتفادي الرغوة الزائدة.',
         stirringMinutes: 20,
         stirringRpm: 180,
         temperatureC: 25,
@@ -73,7 +76,7 @@ const PREP_STEP_TEMPLATES: {
       {
         stepNo: 2,
         title: 'التعادل وضبط الـ pH (الطور B)',
-        instruction: 'إضافة مادة التعادل ببطء مع قياس درجة الحموضة حتى الوصول للـ pH المستهدف وتركه يهدأ.',
+        instruction: 'إضافة الصودا الكاوية/مادة التعادل ببطء مع قياس درجة الحموضة حتى pH 6.8–7.2 وترك الخليط يهدأ.',
         stirringMinutes: 15,
         stirringRpm: 220,
         temperatureC: 28,
@@ -82,7 +85,7 @@ const PREP_STEP_TEMPLATES: {
       {
         stepNo: 3,
         title: 'العطر واللون واللزوجة (الطور C)',
-        instruction: 'إضافة المادة الحافظة ثم العطر واللون المذاب مسبقًا، وضبط اللزوجة بالملح مع استكمال باقي الماء حتى 100%.',
+        instruction: 'إضافة المادة الحافظة ثم العطر واللون المذاب مسبقًا، وضبط اللزوجة بالملح الصناعي واستكمال باقي الماء حتى 100%.',
         stirringMinutes: 25,
         stirringRpm: 150,
         temperatureC: 25,
@@ -91,15 +94,44 @@ const PREP_STEP_TEMPLATES: {
     ],
   },
   {
-    id: 'cosmetics',
-    labelAr: 'قالب تجميل مستحلب (4 خطوات)',
-    labelEn: 'Cosmetic Emulsion (4 steps)',
+    id: 'det-disinfectant',
+    department: 'detergents',
+    labelAr: 'مطهر ومنظف أسطح (2 خطوة)',
+    labelEn: 'Surface Disinfectant (2 steps)',
+    bg: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
+    steps: [
+      {
+        stepNo: 1,
+        title: 'إذابة العامل المطهّر والمذيب',
+        instruction: 'خلط الماء المنزوع الأيونات مع المادة الفعالة المطهّرة والمذيب على البارد حتى تمام الشفافية.',
+        stirringMinutes: 18,
+        stirringRpm: 200,
+        temperatureC: 24,
+        equipment: 'خزان خلط PVC/316L مقاوم للتآكل',
+      },
+      {
+        stepNo: 2,
+        title: 'العطر والترشيح والفحص',
+        instruction: 'إضافة العطر الصنوبري/الليموني المذوب في مستحلب غير أيوني ثم قياس الـ pH والصفاء قبل التعبئة.',
+        stirringMinutes: 15,
+        stirringRpm: 140,
+        temperatureC: 24,
+        equipment: 'فلتر شبكي 50 ميكرون + مقياس pH',
+      },
+    ],
+  },
+  // === COSMETICS SOP TEMPLATES ===
+  {
+    id: 'cos-emulsion',
+    department: 'cosmetics',
+    labelAr: 'مستحلب كريم / لوشن GMP (4 خطوات)',
+    labelEn: 'Cosmetic Emulsion GMP (4 steps)',
     bg: 'linear-gradient(135deg, #db2777, #9d174d)',
     steps: [
       {
         stepNo: 1,
         title: 'تسخين الطور المائي (A)',
-        instruction: 'إذابة المرطبات والغليسرين والمكثف في الماء منزوع الأيونات وتسخين الخليط حتى 72°C مع تقليب مستمر.',
+        instruction: 'إذابة المرطبات والغليسرين والمكثف في الماء المعقم وتسخين الخليط حتى 72°C مع تقليب مستمر.',
         stirringMinutes: 15,
         stirringRpm: 350,
         temperatureC: 72,
@@ -126,7 +158,7 @@ const PREP_STEP_TEMPLATES: {
       {
         stepNo: 4,
         title: 'الإضافات الحساسة للحرارة (الطور C)',
-        instruction: 'عند انخفاض الحرارة تحت 40°C تُضاف الفيتامينات والمواد الحافظة والعطر ثم فحص الـ pH والميكروبيولوجي.',
+        instruction: 'عند انخفاض الحرارة تحت 40°C تُضاف الفيتامينات والمواد الحافظة ثم فحص الـ pH والميكروبيولوجي.',
         stirringMinutes: 15,
         stirringRpm: 200,
         temperatureC: 35,
@@ -135,15 +167,53 @@ const PREP_STEP_TEMPLATES: {
     ],
   },
   {
-    id: 'perfumes',
-    labelAr: 'قالب عطور وتعتيق (3 خطوات)',
-    labelEn: 'Perfume Maceration (3 steps)',
+    id: 'cos-serum',
+    department: 'cosmetics',
+    labelAr: 'سيروم مائي بارد (3 خطوات)',
+    labelEn: 'Cold Aqueous Serum (3 steps)',
+    bg: 'linear-gradient(135deg, #ec4899, #be185d)',
+    steps: [
+      {
+        stepNo: 1,
+        title: 'تشتيت الهيالورونيك في الجلسرين',
+        instruction: 'خلط البوليمر المرطب مع الجلسرين أولًا ثم صبّه ببطء في الماء المعقم لتجنّب التكتل.',
+        stirringMinutes: 20,
+        stirringRpm: 800,
+        temperatureC: 25,
+        equipment: 'هوموجينايزر فراغي GMP',
+      },
+      {
+        stepNo: 2,
+        title: 'إضافة الفيتامينات النشطة',
+        instruction: 'إذابة النياسيناميد أو الفيتامينات الذائبة في الماء وإضافتها تدريجيًا مع ضبط الـ pH عند 5.2–5.6.',
+        stirringMinutes: 25,
+        stirringRpm: 500,
+        temperatureC: 28,
+        equipment: 'ميزان حساس 0.01 جم + pH Meter',
+      },
+      {
+        stepNo: 3,
+        title: 'الحفظ وإزالة الفقاعات',
+        instruction: 'إضافة الفينوكسي إيثانول ثم تفريغ الهواء (Degassing) قبل التعبئة المعقمة في القطارات.',
+        stirringMinutes: 15,
+        stirringRpm: 150,
+        temperatureC: 24,
+        equipment: 'وحدة تفريغ هواء ISO 22716',
+      },
+    ],
+  },
+  // === PERFUMES SOP TEMPLATES ===
+  {
+    id: 'per-maceration',
+    department: 'perfumes',
+    labelAr: 'عطر EDP وتعتيق بارد (3 خطوات)',
+    labelEn: 'EDP Cold Maceration (3 steps)',
     bg: 'linear-gradient(135deg, #d97706, #92400e)',
     steps: [
       {
         stepNo: 1,
         title: 'مزج الزيت العطري مع الإيثانول',
-        instruction: 'إضافة التركيبة العطرية والمثبت إلى كحول إيثيلي نقي 96% داخل وعاء زجاجي أو ستانلس محكم مقاوم للشرر (ATEX).',
+        instruction: 'إضافة التركيبة العطرية والمثبت DPG إلى كحول إيثيلي نقي 96% داخل وعاء محكم مقاوم للشرر (ATEX).',
         stirringMinutes: 30,
         stirringRpm: 160,
         temperatureC: 20,
@@ -151,11 +221,11 @@ const PREP_STEP_TEMPLATES: {
       },
       {
         stepNo: 2,
-        title: 'التعتيق (Maceration)',
-        instruction: 'إضافة الماء المقطر ببطء ثم إغلاق الوعاء وتخزينه في مكان مظلم بارد لمدة 2–4 أسابيع لاندماج النوتات.',
+        title: 'التعتيق البارد (Maceration)',
+        instruction: 'إضافة الماء المقطر ببطء ثم إغلاق الوعاء وتخزينه في خزنة مظلمة باردة لمدة 2–4 أسابيع لاندماج النوتات.',
         stirringMinutes: 15,
         stirringRpm: 100,
-        temperatureC: 15,
+        temperatureC: 12,
         equipment: 'خزان تعتيق ستانلس محكم',
       },
       {
@@ -169,19 +239,57 @@ const PREP_STEP_TEMPLATES: {
       },
     ],
   },
+  {
+    id: 'per-oil',
+    department: 'perfumes',
+    labelAr: 'زيت عطري / مخمرية فاخرة (2 خطوة)',
+    labelEn: 'Extrait Oil Blend (2 steps)',
+    bg: 'linear-gradient(135deg, #b45309, #78350f)',
+    steps: [
+      {
+        stepNo: 1,
+        title: 'موازنة الهرم العطري والمثبت',
+        instruction: 'وزن نوتات القاعدة والقلب والقمة بدقة ودمجها مع المثبت (DPG/IPM) بعيدًا عن الضوء المباشر.',
+        stirringMinutes: 35,
+        stirringRpm: 140,
+        temperatureC: 22,
+        equipment: 'ميزان تحليلي + وعاء زجاجي عنبري',
+      },
+      {
+        stepNo: 2,
+        title: 'التهدئة والفحص الحسي (IFRA)',
+        instruction: 'ترك المزيج يرتاح 72 ساعة في درجة حرارة ثابتة ثم فحص الكثافة والصفاء ومطابقة النوتة الشمّية.',
+        stirringMinutes: 10,
+        stirringRpm: 0,
+        temperatureC: 18,
+        equipment: 'مقياس كثافة + كبينة فحص شمّي',
+      },
+    ],
+  },
 ];
+
+const DEPT_BADGE_META: Record<'detergents' | 'cosmetics' | 'perfumes', { ar: string; en: string; bg: string }> = {
+  detergents: { ar: 'قسم المنظفات الصناعية (مغلق ومستقل)', en: 'Industrial Detergents (Isolated)', bg: 'linear-gradient(135deg, #0284c7, #0369a1)' },
+  cosmetics: { ar: 'قسم مستحضرات التجميل (مغلق ومستقل)', en: 'Cosmetics & GMP (Isolated)', bg: 'linear-gradient(135deg, #db2777, #9d174d)' },
+  perfumes: { ar: 'قسم العطور والزيوت (مغلق ومستقل)', en: 'Fine Perfumery (Isolated)', bg: 'linear-gradient(135deg, #d97706, #92400e)' },
+};
 
 function PrepStepsEditor({
   steps,
   onChange,
   isAr,
   title,
+  department,
 }: {
   steps: DraftPrepStep[];
   onChange: (next: DraftPrepStep[]) => void;
   isAr: boolean;
   title?: string;
+  department?: 'detergents' | 'cosmetics' | 'perfumes';
 }) {
+  const visibleTemplates = department
+    ? PREP_STEP_TEMPLATES.filter((t) => t.department === department)
+    : PREP_STEP_TEMPLATES;
   const totalMins = steps.reduce((acc, s) => acc + (Number(s.stirringMinutes) || 0), 0);
   const maxRpm = steps.reduce((acc, s) => Math.max(acc, Number(s.stirringRpm) || 0), 0);
   const temps = steps.map((s) => Number(s.temperatureC)).filter((n) => Number.isFinite(n));
@@ -303,7 +411,7 @@ function PrepStepsEditor({
         <span className="font-bold me-1" style={{ color: 'var(--text-muted)' }}>
           {isAr ? 'قوالب سريعة:' : 'Quick templates:'}
         </span>
-        {PREP_STEP_TEMPLATES.map((tpl) => (
+        {visibleTemplates.map((tpl) => (
           <button
             key={tpl.id}
             type="button"
@@ -782,6 +890,7 @@ export function FormulationsView() {
         method: 'POST',
         body: JSON.stringify({
           ...newF,
+          department: activeWorld || newF.department,
           ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1, percentage: Number(i.percentage) })),
           steps: sanitizedSteps,
         }),
@@ -848,7 +957,7 @@ export function FormulationsView() {
     try {
       await apiFetch('/api/v1/formulations', {
         method: 'POST',
-        body: JSON.stringify({ action: 'add_category', ...newCat }),
+        body: JSON.stringify({ action: 'add_category', ...newCat, department: activeWorld || newCat.department }),
       });
       toast(locale === 'ar' ? 'تمت إضافة التصنيف الفرعي بنجاح' : 'Custom subcategory added', 'success');
       setCatOpen(false);
@@ -3009,24 +3118,34 @@ export function FormulationsView() {
             </div>
             <div>
               <label className="font-bold block mb-1">القسم الرئيسي</label>
-              <BravoSelect
-                value={newF.department}
-                onChange={(e) => {
-                  const dept = e.target.value as 'detergents' | 'cosmetics' | 'perfumes';
-                  const firstSub = categories.find((c) => c.department === dept)?.code || 'general';
-                  setNewF({ ...newF, department: dept, subcategory: firstSub });
-                }}
-                className="bravo-input w-full px-3 py-2"
-              >
-                <option value="detergents">قسم المنظفات</option>
-                <option value="cosmetics">قسم مستحضرات التجميل</option>
-                <option value="perfumes">قسم العطور</option>
-              </BravoSelect>
+              {activeWorld ? (
+                <div
+                  className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white flex items-center gap-2 border border-white/20"
+                  style={{ background: DEPT_BADGE_META[activeWorld].bg }}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
+                </div>
+              ) : (
+                <BravoSelect
+                  value={newF.department}
+                  onChange={(e) => {
+                    const dept = e.target.value as 'detergents' | 'cosmetics' | 'perfumes';
+                    const firstSub = categories.find((c) => c.department === dept)?.code || 'general';
+                    setNewF({ ...newF, department: dept, subcategory: firstSub });
+                  }}
+                  className="bravo-input w-full px-3 py-2"
+                >
+                  <option value="detergents">قسم المنظفات</option>
+                  <option value="cosmetics">قسم مستحضرات التجميل</option>
+                  <option value="perfumes">قسم العطور</option>
+                </BravoSelect>
+              )}
             </div>
             <div>
               <label className="font-bold block mb-1">التصنيف الفرعي</label>
               <BravoSelect value={newF.subcategory} onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })} className="bravo-input w-full px-3 py-2">
-                {categories.filter((c) => c.department === newF.department).map((c) => (
+                {categories.filter((c) => c.department === (activeWorld || newF.department)).map((c) => (
                   <option key={c.code} value={c.code}>{c.name_ar}</option>
                 ))}
               </BravoSelect>
@@ -3179,6 +3298,7 @@ export function FormulationsView() {
             steps={newF.steps}
             onChange={(nextSteps) => setNewF({ ...newF, steps: nextSteps })}
             isAr={isAr}
+            department={activeWorld || newF.department}
           />
 
           {/* Safety, Equipment & Quality Specs */}
@@ -3326,6 +3446,7 @@ export function FormulationsView() {
             steps={verSteps}
             onChange={setVerSteps}
             isAr={isAr}
+            department={activeWorld || (((detail?.formula as Record<string, unknown> | undefined)?.department as 'detergents' | 'cosmetics' | 'perfumes' | undefined) ?? 'detergents')}
             title={isAr ? 'طريقة التحضير للإصدار الجديد (خطوات SOP)' : 'New Version Preparation Procedure (SOP)'}
           />
           <div className="flex justify-end gap-2 pt-2">
@@ -3348,11 +3469,21 @@ export function FormulationsView() {
         <form onSubmit={handleAddCategory} className="space-y-3 text-xs">
           <div>
             <label className="font-bold block mb-1">القسم الرئيسي</label>
-            <BravoSelect value={newCat.department} onChange={(e) => setNewCat({ ...newCat, department: e.target.value as 'detergents' | 'cosmetics' | 'perfumes' })} className="bravo-input w-full px-3 py-2">
-              <option value="detergents">المنظفات</option>
-              <option value="cosmetics">مستحضرات التجميل</option>
-              <option value="perfumes">العطور</option>
-            </BravoSelect>
+            {activeWorld ? (
+              <div
+                className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white flex items-center gap-2 border border-white/20"
+                style={{ background: DEPT_BADGE_META[activeWorld].bg }}
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
+              </div>
+            ) : (
+              <BravoSelect value={newCat.department} onChange={(e) => setNewCat({ ...newCat, department: e.target.value as 'detergents' | 'cosmetics' | 'perfumes' })} className="bravo-input w-full px-3 py-2">
+                <option value="detergents">المنظفات</option>
+                <option value="cosmetics">مستحضرات التجميل</option>
+                <option value="perfumes">العطور</option>
+              </BravoSelect>
+            )}
           </div>
           <div>
             <label className="font-bold block mb-1">الكود البرمجي</label>

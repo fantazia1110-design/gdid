@@ -1,6 +1,6 @@
 import { generateUuid, roundMoney } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, deptToCostCenter, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { postJournalEntryInternal } from './accounting.service';
 
 export async function listCoursesAndBooks(
@@ -32,30 +32,44 @@ export async function listCoursesAndBooks(
 export async function createCourseOrBook(
   ctx: AuthContext,
   input: { code: string; titleAr: string; titleEn: string; contentType: 'course' | 'book' | 'file' | 'video'; category: string; description?: string; price: number | string; currencyCode?: string; coverUrl?: string; resourceUrl?: string; lessonsCount?: number },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'courses', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  const category = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.category) ?? 'detergents';
   const id = generateUuid();
-  const cover = input.coverUrl || (input.category === 'perfumes' ? '/images/dept-perfumes.png' : input.category === 'cosmetics' ? '/images/dept-cosmetics.png' : '/images/dept-detergents.png');
+  const cover = input.coverUrl || (category === 'perfumes' ? '/images/dept-perfumes.png' : category === 'cosmetics' ? '/images/dept-cosmetics.png' : '/images/dept-detergents.png');
   await conn.queryRaw(
     `INSERT INTO public.courses (id, code, title_ar, title_en, content_type, category, description, price, currency_code, cover_url, resource_url, lessons_count)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-    [id, input.code.trim().toUpperCase(), input.titleAr, input.titleEn, input.contentType, input.category, input.description ?? '', roundMoney(input.price, 4), input.currencyCode || 'EGP', cover, input.resourceUrl ?? '', input.lessonsCount ?? 1]
+    [id, input.code.trim().toUpperCase(), input.titleAr, input.titleEn, input.contentType, category, input.description ?? '', roundMoney(input.price, 4), input.currencyCode || 'EGP', cover, input.resourceUrl ?? '', input.lessonsCount ?? 1]
   );
-  await recordAudit(conn, ctx, { action: 'COURSE_CREATED', module: 'courses', entityType: 'course', entityId: id, after: input });
-  return { id };
+  await recordAudit(conn, ctx, { action: 'COURSE_CREATED', module: 'courses', entityType: 'course', entityId: id, after: { ...input, category } });
+  return { id, category };
 }
 
 export async function enrollCourseBuyer(
   ctx: AuthContext,
   input: { courseId: string; partnerId?: string | null; buyerName: string; buyerEmail?: string; amountPaid?: number | string },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'courses', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
-  const cRows = await conn.queryRaw<{ id: string; code: string; title_ar: string; price: string }>('SELECT id, code, title_ar, price::text FROM public.courses WHERE id = $1', [input.courseId]);
+  const cRows = await conn.queryRaw<{ id: string; code: string; title_ar: string; price: string; category: string }>(
+    'SELECT id, code, title_ar, price::text, category FROM public.courses WHERE id = $1',
+    [input.courseId]
+  );
   if (!cRows[0]) throw new DomainError('NOT_FOUND', 'Course or book not found', 404);
+  const courseDept = normalizeDepartment(cRows[0].category);
+  const dep = normalizeDepartment(departmentScope);
+  if (dep) assertSameDepartment(cRows[0].category, dep, 'الكورس / الكتاب');
+  if (input.partnerId) {
+    const pRows = await conn.queryRaw<{ department: string }>('SELECT department FROM public.partners WHERE id = $1', [input.partnerId]);
+    if (!pRows[0]) throw new DomainError('NOT_FOUND', 'Partner not found', 404);
+    assertSameDepartment(pRows[0].department, dep ?? courseDept, 'العميل');
+  }
 
   const amount = roundMoney(input.amountPaid ?? cRows[0].price, 4);
   const id = generateUuid();
@@ -68,13 +82,15 @@ export async function enrollCourseBuyer(
   );
 
   if (Number(amount) > 0) {
+    const cc = deptToCostCenter(dep ?? courseDept);
     await postJournalEntryInternal(conn, {
       description: `بيع محتوى رقمي: ${cRows[0].title_ar} — ${input.buyerName}`,
       docType: 'course_sale',
       docId: id,
+      department: (dep ?? courseDept) || undefined,
       lines: [
-        { accountCode: '1120', description: `تحصيل ترخيص ${accessKey}`, debit: amount, credit: '0' },
-        { accountCode: '4140', description: 'إيرادات الكورسات والكتب', debit: '0', credit: amount },
+        { accountCode: '1120', costCenterCode: cc, description: `تحصيل ترخيص ${accessKey}`, debit: amount, credit: '0' },
+        { accountCode: '4140', costCenterCode: cc, description: 'إيرادات الكورسات والكتب', debit: '0', credit: amount },
       ],
       createdBy: ctx.fullName,
     });

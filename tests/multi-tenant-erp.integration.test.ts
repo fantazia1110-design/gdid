@@ -7,12 +7,29 @@ import { seedAll } from '../packages/db/src/seed';
 import {
   login,
   listInventory,
+  listFormulations,
+  getFormulationDetail,
+  createFormulation,
+  listCostingScenarios,
+  deleteCostingScenario,
+  listManufacturingOrders,
+  getManufacturingOrderDetail,
   createManufacturingOrder,
   approveAndReserveMo,
   issueMaterialsAndStartMo,
   completeManufacturingOrder,
+  listQcInspections,
   createQcInspection,
   decideQcInspection,
+  listPurchasing,
+  createPurchaseOrder,
+  listSalesAndInvoices,
+  createInvoice,
+  closePosShift,
+  listPartners,
+  getPartnerStatement,
+  listCoursesAndBooks,
+  enrollCourseBuyer,
   createManualJournal,
   attemptEditPostedJournal,
   reverseJournalEntry,
@@ -427,5 +444,229 @@ describe('Encrypted AES-256-GCM Backups & Update Center Pre-Migration Backup', (
       targetMode: 'canary',
     });
     expect(mig).toBeTruthy();
+  });
+});
+
+describe('Strict 3-Department Zero-Overlap & 403 Isolation', () => {
+  const worlds = ['detergents', 'cosmetics', 'perfumes'] as const;
+
+  const assertDisjoint = (label: string, sets: Record<string, string[]>) => {
+    for (let i = 0; i < worlds.length; i++) {
+      for (let j = i + 1; j < worlds.length; j++) {
+        const a = new Set(sets[worlds[i]]);
+        const overlap = sets[worlds[j]].filter((id) => a.has(id));
+        expect(overlap, `${label} overlap between ${worlds[i]} and ${worlds[j]}`).toEqual([]);
+      }
+    }
+  };
+
+  it('guarantees zero overlapping IDs across detergents, cosmetics, and perfumes in every operational module and keeps each world accounting independently balanced', async () => {
+    const whIds: Record<string, string[]> = {};
+    const itemIds: Record<string, string[]> = {};
+    const batchIds: Record<string, string[]> = {};
+    const movIds: Record<string, string[]> = {};
+    const fmIds: Record<string, string[]> = {};
+    const catIds: Record<string, string[]> = {};
+    const scIds: Record<string, string[]> = {};
+    const moIds: Record<string, string[]> = {};
+    const qcIds: Record<string, string[]> = {};
+    const prIds: Record<string, string[]> = {};
+    const sqIds: Record<string, string[]> = {};
+    const poIds: Record<string, string[]> = {};
+    const phIds: Record<string, string[]> = {};
+    const invIds: Record<string, string[]> = {};
+    const soIds: Record<string, string[]> = {};
+    const payIds: Record<string, string[]> = {};
+    const shfIds: Record<string, string[]> = {};
+    const partnerIds: Record<string, string[]> = {};
+    const jeIds: Record<string, string[]> = {};
+    const ccIds: Record<string, string[]> = {};
+    const crsIds: Record<string, string[]> = {};
+    const enrIds: Record<string, string[]> = {};
+
+    const expectedRevAcc: Record<string, string> = { detergents: '4110', cosmetics: '4120', perfumes: '4130' };
+
+    for (const w of worlds) {
+      const [inv, fm, sc, mo, qc, pur, sal, par, acc, crs] = await Promise.all([
+        listInventory(eliteCtx, { department: w }),
+        listFormulations(eliteCtx, { department: w }),
+        listCostingScenarios(eliteCtx, undefined, w),
+        listManufacturingOrders(eliteCtx, undefined, w),
+        listQcInspections(eliteCtx, undefined, w),
+        listPurchasing(eliteCtx, undefined, w),
+        listSalesAndInvoices(eliteCtx, { department: w }),
+        listPartners(eliteCtx, undefined, undefined, w),
+        getAccountingOverview(eliteCtx, { department: w }),
+        listCoursesAndBooks(eliteCtx, undefined, w),
+      ]);
+
+      expect((inv.warehouses as { id: string }[]).length).toBeGreaterThanOrEqual(3);
+      expect(inv.items.length).toBeGreaterThanOrEqual(8);
+      expect(fm.formulations.length).toBeGreaterThanOrEqual(1);
+      expect(sc.length).toBeGreaterThanOrEqual(1);
+      expect((mo as { id: string }[]).length).toBeGreaterThanOrEqual(1);
+      expect(qc.length).toBeGreaterThanOrEqual(1);
+      expect(pur.orders.length).toBeGreaterThanOrEqual(1);
+      expect(sal.invoices.length).toBeGreaterThanOrEqual(1);
+      expect((sal.shifts as { id: string }[]).length).toBeGreaterThanOrEqual(1);
+      expect(par.length).toBeGreaterThanOrEqual(3);
+      expect(acc.journals.length).toBeGreaterThanOrEqual(3);
+      expect((crs.catalog as { id: string }[]).length).toBeGreaterThanOrEqual(1);
+
+      // Every world's accounting is independently balanced!
+      expect(acc.trialBalance.isBalanced, `${w} trialBalance`).toBe(true);
+      expect(acc.balanceSheet.isBalanced, `${w} balanceSheet`).toBe(true);
+
+      // Sibling revenue accounts (4110/4120/4130) are hidden from Chart of Accounts!
+      const codes = new Set(acc.allAccounts.map((a) => a.code));
+      expect(codes.has(expectedRevAcc[w])).toBe(true);
+      for (const other of worlds) {
+        if (other !== w) expect(codes.has(expectedRevAcc[other]), `${w} must hide ${expectedRevAcc[other]}`).toBe(false);
+      }
+
+      whIds[w] = (inv.warehouses as { id: string }[]).map((x) => x.id);
+      itemIds[w] = inv.items.map((x) => x.id);
+      batchIds[w] = (inv.batches as { id: string }[]).map((x) => x.id);
+      movIds[w] = (inv.movements as { id: string }[]).map((x) => x.id);
+      fmIds[w] = fm.formulations.map((x) => x.id);
+      catIds[w] = (fm.categories as { id: string }[]).map((x) => x.id);
+      scIds[w] = sc.map((x) => x.id);
+      moIds[w] = (mo as { id: string }[]).map((x) => x.id);
+      qcIds[w] = qc.map((x) => x.id);
+      prIds[w] = (pur.requests as { id: string }[]).map((x) => x.id);
+      sqIds[w] = (pur.quotes as { id: string }[]).map((x) => x.id);
+      poIds[w] = pur.orders.map((x) => x.id);
+      phIds[w] = (pur.priceHistory as { id: string }[]).map((x) => x.id);
+      invIds[w] = sal.invoices.map((x) => x.id);
+      soIds[w] = (sal.orders as { id: string }[]).map((x) => x.id);
+      payIds[w] = (sal.payments as { id: string }[]).map((x) => x.id);
+      shfIds[w] = (sal.shifts as { id: string }[]).map((x) => x.id);
+      partnerIds[w] = par.map((x) => x.id);
+      jeIds[w] = acc.journals.map((x) => x.id);
+      ccIds[w] = (acc.costCenters as { code: string }[]).map((x) => x.code);
+      crsIds[w] = (crs.catalog as { id: string }[]).map((x) => x.id);
+      enrIds[w] = (crs.enrollments as { id: string }[]).map((x) => x.id);
+    }
+
+    assertDisjoint('warehouses', whIds);
+    assertDisjoint('items', itemIds);
+    assertDisjoint('batches', batchIds);
+    assertDisjoint('movements', movIds);
+    assertDisjoint('formulations', fmIds);
+    assertDisjoint('categories', catIds);
+    assertDisjoint('costingScenarios', scIds);
+    assertDisjoint('manufacturingOrders', moIds);
+    assertDisjoint('qcInspections', qcIds);
+    assertDisjoint('purchaseRequests', prIds);
+    assertDisjoint('supplierQuotes', sqIds);
+    assertDisjoint('purchaseOrders', poIds);
+    assertDisjoint('priceHistory', phIds);
+    assertDisjoint('invoices', invIds);
+    assertDisjoint('salesOrders', soIds);
+    assertDisjoint('payments', payIds);
+    assertDisjoint('posShifts', shfIds);
+    assertDisjoint('partners', partnerIds);
+    assertDisjoint('journals', jeIds);
+    assertDisjoint('costCenters', ccIds);
+    assertDisjoint('courses', crsIds);
+    assertDisjoint('enrollments', enrIds);
+  });
+
+  it('rejects cross-department reads and writes with 403 DEPARTMENT_ISOLATION_VIOLATION', async () => {
+    const [detInv, perInv, perFm, perMo, perPar, perQc, perAcc, perSal, perCrs, perSc] = await Promise.all([
+      listInventory(eliteCtx, { department: 'detergents' }),
+      listInventory(eliteCtx, { department: 'perfumes' }),
+      listFormulations(eliteCtx, { department: 'perfumes' }),
+      listManufacturingOrders(eliteCtx, undefined, 'perfumes'),
+      listPartners(eliteCtx, undefined, undefined, 'perfumes'),
+      listQcInspections(eliteCtx, undefined, 'perfumes'),
+      getAccountingOverview(eliteCtx, { department: 'perfumes' }),
+      listSalesAndInvoices(eliteCtx, { department: 'perfumes' }),
+      listCoursesAndBooks(eliteCtx, undefined, 'perfumes'),
+      listCostingScenarios(eliteCtx, undefined, 'perfumes'),
+    ]);
+    const detWhId = (detInv.warehouses as { id: string }[])[0].id;
+    const detItemId = detInv.items[0].id;
+    const perItemId = perInv.items[0].id;
+    const perFmId = perFm.formulations[0].id;
+    const perMoId = (perMo as { id: string }[])[0].id;
+    const perSupId = perPar.find((p) => p.partner_type === 'supplier')!.id;
+    const perQcId = perQc[0].id;
+    const perJeId = perAcc.journals[0].id;
+    const perShiftId = (perSal.shifts as { id: string }[])[0].id;
+    const perCrsId = (perCrs.catalog as { id: string }[])[0].id;
+    const perScId = perSc[0].id;
+
+    const expectIso = async (p: Promise<unknown>) => {
+      await expect(p).rejects.toMatchObject({ code: 'DEPARTMENT_ISOLATION_VIOLATION', statusCode: 403 });
+    };
+
+    await expectIso(getFormulationDetail(eliteCtx, perFmId, undefined, undefined, 'detergents'));
+    await expectIso(getManufacturingOrderDetail(eliteCtx, perMoId, undefined, 'detergents'));
+    await expectIso(getPartnerStatement(eliteCtx, perSupId, undefined, 'detergents'));
+    await expectIso(
+      createFormulation(
+        eliteCtx,
+        {
+          code: 'FM-ISO-BAD',
+          nameAr: 'اختبار تداخل',
+          nameEn: 'Leak Test',
+          department: 'detergents',
+          subcategory: 'dish_liquid',
+          baseBatchSizeKg: 10,
+          ingredients: [{ itemId: perItemId, additionOrder: 1, phase: 'A', percentage: 100 }],
+          steps: [],
+        },
+        undefined,
+        'detergents'
+      )
+    );
+    await expectIso(
+      createManufacturingOrder(
+        eliteCtx,
+        { formulationId: perFmId, warehouseId: detWhId, plannedWeightKg: 5, unitWeightG: 100 },
+        undefined,
+        'detergents'
+      )
+    );
+    await expectIso(
+      createPurchaseOrder(
+        eliteCtx,
+        { supplierId: perSupId, warehouseId: detWhId, items: [{ itemId: detItemId, qty: 1, unitPrice: 10 }] },
+        undefined,
+        'detergents'
+      )
+    );
+    await expectIso(
+      createInvoice(
+        eliteCtx,
+        {
+          invoiceType: 'sales',
+          currencyCode: 'EGP',
+          paymentMethod: 'cash',
+          items: [{ itemId: perItemId, description: 'Leak', qty: 1, unitPrice: 10 }],
+        },
+        { departmentScope: 'detergents' }
+      )
+    );
+    await expectIso(
+      createManualJournal(
+        eliteCtx,
+        {
+          description: 'Cross revenue account leak',
+          lines: [
+            { accountCode: '1110', debit: 100, credit: 0 },
+            { accountCode: '4130', debit: 0, credit: 100 },
+          ],
+        },
+        undefined,
+        'detergents'
+      )
+    );
+    await expectIso(reverseJournalEntry(eliteCtx, perJeId, 'cross dept test', undefined, 'detergents'));
+    await expectIso(closePosShift(eliteCtx, perShiftId, 0, 'cross dept test', undefined, 'detergents'));
+    await expectIso(enrollCourseBuyer(eliteCtx, { courseId: perCrsId, buyerName: 'Leak' }, undefined, 'detergents'));
+    await expectIso(decideQcInspection(eliteCtx, perQcId, { decision: 'approved' }, undefined, 'detergents'));
+    await expectIso(deleteCostingScenario(eliteCtx, perScId, undefined, 'detergents'));
   });
 });

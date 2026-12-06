@@ -13,9 +13,9 @@ export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const body = await req.json();
   const scope = extractDepartmentScope(req);
-  if (scope && !body?.department) body.department = scope;
+  if (scope) body.department = scope;
   if (body?.action === 'add_category') {
-    return NextResponse.json(await createCustomCategory(ctx, body), { status: 201 });
+    return NextResponse.json(await createCustomCategory(ctx, body, undefined, scope), { status: 201 });
   }
-  return NextResponse.json(await createFormulation(ctx, body), { status: 201 });
+  return NextResponse.json(await createFormulation(ctx, body, undefined, scope), { status: 201 });
 });

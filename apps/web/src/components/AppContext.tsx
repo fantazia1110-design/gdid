@@ -517,6 +517,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeWorldRef.current = world;
       setActiveWorldState(world);
       setFocusDepartment(world);
+      setGlobalSearch('');
       setActiveSection(section ?? 'dashboard');
       setWorldSwitchCounter((c) => c + 1);
       if (user?.tenantSlug) {
@@ -537,6 +538,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, null);
     setActiveWorldState(null);
     setFocusDepartment('all');
+    setGlobalSearch('');
     setActiveSection('dashboard');
   }, []);
 

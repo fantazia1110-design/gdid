@@ -1,6 +1,6 @@
 import { add, createInvoiceSchema, div, generateUuid, mul, roundMoney, roundQty, sub, toDec } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, deptToCostCenter, deptToRevenueAccount, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { issueStockByPolicyInternal, receiveBatchInternal } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
 
@@ -11,12 +11,20 @@ export async function listSalesAndInvoices(
 ) {
   requirePerm(ctx, 'sales', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
-  const dep = filters?.department && filters.department !== 'all' ? filters.department : null;
+  const dep = normalizeDepartment(filters?.department);
 
   const params: unknown[] = [];
+  const clauses: string[] = [];
   const invoiceTypeFilter = filters?.invoiceType && filters.invoiceType !== 'all' ? filters.invoiceType : null;
-  const where = invoiceTypeFilter ? 'WHERE invoice_type = $1' : '';
-  if (invoiceTypeFilter) params.push(invoiceTypeFilter);
+  if (invoiceTypeFilter) {
+    params.push(invoiceTypeFilter);
+    clauses.push(`invoice_type = $${params.length}`);
+  }
+  if (dep) {
+    params.push(dep);
+    clauses.push(`department = $${params.length}`);
+  }
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
 
   const invoices = await conn.queryRaw<{ id: string }>(
     `SELECT * FROM public.invoices ${where} ORDER BY issued_at DESC, created_at DESC LIMIT 120`,
@@ -26,7 +34,7 @@ export async function listSalesAndInvoices(
     `SELECT ii.*, i.department AS item_department
      FROM public.invoice_items ii
      LEFT JOIN public.items i ON i.id = ii.item_id
-     ${dep ? 'WHERE i.department = $1' : ''}`,
+     ${dep ? 'WHERE (i.department = $1 OR i.id IS NULL)' : ''}`,
     dep ? [dep] : []
   );
   const byInv = new Map<string, unknown[]>();
@@ -35,35 +43,30 @@ export async function listSalesAndInvoices(
     arr.push(l);
     byInv.set(l.invoice_id, arr);
   }
-  const scopedInvoices = invoices
-    .map((i) => ({ ...i, items: byInv.get(i.id) ?? [] }))
-    .filter((i) => (!dep ? true : i.items.length > 0));
-  const allowedInvIds = new Set(scopedInvoices.map((i) => i.id));
-
-  const deptItemIds = dep
-    ? new Set(
-        (await conn.queryRaw<{ id: string }>('SELECT id FROM public.items WHERE department = $1', [dep])).map((r) => r.id)
-      )
-    : null;
+  const scopedInvoices = invoices.map((i) => ({ ...i, items: byInv.get(i.id) ?? [] }));
 
   const rawOrders = await conn.queryRaw<{ items_json: string }>(
     `SELECT so.*, p.name AS customer_name FROM public.sales_orders so
      LEFT JOIN public.partners p ON p.id = so.customer_id
-     ORDER BY so.created_at DESC LIMIT 60`
+     ${dep ? 'WHERE so.department = $1' : ''}
+     ORDER BY so.created_at DESC LIMIT 60`,
+    dep ? [dep] : []
   );
-  const orders = rawOrders
-    .map((o) => ({ ...o, items: JSON.parse(o.items_json || '[]') as { itemId?: string; item_id?: string }[] }))
-    .filter((o) => (!dep ? true : o.items.some((x) => deptItemIds?.has(x.itemId || x.item_id || ''))));
+  const orders = rawOrders.map((o) => ({ ...o, items: JSON.parse(o.items_json || '[]') as { itemId?: string; item_id?: string }[] }));
 
-  const rawPayments = await conn.queryRaw<{ invoice_id: string | null }>(
+  const payments = await conn.queryRaw<{ invoice_id: string | null }>(
     `SELECT pay.*, p.name AS partner_name, i.invoice_no
      FROM public.payments pay
      LEFT JOIN public.partners p ON p.id = pay.partner_id
      LEFT JOIN public.invoices i ON i.id = pay.invoice_id
-     ORDER BY pay.paid_at DESC LIMIT 80`
+     ${dep ? 'WHERE pay.department = $1' : ''}
+     ORDER BY pay.paid_at DESC LIMIT 80`,
+    dep ? [dep] : []
   );
-  const payments = dep ? rawPayments.filter((p) => p.invoice_id && allowedInvIds.has(p.invoice_id)) : rawPayments;
-  const shifts = await conn.queryRaw('SELECT * FROM public.pos_shifts ORDER BY opened_at DESC LIMIT 30');
+  const shifts = await conn.queryRaw(
+    `SELECT * FROM public.pos_shifts ${dep ? 'WHERE department = $1' : ''} ORDER BY opened_at DESC LIMIT 30`,
+    dep ? [dep] : []
+  );
 
   return {
     invoices: scopedInvoices,
@@ -84,12 +87,14 @@ export async function listSalesAndInvoices(
 export async function createInvoice(
   ctx: AuthContext,
   rawInput: unknown,
-  extra?: { shiftId?: string | null },
+  extra?: { shiftId?: string | null; departmentScope?: string },
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'sales', 'create');
   const input = createInvoiceSchema.parse(rawInput);
   const conn = await openVerifiedTenant(ctx, manager);
+  const rawDept = typeof rawInput === 'object' && rawInput !== null ? (rawInput as { department?: string }).department : undefined;
+  let invDept = normalizeDepartment(extra?.departmentScope) ?? normalizeDepartment(rawDept);
 
   // Strict idempotency check: never duplicate an invoice!
   if (input.operationId) {
@@ -106,12 +111,28 @@ export async function createInvoice(
     requirePerm(ctx, 'sales', 'discount');
   }
 
-  // Resolve partner name
+  // Resolve partner & validate department ownership
   let partnerName = 'عميل نقدي مباشر (Walk-in)';
   if (input.partnerId) {
-    const p = await conn.queryRaw<{ name: string }>('SELECT name FROM public.partners WHERE id = $1', [input.partnerId]);
-    if (p[0]) partnerName = p[0].name;
+    const p = await conn.queryRaw<{ name: string; department: string }>('SELECT name, department FROM public.partners WHERE id = $1', [input.partnerId]);
+    if (!p[0]) throw new DomainError('NOT_FOUND', 'Partner not found', 404);
+    if (!invDept) invDept = normalizeDepartment(p[0].department);
+    assertSameDepartment(p[0].department, invDept, 'العميل / المورد');
+    partnerName = p[0].name;
   }
+
+  // Validate every item line belongs to the same department
+  for (const l of input.items) {
+    if (!l.itemId) continue;
+    const ir = await conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [l.itemId]);
+    if (!ir[0]) throw new DomainError('NOT_FOUND', `Item not found: ${l.itemId}`, 404);
+    if (!invDept) invDept = normalizeDepartment(ir[0].department);
+    assertSameDepartment(ir[0].department, invDept, 'الصنف في الفاتورة');
+  }
+
+  const finalDept = invDept ?? 'detergents';
+  const cc = deptToCostCenter(finalDept);
+  const revAcc = deptToRevenueAccount(finalDept);
 
   // Snapshot historical exchange rate used at transaction time
   let fxRate = input.exchangeRate ? toDec(input.exchangeRate) : toDec(1);
@@ -124,10 +145,15 @@ export async function createInvoice(
   }
 
   let whId = input.warehouseId ?? null;
-  if (!whId) {
-    const pref = input.invoiceType.startsWith('sales') ? 'WH-FG' : 'WH-MAIN';
+  if (whId) {
+    const wRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.warehouses WHERE id = $1', [whId]);
+    if (!wRow[0]) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+    assertSameDepartment(wRow[0].department, finalDept, 'المستودع');
+  } else {
+    const deptCode = finalDept === 'detergents' ? 'DET' : finalDept === 'cosmetics' ? 'COS' : 'PER';
+    const pref = input.invoiceType.startsWith('sales') ? `WH-${deptCode}-FG` : `WH-${deptCode}-RM`;
     const w = await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses WHERE code = $1 LIMIT 1', [pref]);
-    const fallback = w[0] ? w : await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses LIMIT 1');
+    const fallback = w[0] ? w : await conn.queryRaw<{ id: string }>('SELECT id FROM public.warehouses WHERE department = $1 LIMIT 1', [finalDept]);
     whId = fallback[0]?.id ?? null;
   }
 
@@ -211,7 +237,7 @@ export async function createInvoice(
   if (input.invoiceType === 'sales' || input.invoiceType === 'debit_note') {
     if (paidBase.gt(0)) jeLines.push({ accountCode: cashAcc, partnerId: input.partnerId, description: `تحصيل ${invNo}`, debit: roundMoney(paidBase, 4), credit: '0' });
     if (unpaidBase.gt(0)) jeLines.push({ accountCode: '1130', partnerId: input.partnerId, description: `ذمة عميل ${partnerName}`, debit: roundMoney(unpaidBase, 4), credit: '0' });
-    jeLines.push({ accountCode: '4100', partnerId: input.partnerId, description: `إيراد مبيعات ${invNo}`, debit: '0', credit: baseTaxable });
+    jeLines.push({ accountCode: revAcc, partnerId: input.partnerId, description: `إيراد مبيعات ${invNo}`, debit: '0', credit: baseTaxable });
     if (toDec(baseTax).gt(0)) jeLines.push({ accountCode: '2120', description: 'ضريبة قيمة مضافة مخرجات', debit: '0', credit: baseTax });
     if (totalCogsBase.gt(0)) {
       jeLines.push({ accountCode: '5100', description: 'تكلفة بضاعة مباعة', debit: roundMoney(totalCogsBase, 4), credit: '0' });
@@ -242,9 +268,10 @@ export async function createInvoice(
       description: `قيد تلقائي — ${invNo} (${partnerName})`,
       docType: input.invoiceType,
       docId: invId,
+      department: finalDept,
       currencyCode: input.currencyCode.toUpperCase(),
       exchangeRate: fxRate.toFixed(6),
-      lines: jeLines,
+      lines: jeLines.map((l) => ({ ...l, costCenterCode: cc })),
       createdBy: ctx.fullName,
       operationId: input.operationId ? `${input.operationId}:je` : undefined,
     });
@@ -253,10 +280,10 @@ export async function createInvoice(
 
   const invStatus = paid.gte(total) ? 'paid' : paid.gt(0) ? 'partial' : 'posted';
   await conn.queryRaw(
-    `INSERT INTO public.invoices (id, invoice_no, invoice_type, partner_id, partner_name, warehouse_id, shift_id, currency_code, exchange_rate, subtotal, discount, tax_pct, tax_amount, total, total_base, paid_amount, payment_method, status, journal_entry_id, notes, created_by, operation_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
+    `INSERT INTO public.invoices (id, invoice_no, invoice_type, department, partner_id, partner_name, warehouse_id, shift_id, currency_code, exchange_rate, subtotal, discount, tax_pct, tax_amount, total, total_base, paid_amount, payment_method, status, journal_entry_id, notes, created_by, operation_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
     [
-      invId, invNo, input.invoiceType, input.partnerId ?? null, partnerName, whId, extra?.shiftId ?? null,
+      invId, invNo, input.invoiceType, finalDept, input.partnerId ?? null, partnerName, whId, extra?.shiftId ?? null,
       input.currencyCode.toUpperCase(), fxRate.toFixed(6), roundMoney(subtotal, 4), roundMoney(discount, 4),
       roundMoney(input.taxPct, 4), roundMoney(taxAmt, 4), roundMoney(total, 4), roundMoney(totalBase, 4),
       roundMoney(paid, 4), input.paymentMethod, invStatus, journalEntryId, input.notes ?? '', ctx.fullName,
@@ -287,10 +314,10 @@ export async function createInvoice(
   if (paid.gt(0)) {
     const dir = input.invoiceType === 'sales' || input.invoiceType === 'purchase_return' ? 'in' : 'out';
     await conn.queryRaw(
-      `INSERT INTO public.payments (id, payment_no, partner_id, invoice_id, direction, amount, currency_code, exchange_rate, method, account_code, journal_entry_id, created_by, operation_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      `INSERT INTO public.payments (id, payment_no, department, partner_id, invoice_id, direction, amount, currency_code, exchange_rate, method, account_code, journal_entry_id, created_by, operation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [
-        generateUuid(), makeDocNumber('PAY'), input.partnerId ?? null, invId, dir, roundMoney(paid, 4),
+        generateUuid(), makeDocNumber('PAY'), finalDept, input.partnerId ?? null, invId, dir, roundMoney(paid, 4),
         input.currencyCode.toUpperCase(), fxRate.toFixed(6), input.paymentMethod === 'credit' ? 'cash' : input.paymentMethod,
         cashAcc, journalEntryId, ctx.fullName, input.operationId ? `${input.operationId}:pay` : null,
       ]
@@ -320,11 +347,22 @@ export async function createInvoice(
 
 export async function recordStandalonePayment(
   ctx: AuthContext,
-  input: { partnerId: string; invoiceId?: string | null; direction: 'in' | 'out'; amount: string | number; method: 'cash' | 'card' | 'bank_transfer'; notes?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  input: { partnerId: string; invoiceId?: string | null; direction: 'in' | 'out'; amount: string | number; method: 'cash' | 'card' | 'bank_transfer'; notes?: string; department?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'sales', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  const pRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.partners WHERE id = $1', [input.partnerId]);
+  if (!pRow[0]) throw new DomainError('NOT_FOUND', 'Partner not found', 404);
+  const dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department) ?? normalizeDepartment(pRow[0].department) ?? 'detergents';
+  assertSameDepartment(pRow[0].department, dep, 'العميل / المورد');
+  if (input.invoiceId) {
+    const iRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.invoices WHERE id = $1', [input.invoiceId]);
+    if (!iRow[0]) throw new DomainError('NOT_FOUND', 'Invoice not found', 404);
+    assertSameDepartment(iRow[0].department, dep, 'الفاتورة');
+  }
+  const cc = deptToCostCenter(dep);
   const amt = toDec(input.amount);
   if (amt.lte(0)) throw new DomainError('INVALID_AMOUNT', 'Payment amount must be > 0.');
   const cashAcc = input.method === 'cash' ? '1110' : '1120';
@@ -332,20 +370,20 @@ export async function recordStandalonePayment(
 
   const lines = input.direction === 'in'
     ? [
-        { accountCode: cashAcc, partnerId: input.partnerId, description: `تحصيل دفعة ${payNo}`, debit: roundMoney(amt, 4), credit: '0' },
-        { accountCode: '1130', partnerId: input.partnerId, description: 'تخفيض ذمة عميل', debit: '0', credit: roundMoney(amt, 4) },
+        { accountCode: cashAcc, costCenterCode: cc, partnerId: input.partnerId, description: `تحصيل دفعة ${payNo}`, debit: roundMoney(amt, 4), credit: '0' },
+        { accountCode: '1130', costCenterCode: cc, partnerId: input.partnerId, description: 'تخفيض ذمة عميل', debit: '0', credit: roundMoney(amt, 4) },
       ]
     : [
-        { accountCode: '2110', partnerId: input.partnerId, description: `سداد مورد ${payNo}`, debit: roundMoney(amt, 4), credit: '0' },
-        { accountCode: cashAcc, partnerId: input.partnerId, description: 'خروج نقدية/بنك', debit: '0', credit: roundMoney(amt, 4) },
+        { accountCode: '2110', costCenterCode: cc, partnerId: input.partnerId, description: `سداد مورد ${payNo}`, debit: roundMoney(amt, 4), credit: '0' },
+        { accountCode: cashAcc, costCenterCode: cc, partnerId: input.partnerId, description: 'خروج نقدية/بنك', debit: '0', credit: roundMoney(amt, 4) },
       ];
-  const je = await postJournalEntryInternal(conn, { description: `سند ${input.direction === 'in' ? 'قبض' : 'صرف'} ${payNo}`, docType: 'payment', docId: payNo, lines, createdBy: ctx.fullName });
+  const je = await postJournalEntryInternal(conn, { description: `سند ${input.direction === 'in' ? 'قبض' : 'صرف'} ${payNo}`, docType: 'payment', docId: payNo, department: dep, lines, createdBy: ctx.fullName });
 
   const id = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.payments (id, payment_no, partner_id, invoice_id, direction, amount, method, account_code, journal_entry_id, notes, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-    [id, payNo, input.partnerId, input.invoiceId ?? null, input.direction, roundMoney(amt, 4), input.method, cashAcc, je.id, input.notes ?? '', ctx.fullName]
+    `INSERT INTO public.payments (id, payment_no, department, partner_id, invoice_id, direction, amount, method, account_code, journal_entry_id, notes, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [id, payNo, dep, input.partnerId, input.invoiceId ?? null, input.direction, roundMoney(amt, 4), input.method, cashAcc, je.id, input.notes ?? '', ctx.fullName]
   );
 
   // Direction 'in' reduces customer receivable balance; 'out' increases (reduces negative) supplier payable balance
@@ -366,37 +404,62 @@ export async function recordStandalonePayment(
 
 export async function createSalesOrderOrQuote(
   ctx: AuthContext,
-  input: { orderKind: 'quote' | 'order'; customerId?: string | null; shippingAddress?: string; trackingNo?: string; items: { itemId?: string; description: string; qty: number; unitPrice: number }[]; notes?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  input: { orderKind: 'quote' | 'order'; customerId?: string | null; shippingAddress?: string; trackingNo?: string; items: { itemId?: string; description: string; qty: number; unitPrice: number }[]; notes?: string; department?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'sales', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  let dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department);
+  if (input.customerId) {
+    const cRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.partners WHERE id = $1', [input.customerId]);
+    if (!cRow[0]) throw new DomainError('NOT_FOUND', 'Customer not found', 404);
+    if (!dep) dep = normalizeDepartment(cRow[0].department);
+    assertSameDepartment(cRow[0].department, dep, 'العميل');
+  }
+  for (const it of input.items) {
+    if (!it.itemId) continue;
+    const iRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [it.itemId]);
+    if (!iRow[0]) throw new DomainError('NOT_FOUND', `Item not found: ${it.itemId}`, 404);
+    if (!dep) dep = normalizeDepartment(iRow[0].department);
+    assertSameDepartment(iRow[0].department, dep, 'الصنف في أمر البيع');
+  }
+  const finalDept = dep ?? 'detergents';
   const total = add(...input.items.map((i) => mul(i.qty, i.unitPrice)));
   const id = generateUuid();
   const orderNo = makeDocNumber(input.orderKind === 'quote' ? 'QT' : 'SO');
   await conn.queryRaw(
-    `INSERT INTO public.sales_orders (id, order_no, order_kind, customer_id, total, status, shipping_address, tracking_no, items_json, notes, created_by)
-     VALUES ($1,$2,$3,$4,$5,'open',$6,$7,$8,$9,$10)`,
-    [id, orderNo, input.orderKind, input.customerId ?? null, roundMoney(total, 4), input.shippingAddress ?? '', input.trackingNo ?? '', JSON.stringify(input.items), input.notes ?? '', ctx.fullName]
+    `INSERT INTO public.sales_orders (id, order_no, order_kind, department, customer_id, total, status, shipping_address, tracking_no, items_json, notes, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,'open',$7,$8,$9,$10,$11)`,
+    [id, orderNo, input.orderKind, finalDept, input.customerId ?? null, roundMoney(total, 4), input.shippingAddress ?? '', input.trackingNo ?? '', JSON.stringify(input.items), input.notes ?? '', ctx.fullName]
   );
-  return { id, orderNo, total: roundMoney(total, 4) };
+  return { id, orderNo, department: finalDept, total: roundMoney(total, 4) };
 }
 
-// POS / Cashier Shift Management & Fast Checkout
-export async function openPosShift(ctx: AuthContext, openingCash: string | number, manager: MultiTenantDbManager = getDbManager()) {
+// POS / Cashier Shift Management & Fast Checkout (strictly isolated per department!)
+export async function openPosShift(
+  ctx: AuthContext,
+  openingCash: string | number,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
   requirePerm(ctx, 'pos', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
-  const open = await conn.queryRaw<{ id: string; shift_no: string }>(`SELECT id, shift_no FROM public.pos_shifts WHERE status = 'open' LIMIT 1`);
+  const dep = normalizeDepartment(departmentScope) ?? 'detergents';
+  const open = await conn.queryRaw<{ id: string; shift_no: string; department: string }>(
+    `SELECT id, shift_no, department FROM public.pos_shifts WHERE status = 'open' AND department = $1 LIMIT 1`,
+    [dep]
+  );
   if (open[0]) return open[0];
   const id = generateUuid();
-  const shiftNo = makeDocNumber('SHF');
+  const shiftNo = makeDocNumber(`SHF-${dep.slice(0, 3).toUpperCase()}`);
   const floatAmt = roundMoney(openingCash, 4);
   await conn.queryRaw(
-    `INSERT INTO public.pos_shifts (id, shift_no, cashier_id, cashier_name, opening_cash, expected_cash, status)
-     VALUES ($1,$2,$3,$4,$5,$5,'open')`,
-    [id, shiftNo, ctx.userId, ctx.fullName, floatAmt]
+    `INSERT INTO public.pos_shifts (id, shift_no, department, cashier_id, cashier_name, opening_cash, expected_cash, status)
+     VALUES ($1,$2,$3,$4,$5,$6,$6,'open')`,
+    [id, shiftNo, dep, ctx.userId, ctx.fullName, floatAmt]
   );
-  return { id, shift_no: shiftNo, opening_cash: floatAmt, status: 'open' };
+  return { id, shift_no: shiftNo, department: dep, opening_cash: floatAmt, status: 'open' };
 }
 
 export async function closePosShift(
@@ -404,12 +467,17 @@ export async function closePosShift(
   shiftId: string,
   countedCash: string | number,
   notes?: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'pos', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
-  const rows = await conn.queryRaw<{ expected_cash: string; status: string }>('SELECT expected_cash::text, status FROM public.pos_shifts WHERE id = $1', [shiftId]);
+  const rows = await conn.queryRaw<{ expected_cash: string; status: string; department: string }>(
+    'SELECT expected_cash::text, status, department FROM public.pos_shifts WHERE id = $1',
+    [shiftId]
+  );
   if (!rows[0]) throw new DomainError('NOT_FOUND', 'Shift not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'وردية الكاشير');
   if (rows[0].status === 'closed') throw new DomainError('ALREADY_CLOSED', 'Shift already closed', 409);
   const variance = sub(countedCash, rows[0].expected_cash);
   await conn.queryRaw(
@@ -428,15 +496,27 @@ export async function posCheckout(
     discountAmount?: number | string;
     taxPct?: number | string;
     operationId?: string;
+    department?: string;
     items: { itemId: string; description: string; qty: number; unitPrice: number }[];
   },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'pos', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
-  let shiftRows = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.pos_shifts WHERE status = 'open' ORDER BY opened_at DESC LIMIT 1`);
+  let dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department);
+  if (!dep && input.items[0]?.itemId) {
+    const ir = await conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [input.items[0].itemId]);
+    dep = normalizeDepartment(ir[0]?.department);
+  }
+  const finalDept = dep ?? 'detergents';
+
+  let shiftRows = await conn.queryRaw<{ id: string }>(
+    `SELECT id FROM public.pos_shifts WHERE status = 'open' AND department = $1 ORDER BY opened_at DESC LIMIT 1`,
+    [finalDept]
+  );
   if (!shiftRows[0]) {
-    const opened = await openPosShift(ctx, 0, manager);
+    const opened = await openPosShift(ctx, 0, manager, finalDept);
     shiftRows = [{ id: opened.id }];
   }
   const shiftId = shiftRows[0].id;
@@ -445,6 +525,7 @@ export async function posCheckout(
     ctx,
     {
       invoiceType: 'sales',
+      department: finalDept,
       partnerId: input.partnerId ?? null,
       currencyCode: 'EGP',
       discountAmount: input.discountAmount ?? 0,
@@ -454,7 +535,7 @@ export async function posCheckout(
       notes: 'فاتورة نقطة بيع كاشير (POS)',
       items: input.items.map((i) => ({ ...i, uomCode: 'pcs' })),
     },
-    { shiftId },
+    { shiftId, departmentScope: finalDept },
     manager
   );
 

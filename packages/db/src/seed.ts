@@ -313,65 +313,89 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     );
   }
 
-  // Warehouses
-  const whMainRows = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-MAIN'`);
-  const whMainId = whMainRows[0].id;
-  const whPkgId = generateUuid();
-  const whFgId = generateUuid();
+  // 9 Dedicated Warehouses (3 strictly isolated per Industrial Department)
+  const whDetRmId = (await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-DET-RM'`))[0].id;
+  const whCosRmId = (await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-COS-RM'`))[0].id;
+  const whPerRmId = (await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-PER-RM'`))[0].id;
+  const whDetPkgId = generateUuid();
+  const whDetFgId = generateUuid();
+  const whCosPkgId = generateUuid();
+  const whCosFgId = generateUuid();
+  const whPerPkgId = generateUuid();
+  const whPerFgId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.warehouses (id, code, name_ar, name_en, location, manager_name) VALUES
-       ($1, 'WH-PKG', 'مستودع العبوات والاستيكرات', 'Packaging & Labels Warehouse', 'المنطقة الصناعية B2 — 6 أكتوبر', 'خالد فؤاد'),
-       ($2, 'WH-FG', 'مستودع المنتجات النهائية والتوزيع', 'Finished Goods Warehouse', 'صالة الشحن الرئيسية — 6 أكتوبر', 'عمر شوقي')`,
-    [whPkgId, whFgId]
+    `INSERT INTO public.warehouses (id, code, name_ar, name_en, department, location, manager_name) VALUES
+       ($1, 'WH-DET-PKG', 'مستودع عبوات واستيكرات المنظفات', 'Detergents Packaging Warehouse', 'detergents', 'قطاع المنظفات B1 — 6 أكتوبر', 'خالد فؤاد'),
+       ($2, 'WH-DET-FG', 'مستودع منتجات المنظفات التامة', 'Detergents Finished Goods Warehouse', 'detergents', 'صالة شحن المنظفات — 6 أكتوبر', 'عمر شوقي'),
+       ($3, 'WH-COS-PKG', 'مستودع عبوات مستحضرات التجميل (GMP)', 'Cosmetics Packaging Warehouse', 'cosmetics', 'غرفة نظيفة C1 — 6 أكتوبر', 'ريم حسن'),
+       ($4, 'WH-COS-FG', 'مستودع منتجات التجميل التامة', 'Cosmetics Finished Goods Warehouse', 'cosmetics', 'مخزن مكيّف C2 — 6 أكتوبر', 'سلمى طارق'),
+       ($5, 'WH-PER-PKG', 'مستودع زجاجات وأغطية العطور', 'Perfumes Glassware & Caps Warehouse', 'perfumes', 'قطاع العطور D1 — 6 أكتوبر', 'رامي نبيل'),
+       ($6, 'WH-PER-FG', 'مستودع العطور الجاهزة والمعتّقة', 'Perfumes Finished & Maceration Vault', 'perfumes', 'خزنة التعتيق المبردة D2 — 6 أكتوبر', 'كريم فوزي')`,
+    [whDetPkgId, whDetFgId, whCosPkgId, whCosFgId, whPerPkgId, whPerFgId]
   );
 
-  // Partners (Suppliers & Customers)
-  const supChemId = generateUuid();
-  const supFragId = generateUuid();
-  const supPkgId = generateUuid();
-  const cust1Id = generateUuid();
-  const cust2Id = generateUuid();
-  const cust3Id = generateUuid();
+  // 9 Dedicated Partners (2 suppliers + 1 customer strictly isolated per department — zero cross-department overlap!)
+  const supDetChemId = generateUuid();
+  const supDetPkgId = generateUuid();
+  const custDetId = generateUuid();
+  const supCosChemId = generateUuid();
+  const supCosPkgId = generateUuid();
+  const custCosId = generateUuid();
+  const supPerOilId = generateUuid();
+  const supPerPkgId = generateUuid();
+  const custPerId = generateUuid();
 
   await conn.queryRaw(
-    `INSERT INTO public.partners (id, code, partner_type, name, phone, email, address, country_code, currency_code, tax_id, credit_limit, balance, rating) VALUES
-       ($1, 'SUP-001', 'supplier', 'المتحدة للكيماويات الصناعية (BASF Partner)', '+20 2 3833 4100', 'orders@unitedchem.eg', 'العاشر من رمضان، مصر', 'EG', 'EGP', 'EG-111-222-333', 500000, -48500, 4.90),
-       ($2, 'SUP-002', 'supplier', 'غراس أروما للزيوت العطرية الفرنسية', '+33 4 93 36 00 12', 'export@grasse-aroma.fr', 'Grasse, France', 'FR', 'EUR', 'FR-884920192', 350000, -22000, 4.85),
-       ($3, 'SUP-003', 'supplier', 'النخبة للعبوات الزجاجية والبلاستيك', '+20 100 778 9020', 'sales@elitepack.eg', 'العبور الصناعية، مصر', 'EG', 'EGP', 'EG-209-443-812', 250000, -14200, 4.60),
-       ($4, 'CUS-001', 'customer', 'سلسلة هايبر رويال ماركت', '+20 2 2617 9900', 'purchasing@hyperroyal.eg', 'التجمع الخامس، القاهرة', 'EG', 'EGP', 'EG-771-902-114', 400000, 62500, 4.95),
-       ($5, 'CUS-002', 'customer', 'مجموعة لافندر للتجميل والصيدليات', '+20 111 452 7788', 'supply@lavenderbeauty.eg', 'الشيخ زايد، الجيزة', 'EG', 'EGP', 'EG-882-334-510', 300000, 38400, 4.80),
-       ($6, 'CUS-003', 'customer', 'بوتيك الشرق للعطور الفاخرة', '+966 50 314 8822', 'buyers@orientboutique.sa', 'الرياض، السعودية', 'SA', 'SAR', 'SA-310442198000003', 600000, 45000, 4.90)`,
-    [supChemId, supFragId, supPkgId, cust1Id, cust2Id, cust3Id]
+    `INSERT INTO public.partners (id, code, partner_type, department, name, phone, email, address, country_code, currency_code, tax_id, credit_limit, balance, rating) VALUES
+       ($1, 'SUP-DET-01', 'supplier', 'detergents', 'المتحدة للكيماويات الصناعية — قطاع المنظفات (BASF)', '+20 2 3833 4100', 'detergents@unitedchem.eg', 'العاشر من رمضان، مصر', 'EG', 'EGP', 'EG-111-222-333', 500000, -48500, 4.90),
+       ($2, 'SUP-DET-02', 'supplier', 'detergents', 'الدلتا لعبوات الـ PET والجراكن الصناعية', '+20 100 778 9020', 'sales@deltapack.eg', 'العبور الصناعية، مصر', 'EG', 'EGP', 'EG-209-443-812', 250000, -14200, 4.65),
+       ($3, 'CUS-DET-01', 'customer', 'detergents', 'سلسلة هايبر رويال ماركت', '+20 2 2617 9900', 'purchasing@hyperroyal.eg', 'التجمع الخامس، القاهرة', 'EG', 'EGP', 'EG-771-902-114', 400000, 62500, 4.95),
+       ($4, 'SUP-COS-01', 'supplier', 'cosmetics', 'بيو أكتيف لخامات التجميل والفيتامينات (GMP)', '+49 89 4120 9900', 'orders@bioactive-cos.de', 'ميونخ، ألمانيا', 'DE', 'EUR', 'DE-449102841', 420000, -31000, 4.92),
+       ($5, 'SUP-COS-02', 'supplier', 'cosmetics', 'أوبال لزجاجات السيروم وعبوات التجميل', '+20 102 334 5511', 'cosmetics@opalglass.eg', 'برج العرب، الإسكندرية', 'EG', 'EGP', 'EG-318-550-219', 220000, -9800, 4.75),
+       ($6, 'CUS-COS-01', 'customer', 'cosmetics', 'مجموعة لافندر للتجميل والصيدليات', '+20 111 452 7788', 'supply@lavenderbeauty.eg', 'الشيخ زايد، الجيزة', 'EG', 'EGP', 'EG-882-334-510', 300000, 38400, 4.80),
+       ($7, 'SUP-PER-01', 'supplier', 'perfumes', 'غراس أروما للزيوت العطرية الفرنسية والإيثانول', '+33 4 93 36 00 12', 'export@grasse-aroma.fr', 'Grasse, France', 'FR', 'EUR', 'FR-884920192', 450000, -22000, 4.88),
+       ($8, 'SUP-PER-02', 'supplier', 'perfumes', 'كريستال فلاجون لزجاجات العطور والأغطية الذهبية', '+39 02 9182 4401', 'luxury@flacon-it.com', 'ميلانو، إيطاليا', 'IT', 'EUR', 'IT-771290441', 280000, -16400, 4.82),
+       ($9, 'CUS-PER-01', 'customer', 'perfumes', 'بوتيك الشرق للعطور الفاخرة', '+966 50 314 8822', 'buyers@orientboutique.sa', 'الرياض، السعودية', 'SA', 'SAR', 'SA-310442198000003', 600000, 45000, 4.90)`,
+    [supDetChemId, supDetPkgId, custDetId, supCosChemId, supCosPkgId, custCosId, supPerOilId, supPerPkgId, custPerId]
   );
 
-  // Items (Raw Materials, Oils, Fragrances, Packaging, Finished Goods)
+  // 100% Isolated Items per Industrial Department (ZERO 'general' orphans, ZERO cross-department ingredients!)
   const itemSpec = [
-    // Raw Materials & Chemicals
-    { key: 'water', code: 'RM-WTR-01', barcode: '6221001000011', ar: 'ماء منزوع الأيونات (RO)', en: 'Deionized RO Water', type: 'raw_material', dept: 'general', uom: 'kg', density: '1.000000', policy: 'FIFO', buy: 1.5, sell: 0, min: 500, max: 5000, wh: whMainId, rack: 'TANK-01', qty: 2400, expDays: 365, sup: supChemId },
-    { key: 'sles', code: 'RM-SLES-70', barcode: '6221001000028', ar: 'تكسابون SLES 70%', en: 'Sodium Laureth Sulfate 70%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.050000', policy: 'FEFO', buy: 92, sell: 0, min: 150, max: 1500, wh: whMainId, rack: 'A-01', qty: 640, expDays: 290, sup: supChemId },
-    { key: 'labsa', code: 'RM-LABSA-96', barcode: '6221001000035', ar: 'سلفونيك أسيد 96% (LABSA)', en: 'Linear Alkyl Benzene Sulfonic Acid 96%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.060000', policy: 'FEFO', buy: 84, sell: 0, min: 200, max: 2000, wh: whMainId, rack: 'A-02', qty: 520, expDays: 320, sup: supChemId },
-    { key: 'naoh', code: 'RM-NAOH-99', barcode: '6221001000042', ar: 'صودا كاوية قشور 99%', en: 'Caustic Soda Flakes 99%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '2.130000', policy: 'FIFO', buy: 48, sell: 0, min: 50, max: 600, wh: whMainId, rack: 'A-03', qty: 180, expDays: 500, sup: supChemId },
-    { key: 'betaine', code: 'RM-CAPB-30', barcode: '6221001000059', ar: 'كوكاميدوبروبيل بيتائين (معزز رغوة)', en: 'Cocamidopropyl Betaine 30%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.040000', policy: 'FEFO', buy: 78, sell: 0, min: 80, max: 800, wh: whMainId, rack: 'A-04', qty: 65, expDays: 240, sup: supChemId }, // Low stock alert!
-    { key: 'glycerin', code: 'RM-GLY-99', barcode: '6221001000066', ar: 'جلسرين نباتي نقي 99.5%', en: 'Vegetable Glycerin USP 99.5%', type: 'raw_material', dept: 'cosmetics', uom: 'kg', density: '1.261000', policy: 'FEFO', buy: 115, sell: 0, min: 60, max: 600, wh: whMainId, rack: 'B-01', qty: 260, expDays: 400, sup: supChemId },
-    { key: 'hyaluronic', code: 'RM-HA-01', barcode: '6221001000073', ar: 'حمض الهيالورونيك النقي', en: 'Sodium Hyaluronate (Cosmetic)', type: 'chemical', dept: 'cosmetics', uom: 'kg', density: '1.120000', policy: 'FEFO', buy: 4200, sell: 0, min: 5, max: 50, wh: whMainId, rack: 'B-02', qty: 18, expDays: 22, sup: supFragId }, // Near-expiry alert!
-    { key: 'argan', code: 'RM-OIL-ARG', barcode: '6221001000080', ar: 'زيت الأرجان المغربي المعصور على البارد', en: 'Cold-Pressed Moroccan Argan Oil', type: 'oil', dept: 'cosmetics', uom: 'kg', density: '0.912000', policy: 'FEFO', buy: 1450, sell: 0, min: 15, max: 120, wh: whMainId, rack: 'B-03', qty: 48, expDays: 190, sup: supFragId },
-    { key: 'niacinamide', code: 'RM-B3-99', barcode: '6221001000097', ar: 'نياسيناميد (فيتامين B3)', en: 'Niacinamide Vitamin B3 USP', type: 'chemical', dept: 'cosmetics', uom: 'kg', density: '1.400000', policy: 'FEFO', buy: 890, sell: 0, min: 10, max: 100, wh: whMainId, rack: 'B-04', qty: 32, expDays: 340, sup: supChemId },
-    { key: 'ethanol', code: 'RM-ETH-96', barcode: '6221001000103', ar: 'كحول إيثيلي عطري 96% منزوع الرائحة', en: 'Perfumer Ethanol 96% Neutral', type: 'chemical', dept: 'perfumes', uom: 'kg', density: '0.805000', policy: 'FIFO', buy: 128, sell: 0, min: 100, max: 1000, wh: whMainId, rack: 'C-01', qty: 420, expDays: 700, sup: supChemId },
-    { key: 'oudOil', code: 'RM-FRG-OUD', barcode: '6221001000110', ar: 'زيت عطر العود الملكي المركز', en: 'Royal Oud Fragrance Oil Concentrate', type: 'fragrance', dept: 'perfumes', uom: 'kg', density: '0.945000', policy: 'FEFO', buy: 6800, sell: 0, min: 8, max: 60, wh: whMainId, rack: 'C-VAULT', qty: 24, expDays: 450, sup: supFragId },
-    { key: 'lemonFrag', code: 'RM-FRG-LEM', barcode: '6221001000127', ar: 'عطر ليمون صناعي مركز للمنظفات', en: 'Fresh Lemon Detergent Fragrance', type: 'fragrance', dept: 'detergents', uom: 'kg', density: '0.890000', policy: 'FEFO', buy: 420, sell: 0, min: 15, max: 150, wh: whMainId, rack: 'C-02', qty: 46, expDays: 300, sup: supFragId },
-    { key: 'fixative', code: 'RM-DPG-99', barcode: '6221001000134', ar: 'مثبت عطور DPG فرنسي', en: 'Dipropylene Glycol (Fragrance Fixative)', type: 'chemical', dept: 'perfumes', uom: 'kg', density: '1.023000', policy: 'FIFO', buy: 210, sell: 0, min: 25, max: 200, wh: whMainId, rack: 'C-03', qty: 18, expDays: 500, sup: supFragId }, // Low stock alert!
-    { key: 'preservative', code: 'RM-PHX-01', barcode: '6221001000141', ar: 'مادة حافظة فينوكسي إيثانول', en: 'Phenoxyethanol Preservative', type: 'chemical', dept: 'cosmetics', uom: 'kg', density: '1.102000', policy: 'FEFO', buy: 295, sell: 0, min: 20, max: 200, wh: whMainId, rack: 'B-05', qty: 75, expDays: 380, sup: supChemId },
-    { key: 'salt', code: 'RM-NACL-01', barcode: '6221001000158', ar: 'ملح صناعي نقي لتعديل اللزوجة', en: 'Pure Industrial Sodium Chloride', type: 'raw_material', dept: 'detergents', uom: 'kg', density: '2.160000', policy: 'FIFO', buy: 6, sell: 0, min: 100, max: 1000, wh: whMainId, rack: 'A-06', qty: 400, expDays: 900, sup: supChemId },
-    // Packaging
-    { key: 'pkgDetBottle', code: 'PK-BTL-1L', barcode: '6221002000018', ar: 'عبوة PET شفافة 1 لتر للمنظفات', en: '1L Clear PET Detergent Bottle', type: 'bottle', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 6.5, sell: 0, min: 500, max: 10000, wh: whPkgId, rack: 'P-01', qty: 3200, expDays: null, sup: supPkgId },
-    { key: 'pkgSerumDropper', code: 'PK-DRP-30', barcode: '6221002000025', ar: 'زجاجة سيروم بنفسجية 30 مل بالقطارة', en: '30ml Amethyst Glass Dropper Bottle', type: 'bottle', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 19.5, sell: 0, min: 300, max: 5000, wh: whPkgId, rack: 'P-02', qty: 1800, expDays: null, sup: supPkgId },
-    { key: 'pkgPerfBottle', code: 'PK-PRF-100', barcode: '6221002000032', ar: 'زجاجة برفان فاخرة 100 مل + غطاء ذهبي', en: '100ml Luxury Perfume Glass + Gold Cap', type: 'bottle', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 44, sell: 0, min: 200, max: 3000, wh: whPkgId, rack: 'P-03', qty: 950, expDays: null, sup: supPkgId },
-    { key: 'pkgLabel', code: 'PK-LBL-LUX', barcode: '6221002000049', ar: 'استيكر حراري مقاوم للماء مذهّب', en: 'Waterproof Gold-Foil Product Label', type: 'label', dept: 'general', uom: 'pcs', density: null, policy: 'FIFO', buy: 2.25, sell: 0, min: 1000, max: 20000, wh: whPkgId, rack: 'P-04', qty: 6500, expDays: null, sup: supPkgId },
-    { key: 'pkgCarton', code: 'PK-CTN-12', barcode: '6221002000056', ar: 'كرتونة شحن مضلعة (سعة 12 عبوة)', en: 'Corrugated Master Carton (12 pcs)', type: 'carton', dept: 'general', uom: 'pcs', density: null, policy: 'FIFO', buy: 14, sell: 0, min: 100, max: 2000, wh: whPkgId, rack: 'P-05', qty: 620, expDays: null, sup: supPkgId },
-    // Finished Goods
-    { key: 'fgDish', code: 'FG-DET-001', barcode: '6221003000015', ar: 'برافو كريستال سائل أطباق بالليمون 1 لتر', en: 'BRAVO Crystal Lemon Dish Wash 1L', type: 'finished_good', dept: 'detergents', uom: 'pcs', density: '1.035000', policy: 'FEFO', buy: 28.5, sell: 55, min: 100, max: 3000, wh: whFgId, rack: 'FG-A1', qty: 480, expDays: 520, sup: null, img: '/images/dept-detergents.png' },
-    { key: 'fgSerum', code: 'FG-COS-001', barcode: '6221003000022', ar: 'سيروم هيدرا جولد بالهيالورونيك والنياسيناميد 30 مل', en: 'Hydra Gold Hyaluronic & B3 Serum 30ml', type: 'finished_good', dept: 'cosmetics', uom: 'pcs', density: '1.040000', policy: 'FEFO', buy: 98, sell: 295, min: 50, max: 1500, wh: whFgId, rack: 'FG-B1', qty: 240, expDays: 390, sup: null, img: '/images/dept-cosmetics.png' },
-    { key: 'fgOud', code: 'FG-PER-001', barcode: '6221003000039', ar: 'عطر رويال عود أو دو بارفان 100 مل', en: 'Royal Oud Eau de Parfum 100ml', type: 'finished_good', dept: 'perfumes', uom: 'pcs', density: '0.842000', policy: 'FEFO', buy: 265, sell: 780, min: 40, max: 800, wh: whFgId, rack: 'FG-C1', qty: 165, expDays: 900, sup: null, img: '/images/dept-perfumes.png' },
+    // === DETERGENTS (12 items) ===
+    { key: 'waterDet', code: 'RM-DET-WTR', barcode: '6221001000011', ar: 'ماء منزوع الأيونات RO — قطاع المنظفات', en: 'Deionized RO Water (Detergents)', type: 'raw_material', dept: 'detergents', uom: 'kg', density: '1.000000', policy: 'FIFO', buy: 1.5, sell: 0, min: 400, max: 4000, wh: whDetRmId, rack: 'DET-T1', qty: 1800, expDays: 365, sup: supDetChemId },
+    { key: 'sles', code: 'RM-SLES-70', barcode: '6221001000028', ar: 'تكسابون SLES 70%', en: 'Sodium Laureth Sulfate 70%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.050000', policy: 'FEFO', buy: 92, sell: 0, min: 150, max: 1500, wh: whDetRmId, rack: 'DET-A1', qty: 640, expDays: 290, sup: supDetChemId },
+    { key: 'labsa', code: 'RM-LABSA-96', barcode: '6221001000035', ar: 'سلفونيك أسيد 96% (LABSA)', en: 'Linear Alkyl Benzene Sulfonic Acid 96%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.060000', policy: 'FEFO', buy: 84, sell: 0, min: 200, max: 2000, wh: whDetRmId, rack: 'DET-A2', qty: 520, expDays: 320, sup: supDetChemId },
+    { key: 'naoh', code: 'RM-NAOH-99', barcode: '6221001000042', ar: 'صودا كاوية قشور 99%', en: 'Caustic Soda Flakes 99%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '2.130000', policy: 'FIFO', buy: 48, sell: 0, min: 50, max: 600, wh: whDetRmId, rack: 'DET-A3', qty: 180, expDays: 500, sup: supDetChemId },
+    { key: 'betaine', code: 'RM-CAPB-30', barcode: '6221001000059', ar: 'كوكاميدوبروبيل بيتائين (معزز رغوة)', en: 'Cocamidopropyl Betaine 30%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.040000', policy: 'FEFO', buy: 78, sell: 0, min: 80, max: 800, wh: whDetRmId, rack: 'DET-A4', qty: 65, expDays: 240, sup: supDetChemId }, // Low stock alert
+    { key: 'lemonFrag', code: 'RM-FRG-LEM', barcode: '6221001000127', ar: 'عطر ليمون صناعي مركز للمنظفات', en: 'Fresh Lemon Detergent Fragrance', type: 'fragrance', dept: 'detergents', uom: 'kg', density: '0.890000', policy: 'FEFO', buy: 420, sell: 0, min: 15, max: 150, wh: whDetRmId, rack: 'DET-A5', qty: 46, expDays: 300, sup: supDetChemId },
+    { key: 'preservDet', code: 'RM-DET-PRV', barcode: '6221001000165', ar: 'مادة حافظة صناعية للمنظفات (CMIT/MIT)', en: 'Industrial Detergent Biocide (CMIT/MIT)', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.102000', policy: 'FEFO', buy: 295, sell: 0, min: 15, max: 150, wh: whDetRmId, rack: 'DET-A6', qty: 58, expDays: 380, sup: supDetChemId },
+    { key: 'salt', code: 'RM-NACL-01', barcode: '6221001000158', ar: 'ملح صناعي نقي لتعديل اللزوجة', en: 'Pure Industrial Sodium Chloride', type: 'raw_material', dept: 'detergents', uom: 'kg', density: '2.160000', policy: 'FIFO', buy: 6, sell: 0, min: 100, max: 1000, wh: whDetRmId, rack: 'DET-A7', qty: 400, expDays: 900, sup: supDetChemId },
+    { key: 'pkgDetBottle', code: 'PK-BTL-1L', barcode: '6221002000018', ar: 'عبوة PET شفافة 1 لتر للمنظفات', en: '1L Clear PET Detergent Bottle', type: 'bottle', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 6.5, sell: 0, min: 500, max: 10000, wh: whDetPkgId, rack: 'DP-01', qty: 3200, expDays: null, sup: supDetPkgId },
+    { key: 'pkgDetLabel', code: 'PK-DET-LBL', barcode: '6221002000049', ar: 'استيكر مقاوم للماء — عبوات المنظفات', en: 'Waterproof Detergent Label', type: 'label', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 1.75, sell: 0, min: 800, max: 15000, wh: whDetPkgId, rack: 'DP-02', qty: 4200, expDays: null, sup: supDetPkgId },
+    { key: 'pkgDetCarton', code: 'PK-DET-CTN', barcode: '6221002000056', ar: 'كرتونة شحن منظفات (12 عبوة × 1 لتر)', en: 'Detergents Master Carton (12 pcs)', type: 'carton', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 14, sell: 0, min: 100, max: 2000, wh: whDetPkgId, rack: 'DP-03', qty: 410, expDays: null, sup: supDetPkgId },
+    { key: 'fgDish', code: 'FG-DET-001', barcode: '6221003000015', ar: 'برافو كريستال سائل أطباق بالليمون 1 لتر', en: 'BRAVO Crystal Lemon Dish Wash 1L', type: 'finished_good', dept: 'detergents', uom: 'pcs', density: '1.035000', policy: 'FEFO', buy: 28.5, sell: 55, min: 100, max: 3000, wh: whDetFgId, rack: 'FG-D1', qty: 480, expDays: 520, sup: null, img: '/images/dept-detergents.png' },
+
+    // === COSMETICS (10 items) ===
+    { key: 'waterCos', code: 'RM-COS-WTR', barcode: '6221001000219', ar: 'ماء مقطر معقم طبي للتجميل (WFI/RO)', en: 'Sterile Purified Cosmetic Water', type: 'raw_material', dept: 'cosmetics', uom: 'kg', density: '1.000000', policy: 'FEFO', buy: 4.5, sell: 0, min: 150, max: 1500, wh: whCosRmId, rack: 'COS-T1', qty: 650, expDays: 240, sup: supCosChemId },
+    { key: 'glycerin', code: 'RM-GLY-99', barcode: '6221001000066', ar: 'جلسرين نباتي نقي 99.5% (USP)', en: 'Vegetable Glycerin USP 99.5%', type: 'raw_material', dept: 'cosmetics', uom: 'kg', density: '1.261000', policy: 'FEFO', buy: 115, sell: 0, min: 60, max: 600, wh: whCosRmId, rack: 'COS-B1', qty: 260, expDays: 400, sup: supCosChemId },
+    { key: 'hyaluronic', code: 'RM-HA-01', barcode: '6221001000073', ar: 'حمض الهيالورونيك النقي', en: 'Sodium Hyaluronate (Cosmetic)', type: 'chemical', dept: 'cosmetics', uom: 'kg', density: '1.120000', policy: 'FEFO', buy: 4200, sell: 0, min: 5, max: 50, wh: whCosRmId, rack: 'COS-B2', qty: 18, expDays: 22, sup: supCosChemId }, // Near-expiry alert
+    { key: 'argan', code: 'RM-OIL-ARG', barcode: '6221001000080', ar: 'زيت الأرجان المغربي المعصور على البارد', en: 'Cold-Pressed Moroccan Argan Oil', type: 'oil', dept: 'cosmetics', uom: 'kg', density: '0.912000', policy: 'FEFO', buy: 1450, sell: 0, min: 15, max: 120, wh: whCosRmId, rack: 'COS-B3', qty: 48, expDays: 190, sup: supCosChemId },
+    { key: 'niacinamide', code: 'RM-B3-99', barcode: '6221001000097', ar: 'نياسيناميد (فيتامين B3 USP)', en: 'Niacinamide Vitamin B3 USP', type: 'chemical', dept: 'cosmetics', uom: 'kg', density: '1.400000', policy: 'FEFO', buy: 890, sell: 0, min: 20, max: 100, wh: whCosRmId, rack: 'COS-B4', qty: 14, expDays: 340, sup: supCosChemId }, // Low stock alert
+    { key: 'preservative', code: 'RM-PHX-01', barcode: '6221001000141', ar: 'مادة حافظة فينوكسي إيثانول للتجميل', en: 'Cosmetic Phenoxyethanol Preservative', type: 'chemical', dept: 'cosmetics', uom: 'kg', density: '1.102000', policy: 'FEFO', buy: 295, sell: 0, min: 20, max: 200, wh: whCosRmId, rack: 'COS-B5', qty: 75, expDays: 380, sup: supCosChemId },
+    { key: 'pkgSerumDropper', code: 'PK-DRP-30', barcode: '6221002000025', ar: 'زجاجة سيروم بنفسجية 30 مل بالقطارة', en: '30ml Amethyst Glass Dropper Bottle', type: 'bottle', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 19.5, sell: 0, min: 300, max: 5000, wh: whCosPkgId, rack: 'CP-01', qty: 1800, expDays: null, sup: supCosPkgId },
+    { key: 'pkgCosLabel', code: 'PK-COS-LBL', barcode: '6221002000117', ar: 'استيكر فاخر مذهّب — عبوات التجميل', en: 'Gold-Foil Cosmetic Label', type: 'label', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 2.6, sell: 0, min: 500, max: 10000, wh: whCosPkgId, rack: 'CP-02', qty: 2400, expDays: null, sup: supCosPkgId },
+    { key: 'pkgCosCarton', code: 'PK-COS-BOX', barcode: '6221002000124', ar: 'علبة كرتون فردية مطبوعة — سيروم 30 مل', en: 'Embossed Cosmetic Retail Box (30ml)', type: 'carton', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 6.2, sell: 0, min: 300, max: 5000, wh: whCosPkgId, rack: 'CP-03', qty: 1650, expDays: null, sup: supCosPkgId },
+    { key: 'fgSerum', code: 'FG-COS-001', barcode: '6221003000022', ar: 'سيروم هيدرا جولد بالهيالورونيك والنياسيناميد 30 مل', en: 'Hydra Gold Hyaluronic & B3 Serum 30ml', type: 'finished_good', dept: 'cosmetics', uom: 'pcs', density: '1.040000', policy: 'FEFO', buy: 98, sell: 295, min: 50, max: 1500, wh: whCosFgId, rack: 'FG-C1', qty: 240, expDays: 390, sup: null, img: '/images/dept-cosmetics.png' },
+
+    // === PERFUMES (8 items) ===
+    { key: 'waterPer', code: 'RM-PER-WTR', barcode: '6221001000318', ar: 'ماء مقطر منزوع المعادن للعطور', en: 'Demineralized Perfumery Water', type: 'raw_material', dept: 'perfumes', uom: 'kg', density: '1.000000', policy: 'FIFO', buy: 3.0, sell: 0, min: 80, max: 800, wh: whPerRmId, rack: 'PER-T1', qty: 320, expDays: 365, sup: supPerOilId },
+    { key: 'ethanol', code: 'RM-ETH-96', barcode: '6221001000103', ar: 'كحول إيثيلي عطري 96% منزوع الرائحة', en: 'Perfumer Ethanol 96% Neutral', type: 'chemical', dept: 'perfumes', uom: 'kg', density: '0.805000', policy: 'FIFO', buy: 128, sell: 0, min: 100, max: 1000, wh: whPerRmId, rack: 'PER-C1', qty: 420, expDays: 700, sup: supPerOilId },
+    { key: 'oudOil', code: 'RM-FRG-OUD', barcode: '6221001000110', ar: 'زيت عطر العود الملكي المركز', en: 'Royal Oud Fragrance Oil Concentrate', type: 'fragrance', dept: 'perfumes', uom: 'kg', density: '0.945000', policy: 'FEFO', buy: 6800, sell: 0, min: 8, max: 60, wh: whPerRmId, rack: 'PER-V1', qty: 24, expDays: 450, sup: supPerOilId },
+    { key: 'fixative', code: 'RM-DPG-99', barcode: '6221001000134', ar: 'مثبت عطور DPG فرنسي', en: 'Dipropylene Glycol (Fragrance Fixative)', type: 'chemical', dept: 'perfumes', uom: 'kg', density: '1.023000', policy: 'FIFO', buy: 210, sell: 0, min: 25, max: 200, wh: whPerRmId, rack: 'PER-C3', qty: 18, expDays: 500, sup: supPerOilId }, // Low stock alert
+    { key: 'pkgPerfBottle', code: 'PK-PRF-100', barcode: '6221002000032', ar: 'زجاجة برفان فاخرة 100 مل + غطاء ذهبي', en: '100ml Luxury Perfume Glass + Gold Cap', type: 'bottle', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 44, sell: 0, min: 200, max: 3000, wh: whPerPkgId, rack: 'PP-01', qty: 950, expDays: null, sup: supPerPkgId },
+    { key: 'pkgPerLabel', code: 'PK-PER-LBL', barcode: '6221002000216', ar: 'بلاكيت معدني مذهّب — زجاجات العطور', en: 'Gold Metallic Perfume Plate Label', type: 'label', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 3.5, sell: 0, min: 300, max: 6000, wh: whPerPkgId, rack: 'PP-02', qty: 1400, expDays: null, sup: supPerPkgId },
+    { key: 'pkgPerBox', code: 'PK-PER-BOX', barcode: '6221002000223', ar: 'علبة هدايا فاخرة مغناطيسية — عطر 100 مل', en: 'Luxury Magnetic Perfume Box (100ml)', type: 'carton', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 18, sell: 0, min: 150, max: 2500, wh: whPerPkgId, rack: 'PP-03', qty: 820, expDays: null, sup: supPerPkgId },
+    { key: 'fgOud', code: 'FG-PER-001', barcode: '6221003000039', ar: 'عطر رويال عود أو دو بارفان 100 مل', en: 'Royal Oud Eau de Parfum 100ml', type: 'finished_good', dept: 'perfumes', uom: 'pcs', density: '0.842000', policy: 'FEFO', buy: 265, sell: 780, min: 40, max: 800, wh: whPerFgId, rack: 'FG-P1', qty: 165, expDays: 900, sup: null, img: '/images/dept-perfumes.png' },
   ];
 
   const ids: Record<string, string> = {};
@@ -417,24 +441,24 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   const fvDet1Id = generateUuid();
   const fvDet2Id = generateUuid();
   const detV1Ings = [
-    { itemId: ids.water, additionOrder: 1, phase: 'A', percentage: 75.5, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
+    { itemId: ids.waterDet, additionOrder: 1, phase: 'A', percentage: 75.5, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
     { itemId: ids.naoh, additionOrder: 2, phase: 'A', percentage: 1.4, unitCostPerKg: 48, densityGPerMl: 2.13 },
     { itemId: ids.labsa, additionOrder: 3, phase: 'A', percentage: 10.0, unitCostPerKg: 84, densityGPerMl: 1.06 },
     { itemId: ids.sles, additionOrder: 4, phase: 'B', percentage: 8.5, unitCostPerKg: 92, densityGPerMl: 1.05 },
     { itemId: ids.betaine, additionOrder: 5, phase: 'B', percentage: 2.5, unitCostPerKg: 78, densityGPerMl: 1.04 },
     { itemId: ids.salt, additionOrder: 6, phase: 'C', percentage: 1.5, unitCostPerKg: 6, densityGPerMl: 2.16 },
     { itemId: ids.lemonFrag, additionOrder: 7, phase: 'D', percentage: 0.4, unitCostPerKg: 420, densityGPerMl: 0.89 },
-    { itemId: ids.preservative, additionOrder: 8, phase: 'D', percentage: 0.2, unitCostPerKg: 295, densityGPerMl: 1.102 },
+    { itemId: ids.preservDet, additionOrder: 8, phase: 'D', percentage: 0.2, unitCostPerKg: 295, densityGPerMl: 1.102 },
   ];
   const detV2Ings = [
-    { itemId: ids.water, additionOrder: 1, phase: 'A', percentage: 72.5, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
+    { itemId: ids.waterDet, additionOrder: 1, phase: 'A', percentage: 72.5, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
     { itemId: ids.naoh, additionOrder: 2, phase: 'A', percentage: 1.6, unitCostPerKg: 48, densityGPerMl: 2.13 },
     { itemId: ids.labsa, additionOrder: 3, phase: 'A', percentage: 11.5, unitCostPerKg: 84, densityGPerMl: 1.06 },
     { itemId: ids.sles, additionOrder: 4, phase: 'B', percentage: 9.0, unitCostPerKg: 92, densityGPerMl: 1.05 },
     { itemId: ids.betaine, additionOrder: 5, phase: 'B', percentage: 3.0, unitCostPerKg: 78, densityGPerMl: 1.04 },
     { itemId: ids.salt, additionOrder: 6, phase: 'C', percentage: 1.6, unitCostPerKg: 6, densityGPerMl: 2.16 },
     { itemId: ids.lemonFrag, additionOrder: 7, phase: 'D', percentage: 0.6, unitCostPerKg: 420, densityGPerMl: 0.89 },
-    { itemId: ids.preservative, additionOrder: 8, phase: 'D', percentage: 0.2, unitCostPerKg: 295, densityGPerMl: 1.102 },
+    { itemId: ids.preservDet, additionOrder: 8, phase: 'D', percentage: 0.2, unitCostPerKg: 295, densityGPerMl: 1.102 },
   ];
   const detV1Scaled = scaleFormulation(detV1Ings, 100, 1.032);
   const detV2Scaled = scaleFormulation(detV2Ings, 100, 1.035);
@@ -488,7 +512,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   const fmCosId = generateUuid();
   const fvCos1Id = generateUuid();
   const cosIngs = [
-    { itemId: ids.water, additionOrder: 1, phase: 'A', percentage: 81.2, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
+    { itemId: ids.waterCos, additionOrder: 1, phase: 'A', percentage: 81.2, unitCostPerKg: 4.5, densityGPerMl: 1.0 },
     { itemId: ids.glycerin, additionOrder: 2, phase: 'A', percentage: 7.0, unitCostPerKg: 115, densityGPerMl: 1.261 },
     { itemId: ids.niacinamide, additionOrder: 3, phase: 'B', percentage: 5.0, unitCostPerKg: 890, densityGPerMl: 1.4 },
     { itemId: ids.argan, additionOrder: 4, phase: 'C', percentage: 4.0, unitCostPerKg: 1450, densityGPerMl: 0.912 },
@@ -532,7 +556,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     { itemId: ids.ethanol, additionOrder: 1, phase: 'A', percentage: 71.0, unitCostPerKg: 128, densityGPerMl: 0.805 },
     { itemId: ids.oudOil, additionOrder: 2, phase: 'A', percentage: 22.0, unitCostPerKg: 6800, densityGPerMl: 0.945 },
     { itemId: ids.fixative, additionOrder: 3, phase: 'B', percentage: 4.0, unitCostPerKg: 210, densityGPerMl: 1.023 },
-    { itemId: ids.water, additionOrder: 4, phase: 'C', percentage: 3.0, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
+    { itemId: ids.waterPer, additionOrder: 4, phase: 'C', percentage: 3.0, unitCostPerKg: 3.0, densityGPerMl: 1.0 },
   ];
   const perScaled = scaleFormulation(perIngs, 25, 0.842);
   await conn.queryRaw(
@@ -565,6 +589,38 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   );
 
   // Saved Costing Scenarios
+  const scDetInput = {
+    scenarioName: 'سائل أطباق ليمون 1 لتر — تشغيلة 200 كجم',
+    orderWeightKg: 200, unitWeightGrams: 1000, wastePct: 1.5,
+    ingredients: [
+      { name: 'ماء RO للمنظفات', percentage: 72.5, pricePerKg: 1.5 },
+      { name: 'سلفونيك أسيد 96%', percentage: 11.5, pricePerKg: 84 },
+      { name: 'تكسابون SLES 70%', percentage: 9.0, pricePerKg: 92 },
+      { name: 'بيتائين 30%', percentage: 3.0, pricePerKg: 78 },
+      { name: 'صودا كاوية 99%', percentage: 1.6, pricePerKg: 48 },
+      { name: 'ملح صناعي', percentage: 1.6, pricePerKg: 6 },
+      { name: 'عطر ليمون صناعي', percentage: 0.6, pricePerKg: 420 },
+      { name: 'مادة حافظة منظفات', percentage: 0.2, pricePerKg: 295 },
+    ],
+    laborCost: 1100, electricityCost: 340, waterCost: 120, depreciationCost: 220, fillingCost: 480, extraExpenses: 200,
+    bottleCostPerUnit: 6.5, capCostPerUnit: 1.2, labelCostPerUnit: 1.75, unitsPerCarton: 12, cartonCost: 14,
+    taxPct: 14, sellingPricePerUnit: 55, desiredMarginPct: 40,
+  };
+  const scCosInput = {
+    scenarioName: 'سيروم هيدرا جولد 30 مل — تشغيلة 20 كجم (GMP)',
+    orderWeightKg: 20, unitWeightGrams: 30, wastePct: 2.0,
+    ingredients: [
+      { name: 'ماء معقم للتجميل', percentage: 81.2, pricePerKg: 4.5 },
+      { name: 'جلسرين نباتي USP', percentage: 7.0, pricePerKg: 115 },
+      { name: 'نياسيناميد B3', percentage: 5.0, pricePerKg: 890 },
+      { name: 'زيت أرجان عضوي', percentage: 4.0, pricePerKg: 1450 },
+      { name: 'هيالورونيك أسيد', percentage: 2.0, pricePerKg: 4200 },
+      { name: 'فينوكسي إيثانول', percentage: 0.8, pricePerKg: 295 },
+    ],
+    laborCost: 2400, electricityCost: 620, waterCost: 180, depreciationCost: 500, fillingCost: 950, extraExpenses: 450,
+    bottleCostPerUnit: 19.5, capCostPerUnit: 4.0, labelCostPerUnit: 2.6, unitsPerCarton: 24, cartonCost: 18,
+    taxPct: 14, sellingPricePerUnit: 295, desiredMarginPct: 58,
+  };
   const sc1Input = {
     scenarioName: 'رويال عود 100 مل — تشغيلة 25 كجم (قياسي)',
     orderWeightKg: 25, unitWeightGrams: 84.2, wastePct: 2.5,
@@ -572,7 +628,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
       { name: 'كحول إيثيلي 96%', percentage: 71, pricePerKg: 128 },
       { name: 'زيت عطر العود الملكي', percentage: 22, pricePerKg: 6800 },
       { name: 'مثبت عطور DPG', percentage: 4, pricePerKg: 210 },
-      { name: 'ماء RO', percentage: 3, pricePerKg: 1.5 },
+      { name: 'ماء مقطر للعطور', percentage: 3, pricePerKg: 3.0 },
     ],
     laborCost: 3500, electricityCost: 850, waterCost: 120, depreciationCost: 600, fillingCost: 1200, extraExpenses: 900,
     bottleCostPerUnit: 44, capCostPerUnit: 12, labelCostPerUnit: 3.5, unitsPerCarton: 12, cartonCost: 18,
@@ -580,22 +636,33 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   };
   const sc2Input = { ...sc1Input, scenarioName: 'رويال عود 100 مل — تشغيلة 100 كجم (خصم جملة)', orderWeightKg: 100, bottleCostPerUnit: 36, sellingPricePerUnit: 740, laborCost: 7200 };
   await conn.queryRaw(
-    `INSERT INTO public.costing_scenarios (id, name, formulation_id, input_json, result_json, created_by) VALUES
-       ($1,$2,$3,$4,$5,'د. نادية حسام'),
-       ($6,$7,$3,$8,$9,'د. نادية حسام')`,
-    [generateUuid(), sc1Input.scenarioName, fmPerId, JSON.stringify(sc1Input), JSON.stringify(calculateCosting(sc1Input)),
-     generateUuid(), sc2Input.scenarioName, JSON.stringify(sc2Input), JSON.stringify(calculateCosting(sc2Input))]
+    `INSERT INTO public.costing_scenarios (id, name, department, formulation_id, input_json, result_json, created_by) VALUES
+       ($1,$2,'detergents',$3,$4,$5,'د. نادية حسام'),
+       ($6,$7,'cosmetics',$8,$9,$10,'د. نادية حسام'),
+       ($11,$12,'perfumes',$13,$14,$15,'د. نادية حسام'),
+       ($16,$17,'perfumes',$13,$18,$19,'د. نادية حسام')`,
+    [
+      generateUuid(), scDetInput.scenarioName, fmDetId, JSON.stringify(scDetInput), JSON.stringify(calculateCosting(scDetInput)),
+      generateUuid(), scCosInput.scenarioName, fmCosId, JSON.stringify(scCosInput), JSON.stringify(calculateCosting(scCosInput)),
+      generateUuid(), sc1Input.scenarioName, fmPerId, JSON.stringify(sc1Input), JSON.stringify(calculateCosting(sc1Input)),
+      generateUuid(), sc2Input.scenarioName, JSON.stringify(sc2Input), JSON.stringify(calculateCosting(sc2Input)),
+    ]
   );
 
-  // Manufacturing Orders (1 completed, 1 in_progress, 1 draft)
+  // Manufacturing Orders (1 strictly inside EACH department, pointing to its own department warehouse!)
   const mo1Id = generateUuid();
   const mo2Id = generateUuid();
+  const mo3Id = generateUuid();
   await conn.queryRaw(
     `INSERT INTO public.manufacturing_orders (id, order_no, formulation_id, version_id, finished_item_id, warehouse_id, department, planned_weight_kg, unit_weight_g, planned_units, completed_units, waste_qty_kg, status, planned_raw_cost, planned_pkg_cost, planned_overhead, actual_raw_cost, actual_pkg_cost, actual_overhead, output_lot_number, notes, created_by, approved_by, approved_at, started_at, completed_at) VALUES
-       ($1,'MO-2026-1001',$2,$3,$4,$5,'detergents',200,1000,200,196,3.2,'completed',4865.6000,1983.0000,1200.0000,4912.4000,1950.0000,1180.0000,'FG-DET-261001','تشغيلة مطابقة للمواصفات وتم توريدها للمستودع النهائي','د. نادية حسام','أحمد الشريف',$6,$6,$7),
-       ($8,'MO-2026-1002',$9,$10,$11,$5,'cosmetics',15,30,500,0,0,'in_progress',2996.4000,11475.0000,2400.0000,3015.0000,11475.0000,1800.0000,'FG-COS-261002','جاري تنفيذ مرحلة التجانس الفراغي وفحص الجودة','د. نادية حسام','أحمد الشريف',$7,$7,NULL)`,
-    [mo1Id, fmDetId, fvDet2Id, ids.fgDish, whMainId, addDays(-8).toISOString(), addDays(-2).toISOString(),
-     mo2Id, fmCosId, fvCos1Id, ids.fgSerum]
+       ($1,'MO-2026-1001',$2,$3,$4,$5,'detergents',200,1000,200,196,3.2,'completed',4865.6000,1983.0000,1200.0000,4912.4000,1950.0000,1180.0000,'FG-DET-261001','تشغيلة مطابقة للمواصفات وتم توريدها لمستودع المنظفات النهائي','د. نادية حسام','أحمد الشريف',$6,$6,$7),
+       ($8,'MO-2026-1002',$9,$10,$11,$12,'cosmetics',15,30,500,0,0,'in_progress',2996.4000,11475.0000,2400.0000,3015.0000,11475.0000,1800.0000,'FG-COS-261002','جاري تنفيذ مرحلة التجانس الفراغي وفحص GMP','د. نادية حسام','أحمد الشريف',$7,$7,NULL),
+       ($13,'MO-2026-1003',$14,$15,$16,$17,'perfumes',10,84.2,118,0,0,'in_progress',15953.8000,7729.0000,2800.0000,15953.8000,7729.0000,1400.0000,'FG-PER-261003','تشغيلة قيد التعتيق البارد ATEX عند 8°C','د. نادية حسام','أحمد الشريف',$7,$7,NULL)`,
+    [
+      mo1Id, fmDetId, fvDet2Id, ids.fgDish, whDetRmId, addDays(-8).toISOString(), addDays(-2).toISOString(),
+      mo2Id, fmCosId, fvCos1Id, ids.fgSerum, whCosRmId,
+      mo3Id, fmPerId, fvPer1Id, ids.fgOud, whPerRmId,
+    ]
   );
   for (const ing of scaleFormulation(cosIngs, 15, 1.04).ingredients) {
     await conn.queryRaw(
@@ -604,19 +671,29 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
       [generateUuid(), mo2Id, ing.itemId, ing.qtyKg, ing.unitCostPerKg]
     );
   }
+  for (const ing of scaleFormulation(perIngs, 10, 0.842).ingredients) {
+    await conn.queryRaw(
+      `INSERT INTO public.mo_materials (id, mo_id, item_id, material_role, required_qty, reserved_qty, issued_qty, uom_code, planned_unit_cost, actual_unit_cost)
+       VALUES ($1,$2,$3,'raw',$4,$4,$4,'kg',$5,$5)`,
+      [generateUuid(), mo3Id, ing.itemId, ing.qtyKg, ing.unitCostPerKg]
+    );
+  }
   await conn.queryRaw(
     `INSERT INTO public.mo_stages (id, mo_id, stage_no, stage_name, status, operator_name, temperature_c, stirring_rpm, duration_min, started_at, completed_at) VALUES
        ($1,$2,1,'تشتيت الهيالورونيك في الجلسرين','done','م. سلمى طارق',30,800,20,$3,$3),
        ($4,$2,2,'دمج النياسيناميد وزيت الأرجان','running','م. سلمى طارق',42,1200,35,$3,NULL),
-       ($5,$2,3,'فحص الجودة والتعبئة الآلية','pending','',25,0,40,NULL,NULL)`,
-    [generateUuid(), mo2Id, addDays(-1).toISOString(), generateUuid(), generateUuid()]
+       ($5,$2,3,'فحص الجودة والتعبئة الآلية','pending','',25,0,40,NULL,NULL),
+       ($6,$7,1,'مزج الزيت العطري بالمثبت والكحول ATEX','done','كريم فوزي',18,200,40,$3,$3),
+       ($8,$7,2,'التعتيق البارد عند 8°C والترشيح','running','كريم فوزي',8,120,15,$3,NULL)`,
+    [generateUuid(), mo2Id, addDays(-1).toISOString(), generateUuid(), generateUuid(), generateUuid(), mo3Id, generateUuid()]
   );
 
-  // QC Inspections
+  // QC Inspections (1 strictly inside EACH department!)
   await conn.queryRaw(
-    `INSERT INTO public.qc_inspections (id, inspection_no, inspection_type, mo_id, batch_id, item_id, formulation_id, lot_number, status, parameters_json, inspector_name, approved_by, decided_at, notes) VALUES
-       ($1,'QC-2026-001','final',$2,$3,$4,$5,'FG-DET-261001','approved',$6,'كيميائي مروان عادل','د. نادية حسام',$7,'جميع الاختبارات ضمن الحدود المعتمدة'),
-       ($8,'QC-2026-002','in_process',$9,$10,$11,$12,'FG-COS-261002','pending',$13,'كيميائي مروان عادل',NULL,NULL,'بانتظار قراءة اللزوجة النهائية بعد التبريد')`,
+    `INSERT INTO public.qc_inspections (id, inspection_no, department, inspection_type, mo_id, batch_id, item_id, formulation_id, lot_number, status, parameters_json, inspector_name, approved_by, decided_at, notes) VALUES
+       ($1,'QC-DET-001','detergents','final',$2,$3,$4,$5,'FG-DET-261001','approved',$6,'كيميائي مروان عادل','د. نادية حسام',$7,'جميع اختبارات سائل الأطباق ضمن الحدود المعتمدة'),
+       ($8,'QC-COS-001','cosmetics','in_process',$9,$10,$11,$12,'FG-COS-261002','pending',$13,'د. ريم حسن',NULL,NULL,'بانتظار قراءة اللزوجة النهائية بعد التبريد'),
+       ($14,'QC-PER-001','perfumes','in_process',$15,$16,$17,$18,'FG-PER-261003','approved',$19,'م. كريم فوزي','د. نادية حسام',$7,'مطابقة النقاء اللوني وتركيز الزيت العطري 22%')`,
     [
       generateUuid(), mo1Id, batchIds.fgDish, ids.fgDish, fmDetId,
       JSON.stringify([
@@ -632,40 +709,61 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
         { name: 'اللزوجة (cP)', spec: '3000 - 3400', actual: '3180', passed: true },
         { name: 'التجانس المجهري', spec: 'خالي من التكتل', actual: 'مطابق', passed: true },
       ]),
+      generateUuid(), mo3Id, batchIds.fgOud, ids.fgOud, fmPerId,
+      JSON.stringify([
+        { name: 'تركيز الزيت العطري', spec: '21.5% - 22.5%', actual: '22.0%', passed: true },
+        { name: 'الكثافة عند 20°C', spec: '0.838 - 0.846', actual: '0.842', passed: true },
+        { name: 'الصفاء بعد الترشيح', spec: 'عنبري نقي بدون عكارة', actual: 'مطابق', passed: true },
+      ]),
     ]
   );
 
-  // Accounting Opening Balance + Balanced Sales & Purchase Journals
+  // Accounting: 3 COMPLETELY INDEPENDENT & BALANCED Opening Balances (one per department!)
   const fpRows = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.fiscal_periods WHERE code = 'FY-2026'`);
   const fpId = fpRows[0].id;
 
-  const jeOpenId = generateUuid();
-  await conn.queryRaw(
-    `INSERT INTO public.journal_entries (id, entry_no, entry_date, fiscal_period_id, description, doc_type, doc_id, total_debit, total_credit, status, created_by, operation_id)
-     VALUES ($1,'JE-2026-0001',$2,$3,'القيد الافتتاحي للأرصدة ورأس المال والمخزون','opening','OB-2026',1250000.0000,1250000.0000,'posted','طارق سالم','seed-je-open')`,
-    [jeOpenId, addDays(-45).toISOString(), fpId]
-  );
-  await conn.queryRaw(
-    `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, description, debit, credit) VALUES
-       ($1,$2,'1110','CC-ADM','رصيد الخزينة الافتتاحي',185000,0),
-       ($3,$2,'1120','CC-ADM','رصيد البنك التجاري',420000,0),
-       ($4,$2,'1140','CC-DET','مخزون الخامات الافتتاحي',385000,0),
-       ($5,$2,'1143','CC-PER','مخزون المنتجات النهائية',110000,0),
-       ($6,$2,'1210','CC-ADM','معدات وخطوط التصنيع',150000,0),
-       ($7,$2,'2110','CC-ADM','أرصدة موردين افتتاحية',0,84700),
-       ($8,$2,'3100','CC-ADM','رأس المال المدفوع',0,1165300)`,
-    [generateUuid(), jeOpenId, generateUuid(), generateUuid(), generateUuid(), generateUuid(), generateUuid(), generateUuid()]
-  );
+  const openingSeeds = [
+    { no: 'JE-DET-0001', dept: 'detergents', cc: 'CC-DET', cash: 85000, bank: 180000, raw: 195000, fg: 45000, equip: 75000, ap: 62700, eq: 517300, label: 'قطاع المنظفات' },
+    { no: 'JE-COS-0001', dept: 'cosmetics', cc: 'CC-COS', cash: 45000, bank: 120000, raw: 110000, fg: 32000, equip: 45000, ap: 40800, eq: 311200, label: 'قطاع مستحضرات التجميل' },
+    { no: 'JE-PER-0001', dept: 'perfumes', cc: 'CC-PER', cash: 55000, bank: 120000, raw: 80000, fg: 33000, equip: 30000, ap: 38400, eq: 279600, label: 'قطاع العطور' },
+  ];
+  for (const ob of openingSeeds) {
+    const tot = ob.cash + ob.bank + ob.raw + ob.fg + ob.equip;
+    const jeId = generateUuid();
+    await conn.queryRaw(
+      `INSERT INTO public.journal_entries (id, entry_no, department, entry_date, fiscal_period_id, description, doc_type, doc_id, total_debit, total_credit, status, created_by, operation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'opening',$7,$8,$8,'posted','طارق سالم',$9)`,
+      [jeId, ob.no, ob.dept, addDays(-45).toISOString(), fpId, `القيد الافتتاحي المستقل — ${ob.label}`, `OB-${ob.dept.toUpperCase()}`, tot.toFixed(4), `seed-je-open-${ob.dept}`]
+    );
+    await conn.queryRaw(
+      `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, description, debit, credit) VALUES
+         ($1,$2,'1110',$3,'رصيد الخزينة الافتتاحي',$4,0),
+         ($5,$2,'1120',$3,'رصيد البنك التجاري',$6,0),
+         ($7,$2,'1140',$3,'مخزون الخامات الافتتاحي',$8,0),
+         ($9,$2,'1143',$3,'مخزون المنتجات النهائية',$10,0),
+         ($11,$2,'1210',$3,'معدات وخطوط الإنتاج',$12,0),
+         ($13,$2,'2110',$3,'أرصدة موردين افتتاحية',0,$14),
+         ($15,$2,'3100',$3,'رأس المال المخصص للقسم',0,$16)`,
+      [
+        generateUuid(), jeId, ob.cc, ob.cash,
+        generateUuid(), ob.bank,
+        generateUuid(), ob.raw,
+        generateUuid(), ob.fg,
+        generateUuid(), ob.equip,
+        generateUuid(), ob.ap,
+        generateUuid(), ob.eq,
+      ]
+    );
+  }
 
-  // Seed 3 Posted Sales Invoices with real balanced double-entry journals!
+  // Seed 3 Posted Sales Invoices (each isolated to its own department, warehouse, partner & revenue GL account!)
   const salesSeed = [
-    { no: 'INV-S-2026-001', partnerId: cust1Id, partnerName: 'سلسلة هايبر رويال ماركت', item: ids.fgDish, desc: 'برافو كريستال سائل أطباق 1 لتر', qty: 300, price: 55, cost: 28.5, daysAgo: 28, cc: 'CC-DET', method: 'bank_transfer' },
-    { no: 'INV-S-2026-002', partnerId: cust2Id, partnerName: 'مجموعة لافندر للتجميل والصيدليات', item: ids.fgSerum, desc: 'سيروم هيدرا جولد 30 مل', qty: 120, price: 295, cost: 98, daysAgo: 14, cc: 'CC-COS', method: 'bank_transfer' },
-    { no: 'INV-S-2026-003', partnerId: cust3Id, partnerName: 'بوتيك الشرق للعطور الفاخرة', item: ids.fgOud, desc: 'عطر رويال عود EDP 100 مل', qty: 80, price: 780, cost: 265, daysAgo: 4, cc: 'CC-PER', method: 'cash' },
+    { no: 'INV-DET-2026-001', jeNo: 'JE-DET-0002', dept: 'detergents', whFg: whDetFgId, revAcc: '4110', partnerId: custDetId, partnerName: 'سلسلة هايبر رويال ماركت', item: ids.fgDish, desc: 'برافو كريستال سائل أطباق 1 لتر', qty: 300, price: 55, cost: 28.5, daysAgo: 28, cc: 'CC-DET', method: 'bank_transfer' },
+    { no: 'INV-COS-2026-001', jeNo: 'JE-COS-0002', dept: 'cosmetics', whFg: whCosFgId, revAcc: '4120', partnerId: custCosId, partnerName: 'مجموعة لافندر للتجميل والصيدليات', item: ids.fgSerum, desc: 'سيروم هيدرا جولد 30 مل', qty: 120, price: 295, cost: 98, daysAgo: 14, cc: 'CC-COS', method: 'bank_transfer' },
+    { no: 'INV-PER-2026-001', jeNo: 'JE-PER-0002', dept: 'perfumes', whFg: whPerFgId, revAcc: '4130', partnerId: custPerId, partnerName: 'بوتيك الشرق للعطور الفاخرة', item: ids.fgOud, desc: 'عطر رويال عود EDP 100 مل', qty: 80, price: 780, cost: 265, daysAgo: 4, cc: 'CC-PER', method: 'cash' },
   ];
 
-  for (let i = 0; i < salesSeed.length; i++) {
-    const s = salesSeed[i];
+  for (const s of salesSeed) {
     const subtotal = s.qty * s.price;
     const tax = Number((subtotal * 0.14).toFixed(4));
     const total = Number((subtotal + tax).toFixed(4));
@@ -675,24 +773,24 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     const dt = addDays(-s.daysAgo).toISOString();
 
     await conn.queryRaw(
-      `INSERT INTO public.journal_entries (id, entry_no, entry_date, fiscal_period_id, description, doc_type, doc_id, total_debit, total_credit, status, created_by, operation_id)
-       VALUES ($1,$2,$3,$4,$5,'sales_invoice',$6,$7,$7,'posted','مي عبد العزيز',$8)`,
-      [jeId, `JE-2026-000${i + 2}`, dt, fpId, `قيد فاتورة مبيعات ${s.no} — ${s.partnerName}`, invId, (total + cogs).toFixed(4), `seed-je-${s.no}`]
+      `INSERT INTO public.journal_entries (id, entry_no, department, entry_date, fiscal_period_id, description, doc_type, doc_id, total_debit, total_credit, status, created_by, operation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'sales_invoice',$7,$8,$8,'posted','مي عبد العزيز',$9)`,
+      [jeId, s.jeNo, s.dept, dt, fpId, `قيد فاتورة مبيعات ${s.no} — ${s.partnerName}`, invId, (total + cogs).toFixed(4), `seed-je-${s.no}`]
     );
     const cashAcc = s.method === 'cash' ? '1110' : '1120';
     await conn.queryRaw(
       `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, partner_id, description, debit, credit) VALUES
          ($1,$2,$3,$4,$5,'تحصيل فاتورة مبيعات',$6,0),
-         ($7,$2,'4100',$4,$5,'إيراد مبيعات',0,$8),
-         ($9,$2,'2120',$4,NULL,'ضريبة قيمة مضافة 14%',0,$10),
-         ($11,$2,'5100',$4,NULL,'تكلفة بضاعة مباعة',$12,0),
-         ($13,$2,'1143',$4,NULL,'صرف من مخزون تام الصنع',0,$12)`,
-      [generateUuid(), jeId, cashAcc, s.cc, s.partnerId, total, generateUuid(), subtotal, generateUuid(), tax, generateUuid(), cogs, generateUuid()]
+         ($7,$2,$8,$4,$5,'إيراد مبيعات القسم',0,$9),
+         ($10,$2,'2120',$4,NULL,'ضريبة قيمة مضافة 14%',0,$11),
+         ($12,$2,'5100',$4,NULL,'تكلفة بضاعة مباعة',$13,0),
+         ($14,$2,'1143',$4,NULL,'صرف من مخزون تام الصنع',0,$13)`,
+      [generateUuid(), jeId, cashAcc, s.cc, s.partnerId, total, generateUuid(), s.revAcc, subtotal, generateUuid(), tax, generateUuid(), cogs, generateUuid()]
     );
     await conn.queryRaw(
-      `INSERT INTO public.invoices (id, invoice_no, invoice_type, partner_id, partner_name, warehouse_id, currency_code, exchange_rate, subtotal, discount, tax_pct, tax_amount, total, total_base, paid_amount, payment_method, status, journal_entry_id, created_by, operation_id, issued_at)
-       VALUES ($1,$2,'sales',$3,$4,$5,'EGP',1.000000,$6,0,14,$7,$8,$8,$8,$9,'paid',$10,'مي عبد العزيز',$11,$12)`,
-      [invId, s.no, s.partnerId, s.partnerName, whFgId, subtotal, tax, total, s.method, jeId, `seed-inv-${s.no}`, dt]
+      `INSERT INTO public.invoices (id, invoice_no, invoice_type, department, partner_id, partner_name, warehouse_id, currency_code, exchange_rate, subtotal, discount, tax_pct, tax_amount, total, total_base, paid_amount, payment_method, status, journal_entry_id, created_by, operation_id, issued_at)
+       VALUES ($1,$2,'sales',$3,$4,$5,$6,'EGP',1.000000,$7,0,14,$8,$9,$9,$9,$10,'paid',$11,'مي عبد العزيز',$12,$13)`,
+      [invId, s.no, s.dept, s.partnerId, s.partnerName, s.whFg, subtotal, tax, total, s.method, jeId, `seed-inv-${s.no}`, dt]
     );
     await conn.queryRaw(
       `INSERT INTO public.invoice_items (id, invoice_id, item_id, description, qty, uom_code, unit_price, unit_cost, line_total)
@@ -701,48 +799,98 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     );
   }
 
-  // Operating expense journal
-  const jeExpId = generateUuid();
+  // 3 Separate Balanced Operating Expense Journals (one per department!)
+  const expSeeds = [
+    { no: 'JE-DET-0003', dept: 'detergents', cc: 'CC-DET', amt: 11200, desc: 'مصروفات كهرباء ومياه وتشغيل خط المنظفات', daysAgo: 6 },
+    { no: 'JE-COS-0003', dept: 'cosmetics', cc: 'CC-COS', amt: 8600, desc: 'مصروفات تعقيم وتكييف الغرفة النظيفة GMP للتجميل', daysAgo: 5 },
+    { no: 'JE-PER-0003', dept: 'perfumes', cc: 'CC-PER', amt: 6900, desc: 'مصروفات تبريد خزنة التعتيق وتهوية ATEX للعطور', daysAgo: 3 },
+  ];
+  for (const ex of expSeeds) {
+    const jeExpId = generateUuid();
+    await conn.queryRaw(
+      `INSERT INTO public.journal_entries (id, entry_no, department, entry_date, fiscal_period_id, description, doc_type, doc_id, total_debit, total_credit, status, created_by, operation_id)
+       VALUES ($1,$2,$3,$4,$5,$6,'expense',$7,$8,$8,'posted','طارق سالم',$9)`,
+      [jeExpId, ex.no, ex.dept, addDays(-ex.daysAgo).toISOString(), fpId, ex.desc, `EXP-${ex.dept.toUpperCase()}-01`, ex.amt.toFixed(4), `seed-je-exp-${ex.dept}`]
+    );
+    await conn.queryRaw(
+      `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, description, debit, credit) VALUES
+         ($1,$2,'5210',$3,$4,$5,0),
+         ($6,$2,'1120',$3,'سداد من البنك التجاري',0,$5)`,
+      [generateUuid(), jeExpId, ex.cc, ex.desc, ex.amt, generateUuid()]
+    );
+  }
+
+  // 3 Separate Purchasing Chains (PR + Quotes + PO — ZERO cross-department lines!)
+  // A. Detergents PO
+  const prDetId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.journal_entries (id, entry_no, entry_date, fiscal_period_id, description, doc_type, doc_id, total_debit, total_credit, status, created_by, operation_id)
-     VALUES ($1,'JE-2026-0005',$2,$3,'مصروفات كهرباء ومياه وتشغيل خط الإنتاج','expense','EXP-2026-01',18400.0000,18400.0000,'posted','طارق سالم','seed-je-exp1')`,
-    [jeExpId, addDays(-6).toISOString(), fpId]
+    `INSERT INTO public.purchase_requests (id, request_no, department, status, items_json, notes, requested_by)
+     VALUES ($1,'PR-DET-001','detergents','quoted',$2,'تعويض نقص البيتائين تحت الحد الأدنى — قطاع المنظفات','خالد فؤاد')`,
+    [prDetId, JSON.stringify([{ itemId: ids.betaine, itemCode: 'RM-CAPB-30', itemName: 'كوكاميدوبروبيل بيتائين', qty: 200, uom: 'kg' }])]
   );
   await conn.queryRaw(
-    `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, description, debit, credit) VALUES
-       ($1,$2,'5210','CC-DET','فاتورة كهرباء ومياه المصنع',11200,0),
-       ($3,$2,'5230','CC-ADM','مصروفات شحن وتوزيع',7200,0),
-       ($4,$2,'1120','CC-ADM','سداد من البنك التجاري',0,18400)`,
-    [generateUuid(), jeExpId, generateUuid(), generateUuid()]
+    `INSERT INTO public.supplier_quotes (id, quote_no, department, request_id, supplier_id, currency_code, total_amount, lead_time_days, status, notes) VALUES
+       ($1,'SQ-DET-01','detergents',$2,$3,'EGP',15600,3,'selected','شامل الشحن لمستودع المنظفات وشهادة COA')`,
+    [generateUuid(), prDetId, supDetChemId]
+  );
+  const poDetId = generateUuid();
+  await conn.queryRaw(
+    `INSERT INTO public.purchase_orders (id, po_no, department, supplier_id, warehouse_id, request_id, currency_code, exchange_rate, subtotal, tax, total, status, expected_date, notes, created_by)
+     VALUES ($1,'PO-DET-001','detergents',$2,$3,$4,'EGP',1.000000,15600,2184,17784,'approved',$5,'أمر شراء منظفات معتمد جاهز للاستلام','أحمد الشريف')`,
+    [poDetId, supDetChemId, whDetRmId, prDetId, addDays(3).toISOString()]
+  );
+  await conn.queryRaw(
+    `INSERT INTO public.po_items (id, po_id, item_id, qty_ordered, qty_received, unit_price, line_total, uom_code)
+     VALUES ($1,$2,$3,200,0,78,15600,'kg')`,
+    [generateUuid(), poDetId, ids.betaine]
   );
 
-  // Sample Purchase Request + Supplier Quotes + PO
-  const prId = generateUuid();
+  // B. Cosmetics PO
+  const prCosId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.purchase_requests (id, request_no, status, items_json, notes, requested_by)
-     VALUES ($1,'PR-2026-001','quoted',$2,'تعويض نقص البيتائين ومثبت العطور DPG تحت الحد الأدنى','خالد فؤاد')`,
-    [prId, JSON.stringify([
-      { itemId: ids.betaine, itemCode: 'RM-CAPB-30', itemName: 'كوكاميدوبروبيل بيتائين', qty: 200, uom: 'kg' },
-      { itemId: ids.fixative, itemCode: 'RM-DPG-99', itemName: 'مثبت عطور DPG فرنسي', qty: 50, uom: 'kg' },
-    ])]
+    `INSERT INTO public.purchase_requests (id, request_no, department, status, items_json, notes, requested_by)
+     VALUES ($1,'PR-COS-001','cosmetics','quoted',$2,'توريد نياسيناميد B3 USP لتغطية تشغيلات السيروم','ريم حسن')`,
+    [prCosId, JSON.stringify([{ itemId: ids.niacinamide, itemCode: 'RM-B3-99', itemName: 'نياسيناميد (فيتامين B3 USP)', qty: 25, uom: 'kg' }])]
   );
   await conn.queryRaw(
-    `INSERT INTO public.supplier_quotes (id, quote_no, request_id, supplier_id, currency_code, total_amount, lead_time_days, status, notes) VALUES
-       ($1,'SQ-2026-01',$2,$3,'EGP',25800,3,'selected','شامل الشحن للمصنع وضمان شهادة COA'),
-       ($4,'SQ-2026-02',$2,$5,'EGP',27400,7,'pending','توريد أوروبي مباشر')`,
-    [generateUuid(), prId, supChemId, generateUuid(), supFragId]
+    `INSERT INTO public.supplier_quotes (id, quote_no, department, request_id, supplier_id, currency_code, total_amount, lead_time_days, status, notes) VALUES
+       ($1,'SQ-COS-01','cosmetics',$2,$3,'EGP',22250,5,'selected','درجة تجميلية GMP مع شهادة تحليل ميكروبيولوجي')`,
+    [generateUuid(), prCosId, supCosChemId]
   );
-  const poId = generateUuid();
+  const poCosId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.purchase_orders (id, po_no, supplier_id, warehouse_id, request_id, currency_code, exchange_rate, subtotal, tax, total, status, expected_date, notes, created_by)
-     VALUES ($1,'PO-2026-001',$2,$3,$4,'EGP',1.000000,25800,3612,29412,'approved',$5,'أمر شراء معتمد جاهز للاستلام','أحمد الشريف')`,
-    [poId, supChemId, whMainId, prId, addDays(3).toISOString()]
+    `INSERT INTO public.purchase_orders (id, po_no, department, supplier_id, warehouse_id, request_id, currency_code, exchange_rate, subtotal, tax, total, status, expected_date, notes, created_by)
+     VALUES ($1,'PO-COS-001','cosmetics',$2,$3,$4,'EGP',1.000000,22250,3115,25365,'approved',$5,'أمر شراء خامات تجميل معتمد','د. نادية حسام')`,
+    [poCosId, supCosChemId, whCosRmId, prCosId, addDays(5).toISOString()]
   );
   await conn.queryRaw(
-    `INSERT INTO public.po_items (id, po_id, item_id, qty_ordered, qty_received, unit_price, line_total, uom_code) VALUES
-       ($1,$2,$3,200,0,78,15600,'kg'),
-       ($4,$2,$5,50,0,204,10200,'kg')`,
-    [generateUuid(), poId, ids.betaine, generateUuid(), ids.fixative]
+    `INSERT INTO public.po_items (id, po_id, item_id, qty_ordered, qty_received, unit_price, line_total, uom_code)
+     VALUES ($1,$2,$3,25,0,890,22250,'kg')`,
+    [generateUuid(), poCosId, ids.niacinamide]
+  );
+
+  // C. Perfumes PO
+  const prPerId = generateUuid();
+  await conn.queryRaw(
+    `INSERT INTO public.purchase_requests (id, request_no, department, status, items_json, notes, requested_by)
+     VALUES ($1,'PR-PER-001','perfumes','quoted',$2,'تعويض نقص مثبت العطور DPG الفرنسي تحت الحد الأدنى','كريم فوزي')`,
+    [prPerId, JSON.stringify([{ itemId: ids.fixative, itemCode: 'RM-DPG-99', itemName: 'مثبت عطور DPG فرنسي', qty: 50, uom: 'kg' }])]
+  );
+  await conn.queryRaw(
+    `INSERT INTO public.supplier_quotes (id, quote_no, department, request_id, supplier_id, currency_code, total_amount, lead_time_days, status, notes) VALUES
+       ($1,'SQ-PER-01','perfumes',$2,$3,'EGP',10200,7,'selected','توريد أوروبي مباشر من غراس مع شهادة IFRA')`,
+    [generateUuid(), prPerId, supPerOilId]
+  );
+  const poPerId = generateUuid();
+  await conn.queryRaw(
+    `INSERT INTO public.purchase_orders (id, po_no, department, supplier_id, warehouse_id, request_id, currency_code, exchange_rate, subtotal, tax, total, status, expected_date, notes, created_by)
+     VALUES ($1,'PO-PER-001','perfumes',$2,$3,$4,'EGP',1.000000,10200,1428,11628,'approved',$5,'أمر شراء عطور معتمد جاهز للاستلام','أحمد الشريف')`,
+    [poPerId, supPerOilId, whPerRmId, prPerId, addDays(7).toISOString()]
+  );
+  await conn.queryRaw(
+    `INSERT INTO public.po_items (id, po_id, item_id, qty_ordered, qty_received, unit_price, line_total, uom_code)
+     VALUES ($1,$2,$3,50,0,204,10200,'kg')`,
+    [generateUuid(), poPerId, ids.fixative]
   );
 
   // Courses & Formulation Books Academy
@@ -758,29 +906,32 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   );
   await conn.queryRaw(
     `INSERT INTO public.course_enrollments (id, course_id, partner_id, buyer_name, buyer_email, amount_paid, access_license_key) VALUES
-       ($1,$2,$3,'م. حسام الدين كامل','hossam@lavenderbeauty.eg',890,'ACA-COS-2026-9941A'),
-       ($4,$5,$6,'أ. فيصل الدوسري','faisal@orientboutique.sa',1750,'ACA-PER-2026-7732B')`,
-    [generateUuid(), c2Id, cust2Id, generateUuid(), c3Id, cust3Id]
+       ($1,$2,$3,'م. محمود الشاذلي','mahmoud@hyperroyal.eg',2450,'ACA-DET-2026-5510D'),
+       ($4,$5,$6,'م. حسام الدين كامل','hossam@lavenderbeauty.eg',890,'ACA-COS-2026-9941A'),
+       ($7,$8,$9,'أ. فيصل الدوسري','faisal@orientboutique.sa',1750,'ACA-PER-2026-7732B')`,
+    [generateUuid(), c1Id, custDetId, generateUuid(), c2Id, custCosId, generateUuid(), c3Id, custPerId]
   );
 
-  // Closed historical POS shift
+  // 3 Separate Historical POS Shifts (one strictly per department!)
   await conn.queryRaw(
-    `INSERT INTO public.pos_shifts (id, shift_no, cashier_id, cashier_name, opening_cash, cash_sales, card_sales, transfer_sales, expected_cash, counted_cash, variance, invoice_count, status, opened_at, closed_at, notes)
-     VALUES ($1,'SHF-2026-001','seed-cashier','يوسف هاني',2000,6450,4200,1500,8450,8450,0,14,'closed',$2,$3,'وردية متطابقة تمامًا بدون عجز')`,
-    [generateUuid(), addDays(-1).toISOString(), addDays(-1).toISOString()]
+    `INSERT INTO public.pos_shifts (id, shift_no, department, cashier_id, cashier_name, opening_cash, cash_sales, card_sales, transfer_sales, expected_cash, counted_cash, variance, invoice_count, status, opened_at, closed_at, notes) VALUES
+       ($1,'SHF-DET-001','detergents','seed-cashier-det','يوسف هاني',2000,6450,4200,1500,8450,8450,0,14,'closed',$4,$4,'وردية منفذ المنظفات متطابقة تمامًا'),
+       ($2,'SHF-COS-001','cosmetics','seed-cashier-cos','ندى سمير',1500,8200,5900,2400,9700,9700,0,9,'closed',$4,$4,'وردية منفذ التجميل متطابقة تمامًا'),
+       ($3,'SHF-PER-001','perfumes','seed-cashier-per','عمر عادل',3000,14800,11200,4500,17800,17800,0,7,'closed',$4,$4,'وردية بوتيك العطور متطابقة تمامًا')`,
+    [generateUuid(), generateUuid(), generateUuid(), addDays(-1).toISOString()]
   );
 
   // Audit Log entry
   await conn.queryRaw(
     `INSERT INTO public.audit_logs (id, user_id, user_email, action, module, entity_type, entity_id, after_json)
-     VALUES ($1,'seed','system','TENANT_SEED_COMPLETED','settings','tenant','bravo-elite','{"note":"Reference demo dataset initialized inside isolated public schema"}')`,
+     VALUES ($1,'seed','system','TENANT_SEED_COMPLETED','settings','tenant','bravo-elite','{"note":"Reference demo dataset initialized with 100% isolated departments inside public schema"}')`,
     [generateUuid()]
   );
 }
 
 async function seedEleganceMaisonMinimal(manager: MultiTenantDbManager): Promise<void> {
   const conn = await manager.getTenant('elegance-maison');
-  const whRows = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-MAIN'`);
+  const whRows = await conn.queryRaw<{ id: string }>(`SELECT id FROM public.warehouses WHERE code = 'WH-PER-RM' LIMIT 1`);
   const whId = whRows[0].id;
   const itemId = generateUuid();
   await conn.queryRaw(

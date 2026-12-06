@@ -1,6 +1,6 @@
 import { generateUuid } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 
 export interface QcParameter {
   name: string;
@@ -30,13 +30,13 @@ export async function listQcInspections(
       mo.order_no AS mo_no,
       f.name_ar AS formula_name_ar,
       b.status AS batch_status,
-      COALESCE(i.department, mo.department, f.department) AS department
+      COALESCE(q.department, i.department, mo.department, f.department) AS department
     FROM public.qc_inspections q
     LEFT JOIN public.items i ON i.id = q.item_id
     LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
     LEFT JOIN public.formulations f ON f.id = q.formulation_id
     LEFT JOIN public.stock_batches b ON b.id = q.batch_id
-    ${dep ? 'WHERE COALESCE(i.department, mo.department, f.department) = $1' : ''}
+    ${dep ? 'WHERE COALESCE(q.department, i.department, mo.department, f.department) = $1' : ''}
     ORDER BY q.created_at DESC
   `, dep ? [dep] : []);
   return rows.map((r) => ({ ...r, parameters: JSON.parse(r.parameters_json || '[]') as QcParameter[] }));
@@ -53,29 +53,55 @@ export async function createQcInspection(
     lotNumber?: string;
     parameters: QcParameter[];
     notes?: string;
+    department?: string;
   },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'qc', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  let dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department);
   let lot = input.lotNumber || '';
   let itemId = input.itemId ?? null;
-  if (input.batchId && (!lot || !itemId)) {
-    const b = await conn.queryRaw<{ lot_number: string; item_id: string }>('SELECT lot_number, item_id FROM public.stock_batches WHERE id = $1', [input.batchId]);
-    if (b[0]) {
-      lot = lot || b[0].lot_number;
-      itemId = itemId || b[0].item_id;
-    }
+  if (input.batchId) {
+    const b = await conn.queryRaw<{ lot_number: string; item_id: string; department: string }>(
+      `SELECT b.lot_number, b.item_id, i.department FROM public.stock_batches b JOIN public.items i ON i.id = b.item_id WHERE b.id = $1`,
+      [input.batchId]
+    );
+    if (!b[0]) throw new DomainError('NOT_FOUND', 'Batch not found', 404);
+    if (!dep) dep = normalizeDepartment(b[0].department);
+    assertSameDepartment(b[0].department, dep, 'التشغيلة / الباتش');
+    lot = lot || b[0].lot_number;
+    itemId = itemId || b[0].item_id;
   }
+  if (itemId) {
+    const iRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.items WHERE id = $1', [itemId]);
+    if (!iRow[0]) throw new DomainError('NOT_FOUND', 'Item not found', 404);
+    if (!dep) dep = normalizeDepartment(iRow[0].department);
+    assertSameDepartment(iRow[0].department, dep, 'الصنف');
+  }
+  if (input.moId) {
+    const mRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.manufacturing_orders WHERE id = $1', [input.moId]);
+    if (!mRow[0]) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+    if (!dep) dep = normalizeDepartment(mRow[0].department);
+    assertSameDepartment(mRow[0].department, dep, 'أمر التصنيع');
+  }
+  if (input.formulationId) {
+    const fRow = await conn.queryRaw<{ department: string }>('SELECT department FROM public.formulations WHERE id = $1', [input.formulationId]);
+    if (!fRow[0]) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+    if (!dep) dep = normalizeDepartment(fRow[0].department);
+    assertSameDepartment(fRow[0].department, dep, 'التركيبة');
+  }
+  const finalDept = dep ?? 'detergents';
   const id = generateUuid();
   const no = makeDocNumber('QC');
   await conn.queryRaw(
-    `INSERT INTO public.qc_inspections (id, inspection_no, inspection_type, mo_id, batch_id, item_id, formulation_id, lot_number, status, parameters_json, inspector_name, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9,$10,$11)`,
-    [id, no, input.inspectionType, input.moId ?? null, input.batchId ?? null, itemId, input.formulationId ?? null, lot, JSON.stringify(input.parameters), ctx.fullName, input.notes ?? '']
+    `INSERT INTO public.qc_inspections (id, inspection_no, department, inspection_type, mo_id, batch_id, item_id, formulation_id, lot_number, status, parameters_json, inspector_name, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10,$11,$12)`,
+    [id, no, finalDept, input.inspectionType, input.moId ?? null, input.batchId ?? null, itemId, input.formulationId ?? null, lot, JSON.stringify(input.parameters), ctx.fullName, input.notes ?? '']
   );
-  await recordAudit(conn, ctx, { action: 'QC_INSPECTION_CREATED', module: 'qc', entityType: 'qc_inspection', entityId: id, after: { inspectionNo: no, type: input.inspectionType } });
-  return { id, inspectionNo: no };
+  await recordAudit(conn, ctx, { action: 'QC_INSPECTION_CREATED', module: 'qc', entityType: 'qc_inspection', entityId: id, after: { inspectionNo: no, department: finalDept, type: input.inspectionType } });
+  return { id, inspectionNo: no, department: finalDept };
 }
 
 /**
@@ -87,16 +113,18 @@ export async function decideQcInspection(
   ctx: AuthContext,
   inspectionId: string,
   input: { decision: 'approved' | 'rejected'; parameters?: QcParameter[]; notes?: string },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'qc', 'approve');
   const conn = await openVerifiedTenant(ctx, manager);
-  const rows = await conn.queryRaw<{ id: string; inspection_no: string; batch_id: string | null; mo_id: string | null; parameters_json: string }>(
-    'SELECT id, inspection_no, batch_id, mo_id, parameters_json FROM public.qc_inspections WHERE id = $1',
+  const rows = await conn.queryRaw<{ id: string; inspection_no: string; department: string; batch_id: string | null; mo_id: string | null; parameters_json: string }>(
+    'SELECT id, inspection_no, department, batch_id, mo_id, parameters_json FROM public.qc_inspections WHERE id = $1',
     [inspectionId]
   );
   const qc = rows[0];
   if (!qc) throw new DomainError('NOT_FOUND', 'QC inspection not found', 404);
+  assertSameDepartment(qc.department, departmentScope, 'فحص الجودة');
 
   const paramsJson = input.parameters ? JSON.stringify(input.parameters) : qc.parameters_json;
   let quarantined = false;

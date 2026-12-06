@@ -10,11 +10,11 @@ export const GET = withApi(async (req) => {
 
 export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
   const body = await req.json();
   if (body?.action === 'enroll') {
-    return NextResponse.json(await enrollCourseBuyer(ctx, body), { status: 201 });
+    return NextResponse.json(await enrollCourseBuyer(ctx, body, undefined, scope), { status: 201 });
   }
-  const scope = extractDepartmentScope(req);
-  if (scope && !body?.category) body.category = scope;
-  return NextResponse.json(await createCourseOrBook(ctx, body), { status: 201 });
+  if (scope) body.category = scope;
+  return NextResponse.json(await createCourseOrBook(ctx, body, undefined, scope), { status: 201 });
 });

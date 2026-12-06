@@ -10,9 +10,10 @@ export const GET = withApi(async (req) => {
 
 export const POST = withApi(async (req) => {
   const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
   const body = await req.json();
   if (body?.action === 'decide' && body?.id) {
-    return NextResponse.json(await decideQcInspection(ctx, String(body.id), body));
+    return NextResponse.json(await decideQcInspection(ctx, String(body.id), body, undefined, scope));
   }
-  return NextResponse.json(await createQcInspection(ctx, body), { status: 201 });
+  return NextResponse.json(await createQcInspection(ctx, body, undefined, scope), { status: 201 });
 });

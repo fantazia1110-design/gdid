@@ -1,6 +1,6 @@
 import { add, generateUuid, roundMoney, sub, toDec } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 
 export async function listPartners(
   ctx: AuthContext,
@@ -10,45 +10,13 @@ export async function listPartners(
 ) {
   requirePerm(ctx, 'partners', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
-  const dep = department && department !== 'all' ? department : null;
-  let rows = await conn.queryRaw<{ id: string; partner_type: string }>(
-    'SELECT * FROM public.partners WHERE is_active = TRUE ORDER BY code ASC'
+  const dep = normalizeDepartment(department);
+  let rows = await conn.queryRaw<{ id: string; partner_type: string; department: string }>(
+    `SELECT * FROM public.partners WHERE is_active = TRUE ${dep ? 'AND department = $1' : ''} ORDER BY code ASC`,
+    dep ? [dep] : []
   );
   if (partnerType && partnerType !== 'all') {
     rows = rows.filter((r) => r.partner_type === partnerType || r.partner_type === 'both');
-  }
-  if (dep) {
-    const [anyActivity, deptActivity] = await Promise.all([
-      conn.queryRaw<{ partner_id: string }>(`
-        SELECT DISTINCT inv.partner_id FROM public.invoices inv
-        JOIN public.invoice_items ii ON ii.invoice_id = inv.id
-        WHERE inv.partner_id IS NOT NULL
-        UNION
-        SELECT DISTINCT po.supplier_id AS partner_id FROM public.purchase_orders po
-        JOIN public.po_items pi ON pi.po_id = po.id
-        UNION
-        SELECT DISTINCT sph.supplier_id AS partner_id FROM public.supplier_price_history sph
-      `),
-      conn.queryRaw<{ partner_id: string }>(`
-        SELECT DISTINCT inv.partner_id FROM public.invoices inv
-        JOIN public.invoice_items ii ON ii.invoice_id = inv.id
-        JOIN public.items i ON i.id = ii.item_id
-        WHERE inv.partner_id IS NOT NULL AND i.department = $1
-        UNION
-        SELECT DISTINCT po.supplier_id AS partner_id FROM public.purchase_orders po
-        JOIN public.po_items pi ON pi.po_id = po.id
-        JOIN public.items i ON i.id = pi.item_id
-        WHERE i.department = $1
-        UNION
-        SELECT DISTINCT sph.supplier_id AS partner_id FROM public.supplier_price_history sph
-        JOIN public.items i ON i.id = sph.item_id
-        WHERE i.department = $1
-      `, [dep]),
-    ]);
-    const hasAny = new Set(anyActivity.map((r) => r.partner_id));
-    const inDept = new Set(deptActivity.map((r) => r.partner_id));
-    // Include partners tied to this world's items/invoices/POs, PLUS brand-new partners with zero activity yet
-    rows = rows.filter((r) => inDept.has(r.id) || !hasAny.has(r.id));
   }
   return rows;
 }
@@ -56,49 +24,54 @@ export async function listPartners(
 export async function createPartner(
   ctx: AuthContext,
   input: {
-    code: string; partnerType: 'customer' | 'supplier' | 'both'; name: string;
+    code: string; partnerType: 'customer' | 'supplier' | 'both'; name: string; department?: string;
     phone?: string; email?: string; address?: string; countryCode?: string;
     currencyCode?: string; taxId?: string; creditLimit?: number | string; rating?: number; notes?: string;
   },
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'partners', 'create');
   const conn = await openVerifiedTenant(ctx, manager);
+  const dep = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.department) ?? 'detergents';
   const id = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.partners (id, code, partner_type, name, phone, email, address, country_code, currency_code, tax_id, credit_limit, rating, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    `INSERT INTO public.partners (id, code, partner_type, department, name, phone, email, address, country_code, currency_code, tax_id, credit_limit, rating, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [
-      id, input.code.trim().toUpperCase(), input.partnerType, input.name.trim(),
+      id, input.code.trim().toUpperCase(), input.partnerType, dep, input.name.trim(),
       input.phone ?? '', input.email ?? '', input.address ?? '',
       input.countryCode || 'EG', input.currencyCode || 'EGP', input.taxId ?? '',
       roundMoney(input.creditLimit ?? 100000, 4), input.rating ?? 4.5, input.notes ?? '',
     ]
   );
-  await recordAudit(conn, ctx, { action: 'PARTNER_CREATED', module: 'partners', entityType: 'partner', entityId: id, after: input });
-  return { id, code: input.code.trim().toUpperCase() };
+  await recordAudit(conn, ctx, { action: 'PARTNER_CREATED', module: 'partners', entityType: 'partner', entityId: id, after: { ...input, department: dep } });
+  return { id, code: input.code.trim().toUpperCase(), department: dep };
 }
 
 export async function getPartnerStatement(
   ctx: AuthContext,
   partnerId: string,
-  manager: MultiTenantDbManager = getDbManager()
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
 ) {
   requirePerm(ctx, 'partners', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
   const pRows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.partners WHERE id = $1', [partnerId]);
   const partner = pRows[0];
   if (!partner) throw new DomainError('NOT_FOUND', 'Partner not found', 404);
+  const dep = normalizeDepartment(departmentScope);
+  assertSameDepartment(String(partner.department ?? ''), dep, 'العميل / المورد');
 
   const invs = await conn.queryRaw<{ invoice_no: string; invoice_type: string; total_base: string; currency_code: string; status: string; issued_at: string }>(
     `SELECT invoice_no, invoice_type, total_base::text, currency_code, status, issued_at::text
-     FROM public.invoices WHERE partner_id = $1 ORDER BY issued_at ASC`,
-    [partnerId]
+     FROM public.invoices WHERE partner_id = $1 ${dep ? 'AND department = $2' : ''} ORDER BY issued_at ASC`,
+    dep ? [partnerId, dep] : [partnerId]
   );
   const pays = await conn.queryRaw<{ payment_no: string; direction: string; amount: string; method: string; paid_at: string }>(
     `SELECT payment_no, direction, amount::text, method, paid_at::text
-     FROM public.payments WHERE partner_id = $1 ORDER BY paid_at ASC`,
-    [partnerId]
+     FROM public.payments WHERE partner_id = $1 ${dep ? 'AND department = $2' : ''} ORDER BY paid_at ASC`,
+    dep ? [partnerId, dep] : [partnerId]
   );
 
   const events = [
