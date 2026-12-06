@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RotateCcw, Plus } from 'lucide-react';
+import { RotateCcw, Plus, Check, Type } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import {
   LUXURY_THEMES,
@@ -12,9 +12,25 @@ import {
 } from '@bravo/core/client';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge } from '../ui';
+import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
 
 export function SettingsView() {
-  const { apiFetch, locale, visual, setLocale, setNumeralStyle, applyServerSettingsMap, toast, tenantSwitchCounter } = useApp();
+  const {
+    apiFetch,
+    locale,
+    visual,
+    setTheme,
+    setLocale,
+    numeralStyle,
+    setNumeralStyle,
+    uiFont,
+    setUiFont,
+    numFont,
+    setNumFont,
+    applyServerSettingsMap,
+    toast,
+    tenantSwitchCounter,
+  } = useApp();
   const [section, setSection] = useState<'engines' | 'users' | 'backups' | 'fx' | 'audit'>('engines');
   const [activeEngine, setActiveEngine] = useState<SettingsEngineId>('theme');
 
@@ -257,7 +273,10 @@ export function SettingsView() {
                     <button
                       key={th.id}
                       type="button"
-                      onClick={() => void saveSetting('theme', 'preset', th.id)}
+                      onClick={() => {
+                        setTheme(th.id);
+                        void saveSetting('theme', 'preset', th.id);
+                      }}
                       className="bravo-card bravo-card-interactive p-3.5 text-start space-y-3 cursor-pointer transition-all"
                       style={{
                         borderColor: active ? 'var(--accent)' : undefined,
@@ -307,6 +326,189 @@ export function SettingsView() {
                     </button>
                   );
                 })}
+              </div>
+            )}
+
+            {activeEngine === 'theme' && (
+              <div className="bravo-table-shell">
+                <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-xl border"
+                      style={{
+                        background: 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))',
+                        borderColor: 'var(--border-strong)',
+                        color: 'var(--accent-bright)',
+                      }}
+                    >
+                      <Type className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-extrabold">
+                        {locale === 'ar' ? 'استوديو الخطوط والأرقام (معاينة فورية)' : 'Typography & Numerals Studio'}
+                      </h3>
+                      <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar'
+                          ? 'اختر خط الواجهة العربية وخط الأرقام بشكل مستقل — يتطبق فورًا على كل الجداول والبطاقات'
+                          : 'Pick Arabic UI font and tabular numeral font independently with live preview'}
+                      </p>
+                    </div>
+                  </div>
+                  <div
+                    className="inline-flex items-center rounded-xl border p-1 text-xs font-extrabold"
+                    style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setNumeralStyle('western')}
+                      className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                      style={{
+                        background: numeralStyle === 'western' ? 'var(--accent)' : 'transparent',
+                        color: numeralStyle === 'western' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                      }}
+                    >
+                      123 إنجليزي
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNumeralStyle('arabic_indic')}
+                      className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                      style={{
+                        background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'transparent',
+                        color: numeralStyle === 'arabic_indic' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                      }}
+                    >
+                      ١٢٣ عربي
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-5">
+                  {/* Live Sample Preview Strip */}
+                  <div
+                    className="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                  >
+                    <div>
+                      <div className="text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
+                        معاينة مباشرة للخط والأرقام المختارة
+                      </div>
+                      <div className="text-[15px] font-extrabold">
+                        ماء منزوع الأيونات (RO) · <span className="bravo-code-chip" dir="ltr">RM-WTR-01</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4 text-sm font-extrabold">
+                      <span>
+                        <span className="font-num">{numeralStyle === 'arabic_indic' ? '٧٢.٥٠%' : '72.50%'}</span>
+                      </span>
+                      <span>
+                        <span className="font-num">{numeralStyle === 'arabic_indic' ? '٧٢,٥٠٠.٠' : '72,500.0'}</span>
+                        <span className="bravo-unit-tag">جم</span>
+                      </span>
+                      <span style={{ color: 'var(--accent-bright)' }}>
+                        <span className="font-num">{numeralStyle === 'arabic_indic' ? '٢,٥٣٤.١٥' : '2,534.15'}</span>
+                        <span className="bravo-unit-tag">ج.م</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Arabic UI Font Grid (6 fonts) */}
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                      خط النظام والنصوص ({UI_FONT_PRESETS.length} خطوط)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {UI_FONT_PRESETS.map((fp) => {
+                        const active = uiFont === fp.id;
+                        return (
+                          <button
+                            key={fp.id}
+                            type="button"
+                            onClick={() => setUiFont(fp.id)}
+                            className="text-start rounded-xl border p-3.5 space-y-1.5 transition-colors cursor-pointer"
+                            style={{
+                              fontFamily: fp.cssFamily,
+                              background: active
+                                ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
+                                : 'var(--bg-surface)',
+                              borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
+                                {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                {fp.nameAr}
+                              </span>
+                              <span
+                                className="rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold"
+                                style={{
+                                  background: 'var(--surface-pill)',
+                                  borderColor: 'var(--border-subtle)',
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                {fp.tagAr}
+                              </span>
+                            </div>
+                            <div className="text-[12.5px] truncate" style={{ color: 'var(--text-secondary)' }}>
+                              {fp.sampleAr}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Numeral Font Grid (7 fonts) */}
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                      خط الأرقام والجداول المالية ({NUM_FONT_PRESETS.length} خطوط)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {NUM_FONT_PRESETS.map((np) => {
+                        const active = numFont === np.id;
+                        return (
+                          <button
+                            key={np.id}
+                            type="button"
+                            onClick={() => setNumFont(np.id)}
+                            className="text-start rounded-xl border p-3.5 space-y-1.5 transition-colors cursor-pointer"
+                            style={{
+                              background: active
+                                ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
+                                : 'var(--bg-surface)',
+                              borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
+                                {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                {np.nameAr}
+                              </span>
+                              <span className="text-[9.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                {np.tagAr}
+                              </span>
+                            </div>
+                            <div
+                              className="text-[14px] font-bold tracking-tight"
+                              dir="ltr"
+                              style={{
+                                fontFamily: np.cssFamily,
+                                letterSpacing: np.letterSpacing,
+                                fontVariantNumeric: 'tabular-nums lining-nums',
+                                color: active ? 'var(--accent-bright)' : 'var(--text-primary)',
+                              }}
+                            >
+                              {numeralStyle === 'arabic_indic'
+                                ? '٠١٢٣٤٥ · ٧٢,٥٠٠.٠'
+                                : '012345 · 72,500.0'}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 

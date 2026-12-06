@@ -25,12 +25,42 @@ import { assetUrl } from '@/lib/static-preview';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
 import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb } from '../ui';
 
-const PHASE_STYLES: Record<string, { color: string; bg: string; border: string; label: string }> = {
-  A: { color: '#7dd3fc', bg: 'rgba(56,189,248,0.14)', border: 'rgba(56,189,248,0.38)', label: 'A' },
-  B: { color: '#e9d5ff', bg: 'rgba(192,132,252,0.14)', border: 'rgba(192,132,252,0.38)', label: 'B' },
-  C: { color: '#fde68a', bg: 'rgba(245,158,11,0.14)', border: 'rgba(245,158,11,0.38)', label: 'C' },
-  D: { color: '#6ee7b7', bg: 'rgba(16,185,129,0.14)', border: 'rgba(16,185,129,0.38)', label: 'D' },
-  E: { color: '#fecdd3', bg: 'rgba(251,113,133,0.14)', border: 'rgba(251,113,133,0.38)', label: 'E' },
+const PHASE_STYLES: Record<string, { color: string; bar: string; bg: string; border: string; label: string }> = {
+  A: {
+    color: 'color-mix(in srgb, #0284c7 62%, var(--text-primary))',
+    bar: '#0284c7',
+    bg: 'color-mix(in srgb, #0284c7 18%, var(--bg-elevated))',
+    border: 'color-mix(in srgb, #0284c7 48%, var(--border-medium))',
+    label: 'A',
+  },
+  B: {
+    color: 'color-mix(in srgb, #7c3aed 62%, var(--text-primary))',
+    bar: '#7c3aed',
+    bg: 'color-mix(in srgb, #7c3aed 18%, var(--bg-elevated))',
+    border: 'color-mix(in srgb, #7c3aed 48%, var(--border-medium))',
+    label: 'B',
+  },
+  C: {
+    color: 'color-mix(in srgb, #c2831a 65%, var(--text-primary))',
+    bar: '#c2831a',
+    bg: 'color-mix(in srgb, #c2831a 18%, var(--bg-elevated))',
+    border: 'color-mix(in srgb, #c2831a 48%, var(--border-medium))',
+    label: 'C',
+  },
+  D: {
+    color: 'color-mix(in srgb, #059669 65%, var(--text-primary))',
+    bar: '#059669',
+    bg: 'color-mix(in srgb, #059669 18%, var(--bg-elevated))',
+    border: 'color-mix(in srgb, #059669 48%, var(--border-medium))',
+    label: 'D',
+  },
+  E: {
+    color: 'color-mix(in srgb, #be123c 62%, var(--text-primary))',
+    bar: '#be123c',
+    bg: 'color-mix(in srgb, #be123c 18%, var(--bg-elevated))',
+    border: 'color-mix(in srgb, #be123c 48%, var(--border-medium))',
+    label: 'E',
+  },
 };
 
 function getPhaseStyle(phase: string) {
@@ -1658,8 +1688,8 @@ export function FormulationsView() {
                         <div
                           className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
                           style={{
-                            background: 'rgba(56, 189, 248, 0.07)',
-                            borderColor: 'rgba(56, 189, 248, 0.22)',
+                            background: 'linear-gradient(180deg, color-mix(in srgb, #0284c7 18%, var(--bg-elevated)), color-mix(in srgb, #0284c7 10%, var(--bg-surface)))',
+                            borderColor: 'color-mix(in srgb, #0284c7 42%, var(--border-subtle))',
                           }}
                         >
                           <Clock className="h-4 w-4 shrink-0 text-sky-400" />
@@ -1677,8 +1707,8 @@ export function FormulationsView() {
                         <div
                           className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
                           style={{
-                            background: 'rgba(192, 132, 252, 0.07)',
-                            borderColor: 'rgba(192, 132, 252, 0.22)',
+                            background: 'linear-gradient(180deg, color-mix(in srgb, #7c3aed 18%, var(--bg-elevated)), color-mix(in srgb, #7c3aed 10%, var(--bg-surface)))',
+                            borderColor: 'color-mix(in srgb, #7c3aed 42%, var(--border-subtle))',
                           }}
                         >
                           <Gauge className="h-4 w-4 shrink-0 text-purple-400" />
@@ -1696,8 +1726,8 @@ export function FormulationsView() {
                         <div
                           className="rounded-xl border px-3 py-2 flex items-center gap-2.5"
                           style={{
-                            background: 'rgba(245, 158, 11, 0.07)',
-                            borderColor: 'rgba(245, 158, 11, 0.22)',
+                            background: 'linear-gradient(180deg, color-mix(in srgb, #c2831a 18%, var(--bg-elevated)), color-mix(in srgb, #c2831a 10%, var(--bg-surface)))',
+                            borderColor: 'color-mix(in srgb, #c2831a 42%, var(--border-subtle))',
                           }}
                         >
                           <Thermometer className="h-4 w-4 shrink-0 text-amber-400" />
@@ -1756,9 +1786,9 @@ export function FormulationsView() {
                               <div
                                 className="flex-1 min-w-0 rounded-2xl border p-4 sm:p-5 space-y-3.5 transition-colors"
                                 style={{
-                                  background: 'color-mix(in srgb, var(--bg-elevated) 68%, transparent)',
+                                  background: 'linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%)',
                                   borderColor: 'var(--border-medium)',
-                                  boxShadow: `inset ${rtl ? '-3px' : '3px'} 0 0 color-mix(in srgb, ${activeAccent} 68%, transparent)`,
+                                  boxShadow: `inset ${rtl ? '-3px' : '3px'} 0 0 ${activeAccent}`,
                                 }}
                               >
                                 {/* Step Header */}
@@ -1792,7 +1822,7 @@ export function FormulationsView() {
                                 <p
                                   className="text-[13px] sm:text-[13.5px] leading-7 rounded-xl border px-3.5 py-2.5"
                                   style={{
-                                    background: 'color-mix(in srgb, var(--bg-surface) 70%, transparent)',
+                                    background: 'var(--bg-surface)',
                                     borderColor: 'var(--border-subtle)',
                                     color: 'var(--text-secondary)',
                                   }}
@@ -1800,16 +1830,16 @@ export function FormulationsView() {
                                   {st.instruction}
                                 </p>
 
-                                {/* 4 Dedicated Labelled Parameter Tiles */}
+                                {/* 4 Dedicated Labelled Parameter Tiles (Solid Gradients) */}
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
                                   <div
                                     className="rounded-xl border px-3 py-2.5 space-y-1"
                                     style={{
-                                      background: 'rgba(56, 189, 248, 0.08)',
-                                      borderColor: 'rgba(56, 189, 248, 0.24)',
+                                      background: 'linear-gradient(180deg, color-mix(in srgb, #0284c7 18%, var(--bg-elevated)), color-mix(in srgb, #0284c7 10%, var(--bg-surface)))',
+                                      borderColor: 'color-mix(in srgb, #0284c7 44%, var(--border-subtle))',
                                     }}
                                   >
-                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-sky-300/85">
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-sky-300">
                                       <Clock className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                                       <span>{isAr ? 'الزمن' : 'Duration'}</span>
                                     </div>
@@ -1822,11 +1852,11 @@ export function FormulationsView() {
                                   <div
                                     className="rounded-xl border px-3 py-2.5 space-y-1"
                                     style={{
-                                      background: 'rgba(192, 132, 252, 0.08)',
-                                      borderColor: 'rgba(192, 132, 252, 0.24)',
+                                      background: 'linear-gradient(180deg, color-mix(in srgb, #7c3aed 18%, var(--bg-elevated)), color-mix(in srgb, #7c3aed 10%, var(--bg-surface)))',
+                                      borderColor: 'color-mix(in srgb, #7c3aed 44%, var(--border-subtle))',
                                     }}
                                   >
-                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-purple-300/85">
+                                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-purple-300">
                                       <Gauge className="h-3.5 w-3.5 shrink-0 text-purple-400" />
                                       <span>{isAr ? 'سرعة الخلط' : 'Speed'}</span>
                                     </div>
@@ -1839,8 +1869,8 @@ export function FormulationsView() {
                                   <div
                                     className="rounded-xl border px-3 py-2.5 space-y-1"
                                     style={{
-                                      background: 'rgba(245, 158, 11, 0.08)',
-                                      borderColor: 'rgba(245, 158, 11, 0.24)',
+                                      background: 'linear-gradient(180deg, color-mix(in srgb, #c2831a 18%, var(--bg-elevated)), color-mix(in srgb, #c2831a 10%, var(--bg-surface)))',
+                                      borderColor: 'color-mix(in srgb, #c2831a 44%, var(--border-subtle))',
                                     }}
                                   >
                                     <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-amber-300/85">

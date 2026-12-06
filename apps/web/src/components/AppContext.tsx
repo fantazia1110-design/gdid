@@ -23,6 +23,16 @@ import {
   type BrowserOfflineOp,
 } from '@/lib/offline-client';
 import { getWorldTitle, isValidWorld, type IndustrialWorld } from '@/lib/worlds';
+import {
+  DEFAULT_NUM_FONT,
+  DEFAULT_UI_FONT,
+  getNumFontPreset,
+  getUiFontPreset,
+  isValidNumFont,
+  isValidUiFont,
+  type NumFontId,
+  type UiFontId,
+} from '@/lib/typography';
 
 export type NavSectionId =
   | 'dashboard'
@@ -111,23 +121,23 @@ const DEFAULT_VISUAL: VisualConfig = {
   pageTransitions: true,
   hoverEffects: true,
   pressRipple: true,
-  glowEffects: true,
+  glowEffects: false,
   zoomPreview: true,
   skeletonShimmer: true,
-  durationMs: 220,
-  glassmorphism: true,
+  durationMs: 200,
+  glassmorphism: false,
   elevationShadows: true,
-  ambientGradients: true,
+  ambientGradients: false,
   borderRadiusPx: 14,
   density: 'comfortable',
   maxWidth: 'full',
   deptColors: {
-    detergents: '#2563EB',
-    cosmetics: '#9333EA',
-    perfumes: '#D97706',
+    detergents: '#0284c7',
+    cosmetics: '#7c3aed',
+    perfumes: '#b47714',
     inventory: '#059669',
-    manufacturing: '#E11D48',
-    accounting: '#1E3A8A',
+    manufacturing: '#be123c',
+    accounting: '#1d4ed8',
   },
 };
 
@@ -147,6 +157,10 @@ interface AppContextValue {
   rtl: boolean;
   numeralStyle: NumeralStyle;
   setNumeralStyle: (s: NumeralStyle) => void;
+  uiFont: UiFontId;
+  setUiFont: (f: UiFontId) => void;
+  numFont: NumFontId;
+  setNumFont: (f: NumFontId) => void;
   visual: VisualConfig;
   setVisual: React.Dispatch<React.SetStateAction<VisualConfig>>;
   setTheme: (preset: ThemePresetId) => void;
@@ -227,6 +241,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
   const [locale, setLocaleState] = useState<LocaleCode>('ar');
   const [numeralStyle, setNumeralStyleState] = useState<NumeralStyle>('western');
+  const [uiFont, setUiFontState] = useState<UiFontId>(DEFAULT_UI_FONT);
+  const [numFont, setNumFontState] = useState<NumFontId>(DEFAULT_NUM_FONT);
   const [visual, setVisual] = useState<VisualConfig>(DEFAULT_VISUAL);
   const [browserOnline, setBrowserOnline] = useState(true);
   const [simulatedOffline, setSimulatedOffline] = useState(false);
@@ -278,7 +294,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--dept-inventory', visual.deptColors.inventory);
     root.style.setProperty('--dept-manufacturing', visual.deptColors.manufacturing);
     root.style.setProperty('--dept-accounting', visual.deptColors.accounting);
-  }, [activeWorld, locale, rtl, visual]);
+    const uiPreset = getUiFontPreset(uiFont);
+    const numPreset = getNumFontPreset(numFont);
+    root.style.setProperty('--font-ui', uiPreset.cssFamily);
+    root.style.setProperty('--font-num', numPreset.cssFamily);
+    root.style.setProperty('--font-num-tracking', numPreset.letterSpacing);
+    root.setAttribute('data-ui-font', uiFont);
+    root.setAttribute('data-num-font', numFont);
+  }, [activeWorld, locale, rtl, visual, uiFont, numFont]);
 
   // Network listeners + initial queue load
   useEffect(() => {
@@ -290,6 +313,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (savedLoc === 'ar' || savedLoc === 'en' || savedLoc === 'fr') setLocaleState(savedLoc);
     const savedNum = readSafeStorage('local', 'bravo_numerals') as NumeralStyle | null;
     if (savedNum === 'western' || savedNum === 'arabic_indic') setNumeralStyleState(savedNum);
+    const savedUiFont = readSafeStorage('local', 'bravo_ui_font_v1');
+    if (isValidUiFont(savedUiFont)) setUiFontState(savedUiFont);
+    const savedNumFont = readSafeStorage('local', 'bravo_num_font_v1');
+    if (isValidNumFont(savedNumFont)) setNumFontState(savedNumFont);
     const savedViews = readSafeStorage('local', 'bravo_view_modes');
     if (savedViews) {
       try { setViewModes(JSON.parse(savedViews)); } catch { /* ignore */ }
@@ -313,6 +340,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setNumeralStyle = useCallback((s: NumeralStyle) => {
     setNumeralStyleState(s);
     writeSafeStorage('local', 'bravo_numerals', s);
+  }, []);
+
+  const setUiFont = useCallback((f: UiFontId) => {
+    setUiFontState(f);
+    writeSafeStorage('local', 'bravo_ui_font_v1', f);
+  }, []);
+
+  const setNumFont = useCallback((f: NumFontId) => {
+    setNumFontState(f);
+    writeSafeStorage('local', 'bravo_num_font_v1', f);
   }, []);
 
   const setTheme = useCallback((preset: ThemePresetId) => {
@@ -772,6 +809,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         rtl,
         numeralStyle,
         setNumeralStyle,
+        uiFont,
+        setUiFont,
+        numFont,
+        setNumFont,
         visual,
         setVisual,
         setTheme,

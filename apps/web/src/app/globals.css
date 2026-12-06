@@ -4,215 +4,225 @@
   --font-cairo: 'Cairo';
   --font-jakarta: 'Plus Jakarta Sans';
   --font-mono: 'JetBrains Mono';
+  --font-ui: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-num: 'Inter', var(--font-ui), system-ui, sans-serif;
+  --font-num-tracking: -0.01em;
 
-  /* Refined Neutral Obsidian Surfaces — crisp hierarchy without muddy tinting */
-  --bg-base: #07090e;
-  --bg-surface: #0d1018;
-  --bg-elevated: #141925;
-  --bg-elevated-2: #1b2232;
-  --bg-glass: rgba(15, 19, 29, 0.72);
-  --bg-glass-strong: rgba(13, 16, 24, 0.88);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --surface-pill: rgba(255, 255, 255, 0.06);
+  /* Grounded Solid Slate Surfaces — crisp opaque linear gradients (no foggy glass) */
+  --bg-base: #0f172a;
+  --bg-canvas: linear-gradient(165deg, #111b2e 0%, #0f172a 55%, #0c1322 100%);
+  --bg-surface: #162033;
+  --bg-elevated: #1e293b;
+  --bg-elevated-2: #263449;
+  --bg-glass: linear-gradient(180deg, #1b263b 0%, #151e30 100%);
+  --bg-glass-strong: linear-gradient(180deg, #172133 0%, #111928 100%);
+  --surface-hover: #25334a;
+  --surface-pill: #202c40;
 
-  /* Crisp Typography */
-  --text-primary: #f6f8fc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #8b97ae;
+  /* Crisp High-Contrast Typography */
+  --text-primary: #f8fafc;
+  --text-secondary: #d5dfec;
+  --text-muted: #94a3b8;
 
-  /* Neutral Hairlines + Specular Top Rim (accent reserved for focus & active states) */
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-medium: rgba(255, 255, 255, 0.13);
-  --border-strong: rgba(229, 185, 76, 0.42);
-  --specular-top: rgba(255, 255, 255, 0.085);
+  /* Solid Architectural Borders */
+  --border-subtle: #28354b;
+  --border-medium: #364763;
+  --border-strong: #c2831a;
+  --specular-top: #2c3b54;
 
-  /* Signature Champagne Gold & Glacier Cyan */
-  --accent: #e5b94c;
-  --accent-bright: #f7d77d;
-  --accent-deep: #b88924;
-  --accent-secondary: #38bdf8;
-  --accent-contrast: #090b10;
+  /* Realistic Executive Accents */
+  --accent: #c2831a;
+  --accent-bright: #e5b24c;
+  --accent-deep: #925d0b;
+  --accent-secondary: #0284c7;
+  --accent-contrast: #ffffff;
 
   /* Geometry & Motion */
-  --radius-card: 18px;
-  --anim-ms: 260ms;
-  --glass-blur: 18px;
+  --radius-card: 16px;
+  --anim-ms: 200ms;
+  --glass-blur: 0px;
   --shadow-elev:
     0 1px 0 0 var(--specular-top) inset,
-    0 18px 44px -22px rgba(0, 0, 0, 0.78),
-    0 4px 14px -4px rgba(0, 0, 0, 0.42);
+    0 10px 26px -14px rgba(2, 6, 23, 0.72),
+    0 2px 6px -1px rgba(2, 6, 23, 0.42);
   --shadow-elev-hover:
-    0 1px 0 0 rgba(255, 255, 255, 0.14) inset,
-    0 24px 56px -18px rgba(0, 0, 0, 0.86),
-    0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
-  --dot-color: rgba(255, 255, 255, 0.032);
-  --tooltip-bg: #0f1420;
-  --tooltip-text: #f6f8fc;
+    0 1px 0 0 var(--border-medium) inset,
+    0 16px 34px -14px rgba(2, 6, 23, 0.8),
+    0 0 0 1px color-mix(in srgb, var(--accent) 42%, var(--border-medium));
+  --dot-color: transparent;
+  --tooltip-bg: #162033;
+  --tooltip-text: #f8fafc;
 
-  /* Calibrated Department Identities (luminous & readable in dark + light) */
-  --dept-detergents: #38bdf8;
-  --dept-cosmetics: #c084fc;
-  --dept-perfumes: #f0be4f;
-  --dept-inventory: #34d399;
-  --dept-manufacturing: #fb7185;
-  --dept-accounting: #60a5fa;
+  /* Calibrated Solid Department Identities */
+  --dept-detergents: #0284c7;
+  --dept-cosmetics: #7c3aed;
+  --dept-perfumes: #c2831a;
+  --dept-inventory: #059669;
+  --dept-manufacturing: #be123c;
+  --dept-accounting: #1d4ed8;
 }
 
-/* 1. Dark Luxury (Champagne Obsidian) */
+/* 1. Dark Executive (Solid Slate Gradient) */
 [data-theme="dark_luxury"] {
-  --bg-base: #07090e;
-  --bg-surface: #0d1018;
-  --bg-elevated: #141925;
-  --bg-elevated-2: #1b2232;
-  --bg-glass: rgba(15, 19, 29, 0.72);
-  --bg-glass-strong: rgba(12, 15, 23, 0.9);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --surface-pill: rgba(255, 255, 255, 0.065);
-  --text-primary: #f6f8fc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #8b97ae;
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-medium: rgba(255, 255, 255, 0.13);
-  --border-strong: rgba(229, 185, 76, 0.44);
-  --specular-top: rgba(255, 255, 255, 0.085);
-  --accent: #e5b94c;
-  --accent-bright: #f7d77d;
-  --accent-deep: #b88924;
-  --accent-secondary: #38bdf8;
-  --accent-contrast: #080a0f;
+  --bg-base: #0f172a;
+  --bg-canvas: linear-gradient(165deg, #111b2e 0%, #0f172a 55%, #0c1322 100%);
+  --bg-surface: #162033;
+  --bg-elevated: #1e293b;
+  --bg-elevated-2: #263449;
+  --bg-glass: linear-gradient(180deg, #1b263b 0%, #151e30 100%);
+  --bg-glass-strong: linear-gradient(180deg, #172133 0%, #111928 100%);
+  --surface-hover: #25334a;
+  --surface-pill: #202c40;
+  --text-primary: #f8fafc;
+  --text-secondary: #d5dfec;
+  --text-muted: #94a3b8;
+  --border-subtle: #28354b;
+  --border-medium: #364763;
+  --border-strong: #c2831a;
+  --specular-top: #2c3b54;
+  --accent: #c2831a;
+  --accent-bright: #e5b24c;
+  --accent-deep: #925d0b;
+  --accent-secondary: #0284c7;
+  --accent-contrast: #ffffff;
 }
 
-/* 2. Royal Purple (Amethyst Atelier) */
+/* 2. Royal Purple (Grounded Solid Plum Gradient) */
 [data-theme="royal_purple"] {
-  --bg-base: #090612;
-  --bg-surface: #110c21;
-  --bg-elevated: #191230;
-  --bg-elevated-2: #221940;
-  --bg-glass: rgba(19, 13, 36, 0.74);
-  --bg-glass-strong: rgba(14, 9, 28, 0.92);
-  --surface-hover: rgba(255, 255, 255, 0.05);
-  --surface-pill: rgba(255, 255, 255, 0.07);
-  --text-primary: #f7f4ff;
-  --text-secondary: #d8cef0;
-  --text-muted: #9e93bd;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-medium: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(192, 132, 252, 0.48);
-  --specular-top: rgba(255, 255, 255, 0.09);
-  --accent: #b87aff;
-  --accent-bright: #d8b4fe;
-  --accent-deep: #7e22ce;
-  --accent-secondary: #f2c96b;
-  --accent-contrast: #0b0616;
+  --bg-base: #151123;
+  --bg-canvas: linear-gradient(165deg, #1c1630 0%, #151123 55%, #110d1d 100%);
+  --bg-surface: #1d1731;
+  --bg-elevated: #261f3f;
+  --bg-elevated-2: #30274e;
+  --bg-glass: linear-gradient(180deg, #241d3b 0%, #1b152d 100%);
+  --bg-glass-strong: linear-gradient(180deg, #1e1832 0%, #161126 100%);
+  --surface-hover: #2f264c;
+  --surface-pill: #282042;
+  --text-primary: #f5f3ff;
+  --text-secondary: #d8d1ef;
+  --text-muted: #9f96bf;
+  --border-subtle: #332a52;
+  --border-medium: #43386b;
+  --border-strong: #7c3aed;
+  --specular-top: #3a305d;
+  --accent: #7c3aed;
+  --accent-bright: #a78bfa;
+  --accent-deep: #5b21b6;
+  --accent-secondary: #c2831a;
+  --accent-contrast: #ffffff;
 }
 
-/* 3. Professional Blue (Sapphire Executive) */
+/* 3. Professional Blue (Solid Corporate Navy Gradient) */
 [data-theme="professional_blue"] {
-  --bg-base: #050b16;
-  --bg-surface: #0a1426;
-  --bg-elevated: #11203a;
-  --bg-elevated-2: #172a4c;
-  --bg-glass: rgba(12, 23, 42, 0.75);
-  --bg-glass-strong: rgba(9, 18, 34, 0.92);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --surface-pill: rgba(255, 255, 255, 0.065);
-  --text-primary: #f1f6ff;
-  --text-secondary: #c7d9f2;
-  --text-muted: #849ec2;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-medium: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(96, 165, 250, 0.46);
-  --specular-top: rgba(255, 255, 255, 0.09);
-  --accent: #4f94ff;
-  --accent-bright: #93c5fd;
+  --bg-base: #0c182c;
+  --bg-canvas: linear-gradient(165deg, #10213c 0%, #0c182c 55%, #091324 100%);
+  --bg-surface: #12233f;
+  --bg-elevated: #182e52;
+  --bg-elevated-2: #1f3a66;
+  --bg-glass: linear-gradient(180deg, #172b4c 0%, #11213b 100%);
+  --bg-glass-strong: linear-gradient(180deg, #132440 0%, #0d1a30 100%);
+  --surface-hover: #1f3963;
+  --surface-pill: #193055;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd9ee;
+  --text-muted: #8ea5c7;
+  --border-subtle: #233b63;
+  --border-medium: #304e80;
+  --border-strong: #2563eb;
+  --specular-top: #294572;
+  --accent: #2563eb;
+  --accent-bright: #60a5fa;
   --accent-deep: #1d4ed8;
-  --accent-secondary: #22d3ee;
-  --accent-contrast: #040b18;
+  --accent-secondary: #0284c7;
+  --accent-contrast: #ffffff;
 }
 
-/* 4. Emerald (Botanical Lab) */
+/* 4. Emerald (Solid Forest Industrial Gradient) */
 [data-theme="emerald"] {
-  --bg-base: #040e0b;
-  --bg-surface: #081914;
-  --bg-elevated: #0f2720;
-  --bg-elevated-2: #15342b;
-  --bg-glass: rgba(10, 29, 23, 0.74);
-  --bg-glass-strong: rgba(7, 21, 16, 0.92);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --surface-pill: rgba(255, 255, 255, 0.065);
-  --text-primary: #eefcf6;
-  --text-secondary: #bfe3d3;
-  --text-muted: #7ea897;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-medium: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(52, 211, 153, 0.45);
-  --specular-top: rgba(255, 255, 255, 0.09);
-  --accent: #10d494;
-  --accent-bright: #6ee7b7;
+  --bg-base: #0c1d18;
+  --bg-canvas: linear-gradient(165deg, #102720 0%, #0c1d18 55%, #091612 100%);
+  --bg-surface: #122922;
+  --bg-elevated: #18352c;
+  --bg-elevated-2: #1f4237;
+  --bg-glass: linear-gradient(180deg, #17322a 0%, #112620 100%);
+  --bg-glass-strong: linear-gradient(180deg, #132a23 0%, #0d1f19 100%);
+  --surface-hover: #1f4136;
+  --surface-pill: #19372d;
+  --text-primary: #ecfdf5;
+  --text-secondary: #c5e2d6;
+  --text-muted: #86ad9e;
+  --border-subtle: #224439;
+  --border-medium: #2e594b;
+  --border-strong: #059669;
+  --specular-top: #274f42;
+  --accent: #059669;
+  --accent-bright: #34d399;
   --accent-deep: #047857;
-  --accent-secondary: #e5b94c;
-  --accent-contrast: #03150e;
+  --accent-secondary: #c2831a;
+  --accent-contrast: #ffffff;
 }
 
-/* 5. Black & Gold (Noir Haute Parfumerie) */
+/* 5. Black & Gold (Solid Warm Charcoal & Brass Gradient) */
 [data-theme="black_gold"] {
-  --bg-base: #040404;
-  --bg-surface: #0b0a08;
-  --bg-elevated: #14120e;
-  --bg-elevated-2: #1e1a14;
-  --bg-glass: rgba(14, 12, 9, 0.78);
-  --bg-glass-strong: rgba(10, 9, 7, 0.94);
-  --surface-hover: rgba(247, 215, 125, 0.055);
-  --surface-pill: rgba(255, 255, 255, 0.065);
-  --text-primary: #fbf8f1;
-  --text-secondary: #dfd4be;
-  --text-muted: #a69980;
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-medium: rgba(245, 196, 81, 0.22);
-  --border-strong: rgba(245, 196, 81, 0.52);
-  --specular-top: rgba(255, 240, 200, 0.09);
-  --accent: #f5c451;
-  --accent-bright: #fde293;
-  --accent-deep: #b88214;
-  --accent-secondary: #fb923c;
-  --accent-contrast: #060503;
+  --bg-base: #141311;
+  --bg-canvas: linear-gradient(165deg, #1c1a17 0%, #141311 55%, #0f0e0c 100%);
+  --bg-surface: #1c1a16;
+  --bg-elevated: #25221d;
+  --bg-elevated-2: #2f2b24;
+  --bg-glass: linear-gradient(180deg, #23201b 0%, #191713 100%);
+  --bg-glass-strong: linear-gradient(180deg, #1d1b17 0%, #14120f 100%);
+  --surface-hover: #2f2a23;
+  --surface-pill: #27231e;
+  --text-primary: #faf7f2;
+  --text-secondary: #dfd7c8;
+  --text-muted: #a69c8b;
+  --border-subtle: #332e26;
+  --border-medium: #473f32;
+  --border-strong: #c89124;
+  --specular-top: #3b352c;
+  --accent: #c89124;
+  --accent-bright: #e9be5f;
+  --accent-deep: #966810;
+  --accent-secondary: #c2410c;
+  --accent-contrast: #ffffff;
 }
 
-/* 6. Light Professional (Porcelain Studio) */
+/* 6. Light Professional (Solid Porcelain & Steel Gradient) */
 [data-theme="light_professional"] {
-  --bg-base: #f3f5f9;
+  --bg-base: #e9eef5;
+  --bg-canvas: linear-gradient(165deg, #f2f5f9 0%, #e9eef5 55%, #e1e8f1 100%);
   --bg-surface: #ffffff;
-  --bg-elevated: #edf0f6;
-  --bg-elevated-2: #e2e7f0;
-  --bg-glass: rgba(255, 255, 255, 0.84);
-  --bg-glass-strong: rgba(255, 255, 255, 0.96);
-  --surface-hover: rgba(15, 23, 42, 0.045);
-  --surface-pill: rgba(15, 23, 42, 0.06);
-  --text-primary: #0b1220;
+  --bg-elevated: #f1f5f9;
+  --bg-elevated-2: #e2e8f0;
+  --bg-glass: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  --bg-glass-strong: linear-gradient(180deg, #ffffff 0%, #f3f6fa 100%);
+  --surface-hover: #e8eef6;
+  --surface-pill: #eef2f7;
+  --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #5b687d;
-  --border-subtle: rgba(15, 23, 42, 0.085);
-  --border-medium: rgba(15, 23, 42, 0.14);
-  --border-strong: rgba(37, 99, 235, 0.36);
-  --specular-top: rgba(255, 255, 255, 0.9);
+  --text-muted: #55647a;
+  --border-subtle: #d5dde8;
+  --border-medium: #bcc7d6;
+  --border-strong: #1d4ed8;
+  --specular-top: #ffffff;
   --accent: #1d4ed8;
-  --accent-bright: #3b82f6;
+  --accent-bright: #2563eb;
   --accent-deep: #1e3a8a;
-  --accent-secondary: #c27803;
+  --accent-secondary: #b45309;
   --accent-contrast: #ffffff;
   --shadow-elev:
-    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
-    0 12px 32px -16px rgba(15, 23, 42, 0.13),
-    0 2px 8px -2px rgba(15, 23, 42, 0.05);
+    0 1px 0 0 #ffffff inset,
+    0 6px 18px -10px rgba(15, 23, 42, 0.12),
+    0 1px 4px -1px rgba(15, 23, 42, 0.06);
   --shadow-elev-hover:
-    0 1px 0 0 rgba(255, 255, 255, 1) inset,
-    0 20px 44px -16px rgba(15, 23, 42, 0.18),
-    0 0 0 1px rgba(29, 78, 216, 0.22);
-  --dot-color: rgba(15, 23, 42, 0.045);
+    0 1px 0 0 #ffffff inset,
+    0 12px 26px -12px rgba(15, 23, 42, 0.16),
+    0 0 0 1px #93c5fd;
+  --dot-color: transparent;
   --tooltip-bg: #ffffff;
-  --tooltip-text: #0b1220;
+  --tooltip-text: #0f172a;
   --dept-detergents: #0284c7;
-  --dept-cosmetics: #7e22ce;
+  --dept-cosmetics: #6d28d9;
   --dept-perfumes: #b45309;
   --dept-inventory: #047857;
   --dept-manufacturing: #be123c;
@@ -261,7 +271,7 @@
 html, body {
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: var(--font-cairo), var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -269,35 +279,29 @@ html, body {
 }
 
 .font-num {
-  font-family: var(--font-mono), var(--font-cairo), monospace;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.015em;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: var(--font-num-tracking, -0.01em);
 }
 
-/* Layered Architectural Ambient Canvas + Fine Dot Matrix */
+/* Clean Solid Two-Stop Linear Canvas (no sci-fi nebula or dot matrix) */
 .bravo-ambient {
   position: relative;
   background-color: var(--bg-base);
-  background-image:
-    radial-gradient(ellipse 68% 42% at 14% -6%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
-    radial-gradient(ellipse 52% 38% at 88% 4%, color-mix(in srgb, var(--accent-secondary) 9.5%, transparent), transparent 60%),
-    radial-gradient(ellipse 46% 36% at 50% 108%, color-mix(in srgb, var(--dept-cosmetics) 6%, transparent), transparent 65%),
-    radial-gradient(var(--dot-color) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+  background-image: var(--bg-canvas);
   background-attachment: fixed;
 }
 
 [data-ambient="off"] .bravo-ambient {
-  background-image: none;
+  background-image: var(--bg-canvas);
 }
 
-/* Machined Frosted-Glass Surface */
+/* Solid Executive Linear-Gradient Surface (opaque, crisp, non-transparent) */
 .bravo-card {
   background: var(--bg-glass);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   box-shadow: var(--shadow-elev);
   transition:
     transform var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
@@ -307,7 +311,7 @@ html, body {
 }
 
 [data-glass="off"] .bravo-card {
-  background: var(--bg-surface);
+  background: var(--bg-glass);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -372,44 +376,22 @@ html, body {
   background: linear-gradient(
     135deg,
     var(--accent-bright) 0%,
-    var(--accent) 48%,
+    var(--accent) 42%,
     var(--accent-deep) 100%
   );
   color: var(--accent-contrast);
-  font-weight: 800;
-  border: 1px solid color-mix(in srgb, var(--accent-bright) 55%, transparent);
+  font-weight: 700;
+  border: 1px solid var(--accent-deep);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.38) inset,
-    0 10px 26px -10px color-mix(in srgb, var(--accent) 68%, transparent);
-}
-
-.bravo-btn-primary::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -130%;
-  width: 75%;
-  height: 100%;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.34) 50%,
-    transparent 100%
-  );
-  transform: skewX(-18deg);
-  transition: left 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
+    0 1px 0 rgba(255, 255, 255, 0.22) inset,
+    0 6px 16px -8px rgba(2, 6, 23, 0.55);
 }
 
 .bravo-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  filter: brightness(1.07);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    0 14px 32px -8px color-mix(in srgb, var(--accent) 82%, transparent);
-}
-
-.bravo-btn-primary:hover:not(:disabled)::after {
-  left: 145%;
+    0 1px 0 rgba(255, 255, 255, 0.3) inset,
+    0 8px 20px -8px rgba(2, 6, 23, 0.65);
 }
 
 .bravo-btn-ghost {
@@ -423,14 +405,14 @@ html, body {
   border-color: var(--border-medium);
 }
 
-/* Sculpted Form Inputs & Selects */
+/* Solid Crisp Form Inputs & Selects */
 .bravo-input {
-  background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  border-radius: 12px;
+  border-radius: 11px;
   outline: none;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14) inset;
+  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.14) inset;
   transition:
     border-color var(--anim-ms) ease,
     box-shadow var(--anim-ms) ease,
@@ -591,45 +573,55 @@ input[type="checkbox"] {
   }
 }
 
-/* Executive Print / PDF Output */
-/* Subtle dedicated-world ambient glow overrides */
-/* Harmonize default Dark Luxury accent tokens to the active industrial world */
+/* Grounded Solid World Accents (no sci-fi neon radial blobs) */
 [data-theme="dark_luxury"][data-world="detergents"] {
-  --accent: #38bdf8;
-  --accent-bright: #7dd3fc;
-  --accent-deep: #0284c7;
-  --accent-contrast: #04131c;
-  --border-strong: rgba(56, 189, 248, 0.46);
+  --accent: #0284c7;
+  --accent-bright: #38bdf8;
+  --accent-deep: #0369a1;
+  --accent-contrast: #ffffff;
+  --border-strong: #0284c7;
+  --bg-canvas: linear-gradient(165deg, #101e33 0%, #0e1829 56%, #0b1322 100%);
 }
 [data-theme="dark_luxury"][data-world="cosmetics"] {
-  --accent: #c084fc;
-  --accent-bright: #e9d5ff;
-  --accent-deep: #9333ea;
-  --accent-contrast: #14061f;
-  --border-strong: rgba(192, 132, 252, 0.46);
+  --accent: #7c3aed;
+  --accent-bright: #a78bfa;
+  --accent-deep: #5b21b6;
+  --accent-contrast: #ffffff;
+  --border-strong: #7c3aed;
+  --bg-canvas: linear-gradient(165deg, #18162c 0%, #121224 56%, #0e0e1c 100%);
 }
 [data-theme="dark_luxury"][data-world="perfumes"] {
-  --accent: #e5b94c;
-  --accent-bright: #fde68a;
-  --accent-deep: #b45309;
-  --accent-contrast: #1a1204;
-  --border-strong: rgba(229, 185, 76, 0.46);
+  --accent: #c2831a;
+  --accent-bright: #e5b24c;
+  --accent-deep: #925d0b;
+  --accent-contrast: #ffffff;
+  --border-strong: #c2831a;
+  --bg-canvas: linear-gradient(165deg, #1b1917 0%, #141314 56%, #0f1014 100%);
 }
 
-[data-world="detergents"] .bravo-ambient {
-  background-image:
-    radial-gradient(50% 36% at 15% 0%, rgba(56, 189, 248, 0.12), transparent 70%),
-    radial-gradient(38% 32% at 88% 10%, rgba(14, 165, 233, 0.06), transparent 72%);
+[data-theme="light_professional"][data-world="detergents"] {
+  --accent: #0284c7;
+  --accent-bright: #0ea5e9;
+  --accent-deep: #0369a1;
+  --accent-contrast: #ffffff;
+  --border-strong: #0284c7;
+  --bg-canvas: linear-gradient(165deg, #eff6fc 0%, #e6eff8 56%, #dde9f4 100%);
 }
-[data-world="cosmetics"] .bravo-ambient {
-  background-image:
-    radial-gradient(50% 36% at 15% 0%, rgba(192, 132, 252, 0.12), transparent 70%),
-    radial-gradient(38% 32% at 88% 10%, rgba(147, 51, 234, 0.07), transparent 72%);
+[data-theme="light_professional"][data-world="cosmetics"] {
+  --accent: #6d28d9;
+  --accent-bright: #7c3aed;
+  --accent-deep: #5b21b6;
+  --accent-contrast: #ffffff;
+  --border-strong: #6d28d9;
+  --bg-canvas: linear-gradient(165deg, #f4f2fc 0%, #ece8f8 56%, #e4dff4 100%);
 }
-[data-world="perfumes"] .bravo-ambient {
-  background-image:
-    radial-gradient(50% 36% at 15% 0%, rgba(229, 185, 76, 0.12), transparent 70%),
-    radial-gradient(38% 32% at 88% 10%, rgba(180, 83, 9, 0.07), transparent 72%);
+[data-theme="light_professional"][data-world="perfumes"] {
+  --accent: #b45309;
+  --accent-bright: #d97706;
+  --accent-deep: #92400e;
+  --accent-contrast: #ffffff;
+  --border-strong: #b45309;
+  --bg-canvas: linear-gradient(165deg, #faf6ef 0%, #f3ece0 56%, #ece3d4 100%);
 }
 
 /* 3D Colorful SVG Icons — silky depth lift & specular pop on hover */
@@ -652,8 +644,6 @@ button:hover > .bravo-icon-3d {
   background: var(--bg-glass);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-card);
-  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   box-shadow: var(--shadow-elev);
   overflow: hidden;
   --table-accent: var(--accent);
@@ -664,22 +654,20 @@ button:hover > .bravo-icon-3d {
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
-  height: 2px;
+  height: 3px;
   background: linear-gradient(
     90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--table-accent) 65%, transparent) 24%,
+    color-mix(in srgb, var(--table-accent) 70%, var(--bg-elevated)) 0%,
     var(--table-accent) 50%,
-    color-mix(in srgb, var(--table-accent) 65%, transparent) 76%,
-    transparent 100%
+    color-mix(in srgb, var(--table-accent) 70%, var(--bg-elevated)) 100%
   );
-  opacity: 0.72;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   pointer-events: none;
   z-index: 20;
 }
 
 [data-glass="off"] .bravo-table-shell {
-  background: var(--bg-surface);
+  background: var(--bg-glass);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -691,7 +679,11 @@ button:hover > .bravo-icon-3d {
 .bravo-table-bar {
   padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--table-accent) 3.5%, var(--bg-surface));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--table-accent) 9%, var(--bg-elevated)) 0%,
+    color-mix(in srgb, var(--table-accent) 4%, var(--bg-surface)) 100%
+  );
 }
 
 .bravo-table-scroll {
@@ -707,6 +699,7 @@ button:hover > .bravo-icon-3d {
   font-size: 13px;
   line-height: 1.45;
   color: var(--text-primary);
+  background: var(--bg-surface);
 }
 
 .bravo-table thead th {
@@ -719,11 +712,13 @@ button:hover > .bravo-icon-3d {
   line-height: 1.35;
   color: var(--text-secondary);
   white-space: nowrap;
-  background: color-mix(in srgb, var(--table-accent) 8%, var(--bg-elevated));
-  border-bottom: 1px solid color-mix(in srgb, var(--table-accent) 30%, var(--border-medium));
-  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 85%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--table-accent) 13%, var(--bg-elevated-2)) 0%,
+    color-mix(in srgb, var(--table-accent) 9%, var(--bg-elevated)) 100%
+  );
+  border-bottom: 1px solid color-mix(in srgb, var(--table-accent) 38%, var(--border-medium));
+  border-inline-end: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 
@@ -733,29 +728,33 @@ button:hover > .bravo-icon-3d {
 
 .bravo-table thead th[data-sorted="true"] {
   color: var(--table-accent);
-  background: color-mix(in srgb, var(--table-accent) 14%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--table-accent) 20%, var(--bg-elevated));
 }
 
 .bravo-table thead th.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 13%, var(--bg-elevated));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--table-accent) 20%, var(--bg-elevated-2)) 0%,
+    color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated)) 100%
+  );
   color: var(--text-primary);
 }
 
 .bravo-table tbody tr {
-  background: transparent;
+  background: var(--bg-surface);
   transition: background-color 140ms ease;
 }
 
 .bravo-table tbody tr:nth-child(even) {
-  background: rgba(255, 255, 255, 0.018);
+  background: color-mix(in srgb, var(--bg-elevated) 54%, var(--bg-surface));
 }
 
 .bravo-table tbody tr:hover {
-  background: color-mix(in srgb, var(--table-accent) 7.5%, var(--surface-hover));
+  background: color-mix(in srgb, var(--table-accent) 11%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr[data-selected="true"] {
-  background: color-mix(in srgb, var(--table-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--table-accent) 16%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr[data-selected="true"] td:first-child {
@@ -770,7 +769,7 @@ button:hover > .bravo-icon-3d {
   padding: 0.875rem 1rem;
   vertical-align: middle;
   border-bottom: 1px solid var(--border-subtle);
-  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 52%, transparent);
+  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 75%, var(--bg-surface));
 }
 
 .bravo-table tbody td:last-child {
@@ -782,24 +781,32 @@ button:hover > .bravo-icon-3d {
 }
 
 .bravo-table tbody td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 4.2%, transparent);
+  background: color-mix(in srgb, var(--table-accent) 7%, var(--bg-surface));
+}
+
+.bravo-table tbody tr:nth-child(even) td.bravo-col-emphasis {
+  background: color-mix(in srgb, var(--table-accent) 9%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr:hover td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 9%, transparent);
+  background: color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr.bravo-row-group-start td {
-  border-top: 1px solid var(--row-group-border, color-mix(in srgb, var(--table-accent) 28%, var(--border-medium)));
+  border-top: 1.5px solid var(--row-group-border, color-mix(in srgb, var(--table-accent) 36%, var(--border-medium)));
 }
 
 .bravo-table tfoot td {
   padding: 0.95rem 1rem;
   vertical-align: middle;
   font-weight: 800;
-  background: color-mix(in srgb, var(--table-accent) 10.5%, var(--bg-elevated));
-  border-top: 2px solid color-mix(in srgb, var(--table-accent) 42%, var(--border-medium));
-  border-inline-end: 1px solid color-mix(in srgb, var(--border-subtle) 80%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated)) 0%,
+    color-mix(in srgb, var(--table-accent) 11%, var(--bg-elevated-2)) 100%
+  );
+  border-top: 2px solid color-mix(in srgb, var(--table-accent) 52%, var(--border-medium));
+  border-inline-end: 1px solid var(--border-subtle);
 }
 
 .bravo-table tfoot td:last-child {
@@ -807,7 +814,11 @@ button:hover > .bravo-icon-3d {
 }
 
 .bravo-table tfoot td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 16%, var(--bg-elevated));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--table-accent) 24%, var(--bg-elevated)) 0%,
+    color-mix(in srgb, var(--table-accent) 18%, var(--bg-elevated-2)) 100%
+  );
 }
 
 .bravo-table-compact {
@@ -830,7 +841,7 @@ button:hover > .bravo-icon-3d {
 .bravo-table-footer {
   padding: 0.72rem 1.25rem;
   border-top: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-elevated) 55%, var(--bg-surface));
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);
 }
 
 .bravo-table input[type="checkbox"] {
@@ -841,16 +852,17 @@ button:hover > .bravo-icon-3d {
   border-radius: 4px;
 }
 
-/* Crisp inline monospace code pill & subtle unit suffix tag */
+/* Crisp inline code pill & subtle unit suffix tag */
 .bravo-code-chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.48rem;
+  padding: 0.1rem 0.5rem;
   border-radius: 6px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-pill);
-  color: var(--text-muted);
-  font-family: var(--font-mono), monospace;
+  color: var(--text-secondary);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.015em;
@@ -858,7 +870,7 @@ button:hover > .bravo-icon-3d {
 }
 
 .bravo-unit-tag {
-  font-family: var(--font-cairo), var(--font-jakarta), sans-serif;
+  font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-muted);

@@ -13,12 +13,14 @@ import {
   Check,
   ArrowUpLeft,
   ChevronDown,
+  Type,
 } from 'lucide-react';
 import { LUXURY_THEMES } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
 import { BravoLogo } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
+import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
 
 interface NavItem {
   id: NavSectionId;
@@ -66,6 +68,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLocale,
     numeralStyle,
     setNumeralStyle,
+    uiFont,
+    setUiFont,
+    numFont,
+    setNumFont,
     visual,
     setTheme,
     tr,
@@ -84,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [studioTab, setStudioTab] = useState<'colors' | 'fonts' | 'numbers'>('colors');
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
@@ -259,9 +266,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bravo-ambient flex">
-      {/* Desktop Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
+      {/* Desktop Solid Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
       <aside
-        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
+        className={`hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e transition-[width] duration-300 ease-out z-30 no-print ${
           collapsed ? 'w-[78px]' : 'w-[78px] lg:w-[276px]'
         }`}
         style={{
@@ -446,7 +453,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Glass Executive Top Bar */}
         <header
-          className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
+          className="sticky top-0 z-20 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b no-print"
           style={{
             background: 'color-mix(in srgb, var(--bg-surface) 78%, transparent)',
             borderColor: 'var(--border-subtle)',
@@ -675,87 +682,265 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {locale}
             </button>
 
-            {/* Luxury Theme Studio Popover */}
-            <div ref={themeRef} className="relative">
+            {/* Solid Appearance & Typography Studio Popover */}
+            <div ref={themeRef} className="relative flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setThemeMenuOpen((v) => !v)}
+                onClick={() => {
+                  if (themeMenuOpen && (studioTab === 'fonts' || studioTab === 'numbers')) {
+                    setThemeMenuOpen(false);
+                  } else {
+                    setStudioTab('fonts');
+                    setThemeMenuOpen(true);
+                  }
+                }}
+                className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold"
+                style={{
+                  borderColor: themeMenuOpen && studioTab !== 'colors' ? 'var(--accent)' : undefined,
+                  color: themeMenuOpen && studioTab !== 'colors' ? 'var(--accent-bright)' : 'var(--text-primary)',
+                }}
+                title={locale === 'ar' ? 'تغيير الخطوط والأرقام' : 'Fonts & Numerals'}
+              >
+                <Type className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">{locale === 'ar' ? 'الخطوط' : 'Fonts'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (themeMenuOpen && studioTab === 'colors') {
+                    setThemeMenuOpen(false);
+                  } else {
+                    setStudioTab('colors');
+                    setThemeMenuOpen(true);
+                  }
+                }}
                 className="bravo-btn bravo-btn-ghost rounded-xl h-9 w-9 inline-flex items-center justify-center"
                 style={{
-                  borderColor: themeMenuOpen ? 'var(--accent)' : undefined,
+                  borderColor: themeMenuOpen && studioTab === 'colors' ? 'var(--accent)' : undefined,
                 }}
                 aria-label="Theme Picker"
+                title={locale === 'ar' ? 'الألوان والثيمات' : 'Color Themes'}
               >
                 <Icon3D name="palette" className="h-[18px] w-[18px]" glow={false} />
               </button>
               <AnimatePresence>
                 {themeMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                    className="absolute top-12 end-0 z-50 w-64 rounded-2xl border p-3 shadow-2xl space-y-1.5 backdrop-blur-2xl"
+                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                    transition={{ duration: 0.16 }}
+                    className="absolute top-12 end-0 z-50 w-[310px] sm:w-[336px] rounded-2xl border p-3 shadow-2xl space-y-2.5"
                     style={{
                       background: 'var(--bg-glass-strong)',
                       borderColor: 'var(--border-medium)',
                     }}
                   >
+                    {/* Studio Tabs: Colors / Fonts / Numbers */}
                     <div
-                      className="px-2 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] flex items-center justify-between"
-                      style={{ color: 'var(--text-muted)' }}
+                      className="grid grid-cols-3 gap-1 rounded-xl border p-1 text-[11px] font-bold"
+                      style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                     >
-                      <span>{locale === 'ar' ? 'استوديو الثيمات (6)' : 'Theme Studio (6)'}</span>
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+                      {([
+                        { id: 'colors', ar: 'الألوان (6)', en: 'Themes' },
+                        { id: 'fonts', ar: 'الخطوط (6)', en: 'Fonts' },
+                        { id: 'numbers', ar: 'الأرقام (7)', en: 'Numbers' },
+                      ] as const).map((tb) => {
+                        const active = studioTab === tb.id;
+                        return (
+                          <button
+                            key={tb.id}
+                            type="button"
+                            onClick={() => setStudioTab(tb.id)}
+                            className="rounded-lg py-1.5 px-2 transition-colors cursor-pointer whitespace-nowrap"
+                            style={{
+                              background: active ? 'var(--accent)' : 'transparent',
+                              color: active ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                            }}
+                          >
+                            {locale === 'ar' ? tb.ar : tb.en}
+                          </button>
+                        );
+                      })}
                     </div>
-                    {LUXURY_THEMES.map((th) => {
-                      const active = visual.theme === th.id;
-                      return (
-                        <button
-                          key={th.id}
-                          type="button"
-                          onClick={() => {
-                            setTheme(th.id);
-                            setThemeMenuOpen(false);
-                          }}
-                          className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all cursor-pointer border"
-                          style={{
-                            background: active ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'transparent',
-                            borderColor: active ? 'var(--accent)' : 'transparent',
-                          }}
-                        >
-                          <span className="inline-flex items-center gap-2 truncate">
-                            {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />}
-                            <span className="truncate">{locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}</span>
-                          </span>
-                          <span className="flex items-center -space-x-1 rtl:space-x-reverse shrink-0">
-                            {th.previewSwatches.map((hex, i) => (
+
+                    {/* Tab 1: Solid Gradient Color Themes */}
+                    {studioTab === 'colors' && (
+                      <div className="space-y-1.5 max-h-[340px] overflow-y-auto">
+                        {LUXURY_THEMES.map((th) => {
+                          const active = visual.theme === th.id;
+                          return (
+                            <button
+                              key={th.id}
+                              type="button"
+                              onClick={() => setTheme(th.id)}
+                              className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer border"
+                              style={{
+                                background: active
+                                  ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
+                                  : 'var(--bg-surface)',
+                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                              }}
+                            >
+                              <span className="inline-flex items-center gap-2 truncate">
+                                {active ? (
+                                  <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />
+                                ) : (
+                                  <span className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                  {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
+                                </span>
+                              </span>
                               <span
-                                key={i}
-                                className="h-4 w-4 rounded-full border border-white/25 shadow-sm"
-                                style={{ background: hex }}
+                                className="h-5 w-14 rounded-lg border shrink-0"
+                                style={{
+                                  background: `linear-gradient(135deg, ${th.previewSwatches[0]} 0%, ${th.previewSwatches[1]} 52%, ${th.previewSwatches[2]} 100%)`,
+                                  borderColor: 'var(--border-medium)',
+                                }}
                               />
-                            ))}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Tab 2: Arabic & UI Font Families */}
+                    {studioTab === 'fonts' && (
+                      <div className="space-y-1.5 max-h-[350px] overflow-y-auto">
+                        {UI_FONT_PRESETS.map((fp) => {
+                          const active = uiFont === fp.id;
+                          return (
+                            <button
+                              key={fp.id}
+                              type="button"
+                              onClick={() => setUiFont(fp.id)}
+                              className="w-full text-start rounded-xl px-3 py-2.5 transition-colors cursor-pointer border space-y-1"
+                              style={{
+                                fontFamily: fp.cssFamily,
+                                background: active
+                                  ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
+                                  : 'var(--bg-surface)',
+                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                              }}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+                                  {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                  <span>{locale === 'ar' ? fp.nameAr : fp.nameEn}</span>
+                                </span>
+                                <span
+                                  className="rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold"
+                                  style={{
+                                    background: 'var(--surface-pill)',
+                                    borderColor: 'var(--border-subtle)',
+                                    color: 'var(--text-muted)',
+                                  }}
+                                >
+                                  {locale === 'ar' ? fp.tagAr : fp.tagEn}
+                                </span>
+                              </div>
+                              <div className="text-[11.5px] truncate" style={{ color: 'var(--text-secondary)' }}>
+                                {locale === 'ar' ? `${fp.sampleAr} · جدول المكونات والأوزان` : 'Balanced Industrial Formulation Sheet'}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Tab 3: Number Fonts + Script (123 / ١٢٣) */}
+                    {studioTab === 'numbers' && (
+                      <div className="space-y-2">
+                        <div
+                          className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                        >
+                          <span className="text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                            {locale === 'ar' ? 'نظام الأرقام' : 'Digit Script'}
                           </span>
-                        </button>
-                      );
-                    })}
-                    <div className="pt-2 mt-1.5 border-t flex items-center justify-between gap-2 px-2" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <span className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {locale === 'ar' ? 'شكل الأرقام' : 'Numerals'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setNumeralStyle(numeralStyle === 'western' ? 'arabic_indic' : 'western')}
-                        className="rounded-lg border px-2.5 py-1 text-[11px] font-extrabold cursor-pointer transition-colors"
-                        style={{
-                          background: 'var(--surface-pill)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        {numeralStyle === 'western' ? '123' : '١٢٣'}
-                      </button>
+                          <div
+                            className="inline-flex rounded-lg border p-0.5 text-[11px] font-extrabold"
+                            style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setNumeralStyle('western')}
+                              className="rounded-md px-2.5 py-1 cursor-pointer transition-colors"
+                              style={{
+                                background: numeralStyle === 'western' ? 'var(--accent)' : 'transparent',
+                                color: numeralStyle === 'western' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                              }}
+                            >
+                              123
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setNumeralStyle('arabic_indic')}
+                              className="rounded-md px-2.5 py-1 cursor-pointer transition-colors"
+                              style={{
+                                background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'transparent',
+                                color: numeralStyle === 'arabic_indic' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                              }}
+                            >
+                              ١٢٣
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 max-h-[290px] overflow-y-auto">
+                          {NUM_FONT_PRESETS.map((np) => {
+                            const active = numFont === np.id;
+                            return (
+                              <button
+                                key={np.id}
+                                type="button"
+                                onClick={() => setNumFont(np.id)}
+                                className="w-full text-start rounded-xl px-3 py-2 transition-colors cursor-pointer border space-y-1"
+                                style={{
+                                  background: active
+                                    ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
+                                    : 'var(--bg-surface)',
+                                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                                }}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold">
+                                    {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                    <span>{locale === 'ar' ? np.nameAr : np.nameEn}</span>
+                                  </span>
+                                  <span className="text-[9.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                    {locale === 'ar' ? np.tagAr : np.tagEn}
+                                  </span>
+                                </div>
+                                <div
+                                  className="text-[13px] font-bold flex items-center justify-between gap-2"
+                                  dir="ltr"
+                                  style={{
+                                    fontFamily: np.cssFamily,
+                                    letterSpacing: np.letterSpacing,
+                                    fontVariantNumeric: 'tabular-nums lining-nums',
+                                    color: active ? 'var(--accent-bright)' : 'var(--text-secondary)',
+                                  }}
+                                >
+                                  <span>{numeralStyle === 'arabic_indic' ? '٧٢,٥٠٠.٠' : '72,500.0'}</span>
+                                  <span>{numeralStyle === 'arabic_indic' ? '١٩٨.١٣' : '198.13'}</span>
+                                  <span>{numeralStyle === 'arabic_indic' ? '١٠٠.٠٠%' : '100.00%'}</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      className="pt-2 border-t text-[10px] text-center"
+                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                    >
+                      {locale === 'ar'
+                        ? 'يتم حفظ الخطوط والألوان تلقائيًا على هذا الجهاز'
+                        : 'Saved automatically on this device'}
                     </div>
                   </motion.div>
                 )}

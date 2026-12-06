@@ -470,9 +470,9 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
     <span
       className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
       style={{
-        background: `color-mix(in srgb, ${c} 13%, transparent)`,
-        borderColor: `color-mix(in srgb, ${c} 32%, transparent)`,
-        color: c,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${c} 22%, var(--bg-elevated)), color-mix(in srgb, ${c} 14%, var(--bg-surface)))`,
+        borderColor: `color-mix(in srgb, ${c} 52%, var(--border-medium))`,
+        color: `color-mix(in srgb, ${c} 72%, var(--text-primary))`,
       }}
     >
       <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${pulse ? 'bravo-pulse-dot' : ''}`} style={{ background: c, color: c }} />
@@ -494,9 +494,9 @@ export function DeptBadge({ department }: { department: string }) {
     <span
       className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap"
       style={{
-        background: `color-mix(in srgb, ${info.color} 13%, transparent)`,
-        borderColor: `color-mix(in srgb, ${info.color} 32%, transparent)`,
-        color: info.color,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${info.color} 20%, var(--bg-elevated)), color-mix(in srgb, ${info.color} 12%, var(--bg-surface)))`,
+        borderColor: `color-mix(in srgb, ${info.color} 50%, var(--border-medium))`,
+        color: `color-mix(in srgb, ${info.color} 68%, var(--text-primary))`,
       }}
     >
       {info.icon ? (
