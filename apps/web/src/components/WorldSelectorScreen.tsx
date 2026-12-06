@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowUpLeft, ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useApp } from './AppContext';
 import { BravoLogo } from './ui';
-import { Icon3D } from './Icons3D';
+import { Icon3D, type Icon3DName } from './Icons3D';
 import { WORLD_LIST, type IndustrialWorld } from '@/lib/worlds';
 
 interface WorldStat {
@@ -314,7 +314,7 @@ export function WorldSelectorScreen() {
         </motion.div>
 
         {/* 3 Luxury Dedicated World Screens */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 xl:gap-6 items-stretch">
           {WORLD_LIST.map((w, idx) => {
             const st = stats?.[w.id];
             const isHov = hovered === w.id;
@@ -383,14 +383,15 @@ export function WorldSelectorScreen() {
                   {/* Top Row Badges */}
                   <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-2">
                     <span
-                      className="font-num inline-flex items-center gap-1.5 rounded-full border bg-black/55 backdrop-blur-md px-3 py-1 text-[11px] font-extrabold text-white"
-                      style={{ borderColor: `color-mix(in srgb, ${w.hex} 52%, transparent)` }}
+                      className="inline-flex items-center gap-1.5 rounded-full border bg-black/60 backdrop-blur-md px-3 py-1 text-[11px] font-extrabold text-white"
+                      style={{ borderColor: `color-mix(in srgb, ${w.hex} 58%, transparent)` }}
                     >
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ background: w.hex, boxShadow: `0 0 8px ${w.hex}` }}
                       />
-                      <span>{isAr ? `شاشة ${w.num}` : `SCREEN ${w.num}`}</span>
+                      <span>{isAr ? 'شاشة' : 'SCREEN'}</span>
+                      <span className="font-num">{w.num}</span>
                     </span>
 
                     <span
@@ -428,114 +429,362 @@ export function WorldSelectorScreen() {
                 </div>
 
                 {/* Card Body */}
-                <div className="flex-1 flex flex-col justify-between p-5 sm:p-6 gap-5">
+                <div className="flex-1 flex flex-col justify-between p-4 sm:p-5 gap-4">
                   <div className="space-y-4">
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                       {desc}
                     </p>
 
                     {/* Highlight pills */}
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {tags.map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
+                          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold tracking-tight"
                           style={{
-                            background: `color-mix(in srgb, ${w.hex} 10%, transparent)`,
-                            borderColor: `color-mix(in srgb, ${w.hex} 28%, transparent)`,
-                            color: w.hexBright,
+                            background: `color-mix(in srgb, ${w.hex} 13%, var(--bg-elevated))`,
+                            borderColor: `color-mix(in srgb, ${w.hex} 34%, transparent)`,
+                            color: `color-mix(in srgb, ${w.hexBright} 86%, var(--text-primary))`,
                           }}
                         >
-                          {tag}
+                          <span
+                            className="h-1.5 w-1.5 rounded-full shrink-0"
+                            style={{ background: w.hex, boxShadow: `0 0 6px ${w.hex}` }}
+                          />
+                          <span>{tag}</span>
                         </span>
                       ))}
                     </div>
 
-                    {/* Live Isolated Telemetry 2x2 */}
+                    {/* Financial KPI Row — Colorful, Luminous & Clearly Structured */}
                     <div className="grid grid-cols-2 gap-2.5">
+                      {/* Division Sales Card */}
                       <div
-                        className="rounded-2xl border p-3"
-                        style={{ background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)', borderColor: 'var(--border-subtle)' }}
+                        className="relative overflow-hidden rounded-2xl border p-3 xl:p-3.5 flex flex-col justify-between gap-2.5 transition-colors duration-300"
+                        style={{
+                          background: `linear-gradient(155deg, color-mix(in srgb, ${w.hex} 18%, var(--bg-elevated)), color-mix(in srgb, ${w.hex} 6%, var(--bg-surface)))`,
+                          borderColor: `color-mix(in srgb, ${w.hex} 40%, transparent)`,
+                          boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 24px -18px ${w.glow}`,
+                        }}
                       >
-                        <div className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'مبيعات القسم' : 'Division Sales'}
+                        <span
+                          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                          style={{ background: `linear-gradient(90deg, transparent, ${w.hexBright}, transparent)` }}
+                        />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border"
+                            style={{
+                              background: `color-mix(in srgb, ${w.hex} 22%, var(--bg-surface))`,
+                              borderColor: `color-mix(in srgb, ${w.hex} 44%, transparent)`,
+                            }}
+                          >
+                            <Icon3D name="revenue" className="h-4 w-4" glow={false} />
+                          </span>
+                          <span
+                            className="text-[11.5px] xl:text-xs font-extrabold tracking-tight leading-tight truncate"
+                            style={{ color: `color-mix(in srgb, ${w.hexBright} 86%, var(--text-primary))` }}
+                          >
+                            {isAr ? 'مبيعات القسم' : 'Division Sales'}
+                          </span>
                         </div>
-                        <div className="font-num text-sm font-extrabold mt-1 truncate">
-                          {loadingStats && !st ? '—' : fmtMoney(st?.revenue ?? 0, undefined, 0)}
+
+                        {loadingStats && !st ? (
+                          <div className="h-6 w-24 rounded-lg animate-pulse bg-white/10" />
+                        ) : (
+                          <div
+                            className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {fmtMoney(st?.revenue ?? 0, undefined, 0)}
+                          </div>
+                        )}
+
+                        <div
+                          className="flex items-center justify-between gap-1.5 pt-2 border-t text-[10.5px] xl:text-[11px] font-bold"
+                          style={{ borderColor: `color-mix(in srgb, ${w.hex} 24%, transparent)` }}
+                        >
+                          <span style={{ color: 'var(--text-secondary)' }}>
+                            {isAr ? 'التكلفة' : 'COGS'}
+                          </span>
+                          <span
+                            className="font-num font-extrabold whitespace-nowrap"
+                            style={{ color: `color-mix(in srgb, ${w.hexBright} 82%, var(--text-primary))` }}
+                          >
+                            {loadingStats && !st ? '—' : fmtMoney(st?.cost ?? 0, undefined, 0)}
+                          </span>
                         </div>
                       </div>
 
+                      {/* Net Profit Card (Emerald Theme) */}
                       <div
-                        className="rounded-2xl border p-3"
-                        style={{ background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)', borderColor: 'var(--border-subtle)' }}
+                        className="relative overflow-hidden rounded-2xl border p-3 xl:p-3.5 flex flex-col justify-between gap-2.5 transition-colors duration-300"
+                        style={{
+                          background: 'linear-gradient(155deg, color-mix(in srgb, #10b981 19%, var(--bg-elevated)), color-mix(in srgb, #10b981 6%, var(--bg-surface)))',
+                          borderColor: 'color-mix(in srgb, #10b981 42%, transparent)',
+                          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 24px -18px rgba(16,185,129,0.45)',
+                        }}
                       >
-                        <div className="flex items-center justify-between text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                          <span>{isAr ? 'صافي الربح' : 'Net Profit'}</span>
-                          {st && st.revenue > 0 && (
-                            <span className="font-num text-emerald-400 font-extrabold">{st.margin}%</span>
-                          )}
+                        <span
+                          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                          style={{ background: 'linear-gradient(90deg, transparent, #6ee7b7, transparent)' }}
+                        />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border"
+                            style={{
+                              background: 'color-mix(in srgb, #10b981 22%, var(--bg-surface))',
+                              borderColor: 'color-mix(in srgb, #10b981 46%, transparent)',
+                            }}
+                          >
+                            <Icon3D name="profit" className="h-4 w-4" glow={false} />
+                          </span>
+                          <span
+                            className="text-[11.5px] xl:text-xs font-extrabold tracking-tight leading-tight truncate"
+                            style={{ color: 'color-mix(in srgb, #6ee7b7 86%, var(--text-primary))' }}
+                          >
+                            {isAr ? 'صافي الربح' : 'Net Profit'}
+                          </span>
                         </div>
-                        <div className="font-num text-sm font-extrabold text-emerald-400 mt-1 truncate">
-                          {loadingStats && !st ? '—' : fmtMoney(st?.profit ?? 0, undefined, 0)}
+
+                        {loadingStats && !st ? (
+                          <div className="h-6 w-24 rounded-lg animate-pulse bg-emerald-400/15" />
+                        ) : (
+                          <div
+                            className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap"
+                            style={{ color: '#34d399' }}
+                          >
+                            {fmtMoney(st?.profit ?? 0, undefined, 0)}
+                          </div>
+                        )}
+
+                        <div
+                          className="flex items-center gap-2 pt-2 border-t"
+                          style={{ borderColor: 'color-mix(in srgb, #10b981 26%, transparent)' }}
+                        >
+                          <span
+                            className="inline-flex items-center gap-1 shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold leading-none"
+                            style={{
+                              background: 'color-mix(in srgb, #10b981 24%, transparent)',
+                              borderColor: 'color-mix(in srgb, #34d399 48%, transparent)',
+                              color: 'color-mix(in srgb, #a7f3d0 92%, var(--text-primary))',
+                            }}
+                          >
+                            {isAr ? (
+                              <>
+                                <span>هامش</span>
+                                <span className="font-num">{st?.margin ?? 0}%</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="font-num">{st?.margin ?? 0}%</span>
+                                <span>margin</span>
+                              </>
+                            )}
+                          </span>
+                          <div
+                            className="h-1.5 flex-1 rounded-full overflow-hidden min-w-[20px]"
+                            style={{ background: 'color-mix(in srgb, #10b981 18%, var(--bg-surface))' }}
+                          >
+                            <div
+                              className="h-full rounded-full transition-all duration-700"
+                              style={{
+                                width: `${Math.min(100, Math.max(0, st?.margin ?? 0))}%`,
+                                background: 'linear-gradient(90deg, #10b981, #6ee7b7)',
+                              }}
+                            />
+                          </div>
                         </div>
-                      </div>
-
-                      <div
-                        className="rounded-2xl border p-3 flex items-center justify-between gap-2"
-                        style={{ background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)', borderColor: 'var(--border-subtle)' }}
-                      >
-                        <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'أصناف · تركيبات' : 'Items · Formulas'}
-                        </span>
-                        <span className="font-num text-xs font-extrabold whitespace-nowrap">
-                          {st ? `${fmtNum(st.itemCount, 0)} · ${fmtNum(st.formulaCount, 0)}` : '—'}
-                        </span>
-                      </div>
-
-                      <div
-                        className="rounded-2xl border p-3 flex items-center justify-between gap-2"
-                        style={{ background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)', borderColor: 'var(--border-subtle)' }}
-                      >
-                        <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'تصنيع · فواتير' : 'MOs · Invoices'}
-                        </span>
-                        <span className="font-num text-xs font-extrabold whitespace-nowrap">
-                          {st ? `${fmtNum(st.moCount, 0)} · ${fmtNum(st.invoiceCount, 0)}` : '—'}
-                        </span>
                       </div>
                     </div>
 
-                    {/* Alert micro strip if any */}
-                    {st && (st.lowStockCount > 0 || st.pendingQcCount > 0) && (
-                      <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-bold">
+                    {/* 4 Separate Color-Coded Operational Counter Tiles (2x2 aligned bento) */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {(
+                        [
+                          {
+                            key: 'items',
+                            label: isAr ? 'الأصناف' : 'Items',
+                            value: st ? fmtNum(st.itemCount, 0) : null,
+                            icon: 'inventory' as Icon3DName,
+                            color: '#14b8a6',
+                            bright: '#5eead4',
+                          },
+                          {
+                            key: 'formulas',
+                            label: isAr ? 'التركيبات' : 'Formulas',
+                            value: st ? fmtNum(st.formulaCount, 0) : null,
+                            icon: 'formulations' as Icon3DName,
+                            color: '#818cf8',
+                            bright: '#c7d2fe',
+                          },
+                          {
+                            key: 'mos',
+                            label: isAr ? 'التصنيع' : 'MOs',
+                            value: st ? fmtNum(st.moCount, 0) : null,
+                            icon: 'manufacturing' as Icon3DName,
+                            color: '#f59e0b',
+                            bright: '#fde68a',
+                          },
+                          {
+                            key: 'invoices',
+                            label: isAr ? 'الفواتير' : 'Invoices',
+                            value: st ? fmtNum(st.invoiceCount, 0) : null,
+                            icon: 'sales' as Icon3DName,
+                            color: '#fb7185',
+                            bright: '#fecdd3',
+                          },
+                        ] as const
+                      ).map((tile) => (
+                        <div
+                          key={tile.key}
+                          className="relative overflow-hidden rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2"
+                          style={{
+                            background: `linear-gradient(155deg, color-mix(in srgb, ${tile.color} 17%, var(--bg-elevated)), color-mix(in srgb, ${tile.color} 5%, var(--bg-surface)))`,
+                            borderColor: `color-mix(in srgb, ${tile.color} 38%, transparent)`,
+                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07)',
+                          }}
+                        >
+                          <span
+                            className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                            style={{ background: `linear-gradient(90deg, transparent, ${tile.bright}, transparent)` }}
+                          />
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border"
+                              style={{
+                                background: `color-mix(in srgb, ${tile.color} 22%, var(--bg-surface))`,
+                                borderColor: `color-mix(in srgb, ${tile.color} 44%, transparent)`,
+                              }}
+                            >
+                              <Icon3D name={tile.icon} className="h-4 w-4" glow={false} />
+                            </span>
+                            <span
+                              className="text-xs font-extrabold leading-tight truncate"
+                              style={{ color: `color-mix(in srgb, ${tile.bright} 86%, var(--text-primary))` }}
+                            >
+                              {tile.label}
+                            </span>
+                          </div>
+                          {loadingStats && tile.value === null ? (
+                            <div className="h-7 w-8 rounded-xl animate-pulse bg-white/10 shrink-0" />
+                          ) : (
+                            <span
+                              className="font-num inline-flex items-center justify-center min-w-[2rem] h-7 px-2 rounded-xl border text-sm font-black leading-none shrink-0"
+                              style={{
+                                background: `color-mix(in srgb, ${tile.color} 24%, var(--bg-surface))`,
+                                borderColor: `color-mix(in srgb, ${tile.color} 48%, transparent)`,
+                                color: 'var(--text-primary)',
+                              }}
+                            >
+                              {tile.value ?? '0'}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Clear Status / Alerts Strip */}
+                    {st && (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
                         {st.lowStockCount > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 text-amber-300 font-num">
-                            <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} />
-                            {isAr ? `${st.lowStockCount} نقص مخزون` : `${st.lowStockCount} low stock`}
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5"
+                            style={{
+                              background: 'color-mix(in srgb, #f59e0b 16%, var(--bg-elevated))',
+                              borderColor: 'color-mix(in srgb, #f59e0b 44%, transparent)',
+                              color: 'color-mix(in srgb, #fde68a 92%, var(--text-primary))',
+                            }}
+                          >
+                            <Icon3D name="alert" className="h-4 w-4" glow={false} />
+                            <span className="font-num font-black">{fmtNum(st.lowStockCount, 0)}</span>
+                            <span>{isAr ? 'صنف نقص مخزون' : 'low stock'}</span>
                           </span>
                         )}
                         {st.pendingQcCount > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-purple-400/30 bg-purple-500/12 px-2 py-0.5 text-purple-200 font-num">
-                            <Icon3D name="qc" className="h-3.5 w-3.5" glow={false} />
-                            {isAr ? `${st.pendingQcCount} فحص جودة معلّق` : `${st.pendingQcCount} pending QC`}
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5"
+                            style={{
+                              background: 'color-mix(in srgb, #a855f7 16%, var(--bg-elevated))',
+                              borderColor: 'color-mix(in srgb, #a855f7 44%, transparent)',
+                              color: 'color-mix(in srgb, #e9d5ff 92%, var(--text-primary))',
+                            }}
+                          >
+                            <Icon3D name="qc" className="h-4 w-4" glow={false} />
+                            <span className="font-num font-black">{fmtNum(st.pendingQcCount, 0)}</span>
+                            <span>{isAr ? 'فحص جودة معلّق' : 'pending QC'}</span>
+                          </span>
+                        )}
+                        {st.lowStockCount === 0 && st.pendingQcCount === 0 && (
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5"
+                            style={{
+                              background: 'color-mix(in srgb, #10b981 14%, var(--bg-elevated))',
+                              borderColor: 'color-mix(in srgb, #10b981 38%, transparent)',
+                              color: 'color-mix(in srgb, #a7f3d0 90%, var(--text-primary))',
+                            }}
+                          >
+                            <Icon3D name="shield" className="h-4 w-4" glow={false} />
+                            <span>{isAr ? 'حالة التشغيل والمخزون مستقرة' : 'Operations & stock healthy'}</span>
                           </span>
                         )}
                       </div>
                     )}
 
-                    {/* Included Modules Scope Note */}
+                    {/* Included Modules Scope Chips */}
                     <div
-                      className="rounded-xl border px-3 py-2 text-[10px] leading-relaxed"
+                      className="rounded-2xl border p-3 space-y-2"
                       style={{
-                        background: 'color-mix(in srgb, var(--bg-elevated) 55%, transparent)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-muted)',
+                        background: `color-mix(in srgb, ${w.hex} 6%, var(--bg-surface))`,
+                        borderColor: `color-mix(in srgb, ${w.hex} 22%, var(--border-subtle))`,
                       }}
                     >
-                      <span className="font-extrabold" style={{ color: w.hexBright }}>
-                        {isAr ? 'يشمل كل الأقسام مخصصة لهذا العالم فقط: ' : 'All modules scoped exclusively: '}
-                      </span>
-                      {mods.join(' · ')}
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                        <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                          <Icon3D name="layers" className="h-3.5 w-3.5" glow={false} />
+                          <span>
+                            {isAr ? 'يشمل جميع الأقسام معزولة بالكامل' : 'All modules scoped exclusively'}
+                          </span>
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold"
+                          style={{
+                            background: `color-mix(in srgb, ${w.hex} 20%, transparent)`,
+                            color: `color-mix(in srgb, ${w.hexBright} 92%, var(--text-primary))`,
+                          }}
+                        >
+                          <span className="font-num">{mods.length}</span>
+                          <span>{isAr ? 'قسمًا' : 'modules'}</span>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {mods.slice(0, 6).map((m) => (
+                          <span
+                            key={m}
+                            className="rounded-lg border px-2 py-0.5 text-[10.5px] font-bold"
+                            style={{
+                              background: 'color-mix(in srgb, var(--bg-elevated) 85%, transparent)',
+                              borderColor: 'var(--border-subtle)',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            {m}
+                          </span>
+                        ))}
+                        {mods.length > 6 && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-extrabold"
+                            style={{
+                              background: `color-mix(in srgb, ${w.hex} 14%, transparent)`,
+                              borderColor: `color-mix(in srgb, ${w.hex} 34%, transparent)`,
+                              color: `color-mix(in srgb, ${w.hexBright} 92%, var(--text-primary))`,
+                            }}
+                          >
+                            <span className="font-num">+{mods.length - 6}</span>
+                            <span>{isAr ? 'أقسام أخرى' : 'more'}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
