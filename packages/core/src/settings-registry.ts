@@ -142,7 +142,7 @@ export interface SettingItemSpec {
   type: 'boolean' | 'select' | 'number' | 'color' | 'text';
   defaultValue: unknown;
   defaultEnabled: boolean;
-  options?: { value: string; labelAr: string; labelEn: string }[];
+  options?: { value: string; labelAr: string; labelEn: string; labelFr?: string }[];
   min?: number;
   max?: number;
 }
@@ -185,6 +185,8 @@ export const DEFAULT_SETTINGS_SPECS: SettingItemSpec[] = [
   { engine: 'theme', key: 'deptColorInventory', labelAr: 'لون المخازن', labelEn: 'Inventory accent', type: 'color', defaultValue: '#059669', defaultEnabled: true },
   { engine: 'theme', key: 'deptColorManufacturing', labelAr: 'لون التصنيع', labelEn: 'Manufacturing accent', type: 'color', defaultValue: '#E11D48', defaultEnabled: true },
   { engine: 'theme', key: 'deptColorAccounting', labelAr: 'لون الحسابات', labelEn: 'Accounting accent', type: 'color', defaultValue: '#1E3A8A', defaultEnabled: true },
+  { engine: 'theme', key: 'fontScale', labelAr: 'حجم خط البرنامج بالكامل (%)', labelEn: 'Global app font size (%)', type: 'number', defaultValue: 100, defaultEnabled: true, min: 85, max: 135 },
+  { engine: 'theme', key: 'highContrastText', labelAr: 'توضيح النصوص العالي (تباين WCAG فائق)', labelEn: 'High-clarity crisp text contrast', type: 'boolean', defaultValue: true, defaultEnabled: true },
 
   // 3. Animation Engine
   { engine: 'animation', key: 'pageTransitions', labelAr: 'حركات دخول وخروج الصفحات (Fade / Slide)', labelEn: 'Page enter/exit transitions', type: 'boolean', defaultValue: true, defaultEnabled: true },
@@ -215,12 +217,98 @@ export const DEFAULT_SETTINGS_SPECS: SettingItemSpec[] = [
   // 7. Localization Engine
   { engine: 'localization', key: 'language', labelAr: 'اللغة الافتراضية', labelEn: 'Default language', type: 'select', defaultValue: 'ar', defaultEnabled: true, options: [{ value: 'ar', labelAr: 'العربية (RTL)', labelEn: 'Arabic (RTL)' }, { value: 'en', labelAr: 'English (LTR)', labelEn: 'English (LTR)' }, { value: 'fr', labelAr: 'Français (LTR)', labelEn: 'French (LTR)' }] },
   { engine: 'localization', key: 'numeralStyle', labelAr: 'نظام الأرقام', labelEn: 'Numeral style', type: 'select', defaultValue: 'western', defaultEnabled: true, options: [{ value: 'western', labelAr: '123456.78 (غربية)', labelEn: '123456.78 (Western)' }, { value: 'arabic_indic', labelAr: '١٢٣٤٥٦٫٧٨ (عربية مشرقية)', labelEn: '١٢٣٤٥٦٫٧٨ (Arabic-Indic)' }] },
-  { engine: 'localization', key: 'countryCode', labelAr: 'الدولة الافتراضية', labelEn: 'Default country', type: 'select', defaultValue: 'EG', defaultEnabled: true, options: [{ value: 'EG', labelAr: '🇪🇬 مصر', labelEn: '🇪🇬 Egypt' }, { value: 'SA', labelAr: '🇸🇦 السعودية', labelEn: '🇸🇦 Saudi Arabia' }, { value: 'AE', labelAr: '🇦🇪 الإمارات', labelEn: '🇦🇪 UAE' }, { value: 'KW', labelAr: '🇰🇼 الكويت', labelEn: '🇰🇼 Kuwait' }, { value: 'MA', labelAr: '🇲🇦 المغرب', labelEn: '🇲🇦 Morocco' }, { value: 'FR', labelAr: '🇫🇷 فرنسا', labelEn: '🇫🇷 France' }] },
+  {
+    engine: 'localization',
+    key: 'countryCode',
+    labelAr: 'الدولة الافتراضية',
+    labelEn: 'Default country',
+    type: 'select',
+    defaultValue: 'EG',
+    defaultEnabled: true,
+    options: [
+      { value: 'EG', labelAr: 'مصر', labelEn: 'Egypt', labelFr: 'Égypte' },
+      { value: 'SA', labelAr: 'السعودية', labelEn: 'Saudi Arabia', labelFr: 'Arabie saoudite' },
+      { value: 'AE', labelAr: 'الإمارات', labelEn: 'UAE', labelFr: 'Émirats arabes unis' },
+      { value: 'KW', labelAr: 'الكويت', labelEn: 'Kuwait', labelFr: 'Koweït' },
+      { value: 'MA', labelAr: 'المغرب', labelEn: 'Morocco', labelFr: 'Maroc' },
+      { value: 'FR', labelAr: 'فرنسا', labelEn: 'France', labelFr: 'France' },
+    ],
+  },
 
   // 8. Currency & Units Engine
-  { engine: 'currency_units', key: 'baseCurrency', labelAr: 'العملة الأساسية للشركة', labelEn: 'Company base currency', type: 'select', defaultValue: 'EGP', defaultEnabled: true, options: [{ value: 'EGP', labelAr: 'EGP - جنيه مصري', labelEn: 'EGP - Egyptian Pound' }, { value: 'USD', labelAr: 'USD - دولار أمريكي', labelEn: 'USD - US Dollar' }, { value: 'SAR', labelAr: 'SAR - ريال سعودي', labelEn: 'SAR - Saudi Riyal' }, { value: 'AED', labelAr: 'AED - درهم إماراتي', labelEn: 'AED - UAE Dirham' }, { value: 'EUR', labelAr: 'EUR - يورو', labelEn: 'EUR - Euro' }] },
+  {
+    engine: 'currency_units',
+    key: 'baseCurrency',
+    labelAr: 'العملة الأساسية / عملة العرض',
+    labelEn: 'Active / Base display currency',
+    type: 'select',
+    defaultValue: 'EGP',
+    defaultEnabled: true,
+    options: [
+      { value: 'EGP', labelAr: 'جنيه مصري (ج.م)', labelEn: 'EGP - Egyptian Pound', labelFr: 'Livre égyptienne (LE)' },
+      { value: 'USD', labelAr: 'دولار أمريكي — المرجع', labelEn: 'USD - US Dollar (Anchor)', labelFr: 'Dollar américain ($ US) — Référence' },
+      { value: 'SAR', labelAr: 'ريال سعودي (ر.س)', labelEn: 'SAR - Saudi Riyal', labelFr: 'Riyal saoudien (RS)' },
+      { value: 'AED', labelAr: 'درهم إماراتي (د.إ)', labelEn: 'AED - UAE Dirham', labelFr: 'Dirham des EAU (DAE)' },
+      { value: 'EUR', labelAr: 'يورو', labelEn: 'EUR - Euro', labelFr: 'Euro (€)' },
+      { value: 'GBP', labelAr: 'جنيه إسترليني (ج.إ)', labelEn: 'GBP - British Pound', labelFr: 'Livre sterling (£)' },
+      { value: 'KWD', labelAr: 'دينار كويتي (د.ك)', labelEn: 'KWD - Kuwaiti Dinar', labelFr: 'Dinar koweïtien (DK)' },
+      { value: 'QAR', labelAr: 'ريال قطري (ر.ق)', labelEn: 'QAR - Qatari Riyal', labelFr: 'Riyal qatari (RQ)' },
+      { value: 'BHD', labelAr: 'دينار بحريني (د.ب)', labelEn: 'BHD - Bahraini Dinar', labelFr: 'Dinar bahreïni (DB)' },
+      { value: 'OMR', labelAr: 'ريال عماني (ر.ع)', labelEn: 'OMR - Omani Rial', labelFr: 'Rial omanais (RO)' },
+      { value: 'JOD', labelAr: 'دينار أردني (د.أ)', labelEn: 'JOD - Jordanian Dinar', labelFr: 'Dinar jordanien (DJ)' },
+      { value: 'MAD', labelAr: 'درهم مغربي (د.م)', labelEn: 'MAD - Moroccan Dirham', labelFr: 'Dirham marocain (DH)' },
+      { value: 'TRY', labelAr: 'ليرة تركية (ل.ت)', labelEn: 'TRY - Turkish Lira', labelFr: 'Livre turque (LT)' },
+      { value: 'CHF', labelAr: 'فرنك سويسري (ف.س)', labelEn: 'CHF - Swiss Franc', labelFr: 'Franc suisse (FS)' },
+    ],
+  },
+  { engine: 'currency_units', key: 'autoSyncFx', labelAr: 'تحديث أسعار الصرف تلقائيًا وربطها بالدولار الأمريكي', labelEn: 'Auto-sync live USD-pegged FX rates', type: 'boolean', defaultValue: true, defaultEnabled: true },
+  { engine: 'currency_units', key: 'showCurrencyChips', labelAr: 'إظهار شارة العملة المعدنية بجانب كل سعر وحقل في البرنامج', labelEn: 'Show gleaming currency chips beside every price & input', type: 'boolean', defaultValue: true, defaultEnabled: true },
+  { engine: 'currency_units', key: 'currencyGleamEnabled', labelAr: 'تفعيل اللمعان المعدني المتحرّك لشارات العملات', labelEn: 'Enable animated metallic gleam on currency badges', type: 'boolean', defaultValue: true, defaultEnabled: true },
+  {
+    engine: 'currency_units',
+    key: 'currencyGleamSpeed',
+    labelAr: 'سرعة حركة لمعان شارة العملة',
+    labelEn: 'Currency badge gleam speed',
+    type: 'select',
+    defaultValue: 'balanced',
+    defaultEnabled: true,
+    options: [
+      { value: 'calm', labelAr: 'هادئ جدًا (انسياب بطيء)', labelEn: 'Ultra Calm (Slow)', labelFr: 'Très calme (lent)' },
+      { value: 'balanced', labelAr: 'متوازن (افتراضي)', labelEn: 'Balanced (Default)', labelFr: 'Équilibré (par défaut)' },
+      { value: 'lively', labelAr: 'نشيط (أسرع قليلًا)', labelEn: 'Lively (Faster)', labelFr: 'Dynamique (plus rapide)' },
+    ],
+  },
+  {
+    engine: 'currency_units',
+    key: 'currencyGleamIntensity',
+    labelAr: 'شدة وسطوع لمعان شارة العملة',
+    labelEn: 'Currency badge gleam intensity',
+    type: 'select',
+    defaultValue: 'rich',
+    defaultEnabled: true,
+    options: [
+      { value: 'soft', labelAr: 'خفيف وناعم', labelEn: 'Soft & Subtle', labelFr: 'Doux et discret' },
+      { value: 'rich', labelAr: 'واضح وفاخر (افتراضي)', labelEn: 'Rich Luxury (Default)', labelFr: 'Luxe prononcé (par défaut)' },
+      { value: 'brilliant', labelAr: 'لامع وقوي جدًا', labelEn: 'Brilliant High-Shine', labelFr: 'Brillant intense' },
+    ],
+  },
+  {
+    engine: 'currency_units',
+    key: 'currencyBadgeLanguage',
+    labelAr: 'لغة عرض شارات ورموز العملات',
+    labelEn: 'Currency badge & symbol language',
+    type: 'select',
+    defaultValue: 'auto',
+    defaultEnabled: true,
+    options: [
+      { value: 'auto', labelAr: 'تلقائي حسب لغة البرنامج (عربي / إنجليزي / فرنسي)', labelEn: 'Auto — follow UI language (AR / EN / FR)', labelFr: 'Auto — selon la langue (AR / EN / FR)' },
+      { value: 'ar', labelAr: 'عربي دائمًا (ج.م، دولار، يورو، ر.س...)', labelEn: 'Always Arabic', labelFr: 'Toujours arabe' },
+      { value: 'en', labelAr: 'إنجليزي دائمًا (EGP, USD, EUR, SAR...)', labelEn: 'Always English (ISO)', labelFr: 'Toujours anglais (ISO)' },
+      { value: 'fr', labelAr: 'فرنسي دائمًا (LE, $ US, €, DH, FS...)', labelEn: 'Always French', labelFr: 'Toujours français (LE, $ US, €, DH...)' },
+    ],
+  },
   { engine: 'currency_units', key: 'moneyDecimals', labelAr: 'الخانات العشرية للمبالغ', labelEn: 'Currency decimal places', type: 'number', defaultValue: 2, defaultEnabled: true, min: 0, max: 4 },
-  { engine: 'currency_units', key: 'fxRefreshHours', labelAr: 'فترة تحديث أسعار الصرف (ساعة)', labelEn: 'FX refresh interval (hours)', type: 'number', defaultValue: 12, defaultEnabled: true, min: 1, max: 168 },
+  { engine: 'currency_units', key: 'fxRefreshHours', labelAr: 'فترة تحديث أسعار الصرف (ساعة)', labelEn: 'FX refresh interval (hours)', type: 'number', defaultValue: 1, defaultEnabled: true, min: 1, max: 168 },
   { engine: 'currency_units', key: 'requireDensityForConversion', labelAr: 'إلزام الكثافة عند التحويل بين الوزن والحجم', labelEn: 'Enforce density on mass↔volume', type: 'boolean', defaultValue: true, defaultEnabled: true },
 
   // 9. Permissions & Workflow Engine

@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { assetUrl } from '@/lib/static-preview';
+import { getCurrencyShortLabel } from '@/lib/currency-meta';
 import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface CourseRow {
@@ -14,7 +15,8 @@ interface CourseRow {
 }
 
 export function CoursesView() {
-  const { apiFetch, fmtMoney, toast, tenantSwitchCounter, activeWorld } = useApp();
+  const { apiFetch, fmtMoney, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter, activeWorld } = useApp();
+  const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [enrollments, setEnrollments] = useState<{ id: string; buyer_name: string; buyer_email: string; access_license_key: string; title_ar: string; content_type: string; amount_paid: string; status: string; enrolled_at: string }[]>([]);
   const [sellTarget, setSellTarget] = useState<CourseRow | null>(null);
@@ -180,7 +182,7 @@ export function CoursesView() {
               <label className="bravo-field-label"><span>السعر</span></label>
               <div className="bravo-input-group">
                 <input type="number" required placeholder="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="bravo-input-bare font-num text-end" />
-                <span className="bravo-input-unit">ج.م</span>
+                <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
               </div>
             </div>
           </div>

@@ -22,6 +22,13 @@ import { useApp } from './AppContext';
 import { Icon3D, type Icon3DName } from './Icons3D';
 import { WORLD_MAP } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
+import {
+  formatUsdPegLabel,
+  getCurrencyCoinLabel,
+  getCurrencyName,
+  getCurrencyShortLabel,
+  getCurrencyVisual,
+} from '@/lib/currency-meta';
 
 /**
  * Bespoke geometric BRAVO Atelier monogram (hexagonal crystal flacon & precision axis).
@@ -261,7 +268,7 @@ export function SectionHeader({
   const { activeWorld, locale, activeSection, sectionTheming } = useApp();
   const isGlobalSys = ['control_plane', 'sync_center', 'update_center', 'settings'].includes(activeSection);
   const wCfg = activeWorld && !isGlobalSys ? WORLD_MAP[activeWorld] : null;
-  const secTheme = getSectionTheme(activeSection);
+  const secTheme = getSectionTheme(activeSection, activeWorld);
   const useSec = Boolean(sectionTheming && activeWorld);
   const color = useSec ? secTheme.accent : accentVar || wCfg?.hex || 'var(--accent)';
   return (
@@ -403,9 +410,9 @@ export function KpiCard({
   onClick,
 }: {
   label: string;
-  value: string;
-  sub?: string;
-  badge?: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  badge?: React.ReactNode;
   sparkline?: number[];
   icon?: React.ReactNode;
   accent?: string;
@@ -441,14 +448,17 @@ export function KpiCard({
             <span className="text-[12.5px] font-bold block truncate text-white/95">
               {label}
             </span>
-            {badge && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/25 transition-transform duration-200 group-hover:scale-105"
-                style={{ background: tone.badgeBg }}
-              >
-                {badge}
-              </span>
-            )}
+            {badge &&
+              (typeof badge === 'string' ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/25 transition-transform duration-200 group-hover:scale-105"
+                  style={{ background: tone.badgeBg }}
+                >
+                  {badge}
+                </span>
+              ) : (
+                <div className="inline-flex transition-transform duration-200 group-hover:scale-105">{badge}</div>
+              ))}
           </div>
           {icon && (
             <span
@@ -476,8 +486,8 @@ export function KpiCard({
         )}
 
         {sub && (
-          <div className="relative z-10 text-[11.5px] font-semibold truncate pt-2.5 border-t border-white/25 flex items-center justify-between gap-2 text-white/90">
-            <span className="truncate">{sub}</span>
+          <div className="relative z-10 text-[11.5px] font-semibold pt-2.5 border-t border-white/25 flex items-center justify-between gap-2 text-white/95 min-w-0">
+            <span className="inline-flex flex-wrap items-center gap-1 min-w-0 leading-snug">{sub}</span>
           </div>
         )}
       </div>
@@ -570,6 +580,83 @@ export function DeptBadge({ department }: { department: string }) {
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: info.color }} />
       )}
       {info.label}
+    </span>
+  );
+}
+
+/**
+ * Luxury metallic gleaming currency badge — strictly single-language per active locale.
+ * Never renders OS regional-indicator flag emojis (which fall back to Latin "EG/US/SA" on Windows).
+ */
+export function CurrencyBadge({
+  code,
+  size = 'sm',
+  gleam = true,
+  showFlag: _showFlag = false,
+  showName = false,
+  showCoin = true,
+  usdRate,
+  live = false,
+  locale = 'ar',
+  className = '',
+}: {
+  code: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  gleam?: boolean;
+  showFlag?: boolean;
+  showName?: boolean;
+  showCoin?: boolean;
+  usdRate?: number;
+  live?: boolean;
+  locale?: 'ar' | 'en' | 'fr';
+  className?: string;
+}) {
+  const upper = (code || 'EGP').toUpperCase();
+  const vis = getCurrencyVisual(upper);
+  const shortLabel = getCurrencyShortLabel(upper, locale);
+  const coinLabel = getCurrencyCoinLabel(upper, locale);
+  const fullName = getCurrencyName(upper, locale);
+  const sizeStyles = {
+    xs: { wrap: 'px-2 py-0.5 text-[10px] gap-1 rounded-full', coin: 'h-4 min-w-4 px-1 text-[8.5px]' },
+    sm: { wrap: 'px-2.5 py-1 text-[11px] gap-1.5 rounded-xl', coin: 'h-5 min-w-5 px-1.5 text-[9px]' },
+    md: { wrap: 'px-3 py-1.5 text-xs gap-2 rounded-xl', coin: 'h-6 min-w-6 px-1.5 text-[10px]' },
+    lg: { wrap: 'px-3.5 py-2 text-[13px] gap-2.5 rounded-2xl', coin: 'h-7 min-w-7 px-2 text-[11px]' },
+  }[size];
+
+  const primaryLabel =
+    locale === 'ar' || locale === 'fr'
+      ? showCoin || showName
+        ? fullName
+        : shortLabel
+      : upper;
+  const showDistinctCoin = showCoin && coinLabel !== primaryLabel;
+  const formattedRate = usdRate !== undefined ? formatUsdPegLabel(upper, usdRate, locale) : null;
+
+  return (
+    <span
+      className={`bravo-currency-badge ${gleam ? 'bravo-currency-gleam' : ''} inline-flex items-center border font-extrabold whitespace-nowrap select-none ${sizeStyles.wrap} ${className}`}
+      style={{
+        background: `linear-gradient(135deg, ${vis.gradient[0]} 0%, ${vis.gradient[1]} 52%, ${vis.gradient[2]} 100%)`,
+        borderColor: vis.border,
+        ['--curr-glow' as string]: vis.glow,
+      }}
+      title={fullName}
+    >
+      <span className="relative z-10 inline-flex items-center gap-1.5">
+        {live && <span className="bravo-currency-live-dot" />}
+        {showDistinctCoin && (
+          <span className={`bravo-currency-coin shrink-0 ${sizeStyles.coin}`}>
+            {coinLabel}
+          </span>
+        )}
+        <span className={locale === 'en' ? 'font-num tracking-wide font-black' : 'font-black'}>{primaryLabel}</span>
+        {locale === 'en' && showName && <span className="font-bold opacity-95">{fullName}</span>}
+        {formattedRate && (
+          <span className="font-num rounded-md bg-black/28 border border-white/25 px-1.5 py-[1px] text-[9.5px] font-black text-white/95">
+            {formattedRate}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

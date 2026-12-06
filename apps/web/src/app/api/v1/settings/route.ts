@@ -5,6 +5,7 @@ import {
   getUserViewPreferences,
   resetEngineDefaults,
   saveUserViewPreference,
+  syncUsdPeggedRates,
   updateCurrencyRate,
   updateSetting,
 } from '@bravo/services';
@@ -27,6 +28,8 @@ export const POST = withApi(async (req) => {
       return NextResponse.json(await saveUserViewPreference(ctx, body));
     case 'update_fx':
       return NextResponse.json(await updateCurrencyRate(ctx, body));
+    case 'sync_fx_usd':
+      return NextResponse.json(await syncUsdPeggedRates(ctx, body));
     case 'add_unit':
       return NextResponse.json(await addCustomUnit(ctx, body), { status: 201 });
     default:

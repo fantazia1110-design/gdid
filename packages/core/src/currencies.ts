@@ -57,6 +57,33 @@ export const WORLD_COUNTRIES: CountryDefinition[] = [
   { code: 'DE', flag: '🇩🇪', nameAr: 'ألمانيا', nameEn: 'Germany', nameFr: 'Allemagne', dialCode: '+49', timezone: 'Europe/Berlin', defaultCurrency: 'EUR', dateFormat: 'DD.MM.YYYY', defaultVatPct: '19' },
 ];
 
+export function getDefaultUsdRatesMap(): Record<string, number> {
+  const map: Record<string, number> = { USD: 1 };
+  for (const c of WORLD_CURRENCIES) {
+    map[c.code] = Number(c.defaultRateToUsd) || 1;
+  }
+  return map;
+}
+
+export function convertViaUsd(
+  amount: string | number | null | undefined,
+  fromCode: string,
+  toCode: string,
+  usdRates: Record<string, number>
+): number {
+  const num = Number(amount ?? 0);
+  if (!Number.isFinite(num)) return 0;
+  const from = (fromCode || 'EGP').toUpperCase();
+  const to = (toCode || from).toUpperCase();
+  if (from === to) return num;
+  const fromPerUsd = from === 'USD' ? 1 : Number(usdRates[from]);
+  const toPerUsd = to === 'USD' ? 1 : Number(usdRates[to]);
+  if (!Number.isFinite(fromPerUsd) || fromPerUsd <= 0 || !Number.isFinite(toPerUsd) || toPerUsd <= 0) {
+    return num;
+  }
+  return (num / fromPerUsd) * toPerUsd;
+}
+
 export function convertCurrencyAmount(
   amount: string | number,
   fromRateToBase: string | number,

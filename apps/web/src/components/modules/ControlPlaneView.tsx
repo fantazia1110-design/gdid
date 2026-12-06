@@ -20,11 +20,18 @@ import {
   ArrowUpLeft,
   GitCommitHorizontal,
   Building2,
+  Coins,
+  RotateCcw,
+  Type,
 } from 'lucide-react';
+import { WORLD_CURRENCIES } from '@bravo/core/client';
+import { getCurrencyName, getCurrencyShortLabel } from '@/lib/currency-meta';
+import { FONT_SCALE_PRESETS } from '@/lib/typography';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import {
   BravoSelect,
+  CurrencyBadge,
   DataTable,
   DeptBadge,
   KpiCard,
@@ -198,6 +205,8 @@ const ACTION_LABELS_AR: Record<string, string> = {
   SETTING_UPDATED: 'تعديل إعدادات النظام',
   SETTINGS_RESET_DEFAULTS: 'إعادة ضبط الإعدادات الافتراضية',
   CURRENCY_RATE_UPDATED: 'تحديث سعر صرف عملة',
+  FX_USD_RATES_SYNCED: 'مزامنة أسعار الصرف المربوطة بالدولار',
+  CURRENCY_POLICY_UPDATED: 'تحديث سياسة العملات والشارات المركزية',
   CUSTOM_UNIT_CREATED: 'إضافة وحدة قياس مخصصة',
   MEDIA_UPLOADED: 'رفع ملف وسائط/صورة',
   FORMULATION_CREATED: 'إنشاء تركيبة كيميائية جديدة',
@@ -265,6 +274,7 @@ const MODULE_LABELS_AR: Record<string, string> = {
   control_plane: 'التحكم المركزي',
   updates: 'التحديثات والإصدارات',
   settings: 'الإعدادات والمظهر',
+  currency: 'العملات وأسعار الصرف',
   formulations: 'التركيبات',
   costing: 'التكاليف والتسعير',
   inventory: 'المخزون',
@@ -329,6 +339,24 @@ export function ControlPlaneView() {
     switchTenant,
     refreshAuth,
     setActiveSection,
+    openSettingsTab,
+    locale,
+    setLocale,
+    fontScale,
+    setFontScale,
+    textClarity,
+    setTextClarity,
+    activeCurrency,
+    setActiveCurrency,
+    currencyPolicy,
+    currencyDisplayLocale,
+    updateCurrencyPolicy,
+    resetCurrencyPolicy,
+    usdRates,
+    fxMeta,
+    fxSyncing,
+    setAutoSyncFx,
+    refreshFxRates,
     visual,
     updateVisualPolicy,
     sectionTheming,
@@ -694,7 +722,7 @@ export function ControlPlaneView() {
                 },
                 {
                   id: 'tickets',
-                  label: 'التذاكر وسياسة الحركة',
+                  label: 'التذاكر والسياسات المركزية',
                   icon: <Sliders className="h-3.5 w-3.5" />,
                   badge: tickets.length,
                 },
@@ -1436,6 +1464,306 @@ export function ControlPlaneView() {
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="grid grid-cols-1 xl:grid-cols-12 gap-5 text-xs"
               >
+                {/* Global Currency, Gleam, Language & Typography Central Policy Panel */}
+                <SpotlightCard spotColor="#f59e0b" className="p-5 sm:p-6 xl:col-span-12 space-y-5">
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white border border-white/25 shadow-sm"
+                        style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 60%, #78350f 100%)' }}
+                      >
+                        <Coins className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-extrabold">السياسة المركزية للعملات والشارات واللغة والخطوط</h3>
+                        <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          تحكم موحّد في عملة البرنامج (14 عملة مربوطة بالدولار)، شارات الأسعار، سرعة وشدة اللمعان، لغة الشارة (AR/EN/FR)، وضوح النصوص، وحجم الخط — كل تعديل يُوثَّق فوريًا في سجل النظام المركزي
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        className="rounded-xl border px-3 py-1.5 inline-flex items-center gap-2 text-sm font-black"
+                        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                      >
+                        <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>معاينة:</span>
+                        {fmtMoney(196756)}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openSettingsTab('fx')}
+                        className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <span>استوديو الصرف الكامل</span>
+                        <ArrowUpLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetCurrencyPolicy();
+                          toast('تمت استعادة السياسة الافتراضية لشارات العملات وتوثيقها مركزيًا', 'info');
+                          window.setTimeout(() => void load(true), 240);
+                        }}
+                        className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>افتراضي</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Row 1: Active Global Currency + USD Live Sync */}
+                  <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                    <div className="lg:col-span-5 flex flex-wrap items-center gap-2.5">
+                      <span className="text-[11px] font-extrabold shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                        العملة النشطة:
+                      </span>
+                      <div className="flex-1 min-w-[190px]">
+                        <BravoSelect
+                          value={activeCurrency}
+                          onChange={(e) => {
+                            setActiveCurrency(e.target.value);
+                            window.setTimeout(() => void load(true), 240);
+                          }}
+                          className="bravo-input w-full px-3 py-2 text-xs font-extrabold"
+                        >
+                          {WORLD_CURRENCIES.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {currencyDisplayLocale === 'en'
+                                ? `${c.code} — ${c.nameEn}`
+                                : `${getCurrencyName(c.code, currencyDisplayLocale)} (${getCurrencyShortLabel(c.code, currencyDisplayLocale)})`}
+                            </option>
+                          ))}
+                        </BravoSelect>
+                      </div>
+                      <CurrencyBadge
+                        code={activeCurrency}
+                        size="sm"
+                        gleam
+                        live={fxMeta.isLive}
+                        usdRate={activeCurrency === 'USD' ? 1 : usdRates[activeCurrency] || 1}
+                        locale={currencyDisplayLocale}
+                      />
+                    </div>
+
+                    <div className="lg:col-span-7 flex flex-wrap items-center lg:justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAutoSyncFx(!fxMeta.autoSync);
+                          toast(!fxMeta.autoSync ? 'تم تفعيل التحديث التلقائي للأسعار' : 'تم إيقاف التحديث التلقائي للأسعار', 'success');
+                          window.setTimeout(() => void load(true), 240);
+                        }}
+                        className="rounded-xl border px-3 py-2 text-[11px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                        style={
+                          fxMeta.autoSync
+                            ? { background: 'rgba(16,185,129,0.16)', borderColor: 'rgba(52,211,153,0.48)', color: '#6ee7b7' }
+                            : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                        }
+                      >
+                        <span className={fxMeta.autoSync ? 'bravo-currency-live-dot' : 'h-2 w-2 rounded-full bg-slate-400'} />
+                        <span>التحديث التلقائي من الدولار: {fxMeta.autoSync ? 'مفعّل' : 'موقوف'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={fxSyncing}
+                        onClick={async () => {
+                          await refreshFxRates();
+                          window.setTimeout(() => void load(true), 280);
+                        }}
+                        className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-[11px] font-extrabold inline-flex items-center gap-1.5 disabled:opacity-60"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${fxSyncing ? 'animate-spin' : ''}`} />
+                        <span>{fxSyncing ? 'جارٍ المزامنة...' : 'مزامنة أسعار الصرف الآن'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Row 2: Currency Chip / Gleam / Speed / Intensity Controls */}
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !currencyPolicy.showChips;
+                        updateCurrencyPolicy({ showChips: next }, next ? 'تفعيل شارة العملة في كل البرنامج' : 'إيقاف شارة العملة (عرض نصي)');
+                        toast(next ? 'تم تفعيل شارة العملة بجانب كل سعر' : 'تم التحويل للعرض النصي النظيف', 'success');
+                        window.setTimeout(() => void load(true), 240);
+                      }}
+                      className="bravo-tile-interactive rounded-2xl border p-3.5 ps-4 text-start cursor-pointer flex items-start justify-between gap-2.5"
+                      style={{
+                        background: 'var(--bg-elevated)',
+                        borderColor: currencyPolicy.showChips ? 'rgba(52,211,153,0.48)' : 'var(--border-subtle)',
+                        '--tile-accent': currencyPolicy.showChips ? '#10b981' : '#64748b',
+                      } as React.CSSProperties}
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-extrabold text-[11.5px]">إظهار شارة العملة في كل مكان</div>
+                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {currencyPolicy.showChips ? 'مفعّلة بجانب 155+ سعر وحقل إدخال' : 'عرض نصي عادي بدون كبسولة'}
+                        </div>
+                      </div>
+                      <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.showChips ? 'bg-emerald-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
+                        <span className="h-4 w-4 rounded-full bg-white shadow" />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !currencyPolicy.gleamEnabled;
+                        updateCurrencyPolicy({ gleamEnabled: next }, next ? 'تفعيل لمعان شارات العملات المتحرك' : 'تثبيت لمعان شارات العملات (بدون حركة)');
+                        toast(next ? 'تم تفعيل اللمعان المعدني المتحرّك' : 'تم تثبيت اللمعان الزجاجي بدون حركة', 'success');
+                        window.setTimeout(() => void load(true), 240);
+                      }}
+                      className="bravo-tile-interactive rounded-2xl border p-3.5 ps-4 text-start cursor-pointer flex items-start justify-between gap-2.5"
+                      style={{
+                        background: 'var(--bg-elevated)',
+                        borderColor: currencyPolicy.gleamEnabled ? 'rgba(251,191,36,0.52)' : 'var(--border-subtle)',
+                        '--tile-accent': currencyPolicy.gleamEnabled ? '#f59e0b' : '#64748b',
+                      } as React.CSSProperties}
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-extrabold text-[11.5px]">اللمعان المعدني المتحرّك</div>
+                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {currencyPolicy.gleamEnabled ? 'شعاع مائل ناعم خالي من الرعشة' : 'بريق معدني ثابت فقط'}
+                        </div>
+                      </div>
+                      <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.gleamEnabled ? 'bg-amber-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
+                        <span className="h-4 w-4 rounded-full bg-white shadow" />
+                      </span>
+                    </button>
+
+                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="flex items-center justify-between text-[11px] font-extrabold">
+                        <span>سرعة اللمعان</span>
+                        <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {currencyPolicy.gleamSpeed === 'calm' ? '9.5s' : currencyPolicy.gleamSpeed === 'lively' ? '3.6s' : '5.6s'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {([
+                          { id: 'calm', label: 'هادئ' },
+                          { id: 'balanced', label: 'متوازن' },
+                          { id: 'lively', label: 'نشيط' },
+                        ] as const).map((sp) => (
+                          <button
+                            key={sp.id}
+                            type="button"
+                            onClick={() => {
+                              updateCurrencyPolicy({ gleamSpeed: sp.id }, `تغيير سرعة لمعان العملات إلى (${sp.label})`);
+                              window.setTimeout(() => void load(true), 240);
+                            }}
+                            className={`bravo-btn rounded-lg py-1.5 text-[10.5px] font-extrabold border ${currencyPolicy.gleamSpeed === sp.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                            style={currencyPolicy.gleamSpeed === sp.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                          >
+                            {sp.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="text-[11px] font-extrabold">شدة وسطوع اللمعان</div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {([
+                          { id: 'soft', label: 'خفيف' },
+                          { id: 'rich', label: 'فاخر' },
+                          { id: 'brilliant', label: 'قوي' },
+                        ] as const).map((it) => (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => {
+                              updateCurrencyPolicy({ gleamIntensity: it.id }, `تغيير شدة لمعان العملات إلى (${it.label})`);
+                              window.setTimeout(() => void load(true), 240);
+                            }}
+                            className={`bravo-btn rounded-lg py-1.5 text-[10.5px] font-extrabold border ${currencyPolicy.gleamIntensity === it.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                            style={currencyPolicy.gleamIntensity === it.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                          >
+                            {it.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Row 3: Badge Language + UI Language + High-Clarity Text + Global Font Scale */}
+                  <div className="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-3 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="xl:col-span-5 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-extrabold me-1" style={{ color: 'var(--text-secondary)' }}>
+                        لغة شارة العملة:
+                      </span>
+                      {([
+                        { id: 'auto', label: 'تلقائي (AR/EN/FR)' },
+                        { id: 'ar', label: 'عربي فقط' },
+                        { id: 'en', label: 'English' },
+                        { id: 'fr', label: 'Français' },
+                      ] as const).map((lg) => (
+                        <button
+                          key={lg.id}
+                          type="button"
+                          onClick={() => {
+                            updateCurrencyPolicy({ badgeLanguage: lg.id }, `تحديد لغة شارات العملات: ${lg.label}`);
+                            window.setTimeout(() => void load(true), 240);
+                          }}
+                          className={`bravo-btn rounded-lg px-2.5 py-1.5 text-[10.5px] font-extrabold border ${currencyPolicy.badgeLanguage === lg.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                          style={currencyPolicy.badgeLanguage === lg.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                        >
+                          {lg.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="xl:col-span-7 flex flex-wrap items-center xl:justify-end gap-2">
+                      <div className="inline-flex items-center gap-1 rounded-xl border p-1" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                        {([
+                          { id: 'ar', label: 'العربية' },
+                          { id: 'en', label: 'EN' },
+                          { id: 'fr', label: 'FR' },
+                        ] as const).map((loc) => (
+                          <button
+                            key={loc.id}
+                            type="button"
+                            onClick={() => setLocale(loc.id)}
+                            className={`rounded-lg px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${locale === loc.id ? 'bravo-btn-primary' : ''}`}
+                          >
+                            {loc.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = textClarity === 'high' ? 'standard' : 'high';
+                          setTextClarity(next);
+                          toast(next === 'high' ? 'تم تفعيل وضع توضيح النصوص الفائق' : 'تم التحويل للوضوح القياسي', 'success');
+                          window.setTimeout(() => void load(true), 240);
+                        }}
+                        className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[10.5px] font-extrabold inline-flex items-center gap-1.5"
+                      >
+                        <Type className="h-3.5 w-3.5" />
+                        <span>وضوح النصوص: {textClarity === 'high' ? 'فائق ✓' : 'قياسي'}</span>
+                      </button>
+
+                      <div className="inline-flex items-center gap-1">
+                        <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>الخط:</span>
+                        {FONT_SCALE_PRESETS.map((p) => (
+                          <button
+                            key={p.value}
+                            type="button"
+                            onClick={() => setFontScale(p.value)}
+                            className={`rounded-lg px-2 py-1 font-num text-[10px] font-extrabold border cursor-pointer ${fontScale === p.value ? 'bravo-btn-primary border-transparent' : ''}`}
+                            style={fontScale === p.value ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                          >
+                            {p.value}%
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </SpotlightCard>
+
                 {/* Global Motion, Hover & Spotlight Policy Panel */}
                 <SpotlightCard spotColor="var(--accent)" className="p-5 sm:p-6 xl:col-span-6 space-y-4">
                   <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>

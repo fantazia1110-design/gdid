@@ -7,6 +7,7 @@
   --font-ui: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
   --font-num: 'Inter', var(--font-ui), system-ui, sans-serif;
   --font-num-tracking: -0.01em;
+  --font-scale: 1;
 
   /* Refined Neutral Obsidian Surfaces — crisp hierarchy with luxury depth */
   --bg-base: #07090e;
@@ -261,6 +262,10 @@
   background-color: rgba(15, 23, 42, 0.045);
 }
 
+html {
+  font-size: calc(16px * var(--font-scale, 1));
+}
+
 html, body {
   background-color: var(--bg-base);
   color: var(--text-primary);
@@ -271,11 +276,371 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
+/* ============================================================================
+   HIGH-CLARITY TEXT ENGINE (WCAG AA/AAA readability across Dark & Light rooms)
+   ============================================================================ */
+html[data-text-clarity="high"][data-theme] {
+  --text-primary: #ffffff;
+  --text-secondary: #e6ecf5;
+  --text-muted: #c0cce0;
+}
+
+html[data-text-clarity="high"][data-theme][data-world][data-section]:not([data-section="none"]) {
+  --text-primary: #ffffff;
+  --text-secondary: #e8eef7;
+  --text-muted: #c2cfe3;
+  --border-subtle: color-mix(in srgb, var(--accent-bright) 24%, rgba(255, 255, 255, 0.11));
+}
+
+html[data-text-clarity="high"][data-theme="light_professional"],
+html[data-text-clarity="high"][data-theme="light_professional"][data-world][data-section]:not([data-section="none"]) {
+  --text-primary: #060b16;
+  --text-secondary: #1e293b;
+  --text-muted: #3b4a62;
+  --border-subtle: color-mix(in srgb, var(--accent) 24%, rgba(15, 23, 42, 0.12));
+}
+
+html[data-text-clarity="high"] input::placeholder,
+html[data-text-clarity="high"] textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.92;
+}
+
+html[data-text-clarity="high"] .bravo-kpi-card,
+html[data-text-clarity="high"] .bravo-badge-hover,
+html[data-text-clarity="high"] .bravo-btn-primary,
+html[data-text-clarity="high"] .bravo-table thead th {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+html[data-text-clarity="high"] .bravo-table tbody td {
+  color: var(--text-primary);
+  line-height: 1.55;
+}
+
+html[data-text-clarity="high"] [class~="text-white/55"],
+html[data-text-clarity="high"] [class~="text-white/60"],
+html[data-text-clarity="high"] [class~="text-white/65"] {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+html[data-text-clarity="high"] [class~="text-white/70"],
+html[data-text-clarity="high"] [class~="text-white/75"] {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* ============================================================================
+   GLOBAL FONT-SIZE SCALING (scales rem + fixed px utilities cleanly without
+   zoom coordinate bugs on modals, tooltips, or 60fps pointer spotlights)
+   ============================================================================ */
+html[data-font-scale]:not([data-font-scale="100"]) .bravo-table {
+  font-size: calc(13px * var(--font-scale, 1));
+}
+html[data-font-scale]:not([data-font-scale="100"]) .bravo-table thead th {
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+html[data-font-scale]:not([data-font-scale="100"]) .bravo-input,
+html[data-font-scale]:not([data-font-scale="100"]) .bravo-select,
+html[data-font-scale]:not([data-font-scale="100"]) .bravo-btn {
+  font-size: calc(13px * var(--font-scale, 1));
+}
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[9px]"] { font-size: calc(9px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[9.5px]"] { font-size: calc(9.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[10px]"] { font-size: calc(10px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[10.5px]"] { font-size: calc(10.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[11px]"] { font-size: calc(11px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[11.5px]"] { font-size: calc(11.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[12px]"] { font-size: calc(12px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[12.5px]"] { font-size: calc(12.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[13px]"] { font-size: calc(13px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[13.5px]"] { font-size: calc(13.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[14px]"] { font-size: calc(14px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[14.5px]"] { font-size: calc(14.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[15px]"] { font-size: calc(15px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[15.5px]"] { font-size: calc(15.5px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[17px]"] { font-size: calc(17px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[19px]"] { font-size: calc(19px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[21px]"] { font-size: calc(21px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[24px]"] { font-size: calc(24px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[26px]"] { font-size: calc(26px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[27px]"] { font-size: calc(27px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[28px]"] { font-size: calc(28px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[34px]"] { font-size: calc(34px * var(--font-scale, 1)) !important; }
+html[data-font-scale]:not([data-font-scale="100"]) [class~="text-[42px]"] { font-size: calc(42px * var(--font-scale, 1)) !important; }
+@media (min-width: 640px) {
+  html[data-font-scale]:not([data-font-scale="100"]) [class~="sm:text-[13px]"] { font-size: calc(13px * var(--font-scale, 1)) !important; }
+  html[data-font-scale]:not([data-font-scale="100"]) [class~="sm:text-[15px]"] { font-size: calc(15px * var(--font-scale, 1)) !important; }
+  html[data-font-scale]:not([data-font-scale="100"]) [class~="sm:text-[26px]"] { font-size: calc(26px * var(--font-scale, 1)) !important; }
+  html[data-font-scale]:not([data-font-scale="100"]) [class~="sm:text-[27px]"] { font-size: calc(27px * var(--font-scale, 1)) !important; }
+}
+@media (min-width: 1024px) {
+  html[data-font-scale]:not([data-font-scale="100"]) [class~="lg:text-[26px]"] { font-size: calc(26px * var(--font-scale, 1)) !important; }
+}
+
 .font-num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: "tnum" 1, "lnum" 1;
   letter-spacing: var(--font-num-tracking, -0.01em);
+}
+
+/* ============================================================================
+   LUXURY GLEAMING CURRENCY BADGES, INLINE CHIPS & METALLIC COINS (ZERO-FLICKER)
+   Axis-aligned silky specular sweep (no skewX edge clipping), unhurried calm
+   cadence, rich brushed-metal glass bevel, and zero 0.01ms strobe.
+   ============================================================================ */
+@keyframes currencySheen {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  44% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(120%, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(120%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.bravo-currency-live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #a7f3d0;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3), 0 0 8px rgba(167, 243, 208, 0.92);
+  flex-shrink: 0;
+}
+
+.bravo-currency-badge {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  contain: paint;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.44);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+    0 6px 18px -6px var(--curr-glow, rgba(245, 158, 11, 0.62));
+  /* Never animate transform/scale/filter on hover — avoids hit-test flicker & glyph jitter */
+  transition:
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
+}
+
+/* Permanent lacquered metallic glass highlight (visible even during pause between sweeps) */
+.bravo-currency-badge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.14) 32%,
+    rgba(255, 255, 255, 0) 50%,
+    rgba(0, 0, 0, 0.14) 84%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Rich, calm velvet light beam — speed & brightness controlled centrally via CSS vars */
+.bravo-currency-gleam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 16%,
+    rgba(255, 255, 255, var(--curr-gleam-edge, 0.18)) 36%,
+    rgba(255, 255, 255, var(--curr-gleam-alpha, 0.62)) 50%,
+    rgba(255, 255, 255, var(--curr-gleam-edge, 0.18)) 64%,
+    rgba(255, 255, 255, 0) 84%
+  );
+  transform: translate3d(-120%, 0, 0);
+  opacity: 0;
+  backface-visibility: hidden;
+  /* Constant smooth duration — never mutate animation-duration on hover */
+  animation: currencySheen var(--curr-gleam-dur, 5.6s) linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+[data-hover="on"] .bravo-currency-badge:hover {
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 10px 26px -5px var(--curr-glow, rgba(245, 158, 11, 0.78)),
+    0 0 0 1px rgba(255, 255, 255, 0.34);
+}
+
+[data-page-anim="off"] .bravo-currency-gleam::after,
+[data-glow="off"] .bravo-currency-gleam::after,
+[data-curr-gleam="off"] .bravo-currency-gleam::after,
+[data-page-anim="off"] .bravo-curr-chip::after,
+[data-glow="off"] .bravo-curr-chip::after,
+[data-curr-gleam="off"] .bravo-curr-chip::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+.bravo-currency-coin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(0, 0, 0, 0.28) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.68),
+    0 2px 6px rgba(0, 0, 0, 0.28);
+  text-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.42);
+}
+
+/* Universal inline currency display returned by fmtMoney() across all 17 modules */
+.bravo-money-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em;
+  white-space: nowrap;
+  vertical-align: baseline;
+  max-width: 100%;
+}
+
+.bravo-money-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.bravo-curr-chip {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  contain: paint;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--font-ui);
+  font-size: clamp(9.5px, 0.56em, 11.5px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  padding: 0.17em 0.54em;
+  border-radius: 9999px;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48);
+  background:
+    linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(255, 255, 255, 0.12) 38%,
+      rgba(255, 255, 255, 0) 52%,
+      rgba(0, 0, 0, 0.14) 86%,
+      rgba(255, 255, 255, 0.16) 100%
+    ),
+    linear-gradient(
+      135deg,
+      var(--active-curr-g0, #f59e0b) 0%,
+      var(--active-curr-g1, #b45309) 55%,
+      var(--active-curr-g2, #78350f) 100%
+    );
+  border: 1px solid var(--active-curr-border, rgba(253, 230, 138, 0.82));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 2px 10px -2px var(--active-curr-glow, rgba(245, 158, 11, 0.62));
+  flex-shrink: 0;
+  user-select: none;
+}
+
+/* Smooth, unmistakably shiny gliding gleam on inline chips — centrally tunable */
+.bravo-curr-chip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: linear-gradient(
+    112deg,
+    rgba(255, 255, 255, 0) 18%,
+    rgba(255, 255, 255, var(--curr-chip-edge, 0.16)) 36%,
+    rgba(255, 255, 255, var(--curr-chip-alpha, 0.50)) 50%,
+    rgba(255, 255, 255, var(--curr-chip-edge, 0.16)) 64%,
+    rgba(255, 255, 255, 0) 82%
+  );
+  transform: translate3d(-120%, 0, 0);
+  opacity: 0;
+  backface-visibility: hidden;
+  animation: currencySheen var(--curr-chip-dur, 6.8s) linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Central policy override: plain-text mode when inline currency chips are turned OFF */
+html[data-curr-chips="off"] .bravo-curr-chip {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  color: inherit !important;
+  opacity: 0.86;
+  padding: 0 0.08em !important;
+  font-size: 0.82em !important;
+  font-weight: 700 !important;
+  border-radius: 0 !important;
+}
+html[data-curr-chips="off"] .bravo-curr-chip::after {
+  display: none !important;
+  animation: none !important;
+}
+
+/* Gentle wave stagger across table rows & card grids */
+tr:nth-child(3n + 2) .bravo-curr-chip::after {
+  animation-delay: -2.2s;
+}
+tr:nth-child(3n + 3) .bravo-curr-chip::after {
+  animation-delay: -4.4s;
+}
+.bravo-fx-grid > div:nth-child(3n + 2) .bravo-currency-gleam::after {
+  animation-delay: -1.85s;
+}
+.bravo-fx-grid > div:nth-child(3n + 3) .bravo-currency-gleam::after {
+  animation-delay: -3.7s;
+}
+
+/* Extra crisp rim when inline currency chip sits inside solid full-color KPI cards */
+.bravo-kpi-card .bravo-curr-chip {
+  font-size: clamp(10px, 0.46em, 12.5px);
+  padding: 0.2em 0.6em;
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 3px 12px -2px rgba(0, 0, 0, 0.42);
+}
+
+.bravo-input-unit .bravo-curr-chip {
+  font-size: 10px;
+  padding: 2px 7px;
 }
 
 /* Layered Architectural Ambient Canvas + Fine Dot Matrix */
@@ -1229,7 +1594,33 @@ input[type="checkbox"] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .bravo-pulse-dot::before {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .bravo-progress-glow,
+  .bravo-shimmer,
+  .bravo-float,
+  .bravo-spin-slow {
+    animation: none !important;
+  }
+  /* Preserve the calm, slow, zero-flicker metallic currency gleam at its real central policy duration
+     (NEVER 0.01ms!) whenever the user's in-app glow & currency gleam toggles are active. */
+  html:not([data-glow="off"]):not([data-page-anim="off"]):not([data-curr-gleam="off"]) .bravo-currency-gleam::after {
+    animation-name: currencySheen !important;
+    animation-duration: var(--curr-gleam-dur, 5.6s) !important;
+    animation-timing-function: linear !important;
+    animation-iteration-count: infinite !important;
+  }
+  html:not([data-glow="off"]):not([data-page-anim="off"]):not([data-curr-gleam="off"]):not([data-curr-chips="off"]) .bravo-curr-chip::after {
+    animation-name: currencySheen !important;
+    animation-duration: var(--curr-chip-dur, 6.8s) !important;
+    animation-timing-function: linear !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
@@ -1352,7 +1743,7 @@ input[type="checkbox"] {
 }
 
 /* --- Core Modules (6) --- */
-/* 1. Dashboard — Royal Gold */
+/* 1. Dashboard — Adapts automatically to the active industrial department's signature color */
 [data-theme][data-world][data-section="dashboard"] {
   --bg-base: #110c04;
   --bg-surface: #1a1206;
@@ -1362,6 +1753,36 @@ input[type="checkbox"] {
   --accent-bright: #fbbf24;
   --accent-deep: #92400e;
   --accent-secondary: #f59e0b;
+}
+[data-theme][data-world="detergents"][data-section="dashboard"] {
+  --bg-base: #030d17;
+  --bg-surface: #061829;
+  --bg-elevated: #0a2238;
+  --bg-elevated-2: #0f2f4c;
+  --accent: #0284c7;
+  --accent-bright: #7dd3fc;
+  --accent-deep: #075985;
+  --accent-secondary: #0ea5e9;
+}
+[data-theme][data-world="cosmetics"][data-section="dashboard"] {
+  --bg-base: #0b0518;
+  --bg-surface: #130927;
+  --bg-elevated: #1c0f38;
+  --bg-elevated-2: #26164a;
+  --accent: #7c3aed;
+  --accent-bright: #e9d5ff;
+  --accent-deep: #4c1d95;
+  --accent-secondary: #a855f7;
+}
+[data-theme][data-world="perfumes"][data-section="dashboard"] {
+  --bg-base: #110c04;
+  --bg-surface: #1a1206;
+  --bg-elevated: #241909;
+  --bg-elevated-2: #2f210c;
+  --accent: #c2831a;
+  --accent-bright: #fde68a;
+  --accent-deep: #784807;
+  --accent-secondary: #d99b26;
 }
 
 /* 2. Formulations — Royal Amethyst */
@@ -2040,6 +2461,18 @@ input[type="checkbox"] {
     background: #f1f5f9 !important;
     border-color: #cbd5e1 !important;
     color: #334155 !important;
+  }
+  .bravo-curr-chip,
+  .bravo-currency-badge {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .bravo-curr-chip::after,
+  .bravo-currency-gleam::after {
+    display: none !important;
   }
   .print-only {
     display: block !important;

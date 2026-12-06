@@ -34,18 +34,43 @@ export function formatCurrency(
   currencyCode = 'EGP',
   options: { decimals?: number; numeralStyle?: NumeralStyle; locale?: LocaleCode } = {}
 ): string {
-  const symbols: Record<string, string> = {
-    EGP: options.locale === 'ar' ? 'ج.م' : 'EGP',
-    USD: '$',
+  const loc = options.locale ?? 'ar';
+  const code = (currencyCode || 'EGP').toUpperCase();
+  const arSymbols: Record<string, string> = {
+    EGP: 'ج.م',
+    USD: 'دولار',
+    EUR: 'يورو',
+    SAR: 'ر.س',
+    AED: 'د.إ',
+    KWD: 'د.ك',
+    QAR: 'ر.ق',
+    BHD: 'د.ب',
+    OMR: 'ر.ع',
+    JOD: 'د.أ',
+    MAD: 'د.م',
+    GBP: 'ج.إ',
+    TRY: 'ل.ت',
+    CHF: 'ف.س',
+  };
+  const frSymbols: Record<string, string> = {
+    EGP: 'LE',
+    USD: '$ US',
     EUR: '€',
-    SAR: options.locale === 'ar' ? 'ر.س' : 'SAR',
-    AED: options.locale === 'ar' ? 'د.إ' : 'AED',
-    KWD: options.locale === 'ar' ? 'د.ك' : 'KWD',
+    SAR: 'RS',
+    AED: 'DAE',
+    KWD: 'DK',
+    QAR: 'RQ',
+    BHD: 'DB',
+    OMR: 'RO',
+    JOD: 'DJ',
+    MAD: 'DH',
     GBP: '£',
+    TRY: 'LT',
+    CHF: 'FS',
   };
   const numStr = formatNumber(value, { decimals: options.decimals ?? 2, numeralStyle: options.numeralStyle });
-  const sym = symbols[currencyCode] ?? currencyCode;
-  return options.locale === 'ar' ? `${numStr} ${sym}` : `${sym} ${numStr}`;
+  const sym = loc === 'ar' ? (arSymbols[code] ?? code) : loc === 'fr' ? (frSymbols[code] ?? code) : code;
+  return loc === 'en' ? `${sym} ${numStr}` : `${numStr} ${sym}`;
 }
 
 export const TRANSLATIONS: Record<LocaleCode, Record<string, string>> = {

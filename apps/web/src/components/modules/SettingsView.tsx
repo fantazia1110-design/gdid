@@ -1,19 +1,29 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RotateCcw, Plus, Check, Type } from 'lucide-react';
+import { RotateCcw, Plus, Check, Type, RefreshCw, ArrowLeftRight, Sparkles } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import {
   LUXURY_THEMES,
   SETTINGS_ENGINES,
   WORLD_COUNTRIES,
+  WORLD_CURRENCIES,
+  convertViaUsd,
   type SettingItemSpec,
   type SettingsEngineId,
 } from '@bravo/core/client';
 import { useApp, type NavSectionId } from '../AppContext';
-import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
-import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
-import { SECTION_THEMES } from '@/lib/section-themes';
+import { CurrencyBadge, DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { getCurrencyDef, getCurrencyName, getCurrencyRegion, getCurrencyShortLabel, getCurrencyVisual } from '@/lib/currency-meta';
+import {
+  DEFAULT_FONT_SCALE,
+  FONT_SCALE_PRESETS,
+  MAX_FONT_SCALE,
+  MIN_FONT_SCALE,
+  NUM_FONT_PRESETS,
+  UI_FONT_PRESETS,
+} from '@/lib/typography';
+import { getSectionTheme } from '@/lib/section-themes';
 
 export function SettingsView() {
   const {
@@ -28,8 +38,30 @@ export function SettingsView() {
     setUiFont,
     numFont,
     setNumFont,
+    fontScale,
+    setFontScale,
+    textClarity,
+    setTextClarity,
+    activeCurrency,
+    setActiveCurrency,
+    currencyPolicy,
+    currencyDisplayLocale,
+    updateCurrencyPolicy,
+    resetCurrencyPolicy,
+    usdRates,
+    fxMeta,
+    fxSyncing,
+    setAutoSyncFx,
+    refreshFxRates,
+    updateSingleUsdRate,
+    settingsTabHint,
+    clearSettingsTabHint,
+    fmtMoney,
+    fmtNum,
+    user,
     sectionTheming,
     setSectionTheming,
+    activeWorld,
     activeSection,
     setActiveSection,
     tr,
@@ -58,6 +90,11 @@ export function SettingsView() {
   const [userOpen, setUserOpen] = useState(false);
   const [uForm, setUForm] = useState({ fullName: '', email: '', password: '', roleCode: 'accountant' });
   const [fxForm, setFxForm] = useState({ code: 'USD', rateToBase: '49.85' });
+  const [usdEdits, setUsdEdits] = useState<Record<string, string>>({});
+  const [fxHistory, setFxHistory] = useState<{ currency_code: string; rate_to_base: string; source: string; recorded_by: string; recorded_at: string }[]>([]);
+  const [convAmt, setConvAmt] = useState('100');
+  const [convFrom, setConvFrom] = useState('USD');
+  const [convTo, setConvTo] = useState('EGP');
 
   const loadSettings = async () => {
     try {
@@ -66,12 +103,14 @@ export function SettingsView() {
         values: typeof values;
         changelog: typeof changelog;
         currencies: typeof currencies;
+        fxHistory?: typeof fxHistory;
         units: typeof units;
       }>('/api/v1/settings');
       setSpecs(res.specs || []);
       setValues(res.values || {});
       setChangelog(res.changelog || []);
       setCurrencies(res.currencies || []);
+      setFxHistory(res.fxHistory || []);
       setUnits(res.units || []);
       if (res.values) applyServerSettingsMap(res.values);
     } catch (e) {
@@ -102,6 +141,13 @@ export function SettingsView() {
   }, [tenantSwitchCounter]);
 
   useEffect(() => {
+    if (settingsTabHint && ['engines', 'users', 'backups', 'fx', 'audit'].includes(settingsTabHint)) {
+      setSection(settingsTabHint as typeof section);
+      clearSettingsTabHint();
+    }
+  }, [settingsTabHint, clearSettingsTabHint]);
+
+  useEffect(() => {
     void loadOthers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section, tenantSwitchCounter]);
@@ -119,8 +165,37 @@ export function SettingsView() {
     setValues(nextMap);
     applyServerSettingsMap(nextMap);
 
-    if (fullKey === 'localization.default_language') setLocale(String(value) as 'ar' | 'en' | 'fr');
-    if (fullKey === 'localization.numeral_style') setNumeralStyle(String(value) as 'western' | 'arabic_indic');
+    if (fullKey === 'localization.default_language' || fullKey === 'localization.language') setLocale(String(value) as 'ar' | 'en' | 'fr');
+    if (fullKey === 'localization.numeral_style' || fullKey === 'localization.numeralStyle') setNumeralStyle(String(value) as 'western' | 'arabic_indic');
+    if (fullKey === 'currency_units.baseCurrency') setActiveCurrency(String(value));
+    if (fullKey === 'currency_units.autoSyncFx') setAutoSyncFx(Boolean(value));
+    if (fullKey === 'currency_units.showCurrencyChips') {
+      updateCurrencyPolicy({ showChips: enabled && Boolean(value) }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.currencyGleamEnabled') {
+      updateCurrencyPolicy({ gleamEnabled: enabled && Boolean(value) }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.currencyGleamSpeed') {
+      updateCurrencyPolicy(
+        { gleamSpeed: (enabled ? String(value) : 'balanced') as 'calm' | 'balanced' | 'lively' },
+        undefined,
+        { skipServer: true }
+      );
+    }
+    if (fullKey === 'currency_units.currencyGleamIntensity') {
+      updateCurrencyPolicy(
+        { gleamIntensity: (enabled ? String(value) : 'rich') as 'soft' | 'rich' | 'brilliant' },
+        undefined,
+        { skipServer: true }
+      );
+    }
+    if (fullKey === 'currency_units.currencyBadgeLanguage') {
+      updateCurrencyPolicy(
+        { badgeLanguage: (enabled ? String(value) : 'auto') as 'auto' | 'ar' | 'en' | 'fr' },
+        undefined,
+        { skipServer: true }
+      );
+    }
 
     try {
       await apiFetch('/api/v1/settings', {
@@ -319,7 +394,7 @@ export function SettingsView() {
                         ['settings', 'settings'],
                       ] as [NavSectionId, string][]
                     ).map(([sid, labelKey]) => {
-                      const st = SECTION_THEMES[sid];
+                      const st = getSectionTheme(sid, activeWorld);
                       const isCur = sid === activeSection;
                       return (
                         <button
@@ -438,32 +513,48 @@ export function SettingsView() {
                       </p>
                     </div>
                   </div>
-                  <div
-                    className="inline-flex items-center rounded-xl border p-1 text-xs font-extrabold"
-                    style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                  >
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setNumeralStyle('western')}
-                      className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
-                      style={{
-                        background: numeralStyle === 'western' ? 'var(--accent)' : 'transparent',
-                        color: numeralStyle === 'western' ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                      }}
+                      onClick={() => setTextClarity(textClarity === 'high' ? 'standard' : 'high')}
+                      className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all"
+                      style={
+                        textClarity === 'high'
+                          ? { background: 'var(--accent)', borderColor: 'var(--accent-bright)', color: 'var(--accent-contrast)' }
+                          : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                      }
+                      title="رفع تباين ووضوح النصوص والجداول والحقول في الوضع الليلي والنهاري"
                     >
-                      123 إنجليزي
+                      <span className={`h-2 w-2 rounded-full ${textClarity === 'high' ? 'bg-white' : 'bg-slate-400'}`} />
+                      <span>{textClarity === 'high' ? 'وضوح النصوص: عالٍ ✓' : 'وضوح النصوص: قياسي'}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setNumeralStyle('arabic_indic')}
-                      className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
-                      style={{
-                        background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'transparent',
-                        color: numeralStyle === 'arabic_indic' ? 'var(--accent-contrast)' : 'var(--text-muted)',
-                      }}
+                    <div
+                      className="inline-flex items-center rounded-xl border p-1 text-xs font-extrabold"
+                      style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                     >
-                      ١٢٣ عربي
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setNumeralStyle('western')}
+                        className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                        style={{
+                          background: numeralStyle === 'western' ? 'var(--accent)' : 'transparent',
+                          color: numeralStyle === 'western' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                        }}
+                      >
+                        123 إنجليزي
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNumeralStyle('arabic_indic')}
+                        className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                        style={{
+                          background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'transparent',
+                          color: numeralStyle === 'arabic_indic' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                        }}
+                      >
+                        ١٢٣ عربي
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -475,7 +566,7 @@ export function SettingsView() {
                   >
                     <div>
                       <div className="text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
-                        معاينة مباشرة للخط والأرقام المختارة
+                        معاينة مباشرة للخط والحجم ({fontScale}%) والوضوح ({textClarity === 'high' ? 'عالٍ' : 'قياسي'})
                       </div>
                       <div className="text-[15px] font-extrabold">
                         ماء منزوع الأيونات (RO) · <span className="bravo-code-chip" dir="ltr">RM-WTR-01</span>
@@ -490,9 +581,113 @@ export function SettingsView() {
                         <span className="bravo-unit-tag">جم</span>
                       </span>
                       <span style={{ color: 'var(--accent-bright)' }}>
-                        <span className="font-num">{numeralStyle === 'arabic_indic' ? '٢,٥٣٤.١٥' : '2,534.15'}</span>
-                        <span className="bravo-unit-tag">ج.م</span>
+                        {fmtMoney(2534.15)}
                       </span>
+                    </div>
+                  </div>
+
+                  {/* Global Application Font Size Control (85% - 135%) */}
+                  <div
+                    className="rounded-xl border p-4 space-y-3"
+                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-medium)' }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-extrabold">
+                          {locale === 'ar' ? 'حجم خط البرنامج بالكامل (يشمل الجداول والبطاقات والقوائم)' : 'Global Font Size Scale (All 17 Modules)'}
+                        </div>
+                        <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                          {locale === 'ar'
+                            ? 'تكبير أو تصغير فوري لكل النصوص والأرقام من 85% حتى 135% مع حفظ تلقائي'
+                            : 'Smoothly scales all labels, tables, inputs, and headings from 85% to 135%'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setFontScale(fontScale - 5)}
+                          disabled={fontScale <= MIN_FONT_SCALE}
+                          className="rounded-lg border px-2.5 py-1 text-xs font-extrabold cursor-pointer disabled:opacity-40 transition-colors hover:bg-[var(--surface-hover)]"
+                          style={{ borderColor: 'var(--border-medium)', background: 'var(--bg-elevated)' }}
+                          title="تصغير الخط 5%"
+                        >
+                          A−
+                        </button>
+                        <span
+                          className="font-num min-w-[56px] text-center rounded-lg border px-2.5 py-1 text-xs font-black"
+                          style={{
+                            background: 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))',
+                            borderColor: 'var(--accent)',
+                            color: 'var(--accent-bright)',
+                          }}
+                        >
+                          {fontScale}%
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFontScale(fontScale + 5)}
+                          disabled={fontScale >= MAX_FONT_SCALE}
+                          className="rounded-lg border px-2.5 py-1 text-xs font-extrabold cursor-pointer disabled:opacity-40 transition-colors hover:bg-[var(--surface-hover)]"
+                          style={{ borderColor: 'var(--border-medium)', background: 'var(--bg-elevated)' }}
+                          title="تكبير الخط 5%"
+                        >
+                          A+
+                        </button>
+                        {fontScale !== DEFAULT_FONT_SCALE && (
+                          <button
+                            type="button"
+                            onClick={() => setFontScale(DEFAULT_FONT_SCALE)}
+                            className="rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors hover:bg-[var(--surface-hover)]"
+                            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                          >
+                            {locale === 'ar' ? 'افتراضي 100%' : 'Reset'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      type="range"
+                      min={MIN_FONT_SCALE}
+                      max={MAX_FONT_SCALE}
+                      step={5}
+                      value={fontScale}
+                      onChange={(e) => setFontScale(Number(e.target.value))}
+                      aria-label="حجم خط البرنامج بالكامل"
+                      className="w-full cursor-pointer"
+                      style={{ accentColor: 'var(--accent)' }}
+                    />
+
+                    <div className="grid grid-cols-5 gap-2">
+                      {FONT_SCALE_PRESETS.map((p) => {
+                        const active = fontScale === p.value;
+                        return (
+                          <button
+                            key={p.value}
+                            type="button"
+                            onClick={() => setFontScale(p.value)}
+                            className="rounded-xl border px-2 py-2 text-center cursor-pointer transition-all"
+                            style={
+                              active
+                                ? {
+                                    background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                                    borderColor: 'var(--accent-bright)',
+                                    color: '#ffffff',
+                                  }
+                                : {
+                                    background: 'var(--bg-elevated)',
+                                    borderColor: 'var(--border-subtle)',
+                                    color: 'var(--text-secondary)',
+                                  }
+                            }
+                          >
+                            <div className="font-num text-xs font-black">{p.value}%</div>
+                            <div className="text-[10px] font-bold opacity-90 truncate">
+                              {locale === 'ar' ? p.labelAr : p.labelEn}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -635,7 +830,7 @@ export function SettingsView() {
                         >
                           {s.options.map((o) => (
                             <option key={o.value} value={o.value}>
-                              {locale === 'ar' ? o.labelAr : o.labelEn}
+                              {locale === 'ar' ? o.labelAr : locale === 'fr' ? (o.labelFr ?? o.labelEn) : o.labelEn}
                             </option>
                           ))}
                         </BravoSelect>
@@ -747,39 +942,591 @@ export function SettingsView() {
         </div>
       )}
 
-      {/* FX, Units & Countries */}
+      {/* FX, Units & Countries — USD-Anchored Gleaming Currency Studio */}
       {section === 'fx' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div className="bravo-card p-4 space-y-3">
-            <h4 className="font-extrabold">العملات وأسعار الصرف التاريخية ({currencies.length})</h4>
-            <form onSubmit={updateFx} className="flex gap-2">
-              <BravoSelect value={fxForm.code} onChange={(e) => setFxForm({ ...fxForm, code: e.target.value })} className="bravo-input px-2.5 py-1.5">
-                {currencies.filter((c) => !c.is_base).map((c) => (
-                  <option key={c.code} value={c.code}>{c.code}</option>
-                ))}
-              </BravoSelect>
-              <input type="number" step="0.0001" required value={fxForm.rateToBase} onChange={(e) => setFxForm({ ...fxForm, rateToBase: e.target.value })} className="bravo-input font-num flex-1 px-2.5 py-1.5" />
-              <button type="submit" className="bravo-btn bravo-btn-primary rounded-lg px-3">حفظ السعر</button>
-            </form>
-            <div className="max-h-64 overflow-y-auto space-y-1.5">
-              {currencies.map((r) => (
-                <div key={r.code} className="flex justify-between rounded-lg px-3 py-2" style={{ background: 'var(--bg-elevated)' }}>
-                  <span><strong>{r.code}</strong> ({r.symbol}) — {r.name_ar} {r.is_base && <em className="text-amber-400">[أساسية]</em>}</span>
-                  <span className="font-num font-bold">{Number(r.rate_to_base).toFixed(4)}</span>
-                </div>
-              ))}
+        <div className="space-y-4 text-xs">
+          {/* Top Gleaming USD Anchor Hero Bar */}
+          <div
+            className="bravo-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border"
+            style={{
+              background:
+                'linear-gradient(135deg, color-mix(in srgb, #10b981 18%, var(--bg-surface)) 0%, var(--bg-surface) 55%, color-mix(in srgb, var(--accent) 16%, var(--bg-surface)) 100%)',
+              borderColor: 'rgba(110, 231, 183, 0.35)',
+            }}
+          >
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <CurrencyBadge code="USD" size="md" gleam live locale={currencyDisplayLocale} />
+                <span className="text-sm font-black">
+                  <Sparkles className="inline h-4 w-4 me-1 text-emerald-300" />
+                  {locale === 'ar'
+                    ? 'محرك العملات المربوط بالدولار الأمريكي'
+                    : locale === 'fr'
+                      ? 'Moteur de devises indexé sur le dollar américain'
+                      : 'USD-Anchored Currency Engine'}
+                </span>
+              </div>
+              <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
+                {locale === 'ar'
+                  ? 'كل أسعار الصرف مترابطة تلقائيًا بسعر الدولار — اختيار أي عملة يحوّل كل الأسعار والفواتير والبطاقات والتقارير في البرنامج كله فورًا.'
+                  : locale === 'fr'
+                    ? 'Tous les taux de change sont liés automatiquement au dollar américain — changer de devise convertit instantanément tous les prix, factures et rapports.'
+                    : 'All exchange rates stay anchored to the US Dollar — switching currency instantly converts every price, invoice, card, and report across the platform.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                <span style={{ color: 'var(--text-muted)' }}>
+                  {locale === 'ar' ? 'العملة النشطة حاليًا:' : locale === 'fr' ? 'Devise active :' : 'Active currency:'}
+                </span>
+                <CurrencyBadge
+                  code={activeCurrency}
+                  size="sm"
+                  gleam
+                  showName
+                  usdRate={activeCurrency === 'USD' ? 1 : usdRates[activeCurrency] || 1}
+                  locale={currencyDisplayLocale}
+                />
+                <span
+                  className="rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
+                  style={{
+                    background: fxMeta.isLive ? 'rgba(16,185,129,0.18)' : 'var(--surface-pill)',
+                    borderColor: fxMeta.isLive ? 'rgba(52,211,153,0.45)' : 'var(--border-subtle)',
+                    color: fxMeta.isLive ? '#6ee7b7' : 'var(--text-secondary)',
+                  }}
+                >
+                  {fxMeta.isLive
+                    ? locale === 'ar'
+                      ? `حي · ${fxMeta.source}`
+                      : locale === 'fr'
+                        ? `En direct · ${fxMeta.source}`
+                        : `Live · ${fxMeta.source}`
+                    : fxMeta.source === 'manual_usd_peg'
+                      ? locale === 'ar'
+                        ? 'تحديث يدوي مربوط بالدولار'
+                        : locale === 'fr'
+                          ? 'Mise à jour manuelle · référence dollar'
+                          : 'Manual USD-pegged rates'
+                      : locale === 'ar'
+                        ? 'مرجع الدولار المحفوظ'
+                        : locale === 'fr'
+                          ? 'Taux de référence enregistrés'
+                          : 'Saved USD-pegged rates'}
+                  {fxMeta.updatedAt ? ` · ${fxMeta.updatedAt.slice(0, 16).replace('T', ' ')}` : ''}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setAutoSyncFx(!fxMeta.autoSync)}
+                className="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-extrabold cursor-pointer transition-all"
+                style={
+                  fxMeta.autoSync
+                    ? { background: 'rgba(16,185,129,0.2)', borderColor: 'rgba(52,211,153,0.55)', color: '#6ee7b7' }
+                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)', color: 'var(--text-secondary)' }
+                }
+              >
+                <span className={fxMeta.autoSync ? 'bravo-currency-live-dot' : 'h-2 w-2 rounded-full bg-slate-400'} />
+                <span>
+                  {locale === 'ar'
+                    ? `تحديث تلقائي: ${fxMeta.autoSync ? 'مُفعّل ✓' : 'موقوف'}`
+                    : locale === 'fr'
+                      ? `Synchro auto : ${fxMeta.autoSync ? 'active ✓' : 'inactive'}`
+                      : `Auto-sync: ${fxMeta.autoSync ? 'ON ✓' : 'OFF'}`}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={fxSyncing}
+                onClick={async () => {
+                  await refreshFxRates();
+                  await loadSettings();
+                }}
+                className="bravo-currency-badge bravo-currency-gleam inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                style={{
+                  background: 'linear-gradient(135deg, #10b981 0%, #047857 55%, #064e3b 100%)',
+                  borderColor: 'rgba(110, 231, 183, 0.78)',
+                  ['--curr-glow' as string]: 'rgba(16, 185, 129, 0.56)',
+                }}
+              >
+                <RefreshCw className={`relative z-10 h-4 w-4 ${fxSyncing ? 'animate-spin' : ''}`} />
+                <span className="relative z-10">
+                  {fxSyncing
+                    ? locale === 'ar'
+                      ? 'جارٍ التحديث من الدولار...'
+                      : locale === 'fr'
+                        ? 'Actualisation en cours...'
+                        : 'Syncing USD rates...'
+                    : locale === 'ar'
+                      ? 'تحديث تلقائي للأسعار الآن'
+                      : locale === 'fr'
+                        ? 'Actualiser les taux maintenant'
+                        : 'Sync live rates now'}
+                </span>
+              </button>
             </div>
           </div>
 
-          <div className="bravo-card p-4 space-y-2">
-            <h4 className="font-extrabold">الدول العربية والعالمية ({WORLD_COUNTRIES.length}) · الوحدات ({units.length})</h4>
-            <div className="max-h-72 overflow-y-auto space-y-1.5">
-              {WORLD_COUNTRIES.map((c) => (
-                <div key={c.code} className="flex justify-between items-center rounded-lg px-3 py-2" style={{ background: 'var(--bg-elevated)' }}>
-                  <span>{c.flag} <strong>{c.nameAr}</strong> ({c.nameEn})</span>
-                  <span className="font-num text-[11px] opacity-75">{c.dialCode} · {c.defaultCurrency} · VAT {c.defaultVatPct}%</span>
+          {/* Central Currency Badge & Gleam Control Studio */}
+          <div className="bravo-card p-4 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 font-extrabold text-xs">
+                  <Sparkles className="h-4 w-4" style={{ color: 'var(--accent-bright)' }} />
+                  <span>
+                    {locale === 'ar'
+                      ? 'التحكم المركزي في شكل ولمعان ولغة شارات العملات'
+                      : locale === 'fr'
+                        ? 'Contrôle central des badges, reflets et langue des devises'
+                        : 'Central Currency Badge, Gleam & Language Controls'}
+                  </span>
                 </div>
-              ))}
+                <p className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                  {locale === 'ar'
+                    ? 'تُطبَّق فوريًا على كل الأسعار وحقول الإدخال في الـ 17 وحدة وتُحفظ وتُوثَّق في النظام المركزي'
+                    : locale === 'fr'
+                      ? 'Appliqué instantanément aux 17 modules et journalisé dans le système central'
+                      : 'Applies instantly across all 17 modules and persists to the Central Control System'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="rounded-xl border px-3 py-1.5 inline-flex items-center gap-2 text-sm font-black"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                >
+                  <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {locale === 'ar' ? 'معاينة حية:' : locale === 'fr' ? 'Aperçu :' : 'Live:'}
+                  </span>
+                  {fmtMoney(196756)}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetCurrencyPolicy();
+                    toast(locale === 'ar' ? 'تمت استعادة إعدادات شارة العملة الافتراضية' : locale === 'fr' ? 'Paramètres des badges réinitialisés' : 'Currency badge defaults restored', 'info');
+                  }}
+                  className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[10.5px] font-extrabold inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>{locale === 'ar' ? 'افتراضي' : locale === 'fr' ? 'Défaut' : 'Reset'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+              {/* Toggle: Show Chips Everywhere */}
+              <button
+                type="button"
+                onClick={() =>
+                  updateCurrencyPolicy(
+                    { showChips: !currencyPolicy.showChips },
+                    !currencyPolicy.showChips ? 'تفعيل شارة العملة بجانب كل الأسعار' : 'تحويل شارة العملة إلى نص عادي'
+                  )
+                }
+                className="rounded-xl border p-3 text-start flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: currencyPolicy.showChips ? 'rgba(52,211,153,0.48)' : 'var(--border-subtle)',
+                }}
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold">
+                    {locale === 'ar' ? 'شارة بجانب كل سعر' : locale === 'fr' ? 'Badge sur chaque prix' : 'Inline price chips'}
+                  </div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    {currencyPolicy.showChips
+                      ? locale === 'ar' ? 'مفعّلة في كل البرنامج' : locale === 'fr' ? 'Actif partout' : 'Shown everywhere'
+                      : locale === 'ar' ? 'نص عادي بدون كبسولة' : locale === 'fr' ? 'Texte simple' : 'Plain text mode'}
+                  </div>
+                </div>
+                <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.showChips ? 'bg-emerald-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
+                  <span className="h-4 w-4 rounded-full bg-white shadow" />
+                </span>
+              </button>
+
+              {/* Toggle: Animated Gleam */}
+              <button
+                type="button"
+                onClick={() =>
+                  updateCurrencyPolicy(
+                    { gleamEnabled: !currencyPolicy.gleamEnabled },
+                    !currencyPolicy.gleamEnabled ? 'تفعيل اللمعان المتحرك لشارات العملات' : 'تحويل لمعان شارات العملات إلى ثابت'
+                  )
+                }
+                className="rounded-xl border p-3 text-start flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: currencyPolicy.gleamEnabled ? 'rgba(251,191,36,0.52)' : 'var(--border-subtle)',
+                }}
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold">
+                    {locale === 'ar' ? 'اللمعان المعدني المتحرّك' : locale === 'fr' ? 'Reflet métallique animé' : 'Animated gleam'}
+                  </div>
+                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    {currencyPolicy.gleamEnabled
+                      ? locale === 'ar' ? 'انسياب ناعم بدون رعشة' : locale === 'fr' ? 'Fluide sans scintillement' : 'Smooth flicker-free'
+                      : locale === 'ar' ? 'بريق زجاجي ثابت' : locale === 'fr' ? 'Brillance fixe' : 'Static metallic gloss'}
+                  </div>
+                </div>
+                <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.gleamEnabled ? 'bg-amber-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
+                  <span className="h-4 w-4 rounded-full bg-white shadow" />
+                </span>
+              </button>
+
+              {/* Speed selector */}
+              <div className="rounded-xl border p-3 space-y-1.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                  {locale === 'ar' ? 'سرعة اللمعان' : locale === 'fr' ? 'Vitesse du reflet' : 'Gleam speed'}
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {([
+                    { id: 'calm', ar: 'هادئ', en: 'Calm', fr: 'Lent' },
+                    { id: 'balanced', ar: 'متوازن', en: 'Balanced', fr: 'Moyen' },
+                    { id: 'lively', ar: 'نشيط', en: 'Lively', fr: 'Vif' },
+                  ] as const).map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => updateCurrencyPolicy({ gleamSpeed: sp.id }, `تغيير سرعة لمعان العملات إلى (${sp.ar})`)}
+                      className={`rounded-lg py-1 text-[10px] font-extrabold border cursor-pointer ${currencyPolicy.gleamSpeed === sp.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                      style={currencyPolicy.gleamSpeed === sp.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      {locale === 'ar' ? sp.ar : locale === 'fr' ? sp.fr : sp.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Intensity selector */}
+              <div className="rounded-xl border p-3 space-y-1.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                  {locale === 'ar' ? 'شدة اللمعان' : locale === 'fr' ? 'Intensité du reflet' : 'Gleam brightness'}
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {([
+                    { id: 'soft', ar: 'خفيف', en: 'Soft', fr: 'Doux' },
+                    { id: 'rich', ar: 'فاخر', en: 'Rich', fr: 'Luxe' },
+                    { id: 'brilliant', ar: 'قوي', en: 'Bright', fr: 'Fort' },
+                  ] as const).map((it) => (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => updateCurrencyPolicy({ gleamIntensity: it.id }, `تغيير شدة لمعان العملات إلى (${it.ar})`)}
+                      className={`rounded-lg py-1 text-[10px] font-extrabold border cursor-pointer ${currencyPolicy.gleamIntensity === it.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                      style={currencyPolicy.gleamIntensity === it.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      {locale === 'ar' ? it.ar : locale === 'fr' ? it.fr : it.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Badge Language Lock (Auto / AR / EN / FR) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                {locale === 'ar'
+                  ? 'لغة عرض شارات ورموز العملات:'
+                  : locale === 'fr'
+                    ? 'Langue des badges de devises :'
+                    : 'Currency badge language:'}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([
+                  { id: 'auto', ar: 'تلقائي (حسب لغة البرنامج)', en: 'Auto (Follow UI)', fr: 'Auto (selon la langue)' },
+                  { id: 'ar', ar: 'عربي (ج.م · دولار)', en: 'Arabic', fr: 'Arabe' },
+                  { id: 'en', ar: 'إنجليزي (EGP · USD)', en: 'English (EGP · USD)', fr: 'Anglais (ISO)' },
+                  { id: 'fr', ar: 'فرنسي (LE · $ US · €)', en: 'French (LE · $ US · €)', fr: 'Français (LE · $ US · €)' },
+                ] as const).map((lg) => (
+                  <button
+                    key={lg.id}
+                    type="button"
+                    onClick={() => updateCurrencyPolicy({ badgeLanguage: lg.id }, `تغيير لغة شارات العملات إلى (${lg.ar})`)}
+                    className={`rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border cursor-pointer ${currencyPolicy.badgeLanguage === lg.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                    style={currencyPolicy.badgeLanguage === lg.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    {locale === 'ar' ? lg.ar : locale === 'fr' ? lg.fr : lg.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Live Multi-Currency Converter via USD */}
+          <div className="bravo-card p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-extrabold text-xs">
+                <ArrowLeftRight className="h-4 w-4" style={{ color: 'var(--accent-bright)' }} />
+                <span>
+                  {locale === 'ar'
+                    ? 'محوّل العملات الفوري (الحساب عبر الدولار الأمريكي)'
+                    : locale === 'fr'
+                      ? 'Convertisseur de devises instantané (via le dollar américain)'
+                      : 'Instant Currency Converter (via US Dollar)'}
+                </span>
+              </div>
+              <span className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                1 {getCurrencyShortLabel(convFrom, locale)} = {convertViaUsd(1, convFrom, convTo, usdRates).toFixed(4)} {getCurrencyShortLabel(convTo, locale)}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+              <input
+                type="number"
+                step="0.01"
+                value={convAmt}
+                onChange={(e) => setConvAmt(e.target.value)}
+                className="bravo-input font-num font-bold sm:col-span-3 px-3 py-2 text-sm"
+                placeholder={locale === 'ar' ? 'المبلغ' : locale === 'fr' ? 'Montant' : 'Amount'}
+              />
+              <div className="sm:col-span-3">
+                <BravoSelect value={convFrom} onChange={(e) => setConvFrom(e.target.value)} className="bravo-input w-full px-3 py-2 font-bold">
+                  {WORLD_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {locale === 'ar'
+                        ? `${c.nameAr} (${getCurrencyShortLabel(c.code, 'ar')})`
+                        : locale === 'fr'
+                          ? `${c.nameFr} (${getCurrencyShortLabel(c.code, 'fr')})`
+                          : `${c.code} — ${c.nameEn}`}
+                    </option>
+                  ))}
+                </BravoSelect>
+              </div>
+              <div className="sm:col-span-1 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConvFrom(convTo);
+                    setConvTo(convFrom);
+                  }}
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 w-9 inline-flex items-center justify-center"
+                  title={locale === 'ar' ? 'عكس العملتين' : locale === 'fr' ? 'Inverser les devises' : 'Swap currencies'}
+                >
+                  <ArrowLeftRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="sm:col-span-2">
+                <BravoSelect value={convTo} onChange={(e) => setConvTo(e.target.value)} className="bravo-input w-full px-3 py-2 font-bold">
+                  {WORLD_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {locale === 'ar'
+                        ? `${c.nameAr} (${getCurrencyShortLabel(c.code, 'ar')})`
+                        : locale === 'fr'
+                          ? `${c.nameFr} (${getCurrencyShortLabel(c.code, 'fr')})`
+                          : `${c.code} — ${c.nameEn}`}
+                    </option>
+                  ))}
+                </BravoSelect>
+              </div>
+              <div
+                className="sm:col-span-3 rounded-xl border px-3.5 py-2 flex items-center justify-between gap-2"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--accent)' }}
+              >
+                <span className="font-num text-sm font-black" style={{ color: 'var(--accent-bright)' }}>
+                  {fmtNum(convertViaUsd(convAmt || 0, convFrom, convTo, usdRates), getCurrencyDef(convTo).decimals)}
+                </span>
+                <CurrencyBadge code={convTo} size="xs" gleam showCoin={false} locale={currencyDisplayLocale} />
+              </div>
+            </div>
+          </div>
+
+          {/* 14 Gleaming Currency Showcase Cards (Editable vs 1 USD) */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <h4 className="text-sm font-extrabold">
+                العملات المعتمدة ({WORLD_CURRENCIES.length} عملة · كل عملة مربوطة بـ 1 USD)
+              </h4>
+              <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                عدّل سعر أي عملة مقابل الدولار لتتحدّث كل الأسعار المتقاطعة تلقائيًا في قاعدة البيانات وسجل النظام المركزي
+              </span>
+            </div>
+            <div className="bravo-fx-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {WORLD_CURRENCIES.map((c) => {
+                const isCur = c.code === activeCurrency;
+                const isBase = c.code === (user?.baseCurrency || 'EGP');
+                const vis = getCurrencyVisual(c.code);
+                const perUsd = c.code === 'USD' ? 1 : usdRates[c.code] || Number(c.defaultRateToUsd) || 1;
+                const draftVal = usdEdits[c.code] ?? String(perUsd >= 10 ? Number(perUsd.toFixed(4)) : Number(perUsd.toFixed(6)));
+                return (
+                  <div
+                    key={c.code}
+                    className="bravo-tile-interactive rounded-2xl border p-4 space-y-3"
+                    style={{
+                      background: isCur
+                        ? `linear-gradient(145deg, color-mix(in srgb, ${vis.gradient[0]} 22%, var(--bg-elevated)), var(--bg-surface))`
+                        : 'var(--bg-surface)',
+                      borderColor: isCur ? vis.border : 'var(--border-medium)',
+                      boxShadow: isCur ? `0 12px 28px -14px ${vis.glow}` : undefined,
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <CurrencyBadge code={c.code} size="md" gleam live={isCur && fxMeta.isLive} locale={currencyDisplayLocale} />
+                        <div className="text-[11px] font-bold truncate pt-0.5" style={{ color: 'var(--text-muted)' }}>
+                          {locale === 'en'
+                            ? `${getCurrencyName(c.code, locale)} · ${getCurrencyRegion(c.code, locale)}`
+                            : getCurrencyRegion(c.code, locale)}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {isCur ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+                            <Check className="h-3 w-3" /> {locale === 'ar' ? 'نشطة' : locale === 'fr' ? 'Active' : 'Active'}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveCurrency(c.code)}
+                            className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold"
+                          >
+                            {locale === 'ar' ? 'تفعيل للبرنامج' : locale === 'fr' ? 'Activer' : 'Activate'}
+                          </button>
+                        )}
+                        {isBase && (
+                          <span className="text-[9.5px] font-bold text-amber-300">
+                            {locale === 'ar' ? 'أساسية الشركة' : locale === 'fr' ? 'Devise de base' : 'Company base'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 1 USD = X <CODE> inline editor (single clear price, single language) */}
+                    <div
+                      className="rounded-xl border p-2.5 space-y-1.5"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-center justify-between text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                        <span>
+                          {locale === 'ar'
+                            ? 'السعر مقابل 1 دولار أمريكي'
+                            : locale === 'fr'
+                              ? 'Taux pour 1 $ US'
+                              : 'Rate per 1 USD'}
+                        </span>
+                      </div>
+                      {c.code === 'USD' ? (
+                        <div className="flex items-center justify-between px-1 py-1">
+                          <span className="font-num text-sm font-black text-emerald-300">
+                            {locale === 'ar' ? '1.00 دولار' : locale === 'fr' ? '1.00 $ US' : '1.00 USD'}
+                          </span>
+                          <span className="rounded-md bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200">
+                            {locale === 'ar'
+                              ? 'العملة المرجعية الثابتة'
+                              : locale === 'fr'
+                                ? 'Devise de référence fixe'
+                                : 'Fixed Anchor'}
+                          </span>
+                        </div>
+                      ) : (
+                        <form
+                          className="flex items-center gap-1.5"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const n = Number(draftVal);
+                            if (!Number.isFinite(n) || n <= 0) {
+                              toast(
+                                locale === 'ar'
+                                  ? 'أدخل سعرًا صحيحًا أكبر من صفر'
+                                  : locale === 'fr'
+                                    ? 'Saisissez un taux valide supérieur à zéro'
+                                    : 'Enter a valid rate > 0',
+                                'error'
+                              );
+                              return;
+                            }
+                            await updateSingleUsdRate(c.code, n);
+                            setUsdEdits((prev) => {
+                              const cp = { ...prev };
+                              delete cp[c.code];
+                              return cp;
+                            });
+                            await loadSettings();
+                          }}
+                        >
+                          <input
+                            type="number"
+                            step="0.0001"
+                            min="0.0001"
+                            dir="ltr"
+                            value={draftVal}
+                            onChange={(e) => setUsdEdits((prev) => ({ ...prev, [c.code]: e.target.value }))}
+                            className="bravo-input font-num font-bold flex-1 px-2.5 py-1.5 text-xs"
+                          />
+                          <span className="text-[11px] font-extrabold px-1 shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                            {getCurrencyShortLabel(c.code, locale)}
+                          </span>
+                          <button
+                            type="submit"
+                            className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1.5 text-[10.5px] font-extrabold shrink-0"
+                          >
+                            {locale === 'ar' ? 'حفظ' : locale === 'fr' ? 'Enregistrer' : 'Save'}
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bottom Row: Countries + FX Rate History */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bravo-card p-4 space-y-2.5">
+              <h4 className="font-extrabold">الدول العربية والعالمية ({WORLD_COUNTRIES.length}) · الوحدات ({units.length})</h4>
+              <div className="max-h-72 overflow-y-auto space-y-1.5 pe-0.5">
+                {WORLD_COUNTRIES.map((c) => (
+                  <div key={c.code} className="flex justify-between items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--bg-elevated)' }}>
+                    <span className="truncate">
+                      <strong>{locale === 'ar' ? c.nameAr : locale === 'fr' ? c.nameFr : c.nameEn}</strong>
+                    </span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="font-num text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                        {c.dialCode} · VAT {c.defaultVatPct}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveCurrency(c.defaultCurrency)}
+                        className="cursor-pointer"
+                        title={`تفعيل ${c.defaultCurrency}`}
+                      >
+                        <CurrencyBadge code={c.defaultCurrency} size="xs" gleam showFlag={false} showCoin={false} locale={currencyDisplayLocale} />
+                      </button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bravo-card p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-extrabold">سجل تحديثات أسعار الصرف ({fxHistory.length})</h4>
+                <form onSubmit={updateFx} className="hidden" aria-hidden="true" />
+              </div>
+              {fxHistory.length === 0 ? (
+                <div className="py-10 text-center text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                  اضغط «تحديث تلقائي للأسعار الآن» أو عدّل أي عملة مقابل الدولار لتوثيق السجل التاريخي هنا وفي النظام المركزي.
+                </div>
+              ) : (
+                <div className="max-h-72 overflow-y-auto space-y-1.5 pe-0.5">
+                  {fxHistory.slice(0, 25).map((h, idx) => (
+                    <div key={`${h.currency_code}-${idx}`} className="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--bg-elevated)' }}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CurrencyBadge code={h.currency_code} size="xs" gleam showCoin={false} locale={currencyDisplayLocale} />
+                        <span className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+                          {h.source} · {h.recorded_by}
+                        </span>
+                      </div>
+                      <div className="text-end shrink-0">
+                        <div className="font-num font-extrabold text-[11.5px]">{Number(h.rate_to_base).toFixed(4)}</div>
+                        <div className="font-num text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                          {String(h.recorded_at || '').slice(0, 16).replace('T', ' ')}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

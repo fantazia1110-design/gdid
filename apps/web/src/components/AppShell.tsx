@@ -14,14 +14,23 @@ import {
   ArrowUpLeft,
   ChevronDown,
   Type,
+  Search,
+  Sparkles,
 } from 'lucide-react';
-import { LUXURY_THEMES } from '@bravo/core/client';
+import { LUXURY_THEMES, WORLD_CURRENCIES } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
-import { BravoLogo, BravoSelect } from './ui';
+import { BravoLogo, BravoSelect, CurrencyBadge } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
 import { SECTION_THEMES, getSectionTheme } from '@/lib/section-themes';
+import {
+  formatUsdPegLabel,
+  getCurrencyCoinLabel,
+  getCurrencyName,
+  getCurrencyRegion,
+  getCurrencyVisual,
+} from '@/lib/currency-meta';
 
 interface NavItem {
   id: NavSectionId;
@@ -73,6 +82,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setUiFont,
     numFont,
     setNumFont,
+    fontScale,
+    setFontScale,
+    textClarity,
+    setTextClarity,
+    activeCurrency,
+    setActiveCurrency,
+    currencyDisplayLocale,
+    usdRates,
+    fxMeta,
+    fxSyncing,
+    setAutoSyncFx,
+    refreshFxRates,
+    openSettingsTab,
     sectionTheming,
     setSectionTheming,
     visual,
@@ -95,13 +117,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<'colors' | 'fonts' | 'numbers'>('colors');
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
+  const [currMenuOpen, setCurrMenuOpen] = useState(false);
+  const [currQuery, setCurrQuery] = useState('');
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
   const [cmdIdx, setCmdIdx] = useState(0);
   const themeRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const currRef = useRef<HTMLDivElement>(null);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
-  const activeSecTheme = getSectionTheme(activeSection);
+  const activeSecTheme = getSectionTheme(activeSection, activeWorld);
 
   const visibleNav = useMemo(
     () => NAV_ITEMS.filter((i) => !i.superAdminOnly || user?.isSuperAdmin),
@@ -122,6 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setCmdOpen(false);
         setThemeMenuOpen(false);
         setWorldMenuOpen(false);
+        setCurrMenuOpen(false);
         setDrawerOpen(false);
       }
     };
@@ -131,6 +157,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
       if (worldRef.current && !worldRef.current.contains(e.target as Node)) {
         setWorldMenuOpen(false);
+      }
+      if (currRef.current && !currRef.current.contains(e.target as Node)) {
+        setCurrMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -194,7 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
             {items.map((item) => {
               const active = activeSection === item.id;
-              const secT = getSectionTheme(item.id);
+              const secT = getSectionTheme(item.id, activeWorld);
               const accent = sectionTheming ? secT.accent : 'var(--accent)';
               return (
                 <button
@@ -753,6 +782,330 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             )}
 
+            {/* Gleaming Global Currency Switcher (USD-Anchored Auto-FX) */}
+            <div ref={currRef} className="relative">
+              {(() => {
+                const vis = getCurrencyVisual(activeCurrency);
+                const curRate = activeCurrency === 'USD' ? 1 : usdRates[activeCurrency] || 1;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorldMenuOpen(false);
+                      setThemeMenuOpen(false);
+                      setCurrQuery('');
+                      setCurrMenuOpen((v) => !v);
+                    }}
+                    className="bravo-currency-badge bravo-currency-gleam inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 sm:px-3 text-[11px] font-extrabold cursor-pointer"
+                    style={{
+                      background: `linear-gradient(135deg, ${vis.gradient[0]} 0%, ${vis.gradient[1]} 52%, ${vis.gradient[2]} 100%)`,
+                      borderColor: currMenuOpen ? '#ffffff' : vis.border,
+                      ['--curr-glow' as string]: vis.glow,
+                    }}
+                    title={
+                      locale === 'ar'
+                        ? `العملة النشطة: ${getCurrencyName(activeCurrency, locale)} · مربوطة بالدولار الأمريكي (اضغط للتغيير)`
+                        : locale === 'fr'
+                          ? `Devise active : ${getCurrencyName(activeCurrency, locale)} · indexée sur le dollar`
+                          : `Active Currency: ${getCurrencyName(activeCurrency, locale)} (${activeCurrency})`
+                    }
+                  >
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <span
+                        className={
+                          fxMeta.isLive
+                            ? 'bravo-currency-live-dot'
+                            : 'inline-block h-1.5 w-1.5 rounded-full bg-amber-200 shrink-0'
+                        }
+                      />
+                      <span className="bravo-currency-coin h-5 min-w-5 px-1.5 text-[9px] inline-flex">
+                        {getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)}
+                      </span>
+                      {(currencyDisplayLocale === 'en' || getCurrencyName(activeCurrency, currencyDisplayLocale) !== getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)) && (
+                        <span className={currencyDisplayLocale === 'en' ? 'font-num font-black tracking-wide' : 'hidden sm:inline font-black'}>
+                          {currencyDisplayLocale === 'en' ? activeCurrency : getCurrencyName(activeCurrency, currencyDisplayLocale)}
+                        </span>
+                      )}
+                      <span className="hidden lg:inline-flex font-num rounded-md bg-black/28 border border-white/25 px-1.5 py-[1px] text-[9.5px] font-black text-white/95">
+                        {formatUsdPegLabel(activeCurrency, curRate, currencyDisplayLocale)}
+                      </span>
+                      <ChevronDown
+                        className={`h-3 w-3 opacity-90 transition-transform duration-200 ${currMenuOpen ? 'rotate-180' : ''}`}
+                      />
+                    </span>
+                  </button>
+                );
+              })()}
+
+              <AnimatePresence>
+                {currMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                    className="bravo-popover absolute top-full mt-2 end-0 z-[65] w-[330px] sm:w-[378px] max-w-[calc(100vw-1rem)] p-3.5 space-y-3"
+                    style={{ position: 'absolute' }}
+                  >
+                    {/* Header */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="bravo-currency-badge bravo-currency-gleam inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-sm font-black"
+                          style={{
+                            background: 'linear-gradient(135deg, #10b981 0%, #047857 55%, #064e3b 100%)',
+                            borderColor: 'rgba(110, 231, 183, 0.72)',
+                            ['--curr-glow' as string]: 'rgba(16, 185, 129, 0.56)',
+                          }}
+                        >
+                          <span className="relative z-10 text-[9.5px] font-black">
+                            {locale === 'ar' ? 'دولار' : locale === 'fr' ? '$ US' : '$'}
+                          </span>
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold truncate flex items-center gap-1">
+                            <Sparkles className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-bright)' }} />
+                            <span>
+                              {locale === 'ar'
+                                ? 'عملة البرنامج (مربوطة بالدولار)'
+                                : locale === 'fr'
+                                  ? 'Devise globale (indexée sur le dollar)'
+                                  : 'Global Currency (USD Peg)'}
+                            </span>
+                          </div>
+                          <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                            {fxMeta.isLive
+                              ? locale === 'ar'
+                                ? `أسعار حيّة · ${fxMeta.source}`
+                                : locale === 'fr'
+                                  ? `En direct · ${fxMeta.source}`
+                                  : `Live · ${fxMeta.source}`
+                              : fxMeta.source === 'manual_usd_peg'
+                                ? locale === 'ar'
+                                  ? 'مُحدَّثة يدويًا · مرجع الدولار'
+                                  : locale === 'fr'
+                                    ? 'Taux manuel · référence dollar'
+                                    : 'Manual USD peg'
+                                : locale === 'ar'
+                                  ? 'محفوظة محليًا · مرجع الدولار'
+                                  : locale === 'fr'
+                                    ? 'Enregistrée · référence dollar'
+                                    : 'Saved USD peg'}
+                            {fxMeta.updatedAt ? ` · ${fxMeta.updatedAt.slice(11, 16)}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCurrMenuOpen(false)}
+                        className="bravo-modal-close h-7 w-7 rounded-lg"
+                        aria-label="Close currency menu"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {/* USD Live Anchor Action Bar */}
+                    <div
+                      className="rounded-xl border p-2.5 flex items-center justify-between gap-2"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setAutoSyncFx(!fxMeta.autoSync)}
+                        className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold cursor-pointer"
+                        style={{ color: fxMeta.autoSync ? '#34d399' : 'var(--text-muted)' }}
+                      >
+                        <span
+                          className={
+                            fxMeta.autoSync
+                              ? 'bravo-currency-live-dot'
+                              : 'h-2 w-2 rounded-full bg-slate-500'
+                          }
+                        />
+                        <span>
+                          {fxMeta.autoSync
+                            ? locale === 'ar'
+                              ? 'تحديث تلقائي: مُفعّل'
+                              : locale === 'fr'
+                                ? 'Synchro auto : active'
+                                : 'Auto-sync: ON'
+                            : locale === 'ar'
+                              ? 'تحديث تلقائي: موقوف'
+                              : locale === 'fr'
+                                ? 'Synchro auto : inactive'
+                                : 'Auto-sync: OFF'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={fxSyncing || !isOnline}
+                        onClick={() => void refreshFxRates()}
+                        className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${fxSyncing ? 'animate-spin' : ''}`} />
+                        <span>
+                          {fxSyncing
+                            ? locale === 'ar'
+                              ? 'جارٍ التحديث...'
+                              : locale === 'fr'
+                                ? 'Mise à jour...'
+                                : 'Syncing...'
+                            : locale === 'ar'
+                              ? 'تحديث الآن'
+                              : locale === 'fr'
+                                ? 'Actualiser'
+                                : 'Sync USD'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Search input */}
+                    <div className="relative">
+                      <Search
+                        className="h-3.5 w-3.5 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
+                        style={{ color: 'var(--text-muted)' }}
+                      />
+                      <input
+                        type="text"
+                        value={currQuery}
+                        onChange={(e) => setCurrQuery(e.target.value)}
+                        placeholder={
+                          locale === 'ar'
+                            ? 'ابحث عن عملة (دولار، جنيه، ريال، يورو...)'
+                            : locale === 'fr'
+                              ? 'Rechercher une devise (euro, dollar, livre...)'
+                              : 'Search currency (USD, EGP, SAR, EUR...)'
+                        }
+                        className="bravo-input w-full ps-8 pe-3 py-1.5 text-xs"
+                      />
+                    </div>
+
+                    {/* 14 Gleaming Currency Cards */}
+                    <div className="bravo-menu-scroll max-h-[280px] overflow-y-auto space-y-1.5 pe-0.5">
+                      {WORLD_CURRENCIES.filter((c) => {
+                        const q = currQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        const v = getCurrencyVisual(c.code);
+                        return (
+                          c.code.toLowerCase().includes(q) ||
+                          c.nameAr.toLowerCase().includes(q) ||
+                          c.nameEn.toLowerCase().includes(q) ||
+                          c.nameFr.toLowerCase().includes(q) ||
+                          c.symbol.toLowerCase().includes(q) ||
+                          v.shortAr.toLowerCase().includes(q) ||
+                          v.shortFr.toLowerCase().includes(q)
+                        );
+                      }).map((c) => {
+                        const isCur = c.code === activeCurrency;
+                        const vis = getCurrencyVisual(c.code);
+                        const perUsd = c.code === 'USD' ? 1 : usdRates[c.code] || Number(c.defaultRateToUsd) || 1;
+                        return (
+                          <button
+                            key={c.code}
+                            type="button"
+                            onClick={() => {
+                              setActiveCurrency(c.code);
+                              setCurrMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2.5 rounded-xl border px-2.5 py-2 text-start transition-colors duration-150 cursor-pointer ${
+                              isCur ? 'bravo-currency-badge bravo-currency-gleam' : 'hover:bg-[var(--surface-hover)]'
+                            }`}
+                            style={
+                              isCur
+                                ? {
+                                    background: `linear-gradient(135deg, ${vis.gradient[0]} 0%, ${vis.gradient[1]} 52%, ${vis.gradient[2]} 100%)`,
+                                    borderColor: '#ffffff',
+                                    ['--curr-glow' as string]: vis.glow,
+                                  }
+                                : {
+                                    background: 'var(--bg-elevated)',
+                                    borderColor: 'var(--border-subtle)',
+                                  }
+                            }
+                          >
+                            <span className="relative z-10 flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="bravo-currency-coin h-8 min-w-8 px-1.5 text-[10px] shrink-0"
+                                style={
+                                  !isCur
+                                    ? {
+                                        background: `linear-gradient(135deg, ${vis.gradient[0]} 0%, ${vis.gradient[1]} 60%, ${vis.gradient[2]} 100%)`,
+                                        borderColor: vis.border,
+                                      }
+                                    : undefined
+                                }
+                              >
+                                {getCurrencyCoinLabel(c.code, currencyDisplayLocale)}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="flex items-center gap-1.5 text-xs font-extrabold truncate">
+                                  <span className="truncate">{getCurrencyName(c.code, currencyDisplayLocale)}</span>
+                                  {c.code === 'USD' && (
+                                    <span className="rounded-full bg-emerald-500/25 border border-emerald-300/50 px-1.5 py-[1px] text-[9px] font-black text-emerald-100">
+                                      {locale === 'ar' ? 'المرجع' : locale === 'fr' ? 'Référence' : 'Anchor'}
+                                    </span>
+                                  )}
+                                </span>
+                                <span
+                                  className="block text-[10px] font-bold"
+                                  style={{ color: isCur ? 'rgba(255,255,255,0.9)' : 'var(--text-muted)' }}
+                                >
+                                  {currencyDisplayLocale === 'en'
+                                    ? `${c.code} · ${getCurrencyRegion(c.code, currencyDisplayLocale)}`
+                                    : getCurrencyRegion(c.code, currencyDisplayLocale)}
+                                </span>
+                              </span>
+                            </span>
+                            <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+                              <span
+                                className="font-num rounded-lg border px-2 py-0.5 text-[10px] font-black"
+                                style={
+                                  isCur
+                                    ? { background: 'rgba(0,0,0,0.28)', borderColor: 'rgba(255,255,255,0.35)', color: '#ffffff' }
+                                    : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                                }
+                              >
+                                {formatUsdPegLabel(c.code, perUsd, currencyDisplayLocale)}
+                              </span>
+                              {isCur && (
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/25 text-white">
+                                  <Check className="h-3 w-3 stroke-[3]" />
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Footer quick jump to Settings → FX Studio */}
+                    <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <CurrencyBadge code={activeCurrency} size="xs" gleam showCoin={false} locale={currencyDisplayLocale} />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCurrMenuOpen(false);
+                          openSettingsTab('fx');
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-extrabold cursor-pointer hover:underline"
+                        style={{ color: 'var(--accent-bright)' }}
+                      >
+                        <span>
+                          {locale === 'ar'
+                            ? 'إدارة وتعديل أسعار الدولار'
+                            : locale === 'fr'
+                              ? 'Gérer les taux de change'
+                              : 'Manage USD rates'}
+                        </span>
+                        <ArrowUpLeft className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             {/* Language Switcher */}
             <button
               type="button"
@@ -769,6 +1122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => {
                   setWorldMenuOpen(false);
+                  setCurrMenuOpen(false);
                   if (themeMenuOpen && (studioTab === 'fonts' || studioTab === 'numbers')) {
                     setThemeMenuOpen(false);
                   } else {
@@ -790,6 +1144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => {
                   setWorldMenuOpen(false);
+                  setCurrMenuOpen(false);
                   if (themeMenuOpen && studioTab === 'colors') {
                     setThemeMenuOpen(false);
                   } else {
@@ -936,18 +1291,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           </div>
                           {/* 17-Gemstone Spectrum Bar */}
                           <div className="flex gap-0.5 h-2 rounded-full overflow-hidden p-[1px] bg-black/25">
-                            {(Object.keys(SECTION_THEMES) as NavSectionId[]).map((sid) => (
-                              <span
-                                key={sid}
-                                className="flex-1 h-full rounded-[2px] transition-all"
-                                style={{
-                                  background: SECTION_THEMES[sid].accent,
-                                  opacity: sid === activeSection ? 1 : 0.78,
-                                  transform: sid === activeSection ? 'scaleY(1.25)' : undefined,
-                                }}
-                                title={locale === 'ar' ? SECTION_THEMES[sid].toneNameAr : SECTION_THEMES[sid].toneNameEn}
-                              />
-                            ))}
+                            {(Object.keys(SECTION_THEMES) as NavSectionId[]).map((sid) => {
+                              const st = getSectionTheme(sid, activeWorld);
+                              return (
+                                <span
+                                  key={sid}
+                                  className="flex-1 h-full rounded-[2px] transition-all"
+                                  style={{
+                                    background: st.accent,
+                                    opacity: sid === activeSection ? 1 : 0.78,
+                                    transform: sid === activeSection ? 'scaleY(1.25)' : undefined,
+                                  }}
+                                  title={locale === 'ar' ? st.toneNameAr : st.toneNameEn}
+                                />
+                              );
+                            })}
                           </div>
                         </button>
 
@@ -1004,9 +1362,79 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </div>
                     )}
 
-                    {/* Tab 2: Arabic & UI Font Families */}
+                    {/* Tab 2: Arabic & UI Font Families + Global Font Size + Text Clarity */}
                     {studioTab === 'fonts' && (
-                      <div className="bravo-menu-scroll space-y-1.5 max-h-[350px] overflow-y-auto pe-0.5">
+                      <div className="bravo-menu-scroll space-y-2 max-h-[380px] overflow-y-auto pe-0.5">
+                        {/* Quick Global Font Size & Clarity Card */}
+                        <div
+                          className="rounded-xl border p-2.5 space-y-2"
+                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold">
+                              {locale === 'ar' ? 'حجم الخط للبرنامج كله' : 'Global Font Size'}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setFontScale(fontScale - 5)}
+                                disabled={fontScale <= 85}
+                                className="rounded-md border px-2 py-0.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
+                                style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                              >
+                                A−
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFontScale(100)}
+                                className="font-num rounded-md border px-2 py-0.5 text-[11px] font-black cursor-pointer"
+                                style={{
+                                  background: 'color-mix(in srgb, var(--accent) 20%, var(--bg-base))',
+                                  borderColor: 'var(--accent)',
+                                  color: 'var(--accent-bright)',
+                                }}
+                                title={locale === 'ar' ? 'اضغط لإرجاعه إلى 100%' : 'Reset to 100%'}
+                              >
+                                {fontScale}%
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFontScale(fontScale + 5)}
+                                disabled={fontScale >= 135}
+                                className="rounded-md border px-2 py-0.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
+                                style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                              >
+                                A+
+                              </button>
+                            </div>
+                          </div>
+                          <input
+                            type="range"
+                            min={85}
+                            max={135}
+                            step={5}
+                            value={fontScale}
+                            onChange={(e) => setFontScale(Number(e.target.value))}
+                            className="w-full cursor-pointer"
+                            style={{ accentColor: 'var(--accent)' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setTextClarity(textClarity === 'high' ? 'standard' : 'high')}
+                            className="w-full flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer transition-all"
+                            style={
+                              textClarity === 'high'
+                                ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', borderColor: 'rgba(255,255,255,0.28)', color: '#ffffff' }
+                                : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                            }
+                          >
+                            <span>{locale === 'ar' ? 'توضيح النصوص العالي' : 'High Text Clarity'}</span>
+                            <span className="text-[10px]">
+                              {textClarity === 'high' ? (locale === 'ar' ? 'مُفعّل ✓' : 'ON ✓') : locale === 'ar' ? 'قياسي' : 'STD'}
+                            </span>
+                          </button>
+                        </div>
+
                         {UI_FONT_PRESETS.map((fp) => {
                           const active = uiFont === fp.id;
                           return (
@@ -1226,7 +1654,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {mobileTabs.map((id) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
           const active = activeSection === id;
-          const secT = getSectionTheme(id);
+          const secT = getSectionTheme(id, activeWorld);
           return (
             <button
               key={id}
@@ -1506,7 +1934,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {cmdMatches.map((item, idx) => {
                   const isHi = idx === cmdIdx;
                   const isCur = item.id === activeSection;
-                  const secT = getSectionTheme(item.id);
+                  const secT = getSectionTheme(item.id, activeWorld);
                   return (
                     <button
                       key={item.id}

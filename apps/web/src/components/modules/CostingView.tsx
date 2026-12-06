@@ -33,6 +33,7 @@ import {
 } from 'recharts';
 import { calculateCosting, type CostingEngineInput, type CostingEngineOutput } from '@bravo/core/client';
 import { useApp } from '../AppContext';
+import { getCurrencyShortLabel } from '@/lib/currency-meta';
 import { KpiCard, SectionHeader, BravoSelect } from '../ui';
 
 interface SavedScenario {
@@ -66,7 +67,8 @@ const CHART_PALETTE = [
 ];
 
 export function CostingView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, locale, fmtMoney, fmtMoneyText, fmtNum, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter } = useApp();
+  const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string }[]>([]);
   const [selectedFormulaId, setSelectedFormulaId] = useState('');
   const [scenarios, setScenarios] = useState<SavedScenario[]>([]);
@@ -271,7 +273,7 @@ export function CostingView() {
       { id: 1, label: 'عدد القطع النظري', cat: 'production', value: `${fmtNum(calc.theoreticalUnits, 0)} قطعة`, unit: `${fmtNum(form.unitWeightGrams, 0)} جم/قطعة`, sharePct: null as number | null },
       { id: 2, label: 'القطع المتوقعة بعد الفاقد', cat: 'production', value: `${fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة`, unit: `فاقد ${fmtNum(form.wastePct, 1)}%`, sharePct: null },
       { id: 3, label: 'إجمالي الخامات', cat: 'raw', value: fmtMoney(calc.totalRawMaterialsCost), unit: fmtMoney(perU(calc.totalRawMaterialsCost)), sharePct: share(calc.totalRawMaterialsCost) },
-      { id: 4, label: 'تكلفة الكيلو خام', cat: 'raw', value: `${fmtMoney(calc.costPerKg)} / كجم`, unit: fmtMoney((Number(calc.costPerKg) * Number(form.unitWeightGrams || 0)) / 1000), sharePct: null },
+      { id: 4, label: 'تكلفة الكيلو خام', cat: 'raw', value: <span className="inline-flex items-center gap-1">{fmtMoney(calc.costPerKg)}<span>/ كجم</span></span>, unit: fmtMoney((Number(calc.costPerKg) * Number(form.unitWeightGrams || 0)) / 1000), sharePct: null },
       { id: 5, label: 'تكلفة التشغيل (عمالة / طاقة / إهلاك)', cat: 'operating', value: fmtMoney(calc.totalOperatingCost), unit: fmtMoney(perU(calc.totalOperatingCost)), sharePct: share(calc.totalOperatingCost) },
       { id: 6, label: 'تكلفة التعبئة', cat: 'operating', value: fmtMoney(calc.totalFillingCost), unit: fmtMoney(perU(calc.totalFillingCost)), sharePct: share(calc.totalFillingCost) },
       { id: 7, label: 'تكلفة العبوات والأغطية والاستيكرات', cat: 'packaging', value: fmtMoney(calc.totalPackagingCost), unit: fmtMoney(perU(calc.totalPackagingCost)), sharePct: share(calc.totalPackagingCost) },
@@ -280,7 +282,7 @@ export function CostingView() {
       { id: 10, label: 'تقدير قيمة الفاقد', cat: 'waste', value: fmtMoney(calc.wasteCostEstimate), unit: fmtMoney(perU(calc.wasteCostEstimate)), sharePct: share(calc.wasteCostEstimate) },
       { id: 11, label: 'المجموع قبل الضريبة', cat: 'tax', value: fmtMoney(calc.subtotalOrderCost), unit: fmtMoney(perU(calc.subtotalOrderCost)), sharePct: share(calc.subtotalOrderCost), highlight: true },
       { id: 12, label: `الضرائب (${fmtNum(form.taxPct, 1)}%)`, cat: 'tax', value: fmtMoney(calc.taxAmount), unit: fmtMoney(perU(calc.taxAmount)), sharePct: share(calc.taxAmount) },
-      { id: 13, label: `السعر المقترح للبيع (عند هامش ${fmtNum(form.desiredMarginPct, 0)}%)`, cat: 'profit', value: fmtMoney(calc.suggestedSellingPrice), unit: `الحالي: ${fmtMoney(calc.effectiveSellingPrice)}`, sharePct: null, highlight: true },
+      { id: 13, label: `السعر المقترح للبيع (عند هامش ${fmtNum(form.desiredMarginPct, 0)}%)`, cat: 'profit', value: fmtMoney(calc.suggestedSellingPrice), unit: <span className="inline-flex items-center gap-1"><span>الحالي:</span>{fmtMoney(calc.effectiveSellingPrice)}</span>, sharePct: null, highlight: true },
       { id: 14, label: 'نقطة التعادل (Break-Even)', cat: 'profit', value: `${fmtNum(calc.breakEvenUnits, 0)} قطعة`, unit: `${fmtNum((calc.breakEvenUnits / expectedUnits) * 100, 1)}% من الدفعة`, sharePct: null },
     ];
   }, [calc, expectedUnits, totalOrderCostNum, fmtMoney, fmtNum, form.unitWeightGrams, form.wastePct, form.taxPct, form.desiredMarginPct]);
@@ -356,7 +358,7 @@ export function CostingView() {
               index={0}
               label="تكلفة القطعة النهائية"
               value={fmtMoney(calc.unitCost)}
-              sub={`سعر مقترح: ${fmtMoney(calc.suggestedSellingPrice)} · ${fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة صافية`}
+              sub={<><span>سعر مقترح:</span>{fmtMoney(calc.suggestedSellingPrice)}<span>· {fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة صافية</span></>}
               accent="#F5C451"
               icon={<Package className="h-5 w-5" />}
             />
@@ -372,7 +374,7 @@ export function CostingView() {
               index={2}
               label="إجمالي تكلفة الطلبية"
               value={fmtMoney(calc.totalOrderCost)}
-              sub={`قبل الضريبة ${fmtMoney(calc.subtotalOrderCost)} + ضريبة ${fmtMoney(calc.taxAmount)}`}
+              sub={<><span>قبل الضريبة</span>{fmtMoney(calc.subtotalOrderCost)}<span>+ ضريبة</span>{fmtMoney(calc.taxAmount)}</>}
               accent="#38BDF8"
               icon={<Layers className="h-5 w-5" />}
             />
@@ -863,7 +865,7 @@ export function CostingView() {
                         }}
                         className="bravo-input-bare font-num text-end"
                       />
-                      <span className="bravo-input-unit">ج.م</span>
+                      <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
                     </div>
                   </td>
                   <td className="text-end whitespace-nowrap bravo-col-emphasis font-num font-extrabold text-xs">
@@ -999,7 +1001,7 @@ export function CostingView() {
                       onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
                       className="bravo-input-bare font-num text-end"
                     />
-                    <span className="bravo-input-unit">ج.م</span>
+                    <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
                   </div>
                 </div>
               ))}
@@ -1054,11 +1056,11 @@ export function CostingView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {(
                 [
-                  ['bottleCostPerUnit', 'سعر العبوة', 'ج.م/قطعة', '0.25'],
-                  ['capCostPerUnit', 'سعر الغطاء / البامب', 'ج.م/قطعة', '0.1'],
-                  ['labelCostPerUnit', 'سعر الاستيكر / الليبل', 'ج.م/قطعة', '0.1'],
-                  ['unitsPerCarton', 'عدد القطع بالكرتونة', 'قطعة', '1'],
-                  ['cartonCost', 'سعر الكرتونة والتغليف', 'ج.م/كرتونة', '0.5'],
+                  ['bottleCostPerUnit', 'سعر العبوة', 'per_unit', '0.25'],
+                  ['capCostPerUnit', 'سعر الغطاء / البامب', 'per_unit', '0.1'],
+                  ['labelCostPerUnit', 'سعر الاستيكر / الليبل', 'per_unit', '0.1'],
+                  ['unitsPerCarton', 'عدد القطع بالكرتونة', 'count', '1'],
+                  ['cartonCost', 'سعر الكرتونة والتغليف', 'per_carton', '0.5'],
                 ] as const
               ).map(([key, label, unit, step]) => (
                 <div key={key}>
@@ -1074,7 +1076,16 @@ export function CostingView() {
                       onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
                       className="bravo-input-bare font-num text-end"
                     />
-                    <span className="bravo-input-unit">{unit}</span>
+                    <span className="bravo-input-unit inline-flex items-center gap-1">
+                      {unit === 'count' ? (
+                        'قطعة'
+                      ) : (
+                        <>
+                          <span className="bravo-curr-chip">{activeCurrSym}</span>
+                          <span>{unit === 'per_carton' ? '/كرتونة' : '/قطعة'}</span>
+                        </>
+                      )}
+                    </span>
                   </div>
                 </div>
               ))}
@@ -1104,7 +1115,10 @@ export function CostingView() {
                     onChange={(e) => setForm({ ...form, sellingPricePerUnit: Number(e.target.value) })}
                     className="bravo-input-bare font-num text-end text-emerald-400"
                   />
-                  <span className="bravo-input-unit">ج.م/قطعة</span>
+                  <span className="bravo-input-unit inline-flex items-center gap-1">
+                    <span className="bravo-curr-chip">{activeCurrSym}</span>
+                    <span>/قطعة</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -1293,7 +1307,7 @@ export function CostingView() {
                     />
                     <Tooltip
                       cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                      formatter={(val: unknown) => [fmtMoney(Number(val)), 'التكلفة']}
+                      formatter={(val: unknown) => [fmtMoneyText(Number(val)), 'التكلفة']}
                       contentStyle={{
                         background: 'var(--bg-surface)',
                         border: '1px solid var(--border-medium)',

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { getCurrencyShortLabel } from '@/lib/currency-meta';
 import { DataTable, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface AcctBalance {
@@ -12,7 +13,8 @@ interface AcctBalance {
 }
 
 export function AccountingView() {
-  const { apiFetch, fmtMoney, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, fmtMoney, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter } = useApp();
+  const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const [tab, setTab] = useState<'journals' | 'coa' | 'trial' | 'pnl' | 'bs' | 'cf' | 'periods'>('journals');
   const [mode, setMode] = useState<'full' | 'simplified'>('full');
   const [data, setData] = useState<{
@@ -149,9 +151,9 @@ export function AccountingView() {
       {data && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <KpiCard index={0} label="إجمالي الإيرادات" value={fmtMoney(data.incomeStatement.totalRevenue)} accent="#10B981" />
-          <KpiCard index={1} label="صافي الربح" value={fmtMoney(data.incomeStatement.netIncome)} sub={`المصروفات: ${fmtMoney(data.incomeStatement.totalExpenses)}`} accent="var(--accent)" />
+          <KpiCard index={1} label="صافي الربح" value={fmtMoney(data.incomeStatement.netIncome)} sub={<><span>المصروفات:</span>{fmtMoney(data.incomeStatement.totalExpenses)}</>} accent="var(--accent)" />
           <KpiCard index={2} label="ميزان المراجعة" value={data.trialBalance.isBalanced ? 'متوازن ✓' : 'غير متوازن'} sub={fmtMoney(data.trialBalance.totalDebit)} accent="#38BDF8" />
-          <KpiCard index={3} label="الميزانية العمومية" value={data.balanceSheet.isBalanced ? 'متوازنة ✓' : 'فارق'} sub={`الأصول: ${fmtMoney(data.balanceSheet.totalAssets)}`} accent="#C084FC" />
+          <KpiCard index={3} label="الميزانية العمومية" value={data.balanceSheet.isBalanced ? 'متوازنة ✓' : 'فارق'} sub={<><span>الأصول:</span>{fmtMoney(data.balanceSheet.totalAssets)}</>} accent="#C084FC" />
         </div>
       )}
 
@@ -665,7 +667,7 @@ export function AccountingView() {
                         : 'linear-gradient(135deg, #e11d48, #9f1239)',
                   }}
                 >
-                  {Math.abs(totalDr - totalCr) < 0.001 && totalDr > 0 ? 'متوازن ✓' : `فرق: ${fmtMoney(Math.abs(totalDr - totalCr))}`}
+                  {Math.abs(totalDr - totalCr) < 0.001 && totalDr > 0 ? 'متوازن ✓' : <span className="inline-flex items-center gap-1"><span>فرق:</span>{fmtMoney(Math.abs(totalDr - totalCr))}</span>}
                 </span>
                 <button
                   type="button"
@@ -702,13 +704,13 @@ export function AccountingView() {
                       <td>
                         <div className="bravo-input-group bravo-input-group-sm">
                           <input type="number" step="0.01" value={l.debit} onChange={(e) => { const a = [...jForm.lines]; a[i].debit = e.target.value; setJForm({ ...jForm, lines: a }); }} placeholder="0" className="bravo-input-bare font-num text-end" />
-                          <span className="bravo-input-unit">ج.م</span>
+                          <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
                         </div>
                       </td>
                       <td>
                         <div className="bravo-input-group bravo-input-group-sm">
                           <input type="number" step="0.01" value={l.credit} onChange={(e) => { const a = [...jForm.lines]; a[i].credit = e.target.value; setJForm({ ...jForm, lines: a }); }} placeholder="0" className="bravo-input-bare font-num text-end" />
-                          <span className="bravo-input-unit">ج.م</span>
+                          <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
                         </div>
                       </td>
                       <td className="text-center">

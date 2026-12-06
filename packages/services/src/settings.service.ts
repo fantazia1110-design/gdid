@@ -3,8 +3,11 @@ import {
   LUXURY_THEMES,
   SETTINGS_ENGINES,
   WORLD_COUNTRIES,
+  WORLD_CURRENCIES,
+  div,
   generateUuid,
   roundRate,
+  toDec,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
@@ -209,6 +212,88 @@ export async function updateCurrencyRate(
     after: { code, rateToBase: rate, source: input.source || 'manual' },
   });
   return { code, rateToBase: rate };
+}
+
+export async function syncUsdPeggedRates(
+  ctx: AuthContext,
+  input: { usdRates: Record<string, number | string>; source?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'settings', 'settings');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ code: string; is_base: boolean; rate_to_base: string }>(
+    'SELECT code, is_base, rate_to_base FROM public.currencies'
+  );
+  const baseCode = rows.find((r) => r.is_base)?.code || 'EGP';
+
+  const normalizedUsd: Record<string, string> = { USD: '1.000000' };
+  for (const c of WORLD_CURRENCIES) {
+    const raw = input.usdRates?.[c.code];
+    const num = Number(raw);
+    if (c.code === 'USD') {
+      normalizedUsd.USD = '1.000000';
+    } else if (Number.isFinite(num) && num > 0 && num < 1_000_000) {
+      normalizedUsd[c.code] = roundRate(num, 6);
+    } else {
+      normalizedUsd[c.code] = c.defaultRateToUsd;
+    }
+  }
+
+  const basePerUsd = toDec(normalizedUsd[baseCode] || '1');
+  const source = (input.source || 'usd_auto_sync').slice(0, 64);
+  const updatedCodes: string[] = [];
+
+  for (const r of rows) {
+    const currPerUsdStr = normalizedUsd[r.code];
+    if (!currPerUsdStr) continue;
+    const isBase = r.code === baseCode;
+    const nextRateToBase = isBase ? '1.000000' : roundRate(div(basePerUsd, toDec(currPerUsdStr)), 6);
+    await conn.queryRaw(
+      'UPDATE public.currencies SET rate_to_base = $1, updated_at = NOW() WHERE code = $2',
+      [nextRateToBase, r.code]
+    );
+    if (nextRateToBase !== roundRate(r.rate_to_base || '1', 6)) {
+      updatedCodes.push(r.code);
+      await conn.queryRaw(
+        `INSERT INTO public.exchange_rate_history (id, currency_code, rate_to_base, source, recorded_by)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [generateUuid(), r.code, nextRateToBase, source, ctx.fullName]
+      );
+    }
+  }
+
+  if (updatedCodes.length > 0 || source.startsWith('manual')) {
+    await recordAudit(conn, ctx, {
+      action: 'FX_USD_RATES_SYNCED',
+      module: 'settings',
+      entityType: 'currency',
+      entityId: `USD:${baseCode}`,
+      after: {
+        anchor: 'USD',
+        baseCurrency: baseCode,
+        source,
+        updatedCount: updatedCodes.length,
+        sampleRates: {
+          EGP: normalizedUsd.EGP,
+          SAR: normalizedUsd.SAR,
+          AED: normalizedUsd.AED,
+          EUR: normalizedUsd.EUR,
+          GBP: normalizedUsd.GBP,
+        },
+      },
+    });
+  }
+
+  const freshCurrencies = await conn.queryRaw('SELECT * FROM public.currencies ORDER BY is_base DESC, code ASC');
+  return {
+    anchor: 'USD',
+    baseCurrency: baseCode,
+    source,
+    updatedCodes,
+    usdRates: normalizedUsd,
+    currencies: freshCurrencies,
+    syncedAt: new Date().toISOString(),
+  };
 }
 
 export async function addCustomUnit(

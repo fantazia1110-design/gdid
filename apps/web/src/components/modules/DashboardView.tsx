@@ -17,10 +17,11 @@ import {
   Tooltip,
 } from 'recharts';
 import { useApp } from '../AppContext';
-import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge } from '../ui';
+import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge } from '../ui';
 import { Icon3D, type Icon3DName } from '../Icons3D';
 import { WORLD_MAP, getWorldTitle } from '@/lib/worlds';
 import { assetUrl } from '@/lib/static-preview';
+import { getCurrencyDef } from '@/lib/currency-meta';
 
 interface DashboardData {
   kpis: {
@@ -136,6 +137,9 @@ export function DashboardView() {
     rtl,
     fmtMoney,
     fmtNum,
+    activeCurrency,
+    currencyDisplayLocale,
+    convertAmount,
     setActiveSection,
     setFocusDepartment,
     activeWorld,
@@ -330,7 +334,10 @@ export function DashboardView() {
     [donutData.items, hoveredDept]
   );
 
-  const fmtCompactMoney = (val: number) => fmtMoney(val, undefined, Math.abs(val % 1) < 0.005 ? 0 : 2);
+  const fmtCompactMoney = (val: number) => {
+    const conv = convertAmount(val);
+    return fmtMoney(val, undefined, Math.abs(conv % 1) < 0.005 ? 0 : getCurrencyDef(activeCurrency).decimals);
+  };
 
   const moStats = useMemo(() => {
     const list = data?.activeOrders || [];
@@ -386,8 +393,10 @@ export function DashboardView() {
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         className="relative overflow-hidden rounded-[22px] border min-h-[205px] sm:min-h-[225px] p-6 sm:p-8 flex flex-col justify-between gap-6"
         style={{
-          borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 34%, var(--border-subtle))` : 'var(--border-medium)',
-          boxShadow: '0 22px 52px -26px rgba(0,0,0,0.72)',
+          borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 54%, var(--border-subtle))` : 'var(--border-medium)',
+          boxShadow: worldCfg
+            ? `0 22px 54px -24px ${worldCfg.glow}, 0 18px 40px -24px rgba(0,0,0,0.72)`
+            : '0 22px 52px -26px rgba(0,0,0,0.72)',
         }}
       >
         {/* Crisp Full-Opacity World Studio Photography */}
@@ -402,8 +411,8 @@ export function DashboardView() {
           className="absolute inset-0"
           style={{
             background: rtl
-              ? 'linear-gradient(270deg, rgba(6,8,13,0.92) 0%, rgba(6,8,13,0.72) 40%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)'
-              : 'linear-gradient(90deg, rgba(6,8,13,0.92) 0%, rgba(6,8,13,0.72) 40%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)',
+              ? `linear-gradient(270deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 40%, rgba(6,8,13,0.95))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 22%, rgba(6,8,13,0.74))` : 'rgba(6,8,13,0.72)'} 42%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)`
+              : `linear-gradient(90deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 40%, rgba(6,8,13,0.95))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 22%, rgba(6,8,13,0.74))` : 'rgba(6,8,13,0.72)'} 42%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)`,
           }}
         />
         <div
@@ -413,9 +422,11 @@ export function DashboardView() {
           }}
         />
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
           style={{
-            background: 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 65%, white), transparent)',
+            background: worldCfg
+              ? `linear-gradient(90deg, transparent, ${worldCfg.hexBright}, ${worldCfg.hex}, transparent)`
+              : 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 65%, white), transparent)',
           }}
         />
 
@@ -505,9 +516,17 @@ export function DashboardView() {
               label={isAr ? 'إجمالي الإيرادات' : 'Total Revenue'}
               value={fmtMoney(data.kpis.totalRevenue)}
               sub={
-                isAr
-                  ? `التكاليف والمصروفات: ${fmtMoney(data.kpis.totalExpenses)}`
-                  : `COGS & Expenses: ${fmtMoney(data.kpis.totalExpenses)}`
+                isAr ? (
+                  <>
+                    <span>التكاليف والمصروفات:</span>
+                    {fmtMoney(data.kpis.totalExpenses)}
+                  </>
+                ) : (
+                  <>
+                    <span>COGS & Expenses:</span>
+                    {fmtMoney(data.kpis.totalExpenses)}
+                  </>
+                )
               }
               icon={<Icon3D name="revenue" className="h-6 w-6" />}
               accent={worldCfg ? worldCfg.hex : '#e5b94c'}
@@ -541,7 +560,7 @@ export function DashboardView() {
               sub={isAr ? 'الخزينة + الكاشير + الحساب البنكي' : 'Treasury + POS Drawer + Bank'}
               icon={<Icon3D name="wallet" className="h-6 w-6" />}
               accent={activeWorld === 'detergents' ? '#7c3aed' : '#38bdf8'}
-              badge={user?.baseCurrency}
+              badge={isAr ? 'سيولة فورية' : locale === 'fr' ? 'Liquidité' : 'Liquid'}
               sparkline={sparks.cash}
               onClick={() => setActiveSection('accounting')}
             />
@@ -715,7 +734,15 @@ export function DashboardView() {
               <div className="relative z-10 flex-1 min-h-[300px] w-full" dir="ltr">
                 {data.trend.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.trend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                    <AreaChart
+                      data={data.trend.map((pt) => ({
+                        ...pt,
+                        revenue: Number(convertAmount(pt.revenue).toFixed(2)),
+                        profit: Number(convertAmount(pt.profit).toFixed(2)),
+                        cogs: Number(convertAmount(pt.cogs).toFixed(2)),
+                      }))}
+                      margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                    >
                       <defs>
                         <linearGradient id="bravoRevGrad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor={worldCfg ? worldCfg.hex : '#e5b94c'} stopOpacity={0.38} />
@@ -726,8 +753,8 @@ export function DashboardView() {
                           <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
                         </linearGradient>
                         <linearGradient id="bravoCogsGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.36} />
-                          <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.0} />
+                          <stop offset="0%" stopColor={activeWorld === 'detergents' ? '#a855f7' : '#38bdf8'} stopOpacity={0.36} />
+                          <stop offset="95%" stopColor={activeWorld === 'detergents' ? '#a855f7' : '#38bdf8'} stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="rgba(148,163,184,0.12)" />
@@ -767,7 +794,7 @@ export function DashboardView() {
                           type="monotone"
                           dataKey="cogs"
                           name={isAr ? 'التكلفة' : 'COGS'}
-                          stroke="#38bdf8"
+                          stroke={activeWorld === 'detergents' ? '#a855f7' : '#38bdf8'}
                           strokeWidth={2.2}
                           fill="url(#bravoCogsGrad)"
                           activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
@@ -905,7 +932,7 @@ export function DashboardView() {
                           className="relative z-10 font-num text-[11px] font-extrabold whitespace-nowrap"
                           style={{ opacity: active ? 0.92 : 0.72 }}
                         >
-                          {fmtNum(opt.total, 0)}
+                          {fmtNum(convertAmount(opt.total), Math.abs(convertAmount(opt.total)) < 100 ? 2 : 0)}
                         </span>
                       </button>
                     );
@@ -1072,19 +1099,12 @@ export function DashboardView() {
                                   : 'Total Profit'}
                             </span>
                             <span className="font-num text-[21px] font-extrabold leading-tight tracking-tight">
-                              {fmtNum(donutData.total, Math.abs(donutData.total % 1) < 0.005 ? 0 : 2)}
+                              {fmtNum(
+                                convertAmount(donutData.total),
+                                Math.abs(convertAmount(donutData.total) % 1) < 0.005 ? 0 : getCurrencyDef(activeCurrency).decimals
+                              )}
                             </span>
-                            <span
-                              className="rounded-full border border-white/20 px-2.5 py-[1px] text-[9.5px] font-extrabold text-white mt-0.5 shadow-xs"
-                              style={{
-                                background:
-                                  mixMetric === 'profit'
-                                    ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                                    : 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
-                              }}
-                            >
-                              {user?.baseCurrency === 'EGP' && isAr ? 'ج.م' : user?.baseCurrency}
-                            </span>
+                            <CurrencyBadge code={activeCurrency} size="xs" gleam showCoin={false} locale={currencyDisplayLocale} className="mt-0.5" />
                           </motion.div>
                         )}
                       </AnimatePresence>

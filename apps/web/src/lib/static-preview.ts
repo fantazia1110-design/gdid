@@ -331,6 +331,30 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
         // ignore
       }
       const actor = stored?.email || 'owner@bravo-erp.com';
+      if (body.action === 'sync_fx_usd') {
+        appendPreviewCentralLog({
+          actor,
+          action: 'FX_USD_RATES_SYNCED',
+          target_type: 'currency',
+          target_id: 'USD',
+          source: 'tenant',
+          module: 'settings',
+          tenantSlug,
+          department: world,
+          titleAr: `تحديث أسعار الصرف المربوطة بالدولار (${String(body.source || 'auto')})`,
+          summary: 'إعادة حساب جميع أسعار الصرف المتقاطعة بناءً على الدولار الأمريكي',
+          version: null,
+          commitRef: null,
+          details: { after: { source: body.source || 'auto', usdRates: body.usdRates } },
+        });
+        return jsonResp({
+          anchor: 'USD',
+          source: body.source || 'auto',
+          usdRates: body.usdRates || {},
+          syncedAt: new Date().toISOString(),
+          updatedCodes: Object.keys((body.usdRates as object) || {}),
+        });
+      }
       const engineKey = body.engine && body.key ? `${String(body.engine)}.${String(body.key)}` : 'settings';
       appendPreviewCentralLog({
         actor,

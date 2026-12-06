@@ -30,7 +30,7 @@ interface CartLine {
 }
 
 export function PosView() {
-  const { apiFetch, fmtMoney, fmtNum, toast, tenantSwitchCounter, user } = useApp();
+  const { apiFetch, fmtMoney, fmtMoneyText, fmtNum, toast, tenantSwitchCounter, user } = useApp();
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [dept, setDept] = useState<string>('all');
   const [warehouseId, setWarehouseId] = useState('');
@@ -152,7 +152,7 @@ export function PosView() {
           method: 'POST',
           body: JSON.stringify({ action: 'close_shift', shiftId: activeShift.id, countedCash: Number(cashVal) }),
         });
-        toast(`تم إغلاق الوردية — فرق درج النقدية: ${fmtMoney(res.variance)}`, 'info');
+        toast(`تم إغلاق الوردية — فرق درج النقدية: ${fmtMoneyText(res.variance)}`, 'info');
       }
       setShiftModal(null);
       void load();

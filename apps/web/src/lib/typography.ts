@@ -37,6 +37,33 @@ export interface NumFontPreset {
 
 export const DEFAULT_UI_FONT: UiFontId = 'ibm_plex';
 export const DEFAULT_NUM_FONT: NumFontId = 'inter';
+export const DEFAULT_FONT_SCALE = 100;
+export const MIN_FONT_SCALE = 85;
+export const MAX_FONT_SCALE = 135;
+
+export type TextClarityMode = 'standard' | 'high';
+export const DEFAULT_TEXT_CLARITY: TextClarityMode = 'high';
+
+export interface FontScalePreset {
+  value: number;
+  labelAr: string;
+  labelEn: string;
+}
+
+export const FONT_SCALE_PRESETS: FontScalePreset[] = [
+  { value: 90, labelAr: 'مضغوط', labelEn: 'Compact' },
+  { value: 100, labelAr: 'قياسي', labelEn: 'Standard' },
+  { value: 110, labelAr: 'مريح', labelEn: 'Comfort' },
+  { value: 120, labelAr: 'كبير', labelEn: 'Large' },
+  { value: 130, labelAr: 'كبير جدًا', labelEn: 'XL' },
+];
+
+export function clampFontScale(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_FONT_SCALE;
+  const rounded = Math.round(num / 5) * 5;
+  return Math.max(MIN_FONT_SCALE, Math.min(MAX_FONT_SCALE, rounded));
+}
 
 export const UI_FONT_PRESETS: UiFontPreset[] = [
   {

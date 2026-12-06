@@ -1,4 +1,5 @@
 import type { NavSectionId } from '@/components/AppContext';
+import type { IndustrialWorld } from './worlds';
 
 export interface SectionTheme {
   id: NavSectionId;
@@ -225,6 +226,48 @@ export const SECTION_THEMES: Record<NavSectionId, SectionTheme> = {
   },
 };
 
-export function getSectionTheme(id: NavSectionId): SectionTheme {
+export const DASHBOARD_WORLD_THEMES: Record<IndustrialWorld, SectionTheme> = {
+  detergents: {
+    id: 'dashboard',
+    toneNameAr: 'أزرق المنظفات',
+    toneNameEn: 'Detergents Sky',
+    accent: '#0284c7',
+    bright: '#7dd3fc',
+    deep: '#075985',
+    secondary: '#0ea5e9',
+    gradient: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #075985 100%)',
+    glow: 'rgba(14, 165, 233, 0.5)',
+    swatch: ['#7dd3fc', '#0284c7', '#030d17'],
+  },
+  cosmetics: {
+    id: 'dashboard',
+    toneNameAr: 'بنفسجي التجميل',
+    toneNameEn: 'Cosmetics Violet',
+    accent: '#7c3aed',
+    bright: '#e9d5ff',
+    deep: '#4c1d95',
+    secondary: '#a855f7',
+    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 52%, #4c1d95 100%)',
+    glow: 'rgba(139, 92, 246, 0.5)',
+    swatch: ['#e9d5ff', '#7c3aed', '#0b0518'],
+  },
+  perfumes: {
+    id: 'dashboard',
+    toneNameAr: 'ذهبي العطور',
+    toneNameEn: 'Perfumes Gold',
+    accent: '#c2831a',
+    bright: '#fde68a',
+    deep: '#784807',
+    secondary: '#d99b26',
+    gradient: 'linear-gradient(135deg, #d99b26 0%, #c2831a 52%, #784807 100%)',
+    glow: 'rgba(229, 185, 76, 0.48)',
+    swatch: ['#fde68a', '#c2831a', '#110c04'],
+  },
+};
+
+export function getSectionTheme(id: NavSectionId, world?: IndustrialWorld | null): SectionTheme {
+  if (id === 'dashboard' && world && DASHBOARD_WORLD_THEMES[world]) {
+    return DASHBOARD_WORLD_THEMES[world];
+  }
   return SECTION_THEMES[id] || SECTION_THEMES.dashboard;
 }

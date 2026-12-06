@@ -3,8 +3,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { bravoFetch } from '@/lib/static-preview';
 import {
+  convertViaUsd,
   formatCurrency,
   formatNumber,
+  getDefaultUsdRatesMap,
   isRtlLocale,
   t as translateKey,
   type LocaleCode,
@@ -24,13 +26,27 @@ import {
 } from '@/lib/offline-client';
 import { getWorldTitle, isValidWorld, type IndustrialWorld } from '@/lib/worlds';
 import {
+  deriveUsdRatesFromDbRows,
+  fetchLiveUsdRates,
+  getCurrencyDef,
+  getCurrencyName,
+  getCurrencyShortLabel,
+  getCurrencyVisual,
+  isSupportedCurrency,
+  type LiveUsdFetchResult,
+} from '@/lib/currency-meta';
+import {
+  DEFAULT_FONT_SCALE,
   DEFAULT_NUM_FONT,
+  DEFAULT_TEXT_CLARITY,
   DEFAULT_UI_FONT,
+  clampFontScale,
   getNumFontPreset,
   getUiFontPreset,
   isValidNumFont,
   isValidUiFont,
   type NumFontId,
+  type TextClarityMode,
   type UiFontId,
 } from '@/lib/typography';
 
@@ -91,6 +107,41 @@ export interface ToastItem {
   message: string;
 }
 
+export type CurrencyGleamSpeed = 'calm' | 'balanced' | 'lively';
+export type CurrencyGleamIntensity = 'soft' | 'rich' | 'brilliant';
+export type CurrencyBadgeLanguage = 'auto' | 'ar' | 'en' | 'fr';
+
+export interface CurrencyUiPolicy {
+  showChips: boolean;
+  gleamEnabled: boolean;
+  gleamSpeed: CurrencyGleamSpeed;
+  gleamIntensity: CurrencyGleamIntensity;
+  badgeLanguage: CurrencyBadgeLanguage;
+}
+
+export const DEFAULT_CURRENCY_POLICY: CurrencyUiPolicy = {
+  showChips: true,
+  gleamEnabled: true,
+  gleamSpeed: 'balanced',
+  gleamIntensity: 'rich',
+  badgeLanguage: 'auto',
+};
+
+const GLEAM_SPEED_CSS: Record<CurrencyGleamSpeed, { badge: string; chip: string }> = {
+  calm: { badge: '9.5s', chip: '11.5s' },
+  balanced: { badge: '5.6s', chip: '6.8s' },
+  lively: { badge: '3.6s', chip: '4.4s' },
+};
+
+const GLEAM_INTENSITY_CSS: Record<
+  CurrencyGleamIntensity,
+  { badgeAlpha: string; badgeEdge: string; chipAlpha: string; chipEdge: string }
+> = {
+  soft: { badgeAlpha: '0.30', badgeEdge: '0.09', chipAlpha: '0.24', chipEdge: '0.07' },
+  rich: { badgeAlpha: '0.62', badgeEdge: '0.18', chipAlpha: '0.50', chipEdge: '0.16' },
+  brilliant: { badgeAlpha: '0.86', badgeEdge: '0.28', chipAlpha: '0.72', chipEdge: '0.24' },
+};
+
 interface VisualConfig {
   theme: ThemePresetId;
   pageTransitions: boolean;
@@ -141,6 +192,14 @@ const DEFAULT_VISUAL: VisualConfig = {
   },
 };
 
+export interface FxMetaState {
+  source: string;
+  updatedAt: string | null;
+  isLive: boolean;
+  autoSync: boolean;
+  refreshHours: number;
+}
+
 interface AppContextValue {
   user: SessionUser | null;
   license: LicenseSnapshot | null;
@@ -161,6 +220,26 @@ interface AppContextValue {
   setUiFont: (f: UiFontId) => void;
   numFont: NumFontId;
   setNumFont: (f: NumFontId) => void;
+  fontScale: number;
+  setFontScale: (pct: number) => void;
+  textClarity: TextClarityMode;
+  setTextClarity: (mode: TextClarityMode) => void;
+  activeCurrency: string;
+  setActiveCurrency: (code: string) => void;
+  currencyPolicy: CurrencyUiPolicy;
+  currencyDisplayLocale: LocaleCode;
+  updateCurrencyPolicy: (patch: Partial<CurrencyUiPolicy>, titleAr?: string, opts?: { skipServer?: boolean }) => void;
+  resetCurrencyPolicy: () => void;
+  usdRates: Record<string, number>;
+  fxMeta: FxMetaState;
+  fxSyncing: boolean;
+  setAutoSyncFx: (enabled: boolean) => void;
+  refreshFxRates: (opts?: { silent?: boolean }) => Promise<LiveUsdFetchResult>;
+  updateSingleUsdRate: (code: string, ratePerUsd: number) => Promise<void>;
+  convertAmount: (v: string | number | null | undefined, fromCode?: string, toCode?: string) => number;
+  settingsTabHint: string | null;
+  openSettingsTab: (tab: 'engines' | 'users' | 'backups' | 'fx' | 'audit') => void;
+  clearSettingsTabHint: () => void;
   sectionTheming: boolean;
   setSectionTheming: (enabled: boolean) => void;
   visual: VisualConfig;
@@ -169,7 +248,8 @@ interface AppContextValue {
   setTheme: (preset: ThemePresetId) => void;
   tr: (key: string) => string;
   fmtNum: (v: string | number | null | undefined, decimals?: number) => string;
-  fmtMoney: (v: string | number | null | undefined, currency?: string, decimals?: number) => string;
+  fmtMoney: (v: string | number | null | undefined, currency?: string, decimals?: number) => React.ReactNode;
+  fmtMoneyText: (v: string | number | null | undefined, currency?: string, decimals?: number) => string;
   isOnline: boolean;
   simulatedOffline: boolean;
   setSimulatedOffline: (v: boolean) => void;
@@ -246,6 +326,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [numeralStyle, setNumeralStyleState] = useState<NumeralStyle>('western');
   const [uiFont, setUiFontState] = useState<UiFontId>(DEFAULT_UI_FONT);
   const [numFont, setNumFontState] = useState<NumFontId>(DEFAULT_NUM_FONT);
+  const [fontScale, setFontScaleState] = useState<number>(DEFAULT_FONT_SCALE);
+  const [textClarity, setTextClarityState] = useState<TextClarityMode>(DEFAULT_TEXT_CLARITY);
+  const fontScaleLogTimerRef = useRef<number | null>(null);
+  const [activeCurrency, setActiveCurrencyState] = useState<string>('EGP');
+  const [hasExplicitCurrency, setHasExplicitCurrency] = useState<boolean>(false);
+  const [currencyPolicy, setCurrencyPolicyState] = useState<CurrencyUiPolicy>(DEFAULT_CURRENCY_POLICY);
+  const currencyPolicyRef = useRef<CurrencyUiPolicy>(DEFAULT_CURRENCY_POLICY);
+  const currencyDisplayLocale: LocaleCode =
+    currencyPolicy.badgeLanguage === 'auto' ? locale : currencyPolicy.badgeLanguage;
+  const [usdRates, setUsdRatesState] = useState<Record<string, number>>(() => getDefaultUsdRatesMap());
+  const usdRatesRef = useRef<Record<string, number>>(usdRates);
+  const [fxMeta, setFxMeta] = useState<FxMetaState>({
+    source: 'usd_peg_default',
+    updatedAt: null,
+    isLive: false,
+    autoSync: true,
+    refreshHours: 1,
+  });
+  const [fxSyncing, setFxSyncing] = useState(false);
+  const fxSyncInFlightRef = useRef(false);
+  const [settingsTabHint, setSettingsTabHint] = useState<string | null>(null);
   const [sectionTheming, setSectionThemingState] = useState<boolean>(true);
   const [visual, setVisual] = useState<VisualConfig>(DEFAULT_VISUAL);
   const [browserOnline, setBrowserOnline] = useState(true);
@@ -304,9 +405,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--font-ui', uiPreset.cssFamily);
     root.style.setProperty('--font-num', numPreset.cssFamily);
     root.style.setProperty('--font-num-tracking', numPreset.letterSpacing);
+    root.style.setProperty('--font-scale', (fontScale / 100).toFixed(3));
     root.setAttribute('data-ui-font', uiFont);
     root.setAttribute('data-num-font', numFont);
-  }, [activeWorld, activeSection, user, sectionTheming, locale, rtl, visual, uiFont, numFont]);
+    root.setAttribute('data-font-scale', String(fontScale));
+    root.setAttribute('data-text-clarity', textClarity);
+    const currVis = getCurrencyVisual(activeCurrency);
+    root.style.setProperty('--active-curr-g0', currVis.gradient[0]);
+    root.style.setProperty('--active-curr-g1', currVis.gradient[1]);
+    root.style.setProperty('--active-curr-g2', currVis.gradient[2]);
+    root.style.setProperty('--active-curr-border', currVis.border);
+    root.style.setProperty('--active-curr-glow', currVis.glow);
+    root.setAttribute('data-currency', activeCurrency);
+    root.setAttribute('data-curr-chips', currencyPolicy.showChips ? 'on' : 'off');
+    root.setAttribute('data-curr-gleam', currencyPolicy.gleamEnabled ? 'on' : 'off');
+    const spdCss = GLEAM_SPEED_CSS[currencyPolicy.gleamSpeed] || GLEAM_SPEED_CSS.balanced;
+    const intCss = GLEAM_INTENSITY_CSS[currencyPolicy.gleamIntensity] || GLEAM_INTENSITY_CSS.rich;
+    root.style.setProperty('--curr-gleam-dur', spdCss.badge);
+    root.style.setProperty('--curr-chip-dur', spdCss.chip);
+    root.style.setProperty('--curr-gleam-alpha', intCss.badgeAlpha);
+    root.style.setProperty('--curr-gleam-edge', intCss.badgeEdge);
+    root.style.setProperty('--curr-chip-alpha', intCss.chipAlpha);
+    root.style.setProperty('--curr-chip-edge', intCss.chipEdge);
+  }, [activeWorld, activeSection, user, sectionTheming, locale, rtl, visual, uiFont, numFont, fontScale, textClarity, activeCurrency, currencyPolicy]);
 
   // Universal 60fps pointer-tracking radial spotlight across ALL 17 pages
   useEffect(() => {
@@ -368,6 +489,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isValidUiFont(savedUiFont)) setUiFontState(savedUiFont);
     const savedNumFont = readSafeStorage('local', 'bravo_num_font_v1');
     if (isValidNumFont(savedNumFont)) setNumFontState(savedNumFont);
+    const savedScale = readSafeStorage('local', 'bravo_font_scale_v1');
+    if (savedScale !== null) setFontScaleState(clampFontScale(savedScale));
+    const savedClarity = readSafeStorage('local', 'bravo_text_clarity_v1');
+    if (savedClarity === 'standard' || savedClarity === 'high') setTextClarityState(savedClarity);
+    const savedCurrency = readSafeStorage('local', 'bravo_active_currency_v1');
+    if (isSupportedCurrency(savedCurrency)) {
+      setActiveCurrencyState(savedCurrency.toUpperCase());
+      setHasExplicitCurrency(true);
+    }
+    const savedUsdRaw = readSafeStorage('local', 'bravo_usd_rates_v1');
+    if (savedUsdRaw) {
+      try {
+        const parsed = JSON.parse(savedUsdRaw) as {
+          rates?: Record<string, number>;
+          source?: string;
+          updatedAt?: string;
+          isLive?: boolean;
+        };
+        if (parsed?.rates && typeof parsed.rates === 'object') {
+          const merged = { ...getDefaultUsdRatesMap(), ...parsed.rates, USD: 1 };
+          usdRatesRef.current = merged;
+          setUsdRatesState(merged);
+          setFxMeta((prev) => ({
+            ...prev,
+            source: parsed.source || prev.source,
+            updatedAt: parsed.updatedAt || prev.updatedAt,
+            isLive: Boolean(parsed.isLive),
+          }));
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    const savedAutoFx = readSafeStorage('local', 'bravo_fx_auto_sync_v1');
+    if (savedAutoFx === 'off') setFxMeta((prev) => ({ ...prev, autoSync: false }));
+    else if (savedAutoFx === 'on') setFxMeta((prev) => ({ ...prev, autoSync: true }));
+    const savedCurrPol = readSafeStorage('local', 'bravo_currency_policy_v1');
+    if (savedCurrPol) {
+      try {
+        const parsed = JSON.parse(savedCurrPol) as Partial<CurrencyUiPolicy>;
+        const validSpeeds: CurrencyGleamSpeed[] = ['calm', 'balanced', 'lively'];
+        const validInt: CurrencyGleamIntensity[] = ['soft', 'rich', 'brilliant'];
+        const validLang: CurrencyBadgeLanguage[] = ['auto', 'ar', 'en', 'fr'];
+        const mergedPol: CurrencyUiPolicy = {
+          showChips: typeof parsed.showChips === 'boolean' ? parsed.showChips : DEFAULT_CURRENCY_POLICY.showChips,
+          gleamEnabled: typeof parsed.gleamEnabled === 'boolean' ? parsed.gleamEnabled : DEFAULT_CURRENCY_POLICY.gleamEnabled,
+          gleamSpeed: parsed.gleamSpeed && validSpeeds.includes(parsed.gleamSpeed) ? parsed.gleamSpeed : DEFAULT_CURRENCY_POLICY.gleamSpeed,
+          gleamIntensity: parsed.gleamIntensity && validInt.includes(parsed.gleamIntensity) ? parsed.gleamIntensity : DEFAULT_CURRENCY_POLICY.gleamIntensity,
+          badgeLanguage: parsed.badgeLanguage && validLang.includes(parsed.badgeLanguage) ? parsed.badgeLanguage : DEFAULT_CURRENCY_POLICY.badgeLanguage,
+        };
+        currencyPolicyRef.current = mergedPol;
+        setCurrencyPolicyState(mergedPol);
+      } catch {
+        /* ignore */
+      }
+    }
     const savedSecTheme = readSafeStorage('local', 'bravo_section_theming_v1');
     if (savedSecTheme === 'off') setSectionThemingState(false);
     else if (savedSecTheme === 'on') setSectionThemingState(true);
@@ -454,6 +631,239 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     logCentralUiChange(`تحديث خط الأرقام إلى (${f})`, 'fonts.num', { numFont: f });
   }, [logCentralUiChange]);
 
+  const setFontScale = useCallback((pct: number) => {
+    const clamped = clampFontScale(pct);
+    setFontScaleState(clamped);
+    writeSafeStorage('local', 'bravo_font_scale_v1', String(clamped));
+    if (typeof window !== 'undefined') {
+      if (fontScaleLogTimerRef.current) window.clearTimeout(fontScaleLogTimerRef.current);
+      fontScaleLogTimerRef.current = window.setTimeout(() => {
+        logCentralUiChange(`تغيير حجم خط البرنامج بالكامل إلى ${clamped}%`, 'theme.fontScale', { fontScale: clamped });
+      }, 550);
+    }
+  }, [logCentralUiChange]);
+
+  const setTextClarity = useCallback((mode: TextClarityMode) => {
+    setTextClarityState(mode);
+    writeSafeStorage('local', 'bravo_text_clarity_v1', mode);
+    logCentralUiChange(
+      mode === 'high' ? 'تفعيل وضع توضيح النصوص العالي' : 'تعيين وضوح النصوص للوضع القياسي',
+      'theme.highContrastText',
+      { textClarity: mode, highContrastText: mode === 'high' }
+    );
+  }, [logCentralUiChange]);
+
+  const persistUsdRatesToServer = useCallback(async (rates: Record<string, number>, source: string) => {
+    const token = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+    if (!token) return;
+    try {
+      const headers = new Headers({ 'Content-Type': 'application/json' });
+      headers.set(SESSION_HEADER_NAME, token);
+      if (activeWorldRef.current) headers.set(WORLD_HEADER_NAME, activeWorldRef.current);
+      await bravoFetch('/api/v1/settings', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ action: 'sync_fx_usd', usdRates: rates, source }),
+      });
+    } catch {
+      // Non-blocking (e.g. non-admin role or offline)
+    }
+  }, []);
+
+  const setActiveCurrency = useCallback(
+    (code: string) => {
+      const upper = (code || 'EGP').toUpperCase();
+      if (!isSupportedCurrency(upper)) return;
+      setActiveCurrencyState(upper);
+      setHasExplicitCurrency(true);
+      writeSafeStorage('local', 'bravo_active_currency_v1', upper);
+      const def = getCurrencyDef(upper);
+      const perUsd = upper === 'USD' ? 1 : usdRatesRef.current[upper] || Number(def.defaultRateToUsd) || 1;
+      logCentralUiChange(
+        `تغيير عملة البرنامج بالكامل إلى ${def.nameAr} (${upper})`,
+        'currency.activeDisplay',
+        { activeCurrency: upper, ratePerUsd: perUsd, anchor: 'USD' },
+        upper === 'USD'
+          ? 'العرض بالعملة المرجعية الدولار الأمريكي (1.00 USD)'
+          : `تحويل تلقائي مربوط بالدولار: 1 USD = ${perUsd.toFixed(perUsd >= 10 ? 2 : 4)} ${upper}`
+      );
+      const shortLbl = getCurrencyShortLabel(upper, locale);
+      const pegText = perUsd >= 10 ? perUsd.toFixed(2) : perUsd.toFixed(3);
+      toast(
+        locale === 'ar'
+          ? upper === 'USD'
+            ? 'تم تحويل عملة البرنامج إلى الدولار الأمريكي'
+            : `تم تحويل عملة البرنامج إلى ${def.nameAr} · 1 دولار = ${pegText} ${shortLbl}`
+          : locale === 'fr'
+            ? upper === 'USD'
+              ? 'Devise du programme définie sur Dollar américain ($ US)'
+              : `Devise définie sur ${def.nameFr} · 1 $ US = ${pegText} ${shortLbl}`
+            : `Display currency set to ${def.nameEn} (${upper})`,
+        'success'
+      );
+    },
+    [locale, logCentralUiChange, toast]
+  );
+
+  const setAutoSyncFx = useCallback(
+    (enabled: boolean) => {
+      setFxMeta((prev) => ({ ...prev, autoSync: enabled }));
+      writeSafeStorage('local', 'bravo_fx_auto_sync_v1', enabled ? 'on' : 'off');
+      logCentralUiChange(
+        enabled ? 'تفعيل التحديث التلقائي لأسعار الصرف المربوطة بالدولار' : 'إيقاف التحديث التلقائي لأسعار الصرف',
+        'currency_units.autoSyncFx',
+        { autoSyncFx: enabled }
+      );
+    },
+    [logCentralUiChange]
+  );
+
+  const updateCurrencyPolicy = useCallback(
+    (patch: Partial<CurrencyUiPolicy>, titleAr?: string, opts?: { skipServer?: boolean }) => {
+      const next: CurrencyUiPolicy = { ...currencyPolicyRef.current, ...patch };
+      currencyPolicyRef.current = next;
+      setCurrencyPolicyState(next);
+      writeSafeStorage('local', 'bravo_currency_policy_v1', JSON.stringify(next));
+      const summaryParts: string[] = [];
+      if (patch.showChips !== undefined) summaryParts.push(`شارات الأسعار: ${patch.showChips ? 'مفعّلة' : 'نص عادي'}`);
+      if (patch.gleamEnabled !== undefined) summaryParts.push(`اللمعان المتحرك: ${patch.gleamEnabled ? 'مفعّل' : 'ثابت'}`);
+      if (patch.gleamSpeed !== undefined) summaryParts.push(`السرعة: ${patch.gleamSpeed}`);
+      if (patch.gleamIntensity !== undefined) summaryParts.push(`الشدة: ${patch.gleamIntensity}`);
+      if (patch.badgeLanguage !== undefined) summaryParts.push(`لغة الشارة: ${patch.badgeLanguage}`);
+      logCentralUiChange(
+        titleAr || 'تحديث سياسة شارات ولمعان العملات المركزية',
+        'currency_units.badgePolicy',
+        patch as Record<string, unknown>,
+        summaryParts.join(' · ') || 'تحديث إعدادات عرض العملات على مستوى الـ 17 وحدة'
+      );
+      if (!opts?.skipServer) {
+        const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+        if (tok) {
+          const headers: Record<string, string> = { 'Content-Type': 'application/json', [SESSION_HEADER_NAME]: tok };
+          const entries: Array<[string, unknown]> = [];
+          if (patch.showChips !== undefined) entries.push(['showCurrencyChips', patch.showChips]);
+          if (patch.gleamEnabled !== undefined) entries.push(['currencyGleamEnabled', patch.gleamEnabled]);
+          if (patch.gleamSpeed !== undefined) entries.push(['currencyGleamSpeed', patch.gleamSpeed]);
+          if (patch.gleamIntensity !== undefined) entries.push(['currencyGleamIntensity', patch.gleamIntensity]);
+          if (patch.badgeLanguage !== undefined) entries.push(['currencyBadgeLanguage', patch.badgeLanguage]);
+          for (const [k, v] of entries) {
+            void bravoFetch('/api/v1/settings', {
+              method: 'POST',
+              credentials: 'include',
+              headers,
+              body: JSON.stringify({ engine: 'currency_units', key: k, value: v, enabled: true }),
+            }).catch(() => {});
+          }
+        }
+      }
+    },
+    [logCentralUiChange]
+  );
+
+  const resetCurrencyPolicy = useCallback(() => {
+    updateCurrencyPolicy(DEFAULT_CURRENCY_POLICY, 'استعادة السياسة الافتراضية لشارات ولمعان العملات');
+  }, [updateCurrencyPolicy]);
+
+  const refreshFxRates = useCallback(
+    async (opts?: { silent?: boolean }): Promise<LiveUsdFetchResult> => {
+      if (fxSyncInFlightRef.current) {
+        return {
+          rates: usdRatesRef.current,
+          source: fxMeta.source,
+          fetchedAt: fxMeta.updatedAt || new Date().toISOString(),
+          isLive: fxMeta.isLive,
+        };
+      }
+      fxSyncInFlightRef.current = true;
+      setFxSyncing(true);
+      try {
+        const res = await fetchLiveUsdRates(usdRatesRef.current);
+        usdRatesRef.current = res.rates;
+        setUsdRatesState(res.rates);
+        setFxMeta((prev) => ({
+          ...prev,
+          source: res.isLive ? res.source : prev.isLive ? prev.source : res.source,
+          updatedAt: res.isLive ? res.fetchedAt : prev.updatedAt || res.fetchedAt,
+          isLive: res.isLive ? true : prev.isLive,
+        }));
+        if (res.isLive) {
+          writeSafeStorage(
+            'local',
+            'bravo_usd_rates_v1',
+            JSON.stringify({ rates: res.rates, source: res.source, updatedAt: res.fetchedAt, isLive: true })
+          );
+          await persistUsdRatesToServer(res.rates, `live:${res.source}`);
+          if (!opts?.silent) {
+            toast(
+              locale === 'ar'
+                ? `تم تحديث أسعار الصرف تلقائيًا من الدولار (${res.source})`
+                : locale === 'fr'
+                  ? `Taux de change mis à jour depuis le dollar (${res.source})`
+                  : `Live USD rates updated (${res.source})`,
+              'success'
+            );
+          }
+        } else if (!opts?.silent) {
+          toast(
+            locale === 'ar'
+              ? 'تعذّر الوصول لمزوّد الأسعار الحي حاليًا — تم الإبقاء على أحدث أسعار الدولار المحفوظة (يمكنك التعديل يدويًا)'
+              : locale === 'fr'
+                ? 'Flux des taux indisponible — derniers taux enregistrés conservés'
+                : 'Live FX feed unreachable — kept latest saved USD-pegged rates',
+            'warning'
+          );
+        }
+        return res;
+      } finally {
+        fxSyncInFlightRef.current = false;
+        setFxSyncing(false);
+      }
+    },
+    [fxMeta.isLive, fxMeta.source, fxMeta.updatedAt, locale, persistUsdRatesToServer, toast]
+  );
+
+  const updateSingleUsdRate = useCallback(
+    async (code: string, ratePerUsd: number) => {
+      const upper = (code || '').toUpperCase();
+      if (!isSupportedCurrency(upper) || upper === 'USD') return;
+      if (!Number.isFinite(ratePerUsd) || ratePerUsd <= 0) return;
+      const clean = Number(ratePerUsd.toFixed(6));
+      const next = { ...usdRatesRef.current, USD: 1, [upper]: clean };
+      const nowIso = new Date().toISOString();
+      usdRatesRef.current = next;
+      setUsdRatesState(next);
+      setFxMeta((prev) => ({ ...prev, source: 'manual_usd_peg', updatedAt: nowIso, isLive: false }));
+      writeSafeStorage(
+        'local',
+        'bravo_usd_rates_v1',
+        JSON.stringify({ rates: next, source: 'manual_usd_peg', updatedAt: nowIso, isLive: false })
+      );
+      await persistUsdRatesToServer(next, 'manual_usd_peg');
+      const def = getCurrencyDef(upper);
+      logCentralUiChange(
+        `تعديل سعر ${def.nameAr} (${upper}) مقابل الدولار إلى ${clean}`,
+        `fx.USD_${upper}`,
+        { code: upper, ratePerUsd: clean, anchor: 'USD' },
+        `تم إعادة حساب كل أسعار الصرف المتقاطعة تلقائيًا بناءً على الدولار`
+      );
+      toast(
+        locale === 'ar'
+          ? `تم تحديث 1 USD = ${clean} ${upper} وإعادة حساب الأسعار في البرنامج كله`
+          : `Updated 1 USD = ${clean} ${upper} and recalculated all cross rates`,
+        'success'
+      );
+    },
+    [locale, logCentralUiChange, persistUsdRatesToServer, toast]
+  );
+
+  const openSettingsTab = useCallback((tab: 'engines' | 'users' | 'backups' | 'fx' | 'audit') => {
+    setSettingsTabHint(tab);
+    setActiveSection('settings');
+  }, []);
+
+  const clearSettingsTabHint = useCallback(() => setSettingsTabHint(null), []);
+
   const setTheme = useCallback((preset: ThemePresetId) => {
     setVisual((v) => {
       const next = { ...v, theme: preset };
@@ -509,6 +919,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         accounting: String(getVal('theme.deptColorAccounting', prev.deptColors.accounting)),
       },
     }));
+    if (values['theme.fontScale']) {
+      const nextScale = values['theme.fontScale'].enabled ? clampFontScale(values['theme.fontScale'].value) : DEFAULT_FONT_SCALE;
+      setFontScaleState(nextScale);
+      writeSafeStorage('local', 'bravo_font_scale_v1', String(nextScale));
+    }
+    if (values['theme.highContrastText']) {
+      const isHigh = values['theme.highContrastText'].enabled && Boolean(values['theme.highContrastText'].value);
+      const nextMode: TextClarityMode = isHigh ? 'high' : 'standard';
+      setTextClarityState(nextMode);
+      writeSafeStorage('local', 'bravo_text_clarity_v1', nextMode);
+    }
+    if (values['currency_units.autoSyncFx']) {
+      const autoOn = values['currency_units.autoSyncFx'].enabled && Boolean(values['currency_units.autoSyncFx'].value);
+      setFxMeta((prev) => ({ ...prev, autoSync: autoOn }));
+    }
+    if (values['currency_units.fxRefreshHours']) {
+      const hrs = Math.max(1, Math.min(168, Number(values['currency_units.fxRefreshHours'].value) || 1));
+      setFxMeta((prev) => ({ ...prev, refreshHours: hrs }));
+    }
+    const polPatch: Partial<CurrencyUiPolicy> = {};
+    if (values['currency_units.showCurrencyChips']) {
+      polPatch.showChips = values['currency_units.showCurrencyChips'].enabled && Boolean(values['currency_units.showCurrencyChips'].value);
+    }
+    if (values['currency_units.currencyGleamEnabled']) {
+      polPatch.gleamEnabled = values['currency_units.currencyGleamEnabled'].enabled && Boolean(values['currency_units.currencyGleamEnabled'].value);
+    }
+    if (values['currency_units.currencyGleamSpeed']) {
+      const sp = String(values['currency_units.currencyGleamSpeed'].value) as CurrencyGleamSpeed;
+      if (['calm', 'balanced', 'lively'].includes(sp)) {
+        polPatch.gleamSpeed = values['currency_units.currencyGleamSpeed'].enabled ? sp : 'balanced';
+      }
+    }
+    if (values['currency_units.currencyGleamIntensity']) {
+      const it = String(values['currency_units.currencyGleamIntensity'].value) as CurrencyGleamIntensity;
+      if (['soft', 'rich', 'brilliant'].includes(it)) {
+        polPatch.gleamIntensity = values['currency_units.currencyGleamIntensity'].enabled ? it : 'rich';
+      }
+    }
+    if (values['currency_units.currencyBadgeLanguage']) {
+      const lg = String(values['currency_units.currencyBadgeLanguage'].value) as CurrencyBadgeLanguage;
+      if (['auto', 'ar', 'en', 'fr'].includes(lg)) {
+        polPatch.badgeLanguage = values['currency_units.currencyBadgeLanguage'].enabled ? lg : 'auto';
+      }
+    }
+    if (Object.keys(polPatch).length > 0) {
+      const mergedPol = { ...currencyPolicyRef.current, ...polPatch };
+      currencyPolicyRef.current = mergedPol;
+      setCurrencyPolicyState(mergedPol);
+      writeSafeStorage('local', 'bravo_currency_policy_v1', JSON.stringify(mergedPol));
+    }
   }, []);
 
   const apiFetch = useCallback(
@@ -578,6 +1038,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (stRes.ok) {
           const stData = await stRes.json();
           if (stData.values) applyServerSettingsMap(stData.values);
+          if (Array.isArray(stData.currencies) && stData.currencies.length > 0) {
+            const hasSavedLocal = Boolean(readSafeStorage('local', 'bravo_usd_rates_v1'));
+            if (!hasSavedLocal) {
+              const derived = deriveUsdRatesFromDbRows(stData.currencies);
+              usdRatesRef.current = derived;
+              setUsdRatesState(derived);
+            }
+          }
           if (stData.viewPrefs) {
             const vm: Record<string, 'table' | 'grid'> = {};
             for (const [k, v] of Object.entries(stData.viewPrefs as Record<string, { viewMode: 'table' | 'grid' }>)) {
@@ -906,15 +1374,91 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [apiFetch, locale, toast]
   );
 
+  // Sync default display currency with tenant baseCurrency until user explicitly picks one
+  useEffect(() => {
+    if (!hasExplicitCurrency && user?.baseCurrency && isSupportedCurrency(user.baseCurrency)) {
+      setActiveCurrencyState(user.baseCurrency.toUpperCase());
+    }
+  }, [hasExplicitCurrency, user?.baseCurrency]);
+
+  // Automatic live USD exchange rate sync on open & periodic interval
+  useEffect(() => {
+    if (!user || !isOnline || !fxMeta.autoSync) return;
+    const ttlMs = Math.max(1, fxMeta.refreshHours) * 3600 * 1000;
+    const lastMs = fxMeta.updatedAt ? Date.parse(fxMeta.updatedAt) : 0;
+    const isStale = !fxMeta.isLive || !Number.isFinite(lastMs) || Date.now() - lastMs >= ttlMs;
+    if (isStale) {
+      void refreshFxRates({ silent: true });
+    }
+    const timer = window.setInterval(() => {
+      const savedRaw = readSafeStorage('local', 'bravo_usd_rates_v1');
+      let ts = 0;
+      if (savedRaw) {
+        try {
+          const p = JSON.parse(savedRaw) as { updatedAt?: string };
+          ts = p.updatedAt ? Date.parse(p.updatedAt) : 0;
+        } catch {
+          ts = 0;
+        }
+      }
+      if (!Number.isFinite(ts) || Date.now() - ts >= ttlMs) {
+        void refreshFxRates({ silent: true });
+      }
+    }, Math.min(ttlMs, 15 * 60 * 1000));
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.email, isOnline, fxMeta.autoSync, fxMeta.refreshHours]);
+
   const tr = useCallback((key: string) => translateKey(locale, key), [locale]);
   const fmtNum = useCallback(
     (v: string | number | null | undefined, decimals = 2) => formatNumber(v, { decimals, numeralStyle, locale }),
     [numeralStyle, locale]
   );
+  const convertAmount = useCallback(
+    (v: string | number | null | undefined, fromCode?: string, toCode?: string) => {
+      const src = (fromCode || user?.baseCurrency || 'EGP').toUpperCase();
+      const dst = (toCode || activeCurrency || user?.baseCurrency || 'EGP').toUpperCase();
+      return convertViaUsd(v, src, dst, usdRates);
+    },
+    [activeCurrency, usdRates, user?.baseCurrency]
+  );
+  const fmtMoneyText = useCallback(
+    (v: string | number | null | undefined, currency?: string, decimals?: number) => {
+      const sourceCode = (currency || user?.baseCurrency || 'EGP').toUpperCase();
+      const targetCode = (activeCurrency || user?.baseCurrency || 'EGP').toUpperCase();
+      const converted = convertViaUsd(v, sourceCode, targetCode, usdRates);
+      const dec = decimals ?? getCurrencyDef(targetCode).decimals;
+      return formatCurrency(converted, targetCode, { decimals: dec, numeralStyle, locale: currencyDisplayLocale });
+    },
+    [activeCurrency, currencyDisplayLocale, numeralStyle, usdRates, user?.baseCurrency]
+  );
   const fmtMoney = useCallback(
-    (v: string | number | null | undefined, currency?: string, decimals = 2) =>
-      formatCurrency(v, currency || user?.baseCurrency || 'EGP', { decimals, numeralStyle, locale }),
-    [numeralStyle, locale, user?.baseCurrency]
+    (v: string | number | null | undefined, currency?: string, decimals?: number): React.ReactNode => {
+      const sourceCode = (currency || user?.baseCurrency || 'EGP').toUpperCase();
+      const targetCode = (activeCurrency || user?.baseCurrency || 'EGP').toUpperCase();
+      const converted = convertViaUsd(v, sourceCode, targetCode, usdRates);
+      const def = getCurrencyDef(targetCode);
+      const dec = decimals ?? def.decimals;
+      const numStr = formatNumber(converted, { decimals: dec, numeralStyle, locale });
+      const chipLabel = getCurrencyShortLabel(targetCode, currencyDisplayLocale);
+      const currTitle = getCurrencyName(targetCode, currencyDisplayLocale);
+      return (
+        <span className="bravo-money-inline" title={currTitle}>
+          {currencyDisplayLocale === 'en' ? (
+            <>
+              <span className="bravo-curr-chip">{chipLabel}</span>
+              <span className="bravo-money-num">{numStr}</span>
+            </>
+          ) : (
+            <>
+              <span className="bravo-money-num">{numStr}</span>
+              <span className="bravo-curr-chip">{chipLabel}</span>
+            </>
+          )}
+        </span>
+      );
+    },
+    [activeCurrency, currencyDisplayLocale, locale, numeralStyle, usdRates, user?.baseCurrency]
   );
 
   return (
@@ -939,6 +1483,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUiFont,
         numFont,
         setNumFont,
+        fontScale,
+        setFontScale,
+        textClarity,
+        setTextClarity,
+        activeCurrency,
+        setActiveCurrency,
+        currencyPolicy,
+        currencyDisplayLocale,
+        updateCurrencyPolicy,
+        resetCurrencyPolicy,
+        usdRates,
+        fxMeta,
+        fxSyncing,
+        setAutoSyncFx,
+        refreshFxRates,
+        updateSingleUsdRate,
+        convertAmount,
+        settingsTabHint,
+        openSettingsTab,
+        clearSettingsTabHint,
         sectionTheming,
         setSectionTheming,
         visual,
@@ -948,6 +1512,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         tr,
         fmtNum,
         fmtMoney,
+        fmtMoneyText,
         isOnline,
         simulatedOffline,
         setSimulatedOffline,
