@@ -298,11 +298,71 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     });
   }
 
-  // Detail endpoints
+  // Detail endpoints (with exact dynamic auto-scaling on ?scaleKg=)
   const fMatch = path.match(/^\/api\/v1\/formulations\/([^/]+)$/);
   if (fMatch) {
     const detail = tenant.formulaDetails?.[fMatch[1]];
-    if (method === 'GET' && detail) return jsonResp(detail);
+    if (method === 'GET' && detail) {
+      const qScale = Number(u.searchParams.get('scaleKg'));
+      const baseScaled = detail.scaled as {
+        targetWeightKg: string;
+        formulaDensityGPerMl: string | null;
+        totalPercentage: string;
+        costPerKg: string;
+        costPerLiter: string | null;
+        ingredients: Array<{
+          itemId: string;
+          itemCode: string;
+          itemName: string;
+          additionOrder: number;
+          phase: string;
+          percentage: string;
+          densityGPerMl: string | null;
+          unitCostPerKg: string;
+        }>;
+      } | undefined;
+      if (baseScaled && Number.isFinite(qScale) && qScale > 0) {
+        const targetKg = qScale;
+        const targetGrams = targetKg * 1000;
+        const fDensity = baseScaled.formulaDensityGPerMl ? Number(baseScaled.formulaDensityGPerMl) : null;
+        const targetLiters = fDensity && fDensity > 0 ? targetKg / fDensity : null;
+        let totalCost = 0;
+        const scaledIngs = baseScaled.ingredients.map((ing) => {
+          const pct = Number(ing.percentage);
+          const qtyKg = (targetKg * pct) / 100;
+          const qtyGrams = qtyKg * 1000;
+          const d = ing.densityGPerMl ? Number(ing.densityGPerMl) : null;
+          const qtyMl = d && d > 0 ? qtyGrams / d : null;
+          const qtyLiters = qtyMl !== null ? qtyMl / 1000 : null;
+          const lineCost = qtyKg * Number(ing.unitCostPerKg);
+          totalCost += lineCost;
+          return {
+            ...ing,
+            qtyGrams: qtyGrams.toFixed(4),
+            qtyKg: qtyKg.toFixed(6),
+            qtyMl: qtyMl !== null ? qtyMl.toFixed(4) : null,
+            qtyLiters: qtyLiters !== null ? qtyLiters.toFixed(6) : null,
+            lineCost: lineCost.toFixed(4),
+          };
+        });
+        const costPerKg = targetKg > 0 ? totalCost / targetKg : 0;
+        const costPerLiter = targetLiters && targetLiters > 0 ? totalCost / targetLiters : null;
+        return jsonResp({
+          ...detail,
+          scaled: {
+            ...baseScaled,
+            targetWeightKg: targetKg.toFixed(4),
+            targetWeightGrams: targetGrams.toFixed(2),
+            targetVolumeLiters: targetLiters !== null ? targetLiters.toFixed(4) : null,
+            totalIngredientCost: totalCost.toFixed(4),
+            costPerKg: costPerKg.toFixed(4),
+            costPerLiter: costPerLiter !== null ? costPerLiter.toFixed(4) : null,
+            ingredients: scaledIngs,
+          },
+        });
+      }
+      return jsonResp(detail);
+    }
   }
   const mMatch = path.match(/^\/api\/v1\/manufacturing\/([^/]+)$/);
   if (mMatch) {
