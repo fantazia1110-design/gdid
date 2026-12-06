@@ -525,8 +525,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       toast(
         locale === 'ar'
-          ? `تم الدخول إلى ${getWorldTitle(world, locale)} — جميع الأقسام والبيانات مخصصة لهذا القطاع فقط`
-          : `Entered ${getWorldTitle(world, locale)} — all modules scoped exclusively`,
+          ? `تم فتح قسم ${getWorldTitle(world, locale)}`
+          : `Opened ${getWorldTitle(world, locale)}`,
         'info'
       );
     },

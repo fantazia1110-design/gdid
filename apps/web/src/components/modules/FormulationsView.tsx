@@ -269,9 +269,9 @@ const PREP_STEP_TEMPLATES: {
 ];
 
 const DEPT_BADGE_META: Record<'detergents' | 'cosmetics' | 'perfumes', { ar: string; en: string; bg: string }> = {
-  detergents: { ar: 'قسم المنظفات الصناعية (مغلق ومستقل)', en: 'Industrial Detergents (Isolated)', bg: 'linear-gradient(135deg, #0284c7, #0369a1)' },
-  cosmetics: { ar: 'قسم مستحضرات التجميل (مغلق ومستقل)', en: 'Cosmetics & GMP (Isolated)', bg: 'linear-gradient(135deg, #db2777, #9d174d)' },
-  perfumes: { ar: 'قسم العطور والزيوت (مغلق ومستقل)', en: 'Fine Perfumery (Isolated)', bg: 'linear-gradient(135deg, #d97706, #92400e)' },
+  detergents: { ar: 'المنظفات', en: 'Detergents', bg: 'linear-gradient(135deg, #0284c7, #0369a1)' },
+  cosmetics: { ar: 'مستحضرات التجميل', en: 'Cosmetics', bg: 'linear-gradient(135deg, #db2777, #9d174d)' },
+  perfumes: { ar: 'العطور', en: 'Perfumes', bg: 'linear-gradient(135deg, #d97706, #92400e)' },
 };
 
 function PrepStepsEditor({
@@ -1057,8 +1057,8 @@ export function FormulationsView() {
             subtitle={
               activeWorld
                 ? isAr
-                  ? `تركيبات ${WORLD_MAP[activeWorld].shortAr} فقط — تغيير حجم الدفعة تلقائيًا، تحويل الكتلة والحجم بالكثافة، وإدارة الإصدارات`
-                  : `${WORLD_MAP[activeWorld].shortEn} formulations only — auto-scaling, density mass↔volume & version history`
+                  ? `تركيبات ${WORLD_MAP[activeWorld].shortAr} — تغيير حجم الدفعة تلقائيًا، تحويل الكتلة والحجم بالكثافة، وإدارة الإصدارات`
+                  : `${WORLD_MAP[activeWorld].shortEn} formulations — auto-scaling, density mass↔volume & version history`
                 : isAr
                   ? 'تكبير تلقائي للدفعات، تحويل الكتلة والحجم بالكثافة، وإدارة الإصدارات'
                   : 'Auto-scaling, density-aware mass↔volume & version diff'

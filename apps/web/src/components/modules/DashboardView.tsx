@@ -437,8 +437,8 @@ export function DashboardView() {
             >
               {worldCfg
                 ? isAr
-                  ? `عالم التشغيل النشط · ${worldCfg.shortAr} فقط`
-                  : `Active Workspace · ${worldCfg.shortEn} only`
+                  ? worldCfg.nameAr
+                  : worldCfg.nameEn
                 : isAr
                   ? 'القسم الحالي'
                   : 'Current Section'}
@@ -446,8 +446,8 @@ export function DashboardView() {
             <div className="text-base sm:text-xl font-extrabold text-white tracking-tight">
               {worldCfg
                 ? isAr
-                  ? `لوحة قيادة ${worldCfg.worldTitleAr}`
-                  : `${worldCfg.worldTitleEn} Dashboard`
+                  ? `لوحة قيادة ${worldCfg.shortAr}`
+                  : `${worldCfg.shortEn} Dashboard`
                 : isAr
                   ? 'لوحة القيادة التنفيذية'
                   : 'Executive Dashboard'}
@@ -812,7 +812,7 @@ export function DashboardView() {
                       <h3 className="text-sm sm:text-[15px] font-extrabold tracking-tight leading-snug">
                         {worldCfg
                           ? isAr
-                            ? `تحليل مبيعات ${worldCfg.worldTitleAr}`
+                            ? `تحليل مبيعات ${worldCfg.shortAr}`
                             : `${worldCfg.shortEn} Sales & Margin`
                           : isAr
                             ? 'توزيع المبيعات حسب القسم'
@@ -822,10 +822,10 @@ export function DashboardView() {
                         {worldCfg
                           ? donutData.mode === 'products'
                             ? isAr
-                              ? `حصة منتجات ${worldCfg.shortAr} فقط`
-                              : `${worldCfg.shortEn} product share only`
+                              ? `حصة منتجات ${worldCfg.shortAr}`
+                              : `${worldCfg.shortEn} product share`
                             : isAr
-                              ? `هيكل الإيراد والربح والتكلفة لـ${worldCfg.shortAr} فقط`
+                              ? `هيكل الإيراد والربح والتكلفة لـ${worldCfg.shortAr}`
                               : `Profit vs COGS structure for ${worldCfg.shortEn}`
                           : mixMetric === 'revenue'
                             ? isAr

@@ -254,19 +254,19 @@ export function WorldSelectorScreen() {
           <h1 className="text-2xl sm:text-[34px] font-extrabold tracking-tight leading-tight">
             {isAr ? (
               <>
-                اختر <span className="bravo-text-gradient">عالم التشغيل</span> الصناعي
+                اختر <span className="bravo-text-gradient">القسم الرئيسي</span>
               </>
             ) : (
               <>
-                Choose Your <span className="bravo-text-gradient">Industrial World</span>
+                Choose Your <span className="bravo-text-gradient">Main Department</span>
               </>
             )}
           </h1>
 
           <p className="text-xs sm:text-[13.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
             {isAr
-              ? 'كل شاشة معزولة بالكامل بجميع أقسامها وتركيباتها ومخزونها وحساباتها وتقاريرها.'
-              : 'Each workspace is completely isolated with its own modules, inventory, ledgers, and reports.'}
+              ? 'كل قسم يعمل بشكل مستقل بالكامل بتركيباته ومخزونه ومبيعاته وحساباته وتقاريره.'
+              : 'Each department operates independently with its own formulations, inventory, sales, accounting, and reports.'}
           </p>
         </motion.div>
 
@@ -545,7 +545,7 @@ export function WorldSelectorScreen() {
         {/* Quiet Single-Line Hint (no boxed bubble clutter) */}
         <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
           {isAr
-            ? 'يمكنك التبديل بين الشاشات الثلاث في أي وقت من الشريط العلوي داخل النظام.'
+            ? 'يمكنك التبديل بين الأقسام الرئيسية الثلاثة في أي وقت من الشريط العلوي داخل النظام.'
             : 'Switch between the three worlds anytime from the top bar.'}
         </p>
       </main>

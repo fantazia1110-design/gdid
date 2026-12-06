@@ -347,7 +347,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
 
   await conn.queryRaw(
     `INSERT INTO public.partners (id, code, partner_type, department, name, phone, email, address, country_code, currency_code, tax_id, credit_limit, balance, rating) VALUES
-       ($1, 'SUP-DET-01', 'supplier', 'detergents', 'المتحدة للكيماويات الصناعية — قطاع المنظفات (BASF)', '+20 2 3833 4100', 'detergents@unitedchem.eg', 'العاشر من رمضان، مصر', 'EG', 'EGP', 'EG-111-222-333', 500000, -48500, 4.90),
+       ($1, 'SUP-DET-01', 'supplier', 'detergents', 'المتحدة للكيماويات الصناعية (BASF)', '+20 2 3833 4100', 'detergents@unitedchem.eg', 'العاشر من رمضان، مصر', 'EG', 'EGP', 'EG-111-222-333', 500000, -48500, 4.90),
        ($2, 'SUP-DET-02', 'supplier', 'detergents', 'الدلتا لعبوات الـ PET والجراكن الصناعية', '+20 100 778 9020', 'sales@deltapack.eg', 'العبور الصناعية، مصر', 'EG', 'EGP', 'EG-209-443-812', 250000, -14200, 4.65),
        ($3, 'CUS-DET-01', 'customer', 'detergents', 'سلسلة هايبر رويال ماركت', '+20 2 2617 9900', 'purchasing@hyperroyal.eg', 'التجمع الخامس، القاهرة', 'EG', 'EGP', 'EG-771-902-114', 400000, 62500, 4.95),
        ($4, 'SUP-COS-01', 'supplier', 'cosmetics', 'بيو أكتيف لخامات التجميل والفيتامينات (GMP)', '+49 89 4120 9900', 'orders@bioactive-cos.de', 'ميونخ، ألمانيا', 'DE', 'EUR', 'DE-449102841', 420000, -31000, 4.92),
@@ -362,7 +362,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   // 100% Isolated Items per Industrial Department (ZERO 'general' orphans, ZERO cross-department ingredients!)
   const itemSpec = [
     // === DETERGENTS (12 items) ===
-    { key: 'waterDet', code: 'RM-DET-WTR', barcode: '6221001000011', ar: 'ماء منزوع الأيونات RO — قطاع المنظفات', en: 'Deionized RO Water (Detergents)', type: 'raw_material', dept: 'detergents', uom: 'kg', density: '1.000000', policy: 'FIFO', buy: 1.5, sell: 0, min: 400, max: 4000, wh: whDetRmId, rack: 'DET-T1', qty: 1800, expDays: 365, sup: supDetChemId },
+    { key: 'waterDet', code: 'RM-DET-WTR', barcode: '6221001000011', ar: 'ماء منزوع الأيونات (RO)', en: 'Deionized RO Water', type: 'raw_material', dept: 'detergents', uom: 'kg', density: '1.000000', policy: 'FIFO', buy: 1.5, sell: 0, min: 400, max: 4000, wh: whDetRmId, rack: 'DET-T1', qty: 1800, expDays: 365, sup: supDetChemId },
     { key: 'sles', code: 'RM-SLES-70', barcode: '6221001000028', ar: 'تكسابون SLES 70%', en: 'Sodium Laureth Sulfate 70%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.050000', policy: 'FEFO', buy: 92, sell: 0, min: 150, max: 1500, wh: whDetRmId, rack: 'DET-A1', qty: 640, expDays: 290, sup: supDetChemId },
     { key: 'labsa', code: 'RM-LABSA-96', barcode: '6221001000035', ar: 'سلفونيك أسيد 96% (LABSA)', en: 'Linear Alkyl Benzene Sulfonic Acid 96%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '1.060000', policy: 'FEFO', buy: 84, sell: 0, min: 200, max: 2000, wh: whDetRmId, rack: 'DET-A2', qty: 520, expDays: 320, sup: supDetChemId },
     { key: 'naoh', code: 'RM-NAOH-99', barcode: '6221001000042', ar: 'صودا كاوية قشور 99%', en: 'Caustic Soda Flakes 99%', type: 'chemical', dept: 'detergents', uom: 'kg', density: '2.130000', policy: 'FIFO', buy: 48, sell: 0, min: 50, max: 600, wh: whDetRmId, rack: 'DET-A3', qty: 180, expDays: 500, sup: supDetChemId },
@@ -825,7 +825,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   const prDetId = generateUuid();
   await conn.queryRaw(
     `INSERT INTO public.purchase_requests (id, request_no, department, status, items_json, notes, requested_by)
-     VALUES ($1,'PR-DET-001','detergents','quoted',$2,'تعويض نقص البيتائين تحت الحد الأدنى — قطاع المنظفات','خالد فؤاد')`,
+     VALUES ($1,'PR-DET-001','detergents','quoted',$2,'تعويض نقص البيتائين تحت الحد الأدنى','خالد فؤاد')`,
     [prDetId, JSON.stringify([{ itemId: ids.betaine, itemCode: 'RM-CAPB-30', itemName: 'كوكاميدوبروبيل بيتائين', qty: 200, uom: 'kg' }])]
   );
   await conn.queryRaw(

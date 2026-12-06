@@ -318,17 +318,6 @@ export function SectionHeader({
             <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-tight">
               {title}
             </h1>
-            {wCfg && (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-sm"
-                style={{
-                  background: wCfg.gradient,
-                }}
-              >
-                <Icon3D name={wCfg.icon} className="h-3.5 w-3.5" glow={false} />
-                <span>{locale === 'ar' ? `${wCfg.shortAr} فقط` : `${wCfg.shortEn} only`}</span>
-              </span>
-            )}
           </div>
           {subtitle && (
             <p className="text-xs sm:text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-muted)' }}>

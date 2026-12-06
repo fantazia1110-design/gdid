@@ -168,7 +168,7 @@ export function CoursesView() {
                           : 'linear-gradient(135deg, #d97706, #92400e)',
                   }}
                 >
-                  {activeWorld === 'detergents' ? 'قسم المنظفات (مستقل)' : activeWorld === 'cosmetics' ? 'قسم التجميل (مستقل)' : 'قسم العطور (مستقل)'}
+                  {activeWorld === 'detergents' ? 'المنظفات' : activeWorld === 'cosmetics' ? 'مستحضرات التجميل' : 'العطور'}
                 </div>
               ) : (
                 <BravoSelect value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="bravo-input w-full px-3 py-2">

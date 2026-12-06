@@ -383,7 +383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={exitToWorldSelector}
-                title={locale === 'ar' ? `${worldCfg.worldTitleAr} — العودة للشاشات الثلاث` : `${worldCfg.worldTitleEn} — All 3 Worlds`}
+                title={locale === 'ar' ? `${worldCfg.worldTitleAr} — العودة للأقسام الرئيسية` : `${worldCfg.worldTitleEn} — Main Departments`}
                 className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 transition-transform hover:scale-105 cursor-pointer shadow-sm"
                 style={{
                   background: worldCfg.gradient,
@@ -396,7 +396,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={exitToWorldSelector}
-                  title={locale === 'ar' ? 'العودة للشاشات الثلاث' : 'Back to 3 Worlds'}
+                  title={locale === 'ar' ? 'العودة للأقسام الرئيسية' : 'Back to Departments'}
                   className="lg:hidden mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 cursor-pointer shadow-sm"
                   style={{
                     background: worldCfg.gradient,
@@ -420,14 +420,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {getWorldTitle(worldCfg.id, locale)}
                       </div>
                       <div className="text-[10px] font-semibold truncate mt-0.5 text-white/85">
-                        {locale === 'ar' ? `بيانات ${worldCfg.shortAr} فقط` : `${worldCfg.shortEn} only`}
+                        {locale === 'ar' ? worldCfg.nameAr : worldCfg.nameEn}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={exitToWorldSelector}
-                    title={locale === 'ar' ? 'العودة للشاشات الثلاث' : 'Back to 3 Worlds'}
+                    title={locale === 'ar' ? 'العودة للأقسام الرئيسية' : 'Back to Departments'}
                     className="shrink-0 rounded-xl border border-white/30 bg-black/20 px-2.5 py-1 text-[10px] font-extrabold text-white transition-colors hover:bg-black/35 cursor-pointer whitespace-nowrap"
                   >
                     {locale === 'ar' ? 'تبديل' : 'Switch'}
@@ -553,7 +553,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         style={{ borderColor: 'var(--border-subtle)' }}
                       >
                         <span className="text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                          {locale === 'ar' ? 'تبديل العالم الصناعي' : 'Switch Industrial World'}
+                          {locale === 'ar' ? 'الأقسام الرئيسية' : 'Main Departments'}
                         </span>
                         <span
                           className="font-num rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold text-white"
@@ -599,7 +599,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 {getWorldTitle(w.id, locale)}
                               </div>
                               <div className="text-[10px] font-num mt-0.5" style={{ color: isCur ? 'rgba(255,255,255,0.88)' : 'var(--text-muted)' }}>
-                                {locale === 'ar' ? `${w.shortAr} فقط · ${w.costCenter}` : `${w.shortEn} only · ${w.costCenter}`}
+                                {locale === 'ar' ? `${w.nameAr} · ${w.costCenter}` : `${w.nameEn} · ${w.costCenter}`}
                               </div>
                             </div>
                             {isCur && (
@@ -623,7 +623,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           }}
                         >
                           <Icon3D name="grid" className="h-3.5 w-3.5" glow={false} />
-                          <span>{locale === 'ar' ? 'عرض الشاشات الثلاث الرئيسية' : 'Open 3-World Gateway'}</span>
+                          <span>{locale === 'ar' ? 'عرض الأقسام الرئيسية الثلاثة' : 'View All Departments'}</span>
                         </button>
                       </div>
                     </motion.div>
@@ -1327,7 +1327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {worldCfg && (
                 <div className="p-3 border-b space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
                   <div className="flex items-center justify-between text-[10px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
-                    <span>{locale === 'ar' ? 'العالم النشط' : 'Active World'}</span>
+                    <span>{locale === 'ar' ? 'القسم الرئيسي' : 'Department'}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -1337,7 +1337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       className="font-extrabold underline cursor-pointer"
                       style={{ color: worldCfg.hexBright }}
                     >
-                      {locale === 'ar' ? 'الشاشات الثلاث' : 'All 3 Screens'}
+                      {locale === 'ar' ? 'كل الأقسام' : 'All Departments'}
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
