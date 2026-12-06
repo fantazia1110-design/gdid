@@ -1,10 +1,6 @@
 name: Deploy Interactive Preview to GitHub Pages
 
 on:
-  push:
-    branches:
-      - main
-      - arena/3c62fe07-gdid
   workflow_dispatch:
 
 permissions:
