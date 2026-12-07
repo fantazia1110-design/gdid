@@ -1097,6 +1097,12 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
   overflow: hidden;
 }
 
+/* Prevent unlayered position:relative on .bravo-card/.bravo-spotlight from hijacking Tailwind v4 sticky utilities */
+.bravo-card.sticky,
+.bravo-spotlight.sticky {
+  position: sticky;
+}
+
 .bravo-spotlight::before {
   content: '';
   position: absolute;

@@ -66,9 +66,10 @@ export function PosView() {
   };
 
   useEffect(() => {
+    setDept('all');
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantSwitchCounter]);
+  }, [tenantSwitchCounter, activeWorld]);
 
   const addToCart = (item: PosProduct) => {
     setCart((prev) => {
@@ -192,8 +193,8 @@ export function PosView() {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 space-y-4 min-w-0">
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <form onSubmit={handleBarcode} className="flex gap-2 flex-1">
               <div className="relative flex-1">
@@ -209,18 +210,20 @@ export function PosView() {
                 إضافة
               </button>
             </form>
-            <SegmentedTabs
-              layoutId="pos-dept"
-              size="sm"
-              value={dept}
-              onChange={setDept}
-              options={[
-                { id: 'all', label: 'الكل' },
-                { id: 'detergents', label: 'منظفات', color: 'var(--dept-detergents)' },
-                { id: 'cosmetics', label: 'تجميل', color: 'var(--dept-cosmetics)' },
-                { id: 'perfumes', label: 'عطور', color: 'var(--dept-perfumes)' },
-              ]}
-            />
+            {!activeWorld && (
+              <SegmentedTabs
+                layoutId="pos-dept"
+                size="sm"
+                value={dept}
+                onChange={setDept}
+                options={[
+                  { id: 'all', label: 'الكل' },
+                  { id: 'detergents', label: 'منظفات', color: 'var(--dept-detergents)' },
+                  { id: 'cosmetics', label: 'تجميل', color: 'var(--dept-cosmetics)' },
+                  { id: 'perfumes', label: 'عطور', color: 'var(--dept-perfumes)' },
+                ]}
+              />
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
@@ -273,10 +276,11 @@ export function PosView() {
                         {fmtMoney(p.sale_price)}
                       </span>
                       <span
-                        className="flex h-6 w-6 items-center justify-center rounded-lg opacity-70 group-hover:opacity-100 transition-opacity"
-                        style={{ background: 'var(--surface-pill)' }}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold text-white"
+                        style={{ background: 'var(--accent)', borderColor: 'var(--accent-deep)' }}
                       >
-                        <Icon3D name="plus" size="sm" glow={false} />
+                        <Icon3D name="plus" size="xs" glow={false} />
+                        <span>أضف</span>
                       </span>
                     </div>
                   </div>
@@ -286,8 +290,9 @@ export function PosView() {
           </div>
         </div>
 
-        {/* Tactile Frosted Cart Panel */}
-        <SpotlightCard className="lg:col-span-4 p-5 flex flex-col justify-between gap-4 h-fit sticky top-20">
+        {/* Tactile Frosted Cart Panel — plain sticky wrapper avoids unlayered .bravo-spotlight position:relative + top-20 overlap */}
+        <div className="lg:col-span-4 lg:sticky lg:top-20 self-start min-w-0">
+          <SpotlightCard className="p-5 flex flex-col justify-between gap-4">
           <div className="relative z-10 space-y-3.5">
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
               <span className="text-sm font-extrabold inline-flex items-center gap-2">
@@ -381,15 +386,21 @@ export function PosView() {
           </div>
 
           <div className="relative z-10 space-y-3.5 border-t pt-4 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <span className="font-bold">خصم (%)</span>
               <input
                 type="number"
+                inputMode="decimal"
+                dir="ltr"
+                lang="en"
                 min={0}
                 max={50}
                 value={discountPct}
-                onChange={(e) => setDiscountPct(Number(e.target.value))}
-                className="bravo-input font-num w-20 px-2.5 py-1.5 text-end"
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  setDiscountPct(Number.isFinite(n) ? Math.max(0, Math.min(50, n)) : 0);
+                }}
+                className="bravo-input font-num w-24 px-3 py-1.5 text-center text-sm font-extrabold tabular-nums"
               />
             </div>
             <div
@@ -400,8 +411,14 @@ export function PosView() {
                 <span style={{ color: 'var(--text-muted)' }}>الفرعي</span>
                 <span className="font-num font-semibold">{fmtMoney(subtotal)}</span>
               </div>
+              {discountAmt > 0 && (
+                <div className="flex justify-between">
+                  <span style={{ color: 'var(--text-muted)' }}>الخصم ({fmtNum(discountPct, 0)}%)</span>
+                  <span className="font-num font-bold" style={{ color: '#f43f5e' }}>-{fmtMoney(discountAmt)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
-                <span style={{ color: 'var(--text-muted)' }}>الضريبة ({taxPct}%)</span>
+                <span style={{ color: 'var(--text-muted)' }}>الضريبة ({fmtNum(taxPct, 0)}%)</span>
                 <span className="font-num font-semibold">{fmtMoney(tax)}</span>
               </div>
               <div
@@ -429,12 +446,13 @@ export function PosView() {
               type="button"
               disabled={cart.length === 0}
               onClick={() => void checkout()}
-              className="bravo-btn bravo-btn-primary w-full rounded-xl py-3.5 text-sm disabled:opacity-40"
+              className="bravo-btn bravo-btn-primary w-full rounded-xl py-3.5 px-4 text-sm font-extrabold disabled:opacity-50"
             >
               تحصيل وإصدار الإيصال ({fmtMoney(total)})
             </button>
           </div>
-        </SpotlightCard>
+          </SpotlightCard>
+        </div>
       </div>
 
       {shifts.length > 0 && (
