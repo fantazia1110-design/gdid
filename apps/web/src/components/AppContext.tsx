@@ -36,11 +36,15 @@ import { createAutoNumeralEngine, type AutoNumeralController } from '@/lib/numer
 import {
   cacheApiResponse,
   cacheLicenseSnapshot,
+  clearOfflineApiCache,
   clearSyncedBrowserOps,
   enqueueBrowserOp,
   getOrCreateDeviceId,
+  hydrateOfflineStore,
   loadOfflineQueue,
   readCachedApiResponse,
+  readCachedApiResponseAsync,
+  registerBravoServiceWorker,
   saveOfflineQueue,
   type BrowserOfflineOp,
 } from '@/lib/offline-client';
@@ -220,7 +224,23 @@ export interface FxMetaState {
   refreshHours: number;
 }
 
-export type SettingsTabId = 'engines' | 'users' | 'backups' | 'fx' | 'units' | 'audit';
+export type SettingsTabId = 'engines' | 'network' | 'users' | 'backups' | 'fx' | 'units' | 'audit';
+
+export interface RealtimeClientEvent {
+  id: number;
+  type: 'mutation' | 'presence' | 'sync' | 'license' | 'test' | 'ping';
+  tenantSlug: string;
+  module: string;
+  method?: string;
+  department?: string | null;
+  actorUserId?: string;
+  actorName?: string;
+  deviceId?: string | null;
+  summaryAr?: string;
+  summaryEn?: string;
+  at: string;
+  peersCount: number;
+}
 
 export interface TenantUnitRecord {
   id: string;
@@ -402,6 +422,16 @@ interface AppContextValue {
   syncNow: () => Promise<void>;
   clearSyncedQueue: () => void;
   syncing: boolean;
+  realtimeStatus: 'connected' | 'connecting' | 'offline' | 'static';
+  realtimePeers: number;
+  lastRealtimeEvent: RealtimeClientEvent | null;
+  realtimePendingRefresh: boolean;
+  applyRealtimeRefresh: () => void;
+  swStatus: 'active' | 'installing' | 'unsupported' | 'unregistered';
+  canInstallPwa: boolean;
+  triggerPwaInstall: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
+  deviceId: string;
+  offlineBackend: 'indexeddb' | 'localstorage' | 'memory';
   viewModes: Record<string, 'table' | 'grid'>;
   setSectionViewMode: (section: string, mode: 'table' | 'grid') => void;
   toast: (message: string, kind?: ToastItem['kind']) => void;
@@ -432,6 +462,7 @@ const SESSION_TOKEN_STORAGE_KEY = 'bravo_session_token_v1';
 const ACTIVE_WORLD_STORAGE_KEY = 'bravo_active_world_v1';
 const SESSION_HEADER_NAME = 'X-Bravo-Session';
 const WORLD_HEADER_NAME = 'X-Bravo-World';
+const DEVICE_HEADER_NAME = 'X-Bravo-Device';
 
 function readSafeStorage(kind: 'local' | 'session', key: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -511,6 +542,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [simulatedOffline, setSimulatedOffline] = useState(false);
   const [offlineQueue, setOfflineQueue] = useState<BrowserOfflineOp[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<'connected' | 'connecting' | 'offline' | 'static'>('offline');
+  const [realtimePeers, setRealtimePeers] = useState(1);
+  const [lastRealtimeEvent, setLastRealtimeEvent] = useState<RealtimeClientEvent | null>(null);
+  const [realtimePendingRefresh, setRealtimePendingRefresh] = useState(false);
+  const [swStatus, setSwStatus] = useState<'active' | 'installing' | 'unsupported' | 'unregistered'>('unregistered');
+  const [offlineBackend, setOfflineBackend] = useState<'indexeddb' | 'localstorage' | 'memory'>('localstorage');
+  const [deviceId, setDeviceId] = useState<string>('web-ssr');
+  const [canInstallPwa, setCanInstallPwa] = useState(false);
+  const deferredInstallPromptRef = useRef<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> } | null>(null);
+  const lastSseIdRef = useRef<number>(0);
+  const sseRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [viewModes, setViewModes] = useState<Record<string, 'table' | 'grid'>>({});
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [tenantSwitchCounter, setTenantSwitchCounter] = useState(0);
@@ -1430,7 +1472,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const cacheKey = rawCacheKey && currentWorld ? `${currentWorld}:${rawCacheKey}` : rawCacheKey;
 
       if (!isOnline && method === 'GET' && cacheKey) {
-        const cached = readCachedApiResponse<T>(cacheKey);
+        const cached = (await readCachedApiResponseAsync<T>(cacheKey)) ?? readCachedApiResponse<T>(cacheKey);
         if (cached) return cached.data;
         throw new Error(locale === 'ar' ? 'لا يوجد اتصال بالإنترنت ولا توجد نسخة مخبأة لهذه الصفحة بعد.' : 'Offline and no local cached snapshot yet.');
       }
@@ -1450,6 +1492,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (currentWorld && !headers.has(WORLD_HEADER_NAME)) {
         headers.set(WORLD_HEADER_NAME, currentWorld);
+      }
+      const devId = getOrCreateDeviceId();
+      if (devId && !headers.has(DEVICE_HEADER_NAME)) {
+        headers.set(DEVICE_HEADER_NAME, devId);
       }
 
       const { cacheKey: _ck, skipWorldScope: _sw, ...fetchInit } = init || {};
@@ -1774,6 +1820,183 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [isOnline, user]
   );
 
+  const applyRealtimeRefresh = useCallback(() => {
+    setRealtimePendingRefresh(false);
+    setTenantSwitchCounter((c) => c + 1);
+  }, []);
+
+  const triggerPwaInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
+    const deferred = deferredInstallPromptRef.current;
+    if (!deferred) return 'unavailable';
+    try {
+      await deferred.prompt();
+      const choice = await deferred.userChoice;
+      if (choice.outcome === 'accepted') {
+        deferredInstallPromptRef.current = null;
+        setCanInstallPwa(false);
+      }
+      return choice.outcome;
+    } catch {
+      return 'unavailable';
+    }
+  }, []);
+
+  // Boot: Hydrate IndexedDB offline store, register PWA Service Worker, and listen for beforeinstallprompt
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setDeviceId(getOrCreateDeviceId());
+    void hydrateOfflineStore().then(({ queue, backend }) => {
+      setOfflineBackend(backend);
+      if (queue.length > 0) setOfflineQueue(queue);
+    });
+    void registerBravoServiceWorker().then((st) => setSwStatus(st));
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      deferredInstallPromptRef.current = e as unknown as {
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+      };
+      setCanInstallPwa(true);
+    };
+    const onInstalled = () => {
+      deferredInstallPromptRef.current = null;
+      setCanInstallPwa(false);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  // Live Multi-Employee Real-Time Stream (SSE, strictly isolated per tenantSlug & department)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (process.env.NEXT_PUBLIC_STATIC_PREVIEW === '1') {
+      setRealtimeStatus('static');
+      setRealtimePeers(1);
+      return;
+    }
+    if (!user || !isOnline || typeof EventSource === 'undefined') {
+      setRealtimeStatus('offline');
+      return;
+    }
+
+    const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+    if (!tok) {
+      setRealtimeStatus('offline');
+      return;
+    }
+
+    let disposed = false;
+    let es: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
+    const myDeviceId = getOrCreateDeviceId();
+
+    const isEditingField = () => {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName.toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement).isContentEditable;
+    };
+
+    const handleIncoming = (raw: string) => {
+      try {
+        const ev = JSON.parse(raw) as RealtimeClientEvent;
+        if (!ev || ev.tenantSlug !== user.tenantSlug) return;
+        if (typeof ev.id === 'number' && ev.id > lastSseIdRef.current) {
+          lastSseIdRef.current = ev.id;
+        }
+        if (typeof ev.peersCount === 'number' && ev.peersCount >= 1) {
+          setRealtimePeers(ev.peersCount);
+        }
+        if (ev.type === 'presence' || ev.type === 'ping') return;
+
+        setLastRealtimeEvent(ev);
+        window.dispatchEvent(new CustomEvent('bravo:realtime', { detail: ev }));
+
+        if (ev.type === 'test') {
+          toast(locale === 'ar' ? ev.summaryAr || 'إشارة بث لحظي' : ev.summaryEn || 'Live ping received', 'info');
+          return;
+        }
+
+        // Ignore echo from the exact same browser device that initiated the mutation
+        if (ev.deviceId && ev.deviceId === myDeviceId) return;
+
+        // Respect strict 3-world isolation when event belongs to a specific industrial world
+        if (ev.department && activeWorldRef.current && ev.department !== activeWorldRef.current) {
+          return;
+        }
+
+        if (isEditingField()) {
+          setRealtimePendingRefresh(true);
+          return;
+        }
+
+        if (sseRefreshTimerRef.current) clearTimeout(sseRefreshTimerRef.current);
+        sseRefreshTimerRef.current = setTimeout(() => {
+          if (disposed) return;
+          if (isEditingField()) {
+            setRealtimePendingRefresh(true);
+          } else {
+            setTenantSwitchCounter((c) => c + 1);
+            if (ev.summaryAr || ev.summaryEn) {
+              toast(locale === 'ar' ? ev.summaryAr || 'تم تحديث البيانات لحظيًا' : ev.summaryEn || 'Data updated live', 'info');
+            }
+          }
+        }, 450);
+      } catch {
+        // ignore malformed event chunk
+      }
+    };
+
+    const connect = () => {
+      if (disposed) return;
+      setRealtimeStatus('connecting');
+      const params = new URLSearchParams();
+      params.set('token', tok);
+      params.set('device', myDeviceId);
+      if (activeWorldRef.current) params.set('department', activeWorldRef.current);
+      if (lastSseIdRef.current > 0) params.set('sinceId', String(lastSseIdRef.current));
+
+      es = new EventSource(`/api/v1/realtime?${params.toString()}`);
+      es.addEventListener('ready', (e) => {
+        attempt = 0;
+        setRealtimeStatus('connected');
+        try {
+          const d = JSON.parse((e as MessageEvent).data) as { peersCount?: number };
+          if (typeof d.peersCount === 'number' && d.peersCount >= 1) setRealtimePeers(d.peersCount);
+        } catch {
+          // ignore
+        }
+      });
+      for (const evtName of ['mutation', 'presence', 'sync', 'license', 'test']) {
+        es.addEventListener(evtName, (e) => handleIncoming((e as MessageEvent).data));
+      }
+      es.onerror = () => {
+        es?.close();
+        es = null;
+        if (disposed) return;
+        setRealtimeStatus('connecting');
+        const delay = Math.min(15_000, 1500 * Math.pow(2, attempt));
+        attempt = Math.min(attempt + 1, 5);
+        reconnectTimer = setTimeout(connect, delay);
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      es?.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (sseRefreshTimerRef.current) clearTimeout(sseRefreshTimerRef.current);
+    };
+  }, [user, isOnline, locale, toast]);
+
   const logoutUser = useCallback(async () => {
     loginGenRef.current += 1;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -1785,6 +2008,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       headers,
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
+    // Clear offline API cache & SW API cache so shared devices never leak previous tenant snapshots
+    void clearOfflineApiCache();
+    lastSseIdRef.current = 0;
     authTokenRef.current = null;
     activeWorldRef.current = null;
     writeSafeStorage('session', SESSION_TOKEN_STORAGE_KEY, null);
@@ -1794,6 +2020,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setLicense(null);
     setAvailableTenants([]);
+    setRealtimePendingRefresh(false);
+    setRealtimeStatus('offline');
   }, []);
 
   const switchTenant = useCallback(
@@ -1815,6 +2043,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : null
         );
         setLicense(res.license);
+        void clearOfflineApiCache();
+        lastSseIdRef.current = 0;
+        setRealtimePendingRefresh(false);
         if (activeWorldRef.current) {
           writeSafeStorage('session', ACTIVE_WORLD_STORAGE_KEY, `${res.tenant.slug}:${activeWorldRef.current}`);
         }
@@ -2068,6 +2299,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         syncNow,
         clearSyncedQueue,
         syncing,
+        realtimeStatus,
+        realtimePeers,
+        lastRealtimeEvent,
+        realtimePendingRefresh,
+        applyRealtimeRefresh,
+        swStatus,
+        canInstallPwa,
+        triggerPwaInstall,
+        deviceId,
+        offlineBackend,
         viewModes,
         setSectionViewMode,
         toast,

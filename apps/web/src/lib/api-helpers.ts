@@ -5,7 +5,9 @@ import { TenantIsolationError } from '@bravo/db';
 import { seedAll } from '@bravo/db/seed';
 import {
   DomainError,
+  inferRealtimeModule,
   invalidateTenantDashboardCache,
+  publishRealtimeEvent,
   verifySession,
   type AuthContext,
   type PaginationInput,
@@ -21,14 +23,23 @@ import {
 export const SESSION_COOKIE_NAME = 'bravo_session';
 export const SESSION_HEADER_NAME = 'x-bravo-session';
 export const WORLD_HEADER_NAME = 'x-bravo-world';
+export const DEVICE_HEADER_NAME = 'x-bravo-device';
 
 export type IndustrialWorldCode = 'detergents' | 'cosmetics' | 'perfumes';
 const VALID_WORLDS = new Set<string>(['detergents', 'cosmetics', 'perfumes']);
 
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
-const reqMetaMap = new WeakMap<NextRequest, { tenantSlug?: string; rl?: RateLimitResult }>();
+interface ReqMeta {
+  tenantSlug?: string;
+  userId?: string;
+  fullName?: string;
+  deviceId?: string | null;
+  department?: IndustrialWorldCode;
+  rl?: RateLimitResult;
+}
+const reqMetaMap = new WeakMap<NextRequest, ReqMeta>();
 
-function setReqMeta(req: NextRequest, patch: { tenantSlug?: string; rl?: RateLimitResult }) {
+function setReqMeta(req: NextRequest, patch: Partial<ReqMeta>) {
   const prev = reqMetaMap.get(req) ?? {};
   reqMetaMap.set(req, { ...prev, ...patch });
 }
@@ -135,14 +146,22 @@ export async function requireAuth(req: NextRequest): Promise<
 
   // 2. Fair per-user rate limit (`tenantSlug:userId`)
   const userRl = await checkUserRateLimit(session.tenantSlug, session.userId);
-  setReqMeta(req, { tenantSlug: session.tenantSlug, rl: userRl });
+  const clientDeviceId = req.headers.get(DEVICE_HEADER_NAME)?.trim() || session.deviceId || null;
+  setReqMeta(req, {
+    tenantSlug: session.tenantSlug,
+    userId: session.userId,
+    fullName: session.fullName,
+    deviceId: clientDeviceId,
+    department: extractDepartmentScope(req),
+    rl: userRl,
+  });
   if (!userRl.allowed) {
     throw new DomainError('RATE_LIMITED', 'Too many requests. Please slow down and try again shortly.', 429, {
       retryAfterSec: userRl.retryAfterSec,
     });
   }
 
-  return { ...session, rawToken: token };
+  return { ...session, deviceId: clientDeviceId ?? session.deviceId, rawToken: token };
 }
 
 export function handleApiError(err: unknown, rl?: RateLimitResult): NextResponse {
@@ -192,7 +211,7 @@ export function withApi(
       if (meta?.rl) {
         applyRateLimitHeaders(res, meta.rl);
       }
-      // Keep dashboard cache immediately fresh after any successful tenant mutation
+      // Keep dashboard cache immediately fresh AND broadcast tenant-isolated SSE updates after any successful mutation
       if (
         meta?.tenantSlug &&
         res.status < 400 &&
@@ -200,6 +219,20 @@ export function withApi(
         req.nextUrl.pathname !== '/api/v1/auth'
       ) {
         invalidateTenantDashboardCache(meta.tenantSlug);
+        const p = req.nextUrl.pathname;
+        if (p !== '/api/v1/realtime' && p !== '/api/v1/network' && p !== '/api/v1/licenses/offline') {
+          const mod = inferRealtimeModule(p);
+          publishRealtimeEvent({
+            tenantSlug: meta.tenantSlug,
+            type: mod === 'sync' ? 'sync' : 'mutation',
+            module: mod,
+            method: req.method.toUpperCase(),
+            department: meta.department ?? null,
+            actorUserId: meta.userId,
+            actorName: meta.fullName,
+            deviceId: meta.deviceId ?? null,
+          });
+        }
       }
       return res;
     } catch (err) {

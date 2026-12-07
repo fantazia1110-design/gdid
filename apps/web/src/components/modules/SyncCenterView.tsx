@@ -16,6 +16,11 @@ export function SyncCenterView() {
     enqueueOffline,
     syncNow,
     syncing,
+    openSettingsTab,
+    realtimeStatus,
+    realtimePeers,
+    offlineBackend,
+    swStatus,
     toast,
     tenantSwitchCounter,
   } = useApp();
@@ -131,10 +136,19 @@ export function SyncCenterView() {
     <div className="space-y-6">
       <SectionHeader
         title="المزامنة والعمل دون اتصال"
-        subtitle="طابور العمليات المحلية وحالة المزامنة"
+        subtitle={`طابور العمليات المحلية (${offlineBackend === 'indexeddb' ? 'IndexedDB' : 'LocalStorage'}) · PWA SW: ${swStatus === 'active' ? 'مفعّل' : 'متاح'} · البث اللحظي: ${realtimeStatus === 'connected' ? `مباشر (${realtimePeers})` : 'محلي'}`}
         icon={<Icon3D name="sync_center" className="h-7 w-7" />}
         actions={
           <>
+            <button
+              type="button"
+              onClick={() => openSettingsTab('network')}
+              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+            >
+              <Icon3D name="globe" size="xs" glow={false} />
+              <span>مركز الشبكة وQR وحزم التصدير</span>
+            </button>
             <button
               type="button"
               onClick={() => setSimulatedOffline(!simulatedOffline)}

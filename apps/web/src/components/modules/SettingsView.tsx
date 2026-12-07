@@ -19,6 +19,7 @@ import {
 } from '@bravo/core/client';
 import { useApp, type NavSectionId, type SettingsTabId } from '../AppContext';
 import { UnitsPackagingStudio } from './UnitsPackagingStudio';
+import { NetworkHubPanel } from './NetworkHubPanel';
 import { ConfirmDeleteModal, CurrencyBadge, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 import { getCurrencyDef, getCurrencyName, getCurrencyRegion, getCurrencyShortLabel, getCurrencyVisual } from '@/lib/currency-meta';
 import {
@@ -355,6 +356,7 @@ export function SettingsView() {
         onChange={(v) => setSection(v as typeof section)}
         options={[
           { id: 'engines', label: 'محركات الإعدادات (10)', icon: <Icon3D name="settings" className="h-4 w-4" glow={false} /> },
+          { id: 'network', label: 'الشبكة والأوفلاين والتراخيص', icon: <Icon3D name="online" className="h-4 w-4" glow={false} /> },
           { id: 'users', label: 'المستخدمون والمقاعد وRBAC', icon: <Icon3D name="partners" className="h-4 w-4" glow={false} /> },
           { id: 'backups', label: 'النسخ الاحتياطي المشفر', icon: <Icon3D name="backup" className="h-4 w-4" glow={false} /> },
           { id: 'fx', label: 'العملات والدول', icon: <Icon3D name="globe" className="h-4 w-4" glow={false} /> },
@@ -362,6 +364,9 @@ export function SettingsView() {
           { id: 'audit', label: 'سجل التدقيق (Audit Log)', icon: <Icon3D name="history" className="h-4 w-4" glow={false} /> },
         ]}
       />
+
+      {/* Zero-Cost Local-First Network, Real-Time SSE, Offline PWA & Ed25519 Licensing Hub */}
+      {section === 'network' && <NetworkHubPanel />}
 
       {/* 10 Central Settings Engines */}
       {section === 'engines' && (

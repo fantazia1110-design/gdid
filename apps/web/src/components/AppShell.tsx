@@ -98,6 +98,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     offlineQueue,
     syncNow,
     syncing,
+    realtimeStatus,
+    realtimePeers,
+    realtimePendingRefresh,
+    applyRealtimeRefresh,
     logoutUser,
     switchTenant,
     globalSearch,
@@ -643,6 +647,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Icon3D name="refresh" size="xs" glow={false} className={syncing ? 'animate-spin' : ''} />
                 <span>{locale === 'ar' ? 'مزامنة' : 'Sync'}</span>
                 <span className="font-num">({pendingCount})</span>
+              </button>
+            )}
+
+            {realtimePendingRefresh && isOnline && (
+              <button
+                type="button"
+                onClick={applyRealtimeRefresh}
+                className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+                title={locale === 'ar' ? 'يوجد تحديث جديد من موظف آخر — اضغط لتحديث الجدول' : 'New live update available'}
+              >
+                <span className="h-2 w-2 rounded-full bg-white" />
+                <span>{locale === 'ar' ? 'تحديث لحظي' : 'Live update'}</span>
+              </button>
+            )}
+
+            {isOnline && realtimeStatus === 'connected' && !realtimePendingRefresh && (
+              <button
+                type="button"
+                onClick={() => openSettingsTab('network')}
+                className="bravo-btn hidden md:inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#047857', borderColor: '#065f46', color: '#ffffff' }}
+                title={locale === 'ar' ? 'البث اللحظي والشبكة المحلية والتراخيص الأوفلاين' : 'Live LAN hub & offline settings'}
+              >
+                <span className="h-2 w-2 rounded-full bg-white" />
+                <span>{locale === 'ar' ? 'مباشر' : 'Live'}</span>
+                <span className="font-num">({realtimePeers})</span>
               </button>
             )}
 

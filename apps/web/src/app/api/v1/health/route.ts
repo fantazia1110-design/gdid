@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDbManager } from '@bravo/db';
-import { getServiceCacheStats } from '@bravo/services';
+import { getRealtimeBusStats, getServiceCacheStats } from '@bravo/services';
 import { ensureBootstrapped, withApi } from '@/lib/api-helpers';
 import { getRateLimiterStats } from '@/lib/rate-limit';
 
@@ -20,6 +20,7 @@ export const GET = withApi(async () => {
     pool: mgr.getStats(),
     cache: getServiceCacheStats(),
     rateLimiter: getRateLimiterStats(),
+    realtime: getRealtimeBusStats(),
     memoryMb: {
       rss: Math.round(mem.rss / 1048576),
       heapUsed: Math.round(mem.heapUsed / 1048576),

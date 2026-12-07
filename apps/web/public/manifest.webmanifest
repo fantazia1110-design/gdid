@@ -1,0 +1,23 @@
+{
+  "id": "bravo-erp-2027",
+  "name": "BRAVO ERP 2027 — منظومة إدارة المصانع والأعمال",
+  "short_name": "BRAVO ERP",
+  "description": "نظام ERP متكامل أوفلاين وأونلاين لإدارة مصانع المنظفات ومستحضرات التجميل والعطور مع بث لحظي ومزامنة ذكية وتراخيص Ed25519.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080a10",
+  "theme_color": "#080a10",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

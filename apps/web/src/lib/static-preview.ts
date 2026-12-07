@@ -996,6 +996,61 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     return jsonResp({ assets: [] });
   }
 
+  // Real-time status, Network Hub, and Offline Ed25519 License preview stubs
+  if (path === '/api/v1/realtime' && method === 'GET') {
+    return jsonResp({
+      tenantSlug,
+      presence: { peersCount: 1, uniqueUsers: 1, peers: [], recentEvents: [] },
+      bus: { activeTenants: 1, activeConnections: 1, totalPublished: 0, totalDelivered: 0, redisPubSubEnabled: false, redisBridgeActive: false },
+      timestamp: new Date().toISOString(),
+    });
+  }
+  if (path === '/api/v1/network' && method === 'GET') {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    return jsonResp({
+      tenantSlug,
+      hostname: 'static-preview',
+      platform: 'browser/pwa',
+      port: 3000,
+      dbDriver: 'pglite',
+      requestOrigin: origin,
+      primaryUrl: origin,
+      lanAddresses: [{ iface: 'LAN', address: '192.168.1.10', url: 'http://192.168.1.10:3000', kind: 'lan', labelAr: 'مثال شبكة محلية (عند التشغيل على الجهاز)', labelEn: 'Sample Local LAN' }],
+      config: {
+        mode: 'lan_only',
+        branchCode: 'MAIN',
+        branchName: 'الفرع الرئيسي',
+        remoteTunnelUrl: '',
+        byoDbProvider: 'none',
+        byoDbHostHint: '',
+        autoRealtimeRefresh: true,
+        updatedAt: null,
+        updatedBy: null,
+      },
+      commands: {
+        cloudflareQuick: 'cloudflared tunnel --url http://localhost:3000',
+        cloudflareNamed: `cloudflared tunnel login && cloudflared tunnel create bravo-${tenantSlug}`,
+        tailscaleServe: 'tailscale up && tailscale serve --bg http://localhost:3000',
+        tailscaleFunnel: 'tailscale funnel --bg 3000',
+        lanStart: 'npm --workspace=@bravo/web run start',
+        byoEnvTemplate: 'BRAVO_DB_DRIVER=postgres\nBRAVO_CENTRAL_DATABASE_URL="postgresql://USER:PASSWORD@HOST/bravo_central?sslmode=require"',
+      },
+      presence: { peersCount: 1, uniqueUsers: 1, peers: [], recentEvents: [] },
+      realtimeStats: { activeConnections: 1, redisPubSubEnabled: false, redisBridgeActive: false },
+    });
+  }
+  if (path === '/api/v1/licenses/offline' && method === 'GET') {
+    return jsonResp({
+      tenantSlug,
+      canGenerate: true,
+      deviceId: u.searchParams.get('deviceId') || 'preview-device',
+      algorithm: 'Ed25519',
+      publicKeyPem: '-----BEGIN PUBLIC KEY-----\nPREVIEW-MODE-RUN-LOCAL-SERVER-FOR-KEYRING\n-----END PUBLIC KEY-----',
+      publicKeyFingerprint: 'PREVIEW00000000000000000',
+      activatedOffline: null,
+    });
+  }
+
   // Scoped GET modules
   const epMatch = path.match(/^\/api\/v1\/([a-z-]+)$/);
   if (epMatch && method === 'GET') {

@@ -76,6 +76,16 @@ export const metadata: Metadata = {
   title: 'BRAVO ERP 2027 — Industrial Manufacturing & Business Management Platform',
   description:
     'Complete multi-tenant SaaS ERP platform specialized in Detergents, Cosmetics, and Perfumes manufacturing with offline-first sync, formulation engine, costing calculator, QC, and double-entry accounting.',
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icon.svg',
+    apple: '/icon.svg',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'BRAVO ERP',
+  },
 };
 
 export const viewport: Viewport = {
