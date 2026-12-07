@@ -2219,7 +2219,8 @@ export function CostingView() {
                       setImportedBadge(null);
                       toast('تم إلغاء الربط — البيانات متاحة للتعديل الحر', 'info');
                     }}
-                    className="text-[10.5px] font-extrabold text-rose-400 underline underline-offset-2 cursor-pointer"
+                    className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
+                    style={{ background: SOLID_RED, borderColor: '#9f1239', color: '#ffffff' }}
                   >
                     إلغاء الربط
                   </button>
@@ -3045,10 +3046,11 @@ export function CostingView() {
                         type="button"
                         onClick={() => removeCustomOp(it.id)}
                         title="حذف البند"
-                        className="bravo-btn sm:col-span-1 h-8 rounded-lg text-white inline-flex items-center justify-center cursor-pointer hover:brightness-110"
-                        style={{ background: SOLID_RED }}
+                        className="bravo-btn sm:col-span-1 h-8 px-2 gap-1 rounded-lg border text-[10.5px] font-extrabold text-white inline-flex items-center justify-center whitespace-nowrap cursor-pointer hover:brightness-110"
+                        style={{ background: SOLID_RED, borderColor: '#9f1239', color: '#ffffff' }}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3 shrink-0" />
+                        <span>حذف</span>
                       </button>
                     </div>
                   ))}

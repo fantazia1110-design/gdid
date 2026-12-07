@@ -202,20 +202,25 @@ export function WorldSelectorScreen() {
             <button
               type="button"
               onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold uppercase"
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
               title="AR / EN / FR"
             >
-              {locale}
+              {locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}
             </button>
 
             <button
               type="button"
               onClick={logoutUser}
-              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-xs font-bold text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+              className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border h-8 px-3 text-xs font-extrabold text-white hover:brightness-110 transition-all cursor-pointer"
+              style={{
+                background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+                borderColor: '#9f1239',
+                color: '#ffffff',
+              }}
               title={tr('logout')}
             >
               <Icon3D name="logout" className="h-3.5 w-3.5" glow={false} />
-              <span className="hidden sm:inline">{tr('logout')}</span>
+              <span>{tr('logout')}</span>
             </button>
           </div>
         </div>

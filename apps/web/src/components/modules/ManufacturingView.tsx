@@ -540,7 +540,7 @@ export function ManufacturingView() {
               <button
                 type="button"
                 onClick={() => { setCreateOpen(false); openSettingsTab('units'); }}
-                className="text-amber-400 font-extrabold hover:underline cursor-pointer ms-auto"
+                className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer ms-auto"
               >
                 + إدارة العبوات
               </button>
@@ -590,10 +590,10 @@ export function ManufacturingView() {
                           <button
                             type="button"
                             onClick={() => setNewMo({ ...newMo, packaging: newMo.packaging.filter((_, i) => i !== idx) })}
-                            className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white text-[11px] font-extrabold border border-white/15"
-                            style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                            className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-white text-[10.5px] font-extrabold border whitespace-nowrap"
+                            style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)', borderColor: '#881337', color: '#ffffff' }}
                           >
-                            ×
+                            حذف
                           </button>
                         </td>
                       </tr>

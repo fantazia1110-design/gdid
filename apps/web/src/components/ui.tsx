@@ -1349,8 +1349,11 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
             key={m}
             type="button"
             onClick={() => setSectionViewMode(sectionCode, m)}
-            className="relative flex min-h-[30px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors"
-            style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
+            className="relative flex min-h-[30px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold cursor-pointer transition-colors"
+            style={{
+              background: active ? undefined : 'var(--bg-surface)',
+              color: active ? '#ffffff' : 'var(--text-primary)',
+            }}
           >
             {active && (
               <motion.span
@@ -1358,13 +1361,13 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
                 transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                 className="bravo-seg-pill-3d absolute inset-0 rounded-lg"
                 style={{
-                  background: 'linear-gradient(155deg, var(--accent-bright), var(--accent) 55%, var(--accent-deep))',
+                  background: 'linear-gradient(155deg, var(--accent) 0%, var(--accent-deep) 100%)',
                 }}
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
               <Icon3D name={m === 'table' ? 'table' : 'grid'} className="h-4 w-4" glow={false} />
-              <span className="hidden sm:inline">{tr(m === 'table' ? 'tableView' : 'gridView')}</span>
+              <span>{tr(m === 'table' ? 'tableView' : 'gridView')}</span>
             </span>
           </button>
         );
@@ -1810,11 +1813,12 @@ export function BravoSelect({
                           setHiIdx(0);
                           searchRef.current?.focus();
                         }}
-                        className="rounded-md p-0.5 cursor-pointer hover:bg-white/10"
-                        style={{ color: 'var(--text-muted)' }}
-                        aria-label="Clear search"
+                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold cursor-pointer shrink-0"
+                        style={{ background: 'var(--bg-elevated-2)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
+                        aria-label={isAr ? 'مسح البحث' : 'Clear search'}
                       >
                         <Icon3D name="close" size="xs" glow={false} />
+                        <span>{isAr ? 'مسح' : 'Clear'}</span>
                       </button>
                     ) : (
                       <span
@@ -2023,10 +2027,11 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   className="bravo-modal-close"
-                  aria-label="Close"
+                  aria-label="إغلاق"
                   title="إغلاق (ESC)"
                 >
-                  <Icon3D name="close" size="sm" glow={false} />
+                  <Icon3D name="close" size="xs" glow={false} />
+                  <span>إغلاق</span>
                 </button>
               </div>
             </div>
@@ -2318,11 +2323,10 @@ export function DataTable<T extends object>({
                           <button
                             type="button"
                             onClick={() => setHiddenCols(new Set())}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer transition hover:brightness-115"
-                            style={{ color: 'var(--accent-bright)', background: 'var(--surface-pill)' }}
+                            className="bravo-btn bravo-btn-primary inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
                           >
                             <Icon3D name="reset" size="xs" glow={false} />
-                            الكل
+                            إظهار الكل
                           </button>
                         )}
                       </div>
@@ -2613,10 +2617,12 @@ export function ToastContainer() {
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
-                className="relative z-10 rounded-lg p-1.5 text-white/80 hover:text-white hover:bg-black/25 transition-colors cursor-pointer"
-                aria-label="Dismiss"
+                className="relative z-10 inline-flex items-center gap-1 rounded-lg border border-white/30 px-2 py-1 text-[10.5px] font-extrabold text-white transition-colors cursor-pointer shrink-0 hover:brightness-110"
+                style={{ background: '#0f172a' }}
+                aria-label="إغلاق"
               >
                 <Icon3D name="close" size="xs" glow={false} />
+                <span>إغلاق</span>
               </button>
               <motion.span
                 aria-hidden="true"
@@ -2689,9 +2695,10 @@ export function ImageLightbox() {
                   type="button"
                   onClick={() => setLightboxImage(null)}
                   className="bravo-modal-close"
-                  aria-label="Close preview"
+                  aria-label="إغلاق المعاينة"
                 >
-                  <Icon3D name="close" size="sm" glow={false} />
+                  <Icon3D name="close" size="xs" glow={false} />
+                  <span>إغلاق</span>
                 </button>
               </div>
             </div>
@@ -2826,8 +2833,9 @@ export function ZoomableThumb({
     >
       <img src={resolved} alt="" aria-hidden="true" className="bravo-img-backdrop" />
       <img src={resolved} alt={alt} className="bravo-img-full bravo-img-zoom" />
-      <span className="absolute inset-0 z-10 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-        <Icon3D name="zoom_in" size="sm" glow={false} />
+      <span className="absolute inset-x-0 bottom-0 z-10 py-0.5 text-[9px] font-extrabold text-white text-center opacity-0 group-hover:opacity-100 flex items-center justify-center gap-0.5 transition-opacity" style={{ background: '#0f172a' }}>
+        <Icon3D name="zoom_in" size="xs" glow={false} />
+        <span>تكبير</span>
       </span>
     </button>
   );
@@ -2842,7 +2850,7 @@ export function RowActionButtons({
   onDelete,
   editLabel,
   deleteLabel,
-  showLabels = false,
+  showLabels = true,
   size = 'xs',
   disabled = false,
   className = '',
@@ -2860,14 +2868,11 @@ export function RowActionButtons({
   const isAr = locale === 'ar';
   const eLabel = editLabel || (isAr ? 'تعديل' : 'Edit');
   const dLabel = deleteLabel || (isAr ? 'حذف' : 'Delete');
+  const alwaysLabel = showLabels !== false;
   const btnCls =
     size === 'sm'
-      ? showLabels
-        ? 'h-8 px-2.5 text-[11px] gap-1.5 rounded-xl'
-        : 'h-8 w-8 rounded-xl'
-      : showLabels
-        ? 'h-7 px-2 text-[10.5px] gap-1 rounded-lg'
-        : 'h-7 w-7 rounded-lg';
+      ? 'h-8 px-2.5 text-[11px] gap-1.5 rounded-xl'
+      : 'h-7 px-2 text-[10.5px] gap-1 rounded-lg';
   const iconCls = size === 'sm' ? 'h-3.5 w-3.5' : 'h-3 w-3';
 
   return (
@@ -2885,15 +2890,15 @@ export function RowActionButtons({
             e.stopPropagation();
             onEdit();
           }}
-          className={`inline-flex items-center justify-center border font-extrabold transition-all cursor-pointer disabled:opacity-50 ${btnCls}`}
+          className={`bravo-btn inline-flex items-center justify-center border font-extrabold text-white whitespace-nowrap transition-all cursor-pointer hover:brightness-110 disabled:opacity-50 ${btnCls}`}
           style={{
-            background: 'color-mix(in srgb, #0284c7 14%, var(--bg-surface))',
-            borderColor: 'color-mix(in srgb, #0ea5e9 45%, var(--border-subtle))',
-            color: '#0ea5e9',
+            background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+            borderColor: '#075985',
+            color: '#ffffff',
           }}
         >
           <Pencil className={iconCls} />
-          {showLabels && <span>{eLabel}</span>}
+          {alwaysLabel && <span>{eLabel}</span>}
         </button>
       )}
       {onDelete && (
@@ -2906,15 +2911,15 @@ export function RowActionButtons({
             e.stopPropagation();
             onDelete();
           }}
-          className={`inline-flex items-center justify-center border font-extrabold transition-all cursor-pointer disabled:opacity-50 ${btnCls}`}
+          className={`bravo-btn inline-flex items-center justify-center border font-extrabold text-white whitespace-nowrap transition-all cursor-pointer hover:brightness-110 disabled:opacity-50 ${btnCls}`}
           style={{
-            background: 'color-mix(in srgb, #e11d48 14%, var(--bg-surface))',
-            borderColor: 'color-mix(in srgb, #f43f5e 48%, var(--border-subtle))',
-            color: '#f43f5e',
+            background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+            borderColor: '#9f1239',
+            color: '#ffffff',
           }}
         >
           <Trash2 className={iconCls} />
-          {showLabels && <span>{dLabel}</span>}
+          {alwaysLabel && <span>{dLabel}</span>}
         </button>
       )}
     </div>

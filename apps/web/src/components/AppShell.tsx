@@ -212,8 +212,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setOpenGroups((prev) => ({ ...prev, [grp.key]: !prev[grp.key] }))}
-                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors hover:bg-white/5 cursor-pointer"
-                style={{ color: hasActive ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold transition-colors cursor-pointer"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                  color: hasActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                }}
               >
                 <span className="truncate">{grp.label}</span>
                 <span className="inline-flex items-center gap-1 shrink-0">
@@ -241,9 +245,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   }}
                   className={`group relative w-full flex items-center ${
                     compact ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-1.5'
-                  } rounded-xl text-[13px] font-bold transition-all cursor-pointer`}
+                  } rounded-xl border text-[13px] font-bold transition-all cursor-pointer`}
                   style={{
-                    color: active ? '#ffffff' : 'var(--text-secondary)',
+                    background: active ? undefined : 'var(--bg-elevated)',
+                    borderColor: active ? 'transparent' : 'var(--border-subtle)',
+                    color: active ? '#ffffff' : 'var(--text-primary)',
                     ['--nav-item-accent' as string]: accent,
                   }}
                 >
@@ -367,22 +373,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="hidden lg:flex rounded-xl p-1.5 transition-colors cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-hover)')}
-            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-            aria-label="Toggle sidebar"
+            className="hidden lg:inline-flex bravo-btn bravo-btn-ghost items-center gap-1 rounded-xl px-2 py-1 text-[10.5px] font-extrabold shrink-0 cursor-pointer"
+            aria-label={collapsed ? (locale === 'ar' ? 'توسيع القائمة' : 'Expand') : (locale === 'ar' ? 'طي القائمة' : 'Collapse')}
+            title={collapsed ? (locale === 'ar' ? 'توسيع القائمة' : 'Expand sidebar') : (locale === 'ar' ? 'طي القائمة' : 'Collapse sidebar')}
           >
-            {collapsed ? <Icon3D name="sidebar_expand" size="sm" glow={false} /> : <Icon3D name="sidebar_collapse" size="sm" glow={false} />}
+            {collapsed ? <Icon3D name="sidebar_expand" size="xs" glow={false} /> : <Icon3D name="sidebar_collapse" size="xs" glow={false} />}
+            <span>{collapsed ? (locale === 'ar' ? 'توسيع' : 'Open') : (locale === 'ar' ? 'طي' : 'Hide')}</span>
           </button>
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="lg:hidden rounded-xl p-1.5 transition-colors cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
-            aria-label="Expand tablet menu"
+            className="lg:hidden bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[10.5px] font-extrabold shrink-0 cursor-pointer"
+            aria-label={locale === 'ar' ? 'فتح القائمة' : 'Open menu'}
           >
-            <Icon3D name="menu" size="sm" glow={false} />
+            <Icon3D name="menu" size="xs" glow={false} />
+            <span>{locale === 'ar' ? 'القائمة' : 'Menu'}</span>
           </button>
         </div>
 
@@ -416,9 +421,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={logoutUser}
               title={tr('logout')}
-              className={`${collapsed ? 'hidden' : 'hidden lg:flex'} rounded-xl p-1.5 text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer`}
+              className={`${collapsed ? 'hidden' : 'hidden lg:inline-flex'} bravo-btn items-center gap-1 rounded-xl border px-2 py-1.5 text-[10.5px] font-extrabold text-white shrink-0 hover:brightness-110 transition-all cursor-pointer`}
+              style={{
+                background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+                borderColor: '#9f1239',
+                color: '#ffffff',
+              }}
             >
-              <Icon3D name="logout" className="h-4 w-4" glow={false} />
+              <Icon3D name="logout" className="h-3.5 w-3.5" glow={false} />
+              <span>{locale === 'ar' ? 'خروج' : tr('logout')}</span>
             </button>
           </div>
         </div>
@@ -439,10 +450,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl h-8 w-8 inline-flex items-center justify-center"
-              aria-label="Open menu"
+              className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1 text-[11px] font-extrabold"
+              aria-label={locale === 'ar' ? 'فتح القائمة' : 'Open menu'}
             >
-              <Icon3D name="menu" size="sm" glow={false} />
+              <Icon3D name="menu" size="xs" glow={false} />
+              <span>{locale === 'ar' ? 'القائمة' : 'Menu'}</span>
             </button>
 
             <div className="sm:hidden flex items-center gap-1.5 font-extrabold text-xs truncate">
@@ -607,12 +619,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setSimulatedOffline(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-bold text-amber-400 cursor-pointer"
-                style={{ background: 'rgba(217,119,6,0.12)', borderColor: 'rgba(245,158,11,0.35)' }}
+                className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-extrabold text-white cursor-pointer"
+                style={{
+                  background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
+                  borderColor: '#92400e',
+                  color: '#ffffff',
+                }}
                 title={locale === 'ar' ? 'انقر للعودة للاتصال' : 'Return online'}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                <span className="hidden sm:inline">{tr('offline')}</span>
+                <span className="h-2 w-2 rounded-full bg-white" />
+                <span>{tr('offline')}</span>
               </button>
             )}
 
@@ -621,12 +637,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => void syncNow()}
                 disabled={syncing}
-                className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl h-8 px-2.5 text-[11px] font-bold"
-                style={{ color: 'var(--accent-bright)' }}
+                className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
                 title={locale === 'ar' ? 'مزامنة العمليات المعلقة' : 'Sync pending items'}
               >
                 <Icon3D name="refresh" size="xs" glow={false} className={syncing ? 'animate-spin' : ''} />
-                <span className="font-num">{pendingCount}</span>
+                <span>{locale === 'ar' ? 'مزامنة' : 'Sync'}</span>
+                <span className="font-num">({pendingCount})</span>
               </button>
             )}
 
@@ -637,15 +653,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setCmdOpen(true);
                 setCmdQuery('');
               }}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold"
-              style={{ color: 'var(--text-muted)' }}
-              aria-label="Quick search"
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold"
+              aria-label={locale === 'ar' ? 'بحث سريع' : 'Quick search'}
               title={locale === 'ar' ? 'بحث سريع (Ctrl+K)' : 'Quick search (⌘K)'}
             >
               <Icon3D name="search" className="h-3.5 w-3.5" glow={false} />
-              <span className="hidden md:inline">{locale === 'ar' ? 'بحث' : 'Search'}</span>
+              <span>{locale === 'ar' ? 'بحث' : 'Search'}</span>
               <kbd
-                className="hidden lg:inline font-num text-[9.5px] opacity-60"
+                className="hidden lg:inline font-num text-[9.5px] opacity-75"
                 dir="ltr"
               >
                 ⌘K
@@ -752,10 +767,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => setCurrMenuOpen(false)}
-                        className="bravo-modal-close h-7 w-7 rounded-lg"
-                        aria-label="Close currency menu"
+                        className="bravo-modal-close text-[10.5px]"
+                        aria-label={locale === 'ar' ? 'إغلاق قائمة العملات' : 'Close currency menu'}
                       >
                         <Icon3D name="close" size="xs" glow={false} />
+                        <span>{locale === 'ar' ? 'إغلاق' : 'Close'}</span>
                       </button>
                     </div>
 
@@ -767,8 +783,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => setAutoSyncFx(!fxMeta.autoSync)}
-                        className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold cursor-pointer"
-                        style={{ color: fxMeta.autoSync ? '#34d399' : 'var(--text-muted)' }}
+                        className="bravo-btn inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
+                        style={
+                          fxMeta.autoSync
+                            ? {
+                                background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                borderColor: '#065f46',
+                                color: '#ffffff',
+                              }
+                            : {
+                                background: 'var(--bg-surface)',
+                                borderColor: 'var(--border-medium)',
+                                color: 'var(--text-primary)',
+                              }
+                        }
                       >
                         <span
                           className={
@@ -946,8 +974,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           setCurrMenuOpen(false);
                           openSettingsTab('fx');
                         }}
-                        className="inline-flex items-center gap-1 text-[11px] font-extrabold cursor-pointer hover:underline"
-                        style={{ color: 'var(--accent-bright)' }}
+                        className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                       >
                         <span>
                           {locale === 'ar'
@@ -968,10 +995,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold uppercase"
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
               title="AR / EN / FR"
             >
-              {locale}
+              {locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}
             </button>
 
             {/* Compact Quick Appearance & Status Popover */}
@@ -983,14 +1010,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setCurrMenuOpen(false);
                   setThemeMenuOpen((v) => !v);
                 }}
-                className="bravo-btn bravo-btn-ghost rounded-xl h-8 w-8 inline-flex items-center justify-center"
+                className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold"
                 style={{
                   borderColor: themeMenuOpen ? 'var(--accent)' : undefined,
                 }}
-                aria-label="Quick Appearance"
-                title={locale === 'ar' ? 'المظهر السريع' : 'Quick Appearance'}
+                aria-label={locale === 'ar' ? 'المظهر والخطوط' : 'Quick Appearance'}
+                title={locale === 'ar' ? 'المظهر والخطوط' : 'Quick Appearance'}
               >
                 <Icon3D name="palette" size="xs" glow={false} />
+                <span>{locale === 'ar' ? 'المظهر' : locale === 'fr' ? 'Thème' : 'Theme'}</span>
               </button>
               <AnimatePresence>
                 {themeMenuOpen && (
@@ -1009,10 +1037,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => setThemeMenuOpen(false)}
-                        className="bravo-modal-close h-6 w-6 rounded-lg"
-                        aria-label="Close appearance menu"
+                        className="bravo-modal-close text-[10px]"
+                        aria-label={locale === 'ar' ? 'إغلاق المظهر' : 'Close appearance menu'}
                       >
                         <Icon3D name="close" size="xs" glow={false} />
+                        <span>{locale === 'ar' ? 'إغلاق' : 'Close'}</span>
                       </button>
                     </div>
 
@@ -1094,37 +1123,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <button
                           type="button"
                           onClick={() => setFontScale(Math.max(85, fontScale - 5))}
-                          className="h-6 w-6 rounded-lg text-xs font-extrabold hover:bg-white/10 cursor-pointer"
-                          style={{ color: 'var(--text-primary)' }}
+                          className="h-6 px-1.5 rounded-lg border text-[10px] font-extrabold cursor-pointer"
+                          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
                           title={locale === 'ar' ? 'تصغير الخط' : 'Smaller text'}
                         >
-                          -
+                          {locale === 'ar' ? 'تصغير -' : 'A-'}
                         </button>
-                        <span className="font-num px-1.5 text-[11px] font-extrabold" style={{ color: 'var(--text-primary)' }}>{fmtNum(fontScale, 0)}%</span>
+                        <span className="font-num px-1 text-[10.5px] font-extrabold" style={{ color: 'var(--text-primary)' }}>{fmtNum(fontScale, 0)}%</span>
                         <button
                           type="button"
                           onClick={() => setFontScale(Math.min(135, fontScale + 5))}
-                          className="h-6 w-6 rounded-lg text-xs font-extrabold hover:bg-white/10 cursor-pointer"
-                          style={{ color: 'var(--text-primary)' }}
+                          className="h-6 px-1.5 rounded-lg border text-[10px] font-extrabold cursor-pointer"
+                          style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
                           title={locale === 'ar' ? 'تكبير الخط' : 'Larger text'}
                         >
-                          +
+                          {locale === 'ar' ? 'تكبير +' : 'A+'}
                         </button>
                       </div>
                       <button
                         type="button"
                         onClick={() => setTextClarity(textClarity === 'high' ? 'standard' : 'high')}
-                        className="rounded-xl border px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
+                        className="rounded-xl border px-2 py-1 text-[10px] font-extrabold cursor-pointer shrink-0"
                         style={{
                           background:
                             textClarity === 'high'
                               ? 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)'
-                              : 'var(--bg-elevated)',
+                              : 'var(--bg-surface)',
                           borderColor: textClarity === 'high' ? 'var(--accent-deep)' : 'var(--border-medium)',
                           color: textClarity === 'high' ? '#ffffff' : 'var(--text-primary)',
                         }}
                       >
-                        {locale === 'ar' ? (textClarity === 'high' ? 'وضوح عالٍ ✓' : 'وضوح عادي') : textClarity === 'high' ? 'High Clarity ✓' : 'Standard'}
+                        {locale === 'ar' ? (textClarity === 'high' ? 'وضوح عالٍ ✓' : 'وضوح عادي') : textClarity === 'high' ? 'High ✓' : 'Standard'}
                       </button>
                     </div>
 
@@ -1132,8 +1161,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <div className="grid grid-cols-3 gap-1 rounded-xl border p-1 text-[10.5px] font-extrabold" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                       {([
                         { id: 'auto', label: locale === 'ar' ? 'تلقائي' : 'Auto' },
-                        { id: 'arabic_indic', label: '١٢٣' },
-                        { id: 'western', label: '123' },
+                        { id: 'arabic_indic', label: '١٢٣ عربي' },
+                        { id: 'western', label: '123 رقم' },
                       ] as const).map((opt) => {
                         const active = numeralStyle === opt.id;
                         return (
@@ -1141,11 +1170,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             key={opt.id}
                             type="button"
                             onClick={() => setNumeralStyle(opt.id)}
-                            className="rounded-lg py-1 transition-all cursor-pointer"
+                            className="rounded-lg border py-1 transition-all cursor-pointer"
                             style={
                               active
-                                ? { background: 'var(--accent)', color: '#ffffff' }
-                                : { color: 'var(--text-muted)' }
+                                ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
+                                : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
                             }
                           >
                             {opt.label}
@@ -1158,14 +1187,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       onClick={() => setSimulatedOffline(!simulatedOffline)}
-                      className="w-full flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[10.5px] font-bold transition-colors hover:bg-white/5 cursor-pointer"
-                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                      className="bravo-btn bravo-btn-ghost w-full flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[10.5px] font-extrabold cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5">
-                        <span className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                        <span className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                         <span>{isOnline ? tr('online') : tr('offline')}</span>
                       </span>
-                      <span className="text-[10px] opacity-70">
+                      <span className="text-[10px]">
                         {locale === 'ar' ? (isOnline ? 'تجربة أوفلاين' : 'عودة للاتصال') : isOnline ? 'Simulate offline' : 'Go online'}
                       </span>
                     </button>
@@ -1177,8 +1205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         setThemeMenuOpen(false);
                         openSettingsTab('engines');
                       }}
-                      className="w-full rounded-xl border py-1.5 text-[11px] font-extrabold transition-colors hover:bg-white/10 cursor-pointer"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent-bright)' }}
+                      className="bravo-btn bravo-btn-primary w-full rounded-xl py-1.5 text-[11px] font-extrabold cursor-pointer"
                     >
                       {locale === 'ar' ? 'جميع إعدادات المظهر والخطوط ←' : 'All Appearance & Font Settings →'}
                     </button>
@@ -1342,9 +1369,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   className="bravo-modal-close"
-                  aria-label="Close drawer"
+                  aria-label={locale === 'ar' ? 'إغلاق القائمة' : 'Close drawer'}
                 >
-                  <Icon3D name="close" size="sm" glow={false} />
+                  <Icon3D name="close" size="xs" glow={false} />
+                  <span>{locale === 'ar' ? 'إغلاق' : 'Close'}</span>
                 </button>
               </div>
               {worldCfg && (
@@ -1357,8 +1385,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         setDrawerOpen(false);
                         exitToWorldSelector();
                       }}
-                      className="font-extrabold underline cursor-pointer"
-                      style={{ color: worldCfg.hexBright }}
+                      className="bravo-btn bravo-btn-ghost rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
                     >
                       {locale === 'ar' ? 'كل الأقسام' : 'All Departments'}
                     </button>
@@ -1424,11 +1451,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={logoutUser}
-                  className="bravo-btn rounded-xl p-2 text-white border border-white/20 hover:brightness-110 cursor-pointer"
-                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+                  className="bravo-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold text-white border hover:brightness-110 cursor-pointer shrink-0"
+                  style={{
+                    background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
+                    borderColor: '#881337',
+                    color: '#ffffff',
+                  }}
                   title={tr('logout')}
                 >
-                  <Icon3D name="logout" className="h-4 w-4" glow={false} />
+                  <Icon3D name="logout" className="h-3.5 w-3.5" glow={false} />
+                  <span>{tr('logout')}</span>
                 </button>
               </div>
             </motion.div>
@@ -1508,10 +1540,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setGlobalSearch('');
                       setCmdIdx(0);
                     }}
-                    className="text-[11px] font-extrabold px-2.5 py-1 rounded-lg border cursor-pointer hover:brightness-110"
-                    style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                    className="bravo-btn bravo-btn-ghost text-[11px] font-extrabold px-2.5 py-1 rounded-lg cursor-pointer"
                   >
-                    مسح
+                    مسح البحث
                   </button>
                 )}
                 <kbd
@@ -1612,20 +1643,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <kbd className="font-num rounded-md border px-1.5 py-0.5 text-[9.5px]" style={{ borderColor: 'var(--border-subtle)' }}>Enter</kbd>
                   <span>{locale === 'ar' ? 'للفتح' : 'Open'}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {LUXURY_THEMES.map((th) => (
-                    <button
-                      key={th.id}
-                      type="button"
-                      title={th.nameAr}
-                      onClick={() => setTheme(th.id)}
-                      className="h-4 w-4 rounded-full border-2 cursor-pointer transition-transform hover:scale-125 shadow-sm"
-                      style={{
-                        background: `linear-gradient(135deg, ${th.previewSwatches[0]}, ${th.previewSwatches[1]})`,
-                        borderColor: visual.theme === th.id ? '#ffffff' : 'rgba(255,255,255,0.2)',
-                      }}
-                    />
-                  ))}
+                <div className="flex flex-wrap items-center gap-1">
+                  {LUXURY_THEMES.map((th) => {
+                    const active = visual.theme === th.id;
+                    return (
+                      <button
+                        key={th.id}
+                        type="button"
+                        title={th.nameAr}
+                        onClick={() => setTheme(th.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer transition-all"
+                        style={{
+                          background: active ? 'var(--accent)' : 'var(--bg-surface)',
+                          borderColor: active ? 'var(--accent-deep)' : 'var(--border-medium)',
+                          color: active ? '#ffffff' : 'var(--text-primary)',
+                        }}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border shrink-0"
+                          style={{
+                            background: th.id === 'light_professional' ? '#ffffff' : th.accent,
+                            borderColor: active ? 'rgba(255,255,255,0.75)' : 'var(--border-medium)',
+                          }}
+                        />
+                        <span>{locale === 'ar' ? th.nameAr : th.nameEn}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </motion.div>

@@ -387,12 +387,7 @@ function PrepStepsEditor({
           <button
             type="button"
             onClick={addStep}
-            className="bravo-btn rounded-lg border px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
-            style={{
-              background: `color-mix(in srgb, ${stepAccent} 14%, var(--bg-surface))`,
-              borderColor: `color-mix(in srgb, ${stepAccent} 42%, var(--border-subtle))`,
-              color: 'var(--text-primary)',
-            }}
+            className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
           >
             <Icon3D name="plus" size="xs" glow={false} />
             <span>{isAr ? 'إضافة خطوة' : 'Add Step'}</span>
@@ -473,40 +468,45 @@ function PrepStepsEditor({
                   placeholder={isAr ? `عنوان الخطوة ${idx + 1} (مثال: إذابة الطور المائي A)` : `Step ${idx + 1} title`}
                   className="bravo-input bravo-input-cell flex-1 font-extrabold text-xs"
                 />
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex flex-wrap items-center gap-1 shrink-0">
                   <button
                     type="button"
                     disabled={idx === 0}
                     onClick={() => moveStep(idx, -1)}
                     title={isAr ? 'تحريك لأعلى' : 'Move up'}
-                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30"
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 px-2 gap-0.5 items-center justify-center rounded-lg text-[10px] font-extrabold disabled:opacity-35"
                   >
-                    <ChevronUp className="h-3.5 w-3.5" />
+                    <ChevronUp className="h-3 w-3" />
+                    <span>{isAr ? 'أعلى' : 'Up'}</span>
                   </button>
                   <button
                     type="button"
                     disabled={idx === steps.length - 1}
                     onClick={() => moveStep(idx, 1)}
                     title={isAr ? 'تحريك لأسفل' : 'Move down'}
-                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30"
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 px-2 gap-0.5 items-center justify-center rounded-lg text-[10px] font-extrabold disabled:opacity-35"
                   >
-                    <ChevronDown className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-3 w-3" />
+                    <span>{isAr ? 'أسفل' : 'Down'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => duplicateStep(idx)}
                     title={isAr ? 'تكرار الخطوة' : 'Duplicate step'}
-                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-[10px] font-extrabold"
                   >
-                    <Icon3D name="copy" size="sm" glow={false} />
+                    <Icon3D name="copy" size="xs" glow={false} />
+                    <span>{isAr ? 'تكرار' : 'Copy'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => removeStep(idx)}
                     title={isAr ? 'حذف الخطوة' : 'Remove step'}
-                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border text-rose-400 hover:bg-rose-500/12"
+                    className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg border text-[10px] font-extrabold text-white hover:brightness-110"
+                    style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
                   >
-                    <Icon3D name="trash" size="sm" glow={false} />
+                    <Icon3D name="trash" size="xs" glow={false} />
+                    <span>{isAr ? 'حذف' : 'Delete'}</span>
                   </button>
                 </div>
               </div>
@@ -1438,8 +1438,7 @@ export function FormulationsView() {
                 <button
                   type="button"
                   onClick={() => setCatOpen(true)}
-                  className="bravo-btn rounded-xl border h-9 px-3 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-white/5"
-                  style={{ borderColor: 'var(--border-subtle)' }}
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-extrabold inline-flex items-center gap-1.5"
                 >
                   <Icon3D name="folder_plus" className="h-4 w-4" glow={false} />
                   {isAr ? 'تصنيف فرعي' : 'Add Category'}
@@ -1706,8 +1705,7 @@ export function FormulationsView() {
                   <button
                     type="button"
                     onClick={() => void openDetail(r.id)}
-                    className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold hover:bg-white/10"
-                    style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}
+                    className="bravo-btn bravo-btn-primary inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[10.5px] font-extrabold whitespace-nowrap"
                   >
                     <Icon3D name="eye" size="xs" glow={false} /> {isAr ? 'فتح' : 'Open'}
                   </button>
@@ -2048,10 +2046,11 @@ export function FormulationsView() {
                                 setScaleInput(Number(Number(detScaled.targetWeightKg).toFixed(3)).toString());
                               }
                             }}
-                            className="rounded-lg px-3 py-1 transition-colors cursor-pointer"
+                            className="rounded-lg border px-3 py-1 transition-colors cursor-pointer font-extrabold"
                             style={{
-                              background: active ? activeAccent : 'transparent',
-                              color: active ? (detWorld?.contrast || 'var(--accent-contrast)') : 'var(--text-muted)',
+                              background: active ? activeAccent : 'var(--bg-surface)',
+                              borderColor: active ? activeAccent : 'var(--border-subtle)',
+                              color: active ? (detWorld?.contrast || '#ffffff') : 'var(--text-primary)',
                             }}
                           >
                             {u === 'kg' ? (isAr ? 'بالكيلو (كجم)' : 'By Weight (kg)') : isAr ? 'باللتر (L)' : 'By Volume (L)'}
@@ -3614,8 +3613,8 @@ export function FormulationsView() {
                                 <button
                                   type="button"
                                   onClick={() => void handleActivateVersion(detFormula.id, v.version_no)}
-                                  className="rounded-lg border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
-                                  style={{ borderColor: activeAccent, color: activeAccent }}
+                                  className="bravo-btn inline-flex h-7 items-center rounded-lg border px-2.5 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
+                                  style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }}
                                 >
                                   {isAr ? 'تفعيل' : 'Activate'}
                                 </button>
@@ -4136,12 +4135,7 @@ export function FormulationsView() {
                 <button
                   type="button"
                   onClick={() => setNewF({ ...newF, ingredients: [...newF.ingredients, { itemId: rawItems[0]?.id || '', additionOrder: newF.ingredients.length + 1, phase: 'B', percentage: String(Math.max(0, Number((100 - totalPct).toFixed(2)))), notes: '' }] })}
-                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1"
-                  style={{
-                    background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
-                    borderColor: `color-mix(in srgb, ${modalAccent} 42%, var(--border-subtle))`,
-                    color: 'var(--text-primary)',
-                  }}
+                  className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1"
                 >
                   <Icon3D name="plus" size="xs" glow={false} />
                   <span>{isAr ? 'إضافة مكون' : 'Add Material'}</span>
@@ -4234,9 +4228,11 @@ export function FormulationsView() {
                           type="button"
                           disabled={newF.ingredients.length <= 1}
                           onClick={() => newF.ingredients.length > 1 && setNewF({ ...newF, ingredients: newF.ingredients.filter((_, i) => i !== idx) })}
-                          className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border text-rose-400 hover:bg-rose-500/12 disabled:opacity-30"
+                          className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg border text-[10px] font-extrabold text-white whitespace-nowrap hover:brightness-110 disabled:opacity-35"
+                          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
                         >
-                          <Icon3D name="trash" size="sm" glow={false} />
+                          <Icon3D name="trash" size="xs" glow={false} />
+                          <span>{isAr ? 'حذف' : 'Delete'}</span>
                         </button>
                       </td>
                     </tr>

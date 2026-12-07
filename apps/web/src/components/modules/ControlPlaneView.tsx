@@ -1073,11 +1073,12 @@ export function ControlPlaneView() {
                                   d.is_blocked ? 'تم فك حظر الجهاز وتوثيق التعديل' : 'تم حظر الجهاز وتوثيق التعديل'
                                 )
                               }
-                              className={`bravo-btn text-[10px] font-extrabold px-2.5 py-1 rounded-lg border shrink-0 ${
+                              className="bravo-btn text-[10px] font-extrabold px-2.5 py-1 rounded-lg border text-white shrink-0 hover:brightness-110"
+                              style={
                                 d.is_blocked
-                                  ? 'border-rose-500/45 text-rose-300 bg-rose-500/10'
-                                  : 'border-emerald-500/45 text-emerald-300 bg-emerald-500/10'
-                              }`}
+                                  ? { background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }
+                                  : { background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }
+                              }
                             >
                               {d.is_blocked ? 'محظور' : 'نشط'}
                             </button>
@@ -1117,11 +1118,9 @@ export function ControlPlaneView() {
                         key={s.id}
                         type="button"
                         onClick={() => setSourceFilter(active ? 'all' : s.id)}
-                        className="bravo-tile-interactive rounded-2xl border p-3.5 ps-4 text-start cursor-pointer"
+                        className="bravo-tile-interactive rounded-2xl border-2 p-3.5 ps-4 text-start cursor-pointer"
                         style={{
-                          background: active
-                            ? `color-mix(in srgb, ${s.color} 18%, var(--bg-elevated))`
-                            : 'var(--bg-glass)',
+                          background: active ? 'var(--bg-elevated-2)' : 'var(--bg-surface)',
                           borderColor: active ? s.color : 'var(--border-medium)',
                           '--tile-accent': s.color,
                         } as React.CSSProperties}
@@ -1208,8 +1207,7 @@ export function ControlPlaneView() {
                           setTenantFilter('all');
                           setModuleFilter('all');
                         }}
-                        className="font-bold hover:underline cursor-pointer"
-                        style={{ color: 'var(--accent-bright)' }}
+                        className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                       >
                         إعادة ضبط الفلاتر
                       </button>

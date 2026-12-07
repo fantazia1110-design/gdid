@@ -735,10 +735,10 @@ export function AccountingView() {
                           type="button"
                           disabled={jForm.lines.length <= 2}
                           onClick={() => jForm.lines.length > 2 && setJForm({ ...jForm, lines: jForm.lines.filter((_, idx) => idx !== i) })}
-                          className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white text-[11px] font-extrabold border border-white/15 disabled:opacity-35"
-                          style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                          className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-white text-[10.5px] font-extrabold border whitespace-nowrap disabled:opacity-40"
+                          style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)', borderColor: '#881337', color: '#ffffff' }}
                         >
-                          ×
+                          حذف
                         </button>
                       </td>
                     </tr>

@@ -612,11 +612,10 @@ export function DashboardView() {
               <button
                 type="button"
                 onClick={() => openDivision('all')}
-                className="text-xs font-bold inline-flex items-center gap-1 cursor-pointer hover:underline"
-                style={{ color: 'var(--accent)' }}
+                className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>{isAr ? 'كل التركيبات' : 'All formulas'}</span>
-                <Icon3D name="arrow_go" size="sm" glow={false} />
+                <Icon3D name="arrow_go" size="xs" glow={false} />
               </button>
             </div>
 

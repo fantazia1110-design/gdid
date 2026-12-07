@@ -188,18 +188,38 @@ export function SalesView() {
             render: (r) => {
               const rem = Number(r.total) - Number(r.paid_amount);
               return (
-                <div className="inline-flex gap-1">
-                  <button type="button" onClick={() => setPrintInv(r)} title="معاينة وطباعة" className="bravo-btn rounded-lg border p-1.5 hover:bg-white/10" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <Icon3D name="eye" size="sm" glow={false} />
+                <div className="inline-flex flex-wrap items-center justify-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPrintInv(r)}
+                    title="معاينة وطباعة"
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[10.5px] font-extrabold whitespace-nowrap"
+                  >
+                    <Icon3D name="eye" size="xs" glow={false} />
+                    <span>طباعة</span>
                   </button>
                   {['sales', 'tax_invoice'].includes(r.invoice_type) && rem > 0.01 && r.partner_id && (
-                    <button type="button" onClick={() => void collect(r)} title="تحصيل" className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 p-1.5">
-                      <Icon3D name="cash" className="h-4 w-4" glow={false} />
+                    <button
+                      type="button"
+                      onClick={() => void collect(r)}
+                      title="تحصيل"
+                      className="bravo-btn inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-extrabold text-white whitespace-nowrap hover:brightness-110"
+                      style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }}
+                    >
+                      <Icon3D name="cash" className="h-3.5 w-3.5" glow={false} />
+                      <span>تحصيل</span>
                     </button>
                   )}
                   {['sales', 'tax_invoice', 'pos'].includes(r.invoice_type) && r.status !== 'cancelled' && (
-                    <button type="button" onClick={() => void returnInv(r)} title="مرتجع" className="bravo-btn rounded-lg border border-rose-500/40 text-rose-300 p-1.5">
-                      <Icon3D name="reset" size="sm" glow={false} />
+                    <button
+                      type="button"
+                      onClick={() => void returnInv(r)}
+                      title="مرتجع"
+                      className="bravo-btn inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-extrabold text-white whitespace-nowrap hover:brightness-110"
+                      style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', borderColor: '#92400e', color: '#ffffff' }}
+                    >
+                      <Icon3D name="reset" size="xs" glow={false} />
+                      <span>مرتجع</span>
                     </button>
                   )}
                   <RowActionButtons

@@ -369,16 +369,17 @@ export function LoginScreen() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     dir="ltr"
-                    className="bravo-input w-full px-4 pe-11 py-3 text-sm font-medium"
+                    className="bravo-input w-full px-4 pe-20 py-3 text-sm font-medium"
                     placeholder="••••••••"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute inset-y-0 end-0 px-3.5 flex items-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="bravo-btn bravo-btn-ghost absolute top-1/2 -translate-y-1/2 end-1.5 px-2 py-1 rounded-lg inline-flex items-center gap-1 text-[10.5px] font-extrabold cursor-pointer"
+                    aria-label={showPassword ? (locale === 'ar' ? 'إخفاء كلمة المرور' : 'Hide password') : (locale === 'ar' ? 'إظهار كلمة المرور' : 'Show password')}
                   >
-                    {showPassword ? <Icon3D name="eye_off" size="sm" glow={false} /> : <Icon3D name="eye" size="sm" glow={false} />}
+                    {showPassword ? <Icon3D name="eye_off" size="xs" glow={false} /> : <Icon3D name="eye" size="xs" glow={false} />}
+                    <span>{showPassword ? (locale === 'ar' ? 'إخفاء' : 'Hide') : (locale === 'ar' ? 'إظهار' : 'Show')}</span>
                   </button>
                 </div>
               </div>

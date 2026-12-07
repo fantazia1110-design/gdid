@@ -304,9 +304,10 @@ export function PosView() {
                 <button
                   type="button"
                   onClick={() => setCart([])}
-                  className="text-rose-400 hover:underline text-[11px] font-bold cursor-pointer"
+                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
+                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
                 >
-                  تفريغ
+                  تفريغ السلة
                 </button>
               )}
             </div>
@@ -335,7 +336,7 @@ export function PosView() {
                           {fmtMoney(Number(l.item.sale_price) * l.qty)}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() =>
@@ -343,28 +344,33 @@ export function PosView() {
                               p.map((x) => (x.item.id === l.item.id ? { ...x, qty: Math.max(1, x.qty - 1) } : x))
                             )
                           }
-                          className="rounded-lg p-1.5 cursor-pointer"
-                          style={{ background: 'var(--surface-pill)' }}
+                          className="bravo-btn bravo-btn-ghost inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-extrabold cursor-pointer"
+                          title="إنقاص الكمية"
                         >
                           <Icon3D name="minus" size="xs" glow={false} />
+                          <span>نقص</span>
                         </button>
-                        <span className="font-num font-extrabold w-6 text-center">{l.qty}</span>
+                        <span className="font-num font-extrabold min-w-[1.5rem] text-center">{l.qty}</span>
                         <button
                           type="button"
                           onClick={() =>
                             setCart((p) => p.map((x) => (x.item.id === l.item.id ? { ...x, qty: x.qty + 1 } : x)))
                           }
-                          className="rounded-lg p-1.5 cursor-pointer"
-                          style={{ background: 'var(--surface-pill)' }}
+                          className="bravo-btn bravo-btn-ghost inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-extrabold cursor-pointer"
+                          title="زيادة الكمية"
                         >
                           <Icon3D name="plus" size="xs" glow={false} />
+                          <span>زيادة</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setCart((p) => p.filter((x) => x.item.id !== l.item.id))}
-                          className="text-rose-400 p-1.5 hover:bg-rose-500/15 rounded-lg cursor-pointer"
+                          className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white cursor-pointer hover:brightness-110"
+                          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
+                          title="حذف من السلة"
                         >
-                          <Icon3D name="trash" size="sm" glow={false} />
+                          <Icon3D name="trash" size="xs" glow={false} />
+                          <span>حذف</span>
                         </button>
                       </div>
                     </motion.div>

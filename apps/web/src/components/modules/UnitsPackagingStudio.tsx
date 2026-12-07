@@ -655,7 +655,8 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                 type="button"
                 disabled={addingTpl !== null}
                 onClick={() => void addAllVisibleTemplates()}
-                className="bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-300 border border-emerald-500/40 bg-emerald-500/10"
+                className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white hover:brightness-110"
+                style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }}
               >
                 {addingTpl === '__bulk__' ? 'جاري الإضافة...' : `+ إضافة الكل (${missingTplCount})`}
               </button>
@@ -885,28 +886,30 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                     <button
                       type="button"
                       onClick={() => openEditModal(u)}
-                      className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1"
-                      style={{ borderColor: 'var(--border-subtle)' }}
+                      className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white inline-flex items-center gap-1 hover:brightness-110"
+                      style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', borderColor: '#075985', color: '#ffffff' }}
                     >
                       <Icon3D name="edit" size="xs" glow={false} /> تعديل
                     </button>
                     <button
                       type="button"
                       onClick={() => void toggleActive(u)}
-                      className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1"
-                      style={{ borderColor: 'var(--border-subtle)' }}
+                      className="bravo-btn bravo-btn-ghost rounded-lg px-2 py-1 text-[10px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap"
                       title={u.is_active ? 'تعطيل من القوائم' : 'إعادة التفعيل'}
                     >
                       <Icon3D name="power" size="xs" glow={false} />
+                      <span>{u.is_active ? 'تعطيل' : 'تفعيل'}</span>
                     </button>
                     {u.is_custom && (
                       <button
                         type="button"
                         onClick={() => void removeUnit(u)}
-                        className="bravo-btn rounded-lg border border-rose-500/35 text-rose-300 px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1"
+                        className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white inline-flex items-center gap-1 whitespace-nowrap hover:brightness-110"
+                        style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
                         title="حذف الوحدة المخصصة"
                       >
                         <Icon3D name="trash" size="xs" glow={false} />
+                        <span>حذف</span>
                       </button>
                     )}
                   </div>
@@ -961,10 +964,11 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                 setConvFrom(convTo);
                 setConvTo(convFrom);
               }}
-              className="bravo-btn bravo-btn-ghost rounded-xl p-2"
+              className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-2 inline-flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
               title="عكس الوحدتين"
             >
-              <Icon3D name="exchange" size="sm" glow={false} />
+              <Icon3D name="exchange" size="xs" glow={false} />
+              <span>عكس</span>
             </button>
           </div>
           <div className="md:col-span-3">
@@ -1102,7 +1106,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                   <button
                     type="button"
                     onClick={suggestCode}
-                    className="text-[10px] font-extrabold text-amber-400 hover:underline"
+                    className="bravo-btn bravo-btn-ghost rounded-md px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
                   >
                     اقتراح كود تلقائي
                   </button>

@@ -598,10 +598,11 @@ export function SettingsView() {
                       <button
                         type="button"
                         onClick={() => setNumeralStyle('auto')}
-                        className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                        className="rounded-lg border px-3 py-1 cursor-pointer transition-colors"
                         style={{
-                          background: numeralStyle === 'auto' ? 'var(--accent)' : 'transparent',
-                          color: numeralStyle === 'auto' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                          background: numeralStyle === 'auto' ? 'var(--accent)' : 'var(--bg-surface)',
+                          borderColor: numeralStyle === 'auto' ? 'var(--accent-deep)' : 'var(--border-subtle)',
+                          color: numeralStyle === 'auto' ? '#ffffff' : 'var(--text-primary)',
                         }}
                         title="يتحوّل تلقائيًا: عربي (١٢٣) عند اللغة العربية · إنجليزي (123) عند الإنجليزية والفرنسية"
                       >
@@ -610,10 +611,11 @@ export function SettingsView() {
                       <button
                         type="button"
                         onClick={() => setNumeralStyle('western')}
-                        className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                        className="rounded-lg border px-3 py-1 cursor-pointer transition-colors"
                         style={{
-                          background: numeralStyle === 'western' ? 'var(--accent)' : 'transparent',
-                          color: numeralStyle === 'western' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                          background: numeralStyle === 'western' ? 'var(--accent)' : 'var(--bg-surface)',
+                          borderColor: numeralStyle === 'western' ? 'var(--accent-deep)' : 'var(--border-subtle)',
+                          color: numeralStyle === 'western' ? '#ffffff' : 'var(--text-primary)',
                         }}
                       >
                         123 إنجليزي
@@ -621,10 +623,11 @@ export function SettingsView() {
                       <button
                         type="button"
                         onClick={() => setNumeralStyle('arabic_indic')}
-                        className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                        className="rounded-lg border px-3 py-1 cursor-pointer transition-colors"
                         style={{
-                          background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'transparent',
-                          color: numeralStyle === 'arabic_indic' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                          background: numeralStyle === 'arabic_indic' ? 'var(--accent)' : 'var(--bg-surface)',
+                          borderColor: numeralStyle === 'arabic_indic' ? 'var(--accent-deep)' : 'var(--border-subtle)',
+                          color: numeralStyle === 'arabic_indic' ? '#ffffff' : 'var(--text-primary)',
                         }}
                       >
                         ١٢٣ عربي
@@ -779,13 +782,11 @@ export function SettingsView() {
                             key={fp.id}
                             type="button"
                             onClick={() => setUiFont(fp.id)}
-                            className="text-start rounded-xl border p-3.5 space-y-1.5 transition-colors cursor-pointer"
+                            className="text-start rounded-xl border-2 p-3.5 space-y-1.5 transition-colors cursor-pointer"
                             style={{
                               fontFamily: fp.cssFamily,
-                              background: active
-                                ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
-                                : 'var(--bg-surface)',
-                              borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                              background: active ? 'var(--bg-elevated-2)' : 'var(--bg-surface)',
+                              borderColor: active ? 'var(--accent)' : 'var(--border-medium)',
                             }}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -826,12 +827,10 @@ export function SettingsView() {
                             key={np.id}
                             type="button"
                             onClick={() => setNumFont(np.id)}
-                            className="text-start rounded-xl border p-3.5 space-y-1.5 transition-colors cursor-pointer"
+                            className="text-start rounded-xl border-2 p-3.5 space-y-1.5 transition-colors cursor-pointer"
                             style={{
-                              background: active
-                                ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))'
-                                : 'var(--bg-surface)',
-                              borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                              background: active ? 'var(--bg-elevated-2)' : 'var(--bg-surface)',
+                              borderColor: active ? 'var(--accent)' : 'var(--border-medium)',
                             }}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -1204,7 +1203,7 @@ export function SettingsView() {
                 <h3 className="text-sm font-extrabold">
                   {SETTINGS_ENGINES.find((c) => c.id === activeEngine)?.nameAr}
                 </h3>
-                <button type="button" onClick={() => void resetEngine(activeEngine)} className="text-[11px] font-bold text-amber-400 hover:underline">
+                <button type="button" onClick={() => void resetEngine(activeEngine)} className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[11px] font-extrabold cursor-pointer">
                   إعادة ضبط المحرك
                 </button>
               </div>
@@ -1446,11 +1445,19 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setAutoSyncFx(!fxMeta.autoSync)}
-                className="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-extrabold cursor-pointer transition-all"
+                className="bravo-btn inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-extrabold cursor-pointer transition-all"
                 style={
                   fxMeta.autoSync
-                    ? { background: 'rgba(16,185,129,0.2)', borderColor: 'rgba(52,211,153,0.55)', color: '#6ee7b7' }
-                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)', color: 'var(--text-secondary)' }
+                    ? {
+                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                        borderColor: '#065f46',
+                        color: '#ffffff',
+                      }
+                    : {
+                        background: 'var(--bg-elevated-2)',
+                        borderColor: 'var(--border-medium)',
+                        color: 'var(--text-primary)',
+                      }
                 }
               >
                 <span className={fxMeta.autoSync ? 'bravo-currency-live-dot' : 'h-2 w-2 rounded-full bg-slate-400'} />
@@ -1726,10 +1733,11 @@ export function SettingsView() {
                     setConvFrom(convTo);
                     setConvTo(convFrom);
                   }}
-                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 w-9 inline-flex items-center justify-center"
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
                   title={locale === 'ar' ? 'عكس العملتين' : locale === 'fr' ? 'Inverser les devises' : 'Swap currencies'}
                 >
-                  <Icon3D name="exchange" size="sm" glow={false} />
+                  <Icon3D name="exchange" size="xs" glow={false} />
+                  <span>{locale === 'ar' ? 'عكس' : locale === 'fr' ? 'Inverser' : 'Swap'}</span>
                 </button>
               </div>
               <div className="sm:col-span-2">
@@ -1923,10 +1931,11 @@ export function SettingsView() {
                       <button
                         type="button"
                         onClick={() => setActiveCurrency(c.defaultCurrency)}
-                        className="cursor-pointer"
+                        className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
                         title={`تفعيل ${c.defaultCurrency}`}
                       >
                         <CurrencyBadge code={c.defaultCurrency} size="xs" gleam showFlag={false} showCoin={false} locale={currencyDisplayLocale} />
+                        <span>{locale === 'ar' ? 'تفعيل' : 'Use'}</span>
                       </button>
                     </span>
                   </div>

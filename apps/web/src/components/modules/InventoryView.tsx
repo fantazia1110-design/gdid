@@ -503,9 +503,9 @@ export function InventoryView() {
                 <button
                   type="button"
                   onClick={() => { setAddOpen(false); openSettingsTab('units'); }}
-                  className="text-[10px] font-extrabold text-amber-400 hover:underline cursor-pointer"
+                  className="bravo-btn bravo-btn-ghost rounded-md px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
                 >
-                  + إدارة
+                  + إدارة الوحدات
                 </button>
               </div>
               <BravoSelect value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
