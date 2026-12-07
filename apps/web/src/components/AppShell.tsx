@@ -323,18 +323,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const containerMaxClass =
-    visual.maxWidth === '1440' ? 'max-w-[1440px]' : visual.maxWidth === '1920' ? 'max-w-[1920px]' : 'max-w-[2560px]';
+    visual.maxWidth === '1440' ? 'max-w-[1440px]' : visual.maxWidth === '1920' ? 'max-w-[1920px]' : 'max-w-[1680px]';
+  const activeNavItem = NAV_ITEMS.find((n) => n.id === activeSection);
 
   return (
-    <div className="min-h-screen bravo-ambient flex">
-      {/* Desktop Luxury Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
+    <div className="min-h-[100dvh] bravo-ambient flex overflow-x-clip">
+      {/* Desktop Luxury Sidebar (>=1024px) & Clean Tablet Icon Rail (640px–1023px) */}
       <aside
-        className={`bravo-shell-sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e transform-gpu transition-[width] duration-200 ease-out z-30 no-print ${
-          collapsed ? 'w-[74px]' : 'w-[74px] lg:w-[258px]'
+        className={`bravo-shell-sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-[100dvh] border-e transform-gpu transition-[width] duration-200 ease-out z-30 no-print ${
+          collapsed ? 'w-[80px]' : 'w-[80px] lg:w-[254px] xl:w-[264px]'
         }`}
         style={{
           background: sectionTheming
-            ? `linear-gradient(180deg, color-mix(in srgb, ${activeSecTheme.accent} 5%, var(--bg-glass-strong)) 0%, var(--bg-glass-strong) 48%, color-mix(in srgb, ${activeSecTheme.deep} 5%, var(--bg-glass-strong)) 100%)`
+            ? `linear-gradient(180deg, color-mix(in srgb, ${activeSecTheme.accent} 6%, var(--bg-glass-strong)) 0%, var(--bg-glass-strong) 48%, color-mix(in srgb, ${activeSecTheme.deep} 5%, var(--bg-glass-strong)) 100%)`
             : 'var(--bg-glass-strong)',
           borderColor: 'var(--border-subtle)',
         }}
@@ -343,30 +344,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {sectionTheming && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 end-0 w-[2px] opacity-80"
+            className="pointer-events-none absolute inset-y-0 end-0 w-[2px] opacity-85"
             style={{ background: activeSecTheme.gradient }}
           />
         )}
-        {/* Brand Identity Header */}
+        {/* Brand Identity Header — centered cleanly on tablet rail & collapsed desktop so zero overflow */}
         <div
-          className="h-14 flex items-center justify-between px-3.5 border-b"
+          className={`flex items-center border-b shrink-0 ${
+            collapsed
+              ? 'flex-col justify-center gap-1.5 py-2.5 px-2'
+              : 'justify-center lg:justify-between h-14 px-2 lg:px-3.5'
+          }`}
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <button
             type="button"
             onClick={() => setActiveSection('dashboard')}
-            className="flex items-center gap-3 min-w-0 cursor-pointer group"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer group"
+            aria-label="BRAVO ERP"
           >
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 transition-transform duration-300 group-hover:scale-105 shadow-sm"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/25 transition-transform duration-150 group-hover:scale-105 shadow-sm"
               style={{
                 background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 64%, #020617) 100%)',
               }}
             >
-              <BravoLogo className="h-6 w-6" />
+              <BravoLogo className="h-5 w-5" />
             </div>
             <div className={`${collapsed ? 'hidden' : 'hidden lg:block'} text-start min-w-0`}>
-              <div className="text-[15px] font-extrabold tracking-tight truncate leading-tight">
+              <div className="text-[14.5px] font-extrabold tracking-tight truncate leading-tight">
                 BRAVO <span className="bravo-text-gradient">ERP</span>
               </div>
               <div
@@ -380,21 +386,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="hidden lg:inline-flex bravo-btn bravo-btn-ghost items-center gap-1 rounded-xl px-2 py-1 text-[10.5px] font-extrabold shrink-0 cursor-pointer"
+            className={`hidden lg:inline-flex bravo-btn bravo-btn-ghost items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold shrink-0 cursor-pointer ${
+              collapsed ? 'w-full px-1.5 py-1' : 'h-8 px-2'
+            }`}
             aria-label={collapsed ? (locale === 'ar' ? 'توسيع القائمة' : 'Expand') : (locale === 'ar' ? 'طي القائمة' : 'Collapse')}
             title={collapsed ? (locale === 'ar' ? 'توسيع القائمة' : 'Expand sidebar') : (locale === 'ar' ? 'طي القائمة' : 'Collapse sidebar')}
           >
             {collapsed ? <Icon3D name="sidebar_expand" size="xs" glow={false} /> : <Icon3D name="sidebar_collapse" size="xs" glow={false} />}
             <span>{collapsed ? (locale === 'ar' ? 'توسيع' : 'Open') : (locale === 'ar' ? 'طي' : 'Hide')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="lg:hidden bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-2 py-1 text-[10.5px] font-extrabold shrink-0 cursor-pointer"
-            aria-label={locale === 'ar' ? 'فتح القائمة' : 'Open menu'}
-          >
-            <Icon3D name="menu" size="xs" glow={false} />
-            <span>{locale === 'ar' ? 'القائمة' : 'Menu'}</span>
           </button>
         </div>
 
@@ -444,34 +443,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Minimal, Calm Executive Top Bar */}
+        {/* Executive Responsive Top Bar — zero overflow from 360px phones to 4K monitors */}
         <header
-          className="bravo-shell-topbar sticky top-0 z-40 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 border-b transform-gpu no-print"
+          className="bravo-shell-topbar sticky top-0 z-40 border-b transform-gpu no-print pt-[env(safe-area-inset-top)]"
           style={{
             background: 'var(--bg-glass-strong)',
             borderColor: 'var(--border-subtle)',
           }}
         >
-          {/* Start: Mobile Menu + Single Calm Department Switcher + (SuperAdmin Company) */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          {sectionTheming && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] opacity-80"
+              style={{ background: activeSecTheme.gradient }}
+            />
+          )}
+          <div className="h-14 w-full flex items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-3 px-2.5 sm:px-4 lg:px-6">
+          {/* Start: Drawer trigger (< lg) + Active Department Switcher + Breadcrumb (xl+) + Company (md+) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1 text-[11px] font-extrabold"
+              className="lg:hidden bravo-btn bravo-btn-ghost rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 inline-flex items-center gap-1 text-[11px] font-extrabold shrink-0 whitespace-nowrap"
               aria-label={locale === 'ar' ? 'فتح القائمة' : 'Open menu'}
             >
               <Icon3D name="menu" size="xs" glow={false} />
               <span>{locale === 'ar' ? 'القائمة' : 'Menu'}</span>
             </button>
 
-            <div className="sm:hidden flex items-center gap-1.5 font-extrabold text-xs truncate">
-              <BravoLogo className="h-5 w-5 shrink-0" />
-              <span className="truncate">BRAVO</span>
-            </div>
-
-            {/* Active World Instant Switcher — Calm Bordered Pill */}
+            {/* Active World Instant Switcher — short name on < sm phones, full title on sm+ */}
             {worldCfg && (
-              <div ref={worldRef} className="relative shrink-0">
+              <div ref={worldRef} className="relative min-w-0 shrink">
                 <button
                   type="button"
                   onClick={() => {
@@ -479,11 +481,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setThemeMenuOpen(false);
                     setWorldMenuOpen((v) => !v);
                   }}
-                  className="bravo-btn bravo-btn-ghost inline-flex items-center gap-2 rounded-xl h-8 px-2.5 text-xs font-extrabold transition-colors cursor-pointer"
+                  className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 sm:gap-2 rounded-xl h-8 sm:h-9 px-2 sm:px-3 text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer max-w-full"
                   style={{
                     borderColor: worldMenuOpen
                       ? worldCfg.hex
-                      : `color-mix(in srgb, ${worldCfg.hex} 34%, var(--border-subtle))`,
+                      : `color-mix(in srgb, ${worldCfg.hex} 46%, var(--border-subtle))`,
                     color: 'var(--text-primary)',
                   }}
                 >
@@ -491,12 +493,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="h-2 w-2 rounded-full shrink-0"
                     style={{ background: worldCfg.hex }}
                   />
-                  <Icon3D name={worldCfg.icon} className="h-3.5 w-3.5 shrink-0" glow={false} />
-                  <span className="truncate max-w-[110px] sm:max-w-[150px]">
+                  <Icon3D name={worldCfg.icon} size="xs" className="hidden min-[390px]:inline-block shrink-0" glow={false} />
+                  <span className="sm:hidden truncate max-w-[82px] min-[420px]:max-w-[105px]">
+                    {getWorldShort(worldCfg.id, locale)}
+                  </span>
+                  <span className="hidden sm:inline truncate max-w-[140px] lg:max-w-[175px]">
                     {getWorldTitle(worldCfg.id, locale)}
                   </span>
                   <ChevronDown
-                    className={`h-3 w-3 opacity-65 shrink-0 transition-transform duration-200 ${
+                    className={`h-3 w-3 opacity-70 shrink-0 transition-transform duration-150 ${
                       worldMenuOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -504,12 +509,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <AnimatePresence>
                   {worldMenuOpen && (
                     <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 5, scale: 0.96 }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 34 }}
-                      className="bravo-popover absolute start-0 top-full mt-2 w-72 max-w-[calc(100vw-1rem)] p-2.5 z-[60] space-y-1.5"
-                      style={{ position: 'absolute' }}
+                      exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                      className="bravo-popover fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:absolute sm:inset-x-auto sm:start-0 sm:top-full sm:mt-2 sm:w-72 max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-2.5 z-[70] space-y-1.5"
                     >
                       <div
                         className="flex items-center justify-between px-2 py-1 border-b"
@@ -595,7 +599,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            {/* Tenant Database Switcher (SuperAdmin only) */}
+            {/* Active Section Breadcrumb Chip (xl+ widescreen desktop) */}
+            {activeNavItem && (
+              <div className="hidden xl:flex items-center gap-2 min-w-0">
+                <span className="h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11.5px] font-extrabold truncate max-w-[190px]"
+                  style={{
+                    background: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ background: sectionTheming ? activeSecTheme.accent : 'var(--accent)' }}
+                  />
+                  <span className="truncate">{tr(activeNavItem.labelKey)}</span>
+                </span>
+              </div>
+            )}
+
+            {/* Tenant Database Switcher (SuperAdmin only — inside Drawer on < md) */}
             {user?.isSuperAdmin && availableTenants.length > 1 && (
               <>
                 <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
@@ -605,7 +630,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     value={user.tenantSlug}
                     onValueChange={(slug) => void switchTenant(slug)}
                     prefixIcon={<Icon3D name="building" className="h-3.5 w-3.5" glow={false} />}
-                    className="h-8 px-2.5 text-xs font-bold max-w-[185px]"
+                    className="h-9 px-2.5 text-xs font-bold max-w-[155px] lg:max-w-[190px]"
                     menuMinWidth={240}
                     aria-label="Active Company"
                     options={availableTenants.map((t) => ({
@@ -619,14 +644,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          {/* End: Ultra-Clean Minimal Utility Controls (Search · Currency · Language · Appearance) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* End: Progressive Responsive Utility Controls (360px: Search+Theme; 430px+: +Currency; sm+: +Lang; md+: +Live) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Offline / Pending Sync Badge — shown ONLY when offline or syncing is needed */}
             {!isOnline && (
               <button
                 type="button"
                 onClick={() => setSimulatedOffline(false)}
-                className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-extrabold text-white cursor-pointer"
+                className="bravo-btn hidden sm:inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11px] font-extrabold text-white cursor-pointer whitespace-nowrap"
                 style={{
                   background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
                   borderColor: '#92400e',
@@ -644,7 +669,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => void syncNow()}
                 disabled={syncing}
-                className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
+                className="bravo-btn bravo-btn-primary hidden sm:inline-flex items-center gap-1.5 rounded-xl h-9 px-2.5 text-[11px] font-extrabold whitespace-nowrap"
                 title={locale === 'ar' ? 'مزامنة العمليات المعلقة' : 'Sync pending items'}
               >
                 <Icon3D name="refresh" size="xs" glow={false} className={syncing ? 'animate-spin' : ''} />
@@ -657,7 +682,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={applyRealtimeRefresh}
-                className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+                className="bravo-btn hidden sm:inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
                 style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
                 title={locale === 'ar' ? 'يوجد تحديث جديد من موظف آخر — اضغط لتحديث الجدول' : 'New live update available'}
               >
@@ -670,7 +695,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => openSettingsTab('network')}
-                className="bravo-btn hidden md:inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+                className="bravo-btn hidden lg:inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
                 style={{ background: '#047857', borderColor: '#065f46', color: '#ffffff' }}
                 title={locale === 'ar' ? 'البث اللحظي والشبكة المحلية والتراخيص الأوفلاين' : 'Live LAN hub & offline settings'}
               >
@@ -687,21 +712,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setCmdOpen(true);
                 setCmdQuery('');
               }}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold"
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 inline-flex items-center gap-1 sm:gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
               aria-label={locale === 'ar' ? 'بحث سريع' : 'Quick search'}
               title={locale === 'ar' ? 'بحث سريع (Ctrl+K)' : 'Quick search (⌘K)'}
             >
-              <Icon3D name="search" className="h-3.5 w-3.5" glow={false} />
+              <Icon3D name="search" size="xs" glow={false} />
               <span>{locale === 'ar' ? 'بحث' : 'Search'}</span>
               <kbd
-                className="hidden lg:inline font-num text-[9.5px] opacity-75"
+                className="hidden xl:inline font-num text-[9.5px] opacity-75 rounded border px-1 py-0.5"
+                style={{ borderColor: 'var(--border-subtle)' }}
                 dir="ltr"
               >
                 ⌘K
               </kbd>
             </button>
 
-            {/* Compact Currency Switcher (opens full 14-currency USD-anchored menu) */}
+            {/* Compact Currency Switcher — button visible from 430px+ (popover always mounts cleanly when triggered from Drawer on 360px phones) */}
             <div ref={currRef} className="relative">
               {(() => {
                 const vis = getCurrencyVisual(activeCurrency);
@@ -715,7 +741,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setCurrQuery('');
                       setCurrMenuOpen((v) => !v);
                     }}
-                    className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+                    className="bravo-btn bravo-btn-ghost hidden min-[430px]:inline-flex items-center gap-1.5 rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
                     style={{
                       borderColor: currMenuOpen ? 'var(--accent)' : undefined,
                       color: 'var(--text-primary)',
@@ -734,7 +760,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {currencyDisplayLocale === 'en' ? activeCurrency : getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)}
                     </span>
                     <ChevronDown
-                      className={`h-3 w-3 opacity-60 transition-transform duration-200 ${currMenuOpen ? 'rotate-180' : ''}`}
+                      className={`h-3 w-3 opacity-60 transition-transform duration-150 ${currMenuOpen ? 'rotate-180' : ''}`}
                     />
                   </button>
                 );
@@ -743,12 +769,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <AnimatePresence>
                 {currMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                    className="bravo-popover absolute top-full mt-2 end-0 z-[65] w-[330px] sm:w-[378px] max-w-[calc(100vw-1rem)] p-3.5 space-y-3"
-                    style={{ position: 'absolute' }}
+                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                    transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                    className="bravo-popover fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:absolute sm:inset-x-auto sm:top-full sm:mt-2 sm:end-0 z-[70] sm:w-[378px] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-3.5 space-y-3"
                   >
                     {/* Header */}
                     <div className="flex items-start justify-between gap-2">
@@ -1025,11 +1050,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </AnimatePresence>
             </div>
 
-            {/* Language Switcher */}
+            {/* Language Switcher — shown on sm+ (also 1-tap inside Mobile Drawer on < sm) */}
             <button
               type="button"
               onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
+              className="bravo-btn bravo-btn-ghost hidden sm:inline-flex items-center justify-center rounded-xl h-9 px-2.5 text-[11px] font-extrabold whitespace-nowrap"
               title="AR / EN / FR"
             >
               {locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}
@@ -1044,7 +1069,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setCurrMenuOpen(false);
                   setThemeMenuOpen((v) => !v);
                 }}
-                className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold"
+                className="bravo-btn bravo-btn-ghost rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 inline-flex items-center gap-1 sm:gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
                 style={{
                   borderColor: themeMenuOpen ? 'var(--accent)' : undefined,
                 }}
@@ -1057,12 +1082,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <AnimatePresence>
                 {themeMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                    className="bravo-popover absolute top-full mt-2 end-0 z-[60] w-[280px] max-w-[calc(100vw-1rem)] p-3 space-y-3"
-                    style={{ position: 'absolute' }}
+                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                    transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                    className="bravo-popover fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:absolute sm:inset-x-auto sm:top-full sm:mt-2 sm:end-0 z-[70] sm:w-[292px] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-3 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold">
@@ -1297,6 +1321,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </AnimatePresence>
             </div>
           </div>
+          </div>
         </header>
 
         {/* Active Offline Notification Strip */}
@@ -1328,29 +1353,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </AnimatePresence>
 
-        {/* Main Workspace Canvas with Silky Page Transition */}
-        <main className={`flex-1 w-full mx-auto ${containerMaxClass} px-4 sm:px-6 lg:px-8 py-6 sm:py-7 pb-24 sm:pb-10`}>
-          {visual.pageTransitions ? (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeSection}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: Math.max(0.14, visual.durationMs / 1000), ease: [0.22, 1, 0.36, 1] }}
-              >
-                {children}
-              </motion.div>
-            </AnimatePresence>
-          ) : (
-            <div>{children}</div>
-          )}
+        {/* Main Workspace Canvas — 0ms instant switch (pure GPU .bravo-page-enter) + mobile safe-area clearance */}
+        <main
+          className={`flex-1 w-full min-w-0 mx-auto ${containerMaxClass} px-3 sm:px-5 lg:px-7 xl:px-8 py-4 sm:py-6 lg:py-7 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-10`}
+        >
+          <div className="min-w-0">{children}</div>
         </main>
       </div>
 
-      {/* Mobile Floating Bottom Dock (<640px) */}
+      {/* Mobile Floating Bottom Dock (<640px) — solid opaque buttons + iOS/Android safe-area support */}
       <nav
-        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border transform-gpu grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
+        aria-label={locale === 'ar' ? 'التنقل السريع' : 'Quick navigation'}
+        className="sm:hidden fixed inset-x-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 h-[62px] rounded-2xl border transform-gpu grid grid-cols-5 items-center gap-1 px-1.5 shadow-2xl no-print"
         style={{
           background: 'var(--bg-glass-strong)',
           borderColor: 'var(--border-medium)',
@@ -1367,14 +1381,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onPointerEnter={() => prefetchSectionChunk(id)}
               onFocus={() => prefetchSectionChunk(id)}
               onClick={() => setActiveSection(id)}
-              className="relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold min-w-0 rounded-xl cursor-pointer"
-              style={{ color: active ? '#ffffff' : 'var(--text-muted)' }}
+              className="relative h-12 flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight font-extrabold min-w-0 rounded-xl border cursor-pointer"
+              style={
+                active
+                  ? {
+                      color: '#ffffff',
+                      borderColor: 'rgba(255,255,255,0.25)',
+                      background: sectionTheming ? secT.deep : 'var(--accent-deep)',
+                    }
+                  : {
+                      background: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }
+              }
             >
               {active && (
                 <motion.span
                   layoutId="mobile-dock-pill"
                   transition={{ type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }}
-                  className="absolute inset-0.5 rounded-xl border border-white/25"
+                  className="absolute inset-0 rounded-xl border border-white/25"
                   style={{
                     background: sectionTheming
                       ? secT.gradient
@@ -1386,27 +1412,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 />
               )}
               <span className="relative z-10">{item.icon}</span>
-              <span className={`relative z-10 truncate max-w-full px-0.5 ${active ? 'font-extrabold text-white' : ''}`}>
+              <span className={`relative z-10 truncate max-w-full px-1 ${active ? 'font-extrabold text-white' : ''}`}>
                 {tr(item.labelKey)}
               </span>
-              {!active && sectionTheming && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1 end-2 h-1.5 w-1.5 rounded-full opacity-80"
-                  style={{ background: secT.accent }}
-                />
-              )}
             </button>
           );
         })}
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold cursor-pointer"
-          style={{ color: drawerOpen ? 'var(--accent)' : 'var(--text-muted)' }}
+          className="h-12 flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight font-extrabold rounded-xl border cursor-pointer"
+          style={
+            drawerOpen
+              ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
+              : {
+                  background: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }
+          }
         >
-          <MoreHorizontal className="h-5 w-5" />
-          <span>{tr('more')}</span>
+          <MoreHorizontal className="h-4.5 w-4.5" />
+          <span className="truncate max-w-full px-1">{tr('more')}</span>
         </button>
       </nav>
 
@@ -1424,8 +1451,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               initial={{ x: locale === 'ar' ? '100%' : '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: locale === 'ar' ? '100%' : '-100%' }}
-              transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-              className="bravo-modal-panel relative w-[308px] max-w-[88vw] h-full flex flex-col border-0 border-e"
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="bravo-modal-panel relative w-[312px] max-w-[88vw] h-[100dvh] flex flex-col border-0 border-e pt-[env(safe-area-inset-top)] rounded-none"
               style={{ borderColor: 'var(--border-medium)' }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -1501,6 +1528,104 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </div>
               )}
+              {/* Compact Mobile/Tablet Quick Controls: Currency · Language · Live/Sync Status */}
+              <div className="px-3 py-2.5 border-b space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      setWorldMenuOpen(false);
+                      setThemeMenuOpen(false);
+                      setCurrQuery('');
+                      setCurrMenuOpen(true);
+                    }}
+                    className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-2 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ background: getCurrencyVisual(activeCurrency).gradient[0] }}
+                    />
+                    <span className="truncate">
+                      {currencyDisplayLocale === 'en' ? activeCurrency : getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
+                    className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-2 text-[11px] font-extrabold inline-flex items-center justify-center cursor-pointer"
+                  >
+                    {locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      setWorldMenuOpen(false);
+                      setCurrMenuOpen(false);
+                      setThemeMenuOpen(true);
+                    }}
+                    className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-2 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Icon3D name="palette" size="xs" glow={false} />
+                    <span>{locale === 'ar' ? 'المظهر' : 'Theme'}</span>
+                  </button>
+                </div>
+
+                {!isOnline ? (
+                  <button
+                    type="button"
+                    onClick={() => setSimulatedOffline(false)}
+                    className="bravo-btn w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer"
+                    style={{ background: '#b45309', borderColor: '#92400e', color: '#ffffff' }}
+                  >
+                    <span className="h-2 w-2 rounded-full bg-white" />
+                    <span>{locale === 'ar' ? 'وضع أوفلاين — اضغط للعودة للاتصال' : 'Offline — tap to go online'}</span>
+                  </button>
+                ) : pendingCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      void syncNow();
+                    }}
+                    disabled={syncing}
+                    className="bravo-btn bravo-btn-primary w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Icon3D name="refresh" size="xs" glow={false} className={syncing ? 'animate-spin' : ''} />
+                    <span>{locale === 'ar' ? `مزامنة المعلّق (${pendingCount})` : `Sync pending (${pendingCount})`}</span>
+                  </button>
+                ) : realtimePendingRefresh ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      applyRealtimeRefresh();
+                    }}
+                    className="bravo-btn w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer"
+                    style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+                  >
+                    <span className="h-2 w-2 rounded-full bg-white" />
+                    <span>{locale === 'ar' ? 'تحديث لحظي جديد — اضغط للتطبيق' : 'Apply live update'}</span>
+                  </button>
+                ) : realtimeStatus === 'connected' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      openSettingsTab('network');
+                    }}
+                    className="bravo-btn w-full rounded-xl h-8 px-3 text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer"
+                    style={{ background: '#047857', borderColor: '#065f46', color: '#ffffff' }}
+                  >
+                    <span className="h-2 w-2 rounded-full bg-white" />
+                    <span>
+                      {locale === 'ar' ? `بث لحظي مباشر (${realtimePeers}) · الشبكة و QR` : `Live (${realtimePeers}) · Network & QR`}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+
               {user?.isSuperAdmin && availableTenants.length > 0 && (
                 <div className="p-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                   <BravoSelect
@@ -1521,7 +1646,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
               {renderNavButtons(false, 'drawer', true)}
               <div
-                className="p-3.5 border-t flex items-center justify-between gap-2"
+                className="p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t flex items-center justify-between gap-2 shrink-0"
                 style={{
                   borderColor: 'var(--border-medium)',
                   background: 'var(--bg-elevated)',

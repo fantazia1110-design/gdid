@@ -138,24 +138,24 @@ export function WorldSelectorScreen() {
 
       {/* Minimal Executive Top Bar */}
       <header
-        className="sticky top-0 z-30 border-b transform-gpu"
+        className="sticky top-0 z-30 border-b transform-gpu pt-[env(safe-area-inset-top)]"
         style={{
-          background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
+          background: 'var(--bg-glass-strong)',
           borderColor: 'var(--border-subtle)',
         }}
       >
-        <div className="mx-auto max-w-[1380px] h-14 px-5 sm:px-8 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1440px] h-14 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
           {/* Start: Brand + Company */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
             <div className="flex items-center gap-2 shrink-0">
               <div
-                className="flex h-8 w-8 items-center justify-center rounded-xl border"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border"
                 style={{
                   background: 'var(--bg-elevated)',
                   borderColor: 'var(--border-subtle)',
                 }}
               >
-                <BravoLogo className="h-4.5 w-4.5" />
+                <BravoLogo className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </div>
               <div dir="ltr" className="hidden sm:flex items-center gap-1 text-sm font-extrabold tracking-tight">
                 <span>BRAVO</span>
@@ -163,7 +163,7 @@ export function WorldSelectorScreen() {
               </div>
             </div>
 
-            <span className="hidden sm:block h-4 w-px" style={{ background: 'var(--border-subtle)' }} />
+            <span className="hidden sm:block h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
 
             {user?.isSuperAdmin && availableTenants.length > 1 ? (
               <BravoSelect
@@ -171,7 +171,7 @@ export function WorldSelectorScreen() {
                 value={user.tenantSlug}
                 onValueChange={(slug) => void switchTenant(slug)}
                 prefixIcon={<Icon3D name="building" className="h-3.5 w-3.5" glow={false} />}
-                className="h-8 px-2.5 text-xs font-bold max-w-[190px] sm:max-w-[230px]"
+                className="h-8 sm:h-9 px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold max-w-[130px] min-[420px]:max-w-[170px] sm:max-w-[230px]"
                 menuMinWidth={240}
                 aria-label="Active Company"
                 options={availableTenants.map((t) => ({
@@ -182,22 +182,22 @@ export function WorldSelectorScreen() {
               />
             ) : (
               <span
-                className="text-xs font-bold truncate max-w-[200px]"
-                style={{ color: 'var(--text-secondary)' }}
+                className="text-[11px] sm:text-xs font-extrabold truncate max-w-[120px] min-[420px]:max-w-[170px] sm:max-w-[240px]"
+                style={{ color: 'var(--text-primary)' }}
               >
                 {user?.companyName}
               </span>
             )}
           </div>
 
-          {/* End: Language + Logout (offline badge shown only if offline) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* End: Theme + Language + Logout (solid opaque pills, fit 360px cleanly) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {!isOnline && (
               <span
-                className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 h-8 text-[11px] font-bold text-amber-400"
-                style={{ background: 'rgba(217,119,6,0.12)', borderColor: 'rgba(245,158,11,0.35)' }}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-2.5 h-8 sm:h-9 text-[11px] font-extrabold text-white"
+                style={{ background: '#b45309', borderColor: '#92400e' }}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white" />
                 <span>{tr('offline')}</span>
               </span>
             )}
@@ -205,20 +205,22 @@ export function WorldSelectorScreen() {
             <button
               type="button"
               onClick={() => setTheme(isLight ? 'dark_luxury' : 'light_professional')}
-              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 sm:gap-1.5 rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
               title={isAr ? 'تبديل الوضع الليلي والنهاري' : 'Toggle day/night theme'}
             >
               <Icon3D name="palette" size="xs" glow={false} />
-              <span>{isLight ? (isAr ? 'الوضع الليلي' : 'Dark') : (isAr ? 'الوضع النهاري' : 'Light')}</span>
+              <span className="sm:hidden">{isLight ? (isAr ? 'ليلي' : 'Dark') : (isAr ? 'نهاري' : 'Light')}</span>
+              <span className="hidden sm:inline">{isLight ? (isAr ? 'الوضع الليلي' : 'Dark') : (isAr ? 'الوضع النهاري' : 'Light')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap"
               title="AR / EN / FR"
             >
-              {locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}
+              <span className="min-[420px]:hidden">{locale === 'ar' ? 'ع' : locale.toUpperCase()}</span>
+              <span className="hidden min-[420px]:inline">{locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}</span>
             </button>
 
             <button

@@ -154,14 +154,14 @@ export function LoginScreen() {
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 flex items-center justify-between gap-4"
+          className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-300/40 bg-black/50 backdrop-blur-xl shadow-2xl">
-              <BravoLogo className="h-7 w-7" />
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-300/40 bg-[#0b0f18] shadow-2xl">
+              <BravoLogo className="h-6 w-6 sm:h-7 sm:w-7" />
             </div>
-            <div>
-              <div dir="ltr" className="text-lg font-extrabold tracking-tight text-white inline-flex items-center gap-1.5">
+            <div className="min-w-0">
+              <div dir="ltr" className="text-base sm:text-lg font-extrabold tracking-tight text-white inline-flex items-center gap-1.5">
                 <span>BRAVO</span>
                 <span className="text-amber-300">ERP</span>
                 <span className="rounded-md bg-amber-400/20 border border-amber-300/35 px-1.5 py-0.5 text-[10px] font-num font-extrabold text-amber-200">
@@ -174,17 +174,17 @@ export function LoginScreen() {
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-black/50 p-1 backdrop-blur-xl">
-            <Icon3D name="globe" className="h-4 w-4 mx-1" />
+          <div className="inline-flex items-center gap-1 rounded-2xl border border-white/20 bg-[#0b0f18] p-1 shadow-xl">
+            <Icon3D name="globe" size="xs" glow={false} className="mx-1 hidden min-[400px]:inline-block" />
             {(['ar', 'en', 'fr'] as const).map((l) => (
               <button
                 key={l}
                 type="button"
                 onClick={() => setLocale(l)}
-                className={`rounded-xl px-2.5 py-1 text-[11px] font-extrabold uppercase transition-all cursor-pointer ${
+                className={`rounded-xl px-2.5 py-1 text-[11px] font-extrabold uppercase transition-colors cursor-pointer ${
                   locale === l
-                    ? 'bg-gradient-to-br from-amber-200 to-amber-500 text-black shadow-md'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-md'
+                    : 'bg-slate-800 text-slate-100 hover:bg-slate-700'
                 }`}
               >
                 {l}

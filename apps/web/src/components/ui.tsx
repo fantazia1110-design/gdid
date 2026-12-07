@@ -292,29 +292,29 @@ export function SectionHeader({
   const color = useSec ? secTheme.accent : accentVar || wCfg?.hex || 'var(--accent)';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between pb-3 border-b"
+      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      className="group relative mb-4 sm:mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between pb-3 sm:pb-3.5 border-b"
       style={{
         borderColor: useSec
-          ? `color-mix(in srgb, ${secTheme.accent} 22%, var(--border-subtle))`
+          ? `color-mix(in srgb, ${secTheme.accent} 26%, var(--border-subtle))`
           : 'var(--border-subtle)',
       }}
     >
       {useSec && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -bottom-px h-[1.5px] rounded-full opacity-65"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full opacity-80"
           style={{
             background: `linear-gradient(90deg, transparent 0%, ${secTheme.accent} 50%, transparent 100%)`,
           }}
         />
       )}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-start sm:items-center gap-2.5 sm:gap-3.5 min-w-0">
         {icon && (
           <div
-            className="bravo-icon-tile-3d h-10 w-10 rounded-xl text-white transition-transform duration-200 group-hover:scale-[1.04]"
+            className="bravo-icon-tile-3d h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-xl sm:rounded-2xl text-white transition-transform duration-150 group-hover:scale-[1.03]"
             style={
               useSec
                 ? {
@@ -332,27 +332,32 @@ export function SectionHeader({
             {icon}
           </div>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {kicker && (
             <div
-              className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-75"
+              className="inline-flex items-center gap-1.5 text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-[0.1em] opacity-85"
               style={{ color }}
             >
               {kicker}
             </div>
           )}
-          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug truncate">
+          <h1 className="text-base sm:text-lg lg:text-xl font-extrabold tracking-tight leading-snug break-words">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-[11.5px] sm:text-xs leading-snug max-w-2xl truncate sm:whitespace-normal" style={{ color: 'var(--text-muted)' }}>
+            <p
+              className="text-[11px] sm:text-xs leading-relaxed max-w-2xl line-clamp-2 sm:line-clamp-none mt-0.5"
+              style={{ color: 'var(--text-muted)' }}
+            >
               {subtitle}
             </p>
           )}
         </div>
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">{actions}</div>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 w-full md:w-auto justify-start md:justify-end no-print">
+          {actions}
+        </div>
       )}
     </motion.div>
   );

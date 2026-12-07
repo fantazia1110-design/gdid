@@ -2698,6 +2698,14 @@ select,
 html,
 body {
   overscroll-behavior-y: contain;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* Smooth momentum touch scrolling for responsive tables on mobile & tablet */
+.bravo-table-shell > div,
+.bravo-scroll-x {
+  -webkit-overflow-scrolling: touch;
 }
 
 .bravo-shell-sidebar,
@@ -2705,6 +2713,30 @@ body {
   contain: style;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+/* Crisp responsive adjustments on narrow phones (<640px) without altering desktop layout */
+@media (max-width: 639px) {
+  .bravo-card {
+    border-radius: 14px;
+  }
+  .bravo-table-shell {
+    border-radius: 14px;
+  }
+  .bravo-modal-panel {
+    max-height: 92dvh;
+    border-radius: 18px;
+  }
+  .bravo-input,
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: max(14px, 1em);
+  }
 }
 
 [data-glass="off"] .bravo-table-shell {
