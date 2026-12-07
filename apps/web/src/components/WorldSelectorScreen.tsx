@@ -61,10 +61,13 @@ export function WorldSelectorScreen() {
     fmtMoney,
     fmtNum,
     apiFetch,
+    visual,
+    setTheme,
     tr,
   } = useApp();
 
   const isAr = locale === 'ar';
+  const isLight = visual.theme === 'light_professional';
   const [hovered, setHovered] = useState<IndustrialWorld | null>(null);
   const [stats, setStats] = useState<Record<string, WorldStat> | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -201,6 +204,16 @@ export function WorldSelectorScreen() {
 
             <button
               type="button"
+              onClick={() => setTheme(isLight ? 'dark_luxury' : 'light_professional')}
+              className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
+              title={isAr ? 'تبديل الوضع الليلي والنهاري' : 'Toggle day/night theme'}
+            >
+              <Icon3D name="palette" size="xs" glow={false} />
+              <span>{isLight ? (isAr ? 'الوضع الليلي' : 'Dark') : (isAr ? 'الوضع النهاري' : 'Light')}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
               className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold"
               title="AR / EN / FR"
@@ -307,15 +320,23 @@ export function WorldSelectorScreen() {
                 }}
                 className="group relative flex flex-col overflow-hidden rounded-[24px] border cursor-pointer transition-all duration-300 outline-none focus-visible:ring-2"
                 style={{
-                  background: 'linear-gradient(180deg, color-mix(in srgb, var(--bg-elevated) 92%, transparent), color-mix(in srgb, var(--bg-surface) 98%, transparent))',
+                  background: isLight
+                    ? '#ffffff'
+                    : 'linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%)',
                   borderColor: isHov
-                    ? `color-mix(in srgb, ${w.hex} 68%, white 10%)`
-                    : `color-mix(in srgb, ${w.hex} 24%, var(--border-subtle))`,
+                    ? w.hex
+                    : isLight
+                      ? `color-mix(in srgb, ${w.hex} 34%, #cbd5e1)`
+                      : `color-mix(in srgb, ${w.hex} 28%, var(--border-medium))`,
                   boxShadow: isHov
-                    ? `0 28px 60px -24px ${w.glow}, 0 0 0 1px color-mix(in srgb, ${w.hex} 36%, transparent)`
-                    : '0 20px 44px -26px rgba(0,0,0,0.72)',
+                    ? isLight
+                      ? `0 22px 44px -20px color-mix(in srgb, ${w.hex} 40%, rgba(15,23,42,0.22)), 0 0 0 1.5px ${w.hex}`
+                      : `0 28px 60px -24px ${w.glow}, 0 0 0 1px color-mix(in srgb, ${w.hex} 36%, transparent)`
+                    : isLight
+                      ? '0 10px 28px -16px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)'
+                      : '0 20px 44px -26px rgba(0, 0, 0, 0.72)',
                   transform: isHov ? 'translateY(-5px)' : undefined,
-                  opacity: isDim ? 0.78 : 1,
+                  opacity: isDim ? 0.8 : 1,
                 }}
               >
                 {/* Top subtle specular highlight in world color */}
@@ -376,10 +397,16 @@ export function WorldSelectorScreen() {
                       <Icon3D name={w.icon} size="xl" />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-xl font-extrabold text-white tracking-tight leading-snug">
+                      <h2
+                        className="text-xl font-extrabold leading-snug"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
                         {title}
                       </h2>
-                      <p className="text-xs font-semibold truncate mt-0.5" style={{ color: w.hexBright }}>
+                      <p
+                        className="text-xs font-bold truncate mt-0.5"
+                        style={{ color: isLight ? w.hexDeep : w.hexBright }}
+                      >
                         {subtitle}
                       </p>
                     </div>

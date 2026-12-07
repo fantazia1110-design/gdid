@@ -86,6 +86,7 @@ const DEPT_META = [
     descEn: 'Dish liquids, soaps, sanitizers, degreasers',
     img: assetUrl('/images/dept-detergents.jpg'),
     hex: '#38bdf8',
+    hexLight: '#0369a1',
   },
   {
     code: 'cosmetics',
@@ -97,6 +98,7 @@ const DEPT_META = [
     descEn: 'Vitamin C serums, creams, lotions, botanical oils',
     img: assetUrl('/images/dept-cosmetics.jpg'),
     hex: '#c084fc',
+    hexLight: '#6d28d9',
   },
   {
     code: 'perfumes',
@@ -108,6 +110,7 @@ const DEPT_META = [
     descEn: 'Fine EDP, concentrated oils, mists & bakhoor',
     img: assetUrl('/images/dept-perfumes.jpg'),
     hex: '#f5c451',
+    hexLight: '#b45309',
   },
 ];
 
@@ -141,8 +144,10 @@ export function DashboardView() {
     activeWorld,
     worldSwitchCounter,
     tenantSwitchCounter,
+    visual,
     tr,
   } = useApp();
+  const isLight = visual.theme === 'light_professional';
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -382,40 +387,58 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
-      {/* Executive Dashboard Banner — Clear Photography, Section Identity, User & Role, Zero Buttons */}
+      {/* Executive Dashboard Banner — Harmonized Day (Porcelain) & Night (Obsidian Atelier) Palette */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-[20px] border p-4 sm:p-5 bg-[#06080d]"
-        style={{
-          borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 40%, var(--border-subtle))` : 'var(--border-medium)',
-          boxShadow: '0 14px 36px -24px rgba(0,0,0,0.72)',
-        }}
+        className={`relative overflow-hidden rounded-[22px] border p-4 sm:p-6 ${isLight ? '' : 'bravo-dark-surface'}`}
+        style={
+          isLight
+            ? {
+                background: rtl
+                  ? `linear-gradient(270deg, color-mix(in srgb, ${worldCfg ? worldCfg.hex : 'var(--accent)'} 10%, #ffffff) 0%, #ffffff 56%, color-mix(in srgb, ${worldCfg ? worldCfg.hex : 'var(--accent)'} 6%, #f4f7fb) 100%)`
+                  : `linear-gradient(90deg, color-mix(in srgb, ${worldCfg ? worldCfg.hex : 'var(--accent)'} 10%, #ffffff) 0%, #ffffff 56%, color-mix(in srgb, ${worldCfg ? worldCfg.hex : 'var(--accent)'} 6%, #f4f7fb) 100%)`,
+                borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 38%, #cbd5e1)` : '#cbd5e1',
+                boxShadow:
+                  'inset 0 1px 0 #ffffff, 0 12px 30px -16px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)',
+                color: '#060b16',
+              }
+            : {
+                background: 'var(--bg-surface)',
+                borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 46%, var(--border-medium))` : 'var(--border-medium)',
+                boxShadow: '0 18px 40px -22px rgba(0, 0, 0, 0.78)',
+                color: '#ffffff',
+              }
+        }
       >
-        {/* Soft Ambient Blurred World Backdrop — fills wide screens seamlessly */}
-        <img
-          src={worldCfg ? worldCfg.img : assetUrl('/images/hero-lab.png')}
-          alt=""
-          aria-hidden="true"
-          className="bravo-img-backdrop opacity-60"
-        />
+        {/* Soft Ambient Blurred World Backdrop — Night mode only (keeps Day mode clean pure porcelain) */}
+        {!isLight && (
+          <img
+            src={worldCfg ? worldCfg.img : assetUrl('/images/hero-lab.png')}
+            alt=""
+            aria-hidden="true"
+            className="bravo-img-backdrop opacity-40"
+          />
+        )}
 
-        {/* Directional Gradient Scrim for rich typography contrast */}
+        {/* Directional Gradient Scrim harmonized with active Night theme */}
+        {!isLight && (
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: rtl
+                ? `linear-gradient(270deg, color-mix(in srgb, ${worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)'} 38%, var(--bg-surface)) 0%, color-mix(in srgb, var(--bg-surface) 88%, #020617) 56%, color-mix(in srgb, var(--bg-base) 76%, transparent) 100%)`
+                : `linear-gradient(90deg, color-mix(in srgb, ${worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)'} 38%, var(--bg-surface)) 0%, color-mix(in srgb, var(--bg-surface) 88%, #020617) 56%, color-mix(in srgb, var(--bg-base) 76%, transparent) 100%)`,
+            }}
+          />
+        )}
         <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: rtl
-              ? `linear-gradient(270deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 52%, rgba(6,8,13,0.94))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 34%, rgba(6,8,13,0.78))` : 'rgba(6,8,13,0.78)'} 55%, rgba(6,8,13,0.48) 100%)`
-              : `linear-gradient(90deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 52%, rgba(6,8,13,0.94))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 34%, rgba(6,8,13,0.78))` : 'rgba(6,8,13,0.78)'} 55%, rgba(6,8,13,0.48) 100%)`,
-          }}
-        />
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] z-20"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] z-20"
           style={{
             background: worldCfg
-              ? `linear-gradient(90deg, transparent, ${worldCfg.hexBright}, ${worldCfg.hex}, transparent)`
-              : 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 65%, white), transparent)',
+              ? worldCfg.gradient
+              : 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-deep))',
           }}
         />
 
@@ -425,18 +448,29 @@ export function DashboardView() {
             {/* Top: Clear Section & World Identity */}
             <div className="flex items-center gap-3.5 max-w-xl">
               <span
-                className="bravo-icon-tile-3d h-12 w-12 rounded-2xl bg-black/55 backdrop-blur-md"
+                className="bravo-icon-tile-3d h-12 w-12 rounded-2xl border-white/30"
                 style={{
-                  borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, transparent)` : 'rgba(252,211,77,0.35)',
-                  boxShadow: worldCfg ? `0 8px 24px -10px ${worldCfg.glow}` : undefined,
+                  background: worldCfg
+                    ? worldCfg.gradient
+                    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                  borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
+                  boxShadow: isLight
+                    ? `0 8px 18px -10px ${worldCfg ? worldCfg.hex : 'var(--accent)'}`
+                    : worldCfg
+                      ? `0 8px 24px -10px ${worldCfg.glow}`
+                      : undefined,
                 }}
               >
                 <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} size="xl" />
               </span>
               <div className="leading-tight min-w-0">
                 <div
-                  className="text-[11px] font-bold tracking-wide"
-                  style={{ color: worldCfg ? worldCfg.hexBright : '#fcd34d' }}
+                  className="text-[11.5px] font-extrabold"
+                  style={{
+                    color: isLight
+                      ? (worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)')
+                      : (worldCfg ? worldCfg.hexBright : '#fde68a'),
+                  }}
                 >
                   {worldCfg
                     ? isAr
@@ -446,7 +480,10 @@ export function DashboardView() {
                       ? 'القسم الحالي'
                       : 'Current Section'}
                 </div>
-                <div className="text-base sm:text-xl font-extrabold text-white tracking-tight truncate">
+                <div
+                  className="text-base sm:text-xl font-extrabold truncate"
+                  style={{ color: isLight ? '#060b16' : '#ffffff' }}
+                >
                   {worldCfg
                     ? isAr
                       ? `لوحة قيادة ${worldCfg.shortAr}`
@@ -461,10 +498,19 @@ export function DashboardView() {
             {/* Bottom: Clean User, Role/Permission & Company Strip */}
             <div className="space-y-2.5 max-w-2xl">
               <div className="space-y-1">
-                <h1 className="text-xl sm:text-[26px] font-extrabold tracking-tight text-white leading-snug drop-shadow">
+                <h1
+                  className="text-xl sm:text-[27px] font-black leading-snug"
+                  style={{
+                    color: isLight ? '#020617' : '#ffffff',
+                    textShadow: isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.35)',
+                  }}
+                >
                   {isAr ? `أهلاً، ${displayName}` : `Welcome, ${displayName}`}
                 </h1>
-                <p className="text-xs sm:text-[13px] text-slate-200/90 flex items-center gap-1.5 font-medium">
+                <p
+                  className="text-xs sm:text-[13.5px] flex items-center gap-1.5 font-bold"
+                  style={{ color: isLight ? '#334155' : '#e2e8f0' }}
+                >
                   <Icon3D name="building" size="sm" />
                   <span className="truncate">{user?.companyName}</span>
                 </p>
@@ -472,15 +518,36 @@ export function DashboardView() {
 
               <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
                 <span
-                  className="inline-flex items-center gap-2 rounded-xl border bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white"
-                  style={{
-                    borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 38%, transparent)` : 'rgba(252,211,77,0.30)',
-                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 font-extrabold text-white shadow-sm"
+                  style={
+                    isLight
+                      ? {
+                          background: worldCfg
+                            ? worldCfg.gradient
+                            : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                          borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
+                          color: '#ffffff',
+                        }
+                      : {
+                          background: 'var(--bg-elevated)',
+                          borderColor: worldCfg
+                            ? `color-mix(in srgb, ${worldCfg.hexBright} 44%, var(--border-medium))`
+                            : 'var(--border-medium)',
+                          color: '#ffffff',
+                        }
+                  }
                 >
                   <Icon3D name="user_role" size="sm" glow={false} />
                   <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
-                  <span className="h-3 w-px bg-white/20" />
-                  <span className="font-medium" style={{ color: worldCfg ? worldCfg.hexBright : 'rgba(253,230,138,0.92)' }}>
+                  <span className="h-3 w-px bg-white/35" />
+                  <span
+                    className="font-bold"
+                    style={{
+                      color: isLight
+                        ? 'rgba(255, 255, 255, 0.96)'
+                        : (worldCfg ? worldCfg.hexBright : '#fde68a'),
+                    }}
+                  >
                     {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
                   </span>
                 </span>
@@ -491,11 +558,14 @@ export function DashboardView() {
           {/* Dedicated Single Full-Frame Uncropped Studio Photo Window */}
           <div className="lg:col-span-5 xl:col-span-4 w-full max-w-[390px] lg:ms-auto">
             <div
-              className="rounded-2xl overflow-hidden border shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)]"
+              className="rounded-2xl overflow-hidden border-2"
               style={{
-                borderColor: worldCfg
-                  ? `color-mix(in srgb, ${worldCfg.hexBright} 48%, rgba(255,255,255,0.2))`
-                  : 'rgba(252,211,77,0.32)',
+                borderColor: isLight
+                  ? (worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, #cbd5e1)` : '#cbd5e1')
+                  : (worldCfg ? `color-mix(in srgb, ${worldCfg.hexBright} 48%, rgba(255,255,255,0.2))` : 'rgba(252,211,77,0.35)'),
+                boxShadow: isLight
+                  ? '0 14px 28px -14px rgba(15, 23, 42, 0.28)'
+                  : '0 18px 40px -16px rgba(0, 0, 0, 0.85)',
               }}
             >
               <FullFrameImage
@@ -633,20 +703,23 @@ export function DashboardView() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 + i * 0.07, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                     onClick={() => openDivision(d.code)}
-                    className="group relative flex flex-col rounded-[20px] overflow-hidden text-start border transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-[#090d16]"
+                    className={`group relative flex flex-col rounded-[20px] overflow-hidden text-start border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${isLight ? '' : 'bravo-dark-surface'}`}
                     style={{
-                      borderColor: 'var(--border-medium)',
-                      boxShadow: '0 20px 44px -22px rgba(0,0,0,0.75)',
+                      background: isLight ? '#ffffff' : 'var(--bg-surface)',
+                      borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
+                      boxShadow: isLight
+                        ? '0 10px 26px -14px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)'
+                        : '0 20px 44px -22px rgba(0, 0, 0, 0.75)',
                     }}
                   >
                     {/* Hover Accent Glow Rim */}
                     <div
                       className="pointer-events-none absolute inset-0 z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[20px]"
-                      style={{ boxShadow: `inset 0 0 0 1.5px ${d.hex}` }}
+                      style={{ boxShadow: `inset 0 0 0 2px ${isLight ? d.hexLight : d.hex}` }}
                     />
 
                     {/* Full-Frame Uncropped Studio Photo Stage (exact 11:6) */}
-                    <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10">
+                    <div className="relative aspect-[11/6] w-full overflow-hidden border-b" style={{ borderColor: isLight ? '#cbd5e1' : 'var(--border-subtle)' }}>
                       <FullFrameImage
                         src={d.img}
                         alt={isAr ? d.titleAr : d.titleEn}
@@ -662,39 +735,55 @@ export function DashboardView() {
                       <div className="absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2">
                         <span
                           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/25 shadow-md"
-                          style={{ background: `linear-gradient(135deg, ${d.hex} 0%, color-mix(in srgb, ${d.hex} 62%, #020617) 100%)` }}
+                          style={{ background: `linear-gradient(135deg, ${d.hexLight} 0%, color-mix(in srgb, ${d.hexLight} 65%, #020617) 100%)` }}
                         >
                           <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} size="sm" glow={false} />
                           {isAr ? d.titleAr : d.titleEn}
                         </span>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/90 border border-white/25 text-white transition-transform duration-300 group-hover:scale-110 shadow-md">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 border border-white/30 text-white transition-transform duration-300 group-hover:scale-110 shadow-md">
                           <Icon3D name="arrow_go" size="sm" glow={false} />
                         </span>
                       </div>
                     </div>
 
-                    {/* Clean Bottom Dock BELOW the full uncropped photo */}
-                    <div className="relative z-10 p-4 space-y-2.5 flex-1 flex flex-col justify-between" style={{ background: 'linear-gradient(180deg, #0b101b 0%, #070a12 100%)' }}>
+                    {/* Clean Bottom Dock BELOW the full uncropped photo — Harmonized Day & Night */}
+                    <div
+                      className="relative z-10 p-4 space-y-2.5 flex-1 flex flex-col justify-between"
+                      style={{
+                        background: isLight
+                          ? 'linear-gradient(180deg, #ffffff 0%, #f5f8fc 100%)'
+                          : 'linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-base) 100%)',
+                      }}
+                    >
                       <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: d.hex }}>
+                        <div className="text-[10.5px] font-extrabold" style={{ color: isLight ? d.hexLight : d.hex }}>
                           {isAr ? d.tagAr : d.tagEn}
                         </div>
-                        <p className="text-xs text-slate-100/90 font-medium line-clamp-1 mt-0.5">
+                        <p
+                          className="text-xs font-semibold line-clamp-1 mt-0.5"
+                          style={{ color: isLight ? '#1e293b' : '#e2e8f0' }}
+                        >
                           {isAr ? d.descAr : d.descEn}
                         </p>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-black/55 backdrop-blur-xl border border-white/15 px-3 py-2 text-[10.5px]">
+                      <div
+                        className="grid grid-cols-3 gap-2 rounded-xl border px-3 py-2 text-[10.5px]"
+                        style={{
+                          background: isLight ? '#edf2f7' : 'var(--bg-elevated)',
+                          borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
+                        }}
+                      >
                         <div>
-                          <div className="text-white/55 text-[9.5px]">{isAr ? 'المبيعات' : 'Sales'}</div>
-                          <div className="font-num font-extrabold text-white truncate">{fmtMoney(rev)}</div>
+                          <div className="text-[9.5px] font-bold" style={{ color: isLight ? '#475569' : '#cbd5e1' }}>{isAr ? 'المبيعات' : 'Sales'}</div>
+                          <div className="font-num font-extrabold truncate" style={{ color: isLight ? '#020617' : '#ffffff' }}>{fmtMoney(rev)}</div>
                         </div>
                         <div>
-                          <div className="text-white/55 text-[9.5px]">{isAr ? 'الربح' : 'Profit'}</div>
-                          <div className="font-num font-extrabold text-emerald-300 truncate">{fmtMoney(prof)}</div>
+                          <div className="text-[9.5px] font-bold" style={{ color: isLight ? '#475569' : '#cbd5e1' }}>{isAr ? 'الربح' : 'Profit'}</div>
+                          <div className="font-num font-extrabold truncate" style={{ color: isLight ? '#047857' : '#6ee7b7' }}>{fmtMoney(prof)}</div>
                         </div>
                         <div className="text-end">
-                          <div className="text-white/55 text-[9.5px]">{isAr ? 'الهامش' : 'Margin'}</div>
-                          <div className="font-num font-extrabold" style={{ color: d.hex }}>
+                          <div className="text-[9.5px] font-bold" style={{ color: isLight ? '#475569' : '#cbd5e1' }}>{isAr ? 'الهامش' : 'Margin'}</div>
+                          <div className="font-num font-extrabold" style={{ color: isLight ? d.hexLight : d.hex }}>
                             {mgn}%
                           </div>
                         </div>
@@ -774,14 +863,27 @@ export function DashboardView() {
                       <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#8b95ad', fontSize: 11 }} />
                       <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8b95ad', fontSize: 11 }} />
                       <Tooltip
-                        contentStyle={{
-                          background: 'rgba(11, 14, 22, 0.94)',
-                          border: '1px solid rgba(255,255,255,0.14)',
-                          borderRadius: 14,
-                          fontSize: 12,
-                          color: '#f8fafc',
-                          boxShadow: '0 18px 40px -10px rgba(0,0,0,0.8)',
-                        }}
+                        contentStyle={
+                          isLight
+                            ? {
+                                background: '#ffffff',
+                                border: '1.5px solid #94a3b8',
+                                borderRadius: 14,
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: '#020617',
+                                boxShadow: '0 14px 32px -12px rgba(15, 23, 42, 0.2)',
+                              }
+                            : {
+                                background: 'var(--bg-surface)',
+                                border: '1px solid var(--border-medium)',
+                                borderRadius: 14,
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: '#f8fafc',
+                                boxShadow: '0 18px 40px -10px rgba(0, 0, 0, 0.8)',
+                              }
+                        }
                       />
                       <Area
                         type="monotone"

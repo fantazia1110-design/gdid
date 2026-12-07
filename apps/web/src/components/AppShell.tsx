@@ -1045,6 +1045,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </button>
                     </div>
 
+                    {/* Quick Day / Night Switcher */}
+                    <div
+                      className="grid grid-cols-2 gap-1.5 rounded-xl border p-1"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setTheme('light_professional')}
+                        className="rounded-lg border py-1.5 text-[11px] font-extrabold transition-all cursor-pointer"
+                        style={
+                          visual.theme === 'light_professional'
+                            ? {
+                                background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                                borderColor: 'var(--accent-deep)',
+                                color: '#ffffff',
+                              }
+                            : {
+                                background: 'var(--bg-surface)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-primary)',
+                              }
+                        }
+                      >
+                        {locale === 'ar' ? 'الوضع النهاري' : 'Day Mode'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (visual.theme === 'light_professional') setTheme('dark_luxury');
+                        }}
+                        className="rounded-lg border py-1.5 text-[11px] font-extrabold transition-all cursor-pointer"
+                        style={
+                          visual.theme !== 'light_professional'
+                            ? {
+                                background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                                borderColor: 'var(--accent-deep)',
+                                color: '#ffffff',
+                              }
+                            : {
+                                background: 'var(--bg-surface)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-primary)',
+                              }
+                        }
+                      >
+                        {locale === 'ar' ? 'الوضع الليلي' : 'Night Mode'}
+                      </button>
+                    </div>
+
                     {/* 6 Base Themes */}
                     <div className="space-y-1.5">
                       <div className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>

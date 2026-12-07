@@ -292,11 +292,34 @@
 [data-theme="light_professional"] :is(.text-slate-400, .text-gray-400, .text-zinc-400) { color: #475569; }
 
 /* Preserve luminous accents inside explicitly dark hero / media overlays in light mode */
-[data-theme="light_professional"] :is(.bg-\[\#06080d\], .bg-\[\#090d16\], .bg-black\/45, .bg-black\/50, .bg-black\/55) .text-amber-200 {
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bg-black\/45, .bg-black\/50, .bg-black\/55, .bravo-kpi-card) {
+  color: #ffffff;
+}
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bg-black\/45, .bg-black\/50, .bg-black\/55, .bravo-kpi-card) :is(.text-amber-200, .text-amber-300) {
   color: #fde68a;
 }
-[data-theme="light_professional"] :is(.bg-\[\#06080d\], .bg-\[\#090d16\], .bravo-kpi-card) :is(.text-emerald-300, .text-emerald-200) {
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bravo-kpi-card) .text-amber-400 {
+  color: #fbbf24;
+}
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bravo-kpi-card) :is(.text-emerald-200, .text-emerald-300) {
   color: #a7f3d0;
+}
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bravo-kpi-card) :is(.text-sky-200, .text-sky-300) {
+  color: #bae6fd;
+}
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bravo-kpi-card) :is(.text-rose-200, .text-rose-300) {
+  color: #fecdd3;
+}
+[data-theme="light_professional"] :is(.bravo-dark-surface, .bg-\[\#06080d\], .bg-\[\#090d16\], .bravo-kpi-card) :is(.text-violet-200, .text-violet-300, .text-purple-200, .text-purple-300) {
+  color: #e9d5ff;
+}
+
+/* Harmonized softer studio shadows for full-color KPI cards in Light mode */
+[data-theme="light_professional"] .bravo-kpi-card {
+  box-shadow:
+    0 12px 26px -14px rgba(15, 23, 42, 0.28),
+    0 2px 6px -2px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
 }
 
 [data-theme="light_professional"] .bg-white\/10 {
@@ -381,22 +404,23 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
-/* Balanced Executive Headings & RTL Arabic Ligature Protection */
-h1, h2, h3, h4 {
-  line-height: 1.32;
-  color: inherit;
-}
-[dir="rtl"] body,
-[dir="rtl"] h1,
-[dir="rtl"] h2,
-[dir="rtl"] h3,
-[dir="rtl"] h4,
-[dir="rtl"] p,
-[dir="rtl"] label,
-[dir="rtl"] button,
-[dir="rtl"] th,
-[dir="rtl"] td {
-  letter-spacing: 0;
+/* Balanced Executive Headings & RTL Arabic Ligature Protection (inside @layer base so Tailwind utilities like text-white ALWAYS win!) */
+@layer base {
+  h1, h2, h3, h4 {
+    line-height: 1.32;
+  }
+  [dir="rtl"] body,
+  [dir="rtl"] h1,
+  [dir="rtl"] h2,
+  [dir="rtl"] h3,
+  [dir="rtl"] h4,
+  [dir="rtl"] p,
+  [dir="rtl"] label,
+  [dir="rtl"] button,
+  [dir="rtl"] th,
+  [dir="rtl"] td {
+    letter-spacing: 0;
+  }
 }
 [dir="rtl"] [class*="tracking-wide"],
 [dir="rtl"] [class*="tracking-wider"],

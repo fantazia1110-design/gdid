@@ -493,8 +493,28 @@ export function CostingView() {
     toast,
     tenantSwitchCounter,
     activeWorld,
+    visual,
   } = useApp();
 
+  const isLightTheme = visual.theme === 'light_professional';
+  const chartTooltipStyle: React.CSSProperties = isLightTheme
+    ? {
+        background: '#ffffff',
+        border: '1.5px solid #94a3b8',
+        borderRadius: 12,
+        color: '#020617',
+        fontSize: 12,
+        fontWeight: 700,
+        boxShadow: '0 12px 28px -10px rgba(15, 23, 42, 0.2)',
+      }
+    : {
+        background: '#0f172a',
+        border: '1px solid #334155',
+        borderRadius: 12,
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: 700,
+      };
   const currSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
   const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg';
@@ -2731,21 +2751,33 @@ export function CostingView() {
                   : 'تكلفة القطعة تتحدّث بالتاب 4'}
               </div>
             </div>
-            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-white/90">تشغيل ومرافق</div>
-              <div className="font-num text-sm font-black text-white mt-0.5">{fmtMoney(opCalc.factoryTotal + opCalc.customTotal)}</div>
+            <div
+              className="rounded-xl border px-3 py-2 text-center"
+              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+            >
+              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>تشغيل ومرافق</div>
+              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtMoney(opCalc.factoryTotal + opCalc.customTotal)}</div>
             </div>
-            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-white/90">تغليف / {productUnitLabel}</div>
-              <div className="font-num text-sm font-black text-white mt-0.5">{fmtMoney(opCalc.packPerUnit)}</div>
+            <div
+              className="rounded-xl border px-3 py-2 text-center"
+              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+            >
+              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>تغليف / {productUnitLabel}</div>
+              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtMoney(opCalc.packPerUnit)}</div>
             </div>
-            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-white/90">نسبة الهادر</div>
-              <div className="font-num text-sm font-black text-white mt-0.5">{fmtNum(wastePct, 1)}%</div>
+            <div
+              className="rounded-xl border px-3 py-2 text-center"
+              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+            >
+              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>نسبة الهادر</div>
+              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtNum(wastePct, 1)}%</div>
             </div>
-            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-white/90">الضريبة</div>
-              <div className="font-num text-sm font-black text-white mt-0.5">{fmtNum(taxPct, 1)}%</div>
+            <div
+              className="rounded-xl border px-3 py-2 text-center"
+              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+            >
+              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>الضريبة</div>
+              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtNum(taxPct, 1)}%</div>
             </div>
           </div>
 
@@ -3992,7 +4024,7 @@ export function CostingView() {
                     </Pie>
                     <Tooltip
                       formatter={(val: number) => fmtMoneyText(val)}
-                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                      contentStyle={chartTooltipStyle}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -4038,7 +4070,7 @@ export function CostingView() {
                         const raw = (item?.payload as { raw?: number } | undefined)?.raw;
                         return fmtMoneyText(raw !== undefined ? raw : val);
                       }}
-                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                      contentStyle={chartTooltipStyle}
                     />
                     <Bar dataKey="value" radius={[10, 10, 0, 0]} maxBarSize={72}>
                       {comparisonChartData.map((entry) => (
@@ -4083,7 +4115,7 @@ export function CostingView() {
                         key === 'revenue' ? 'الإيراد التراكمي' : 'التكلفة التراكمية',
                       ]}
                       labelFormatter={(u) => `${u} قطعة`}
-                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                      contentStyle={chartTooltipStyle}
                     />
                     <Area type="monotone" dataKey="cost" stroke="#ea580c" strokeWidth={2.5} fill="#ea580c" fillOpacity={0.22} />
                     <Area type="monotone" dataKey="revenue" stroke="#059669" strokeWidth={2.5} fill="#059669" fillOpacity={0.22} />
@@ -4118,7 +4150,7 @@ export function CostingView() {
                     <YAxis type="category" dataKey="name" width={120} tick={{ fill: '#cbd5e1', fontSize: 10.5, fontWeight: 700 }} />
                     <Tooltip
                       formatter={(val: number) => [fmtMoneyText(val), 'التكلفة']}
-                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                      contentStyle={chartTooltipStyle}
                     />
                     <Bar dataKey="cost" fill="#0284c7" radius={[0, 8, 8, 0]} maxBarSize={26} />
                   </BarChart>
@@ -4158,7 +4190,7 @@ export function CostingView() {
                       const p = (item?.payload as { price?: number } | undefined)?.price ?? 0;
                       return [`${fmtMoneyText(val)} (سعر القطعة: ${fmtMoneyText(p)})`, 'صافي ربح الطلبية'];
                     }}
-                    contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                    contentStyle={chartTooltipStyle}
                   />
                   <Bar dataKey="profit" radius={[8, 8, 0, 0]} maxBarSize={52}>
                     {marginSensitivityData.map((d) => (

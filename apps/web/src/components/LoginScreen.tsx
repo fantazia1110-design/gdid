@@ -125,7 +125,7 @@ export function LoginScreen() {
   return (
     <div className="min-h-screen bravo-ambient flex flex-col lg:flex-row overflow-hidden">
       {/* Start: Full-Frame Luminous Editorial Atelier Panel */}
-      <div className="relative lg:w-[56%] lg:min-h-screen overflow-hidden flex flex-col justify-between gap-6 p-5 sm:p-8 lg:p-10 xl:p-12 border-b lg:border-b-0 lg:border-e border-white/10 bg-[#06080d]">
+      <div className="bravo-dark-surface relative lg:w-[56%] lg:min-h-screen overflow-hidden flex flex-col justify-between gap-6 p-5 sm:p-8 lg:p-10 xl:p-12 border-b lg:border-b-0 lg:border-e border-white/10 bg-[#06080d]">
         {/* Soft Ambient Studio Atmosphere (no harsh edges on tall screens) */}
         <img
           src={assetUrl('/images/hero-lab.png')}

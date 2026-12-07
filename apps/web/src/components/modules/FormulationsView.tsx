@@ -670,7 +670,8 @@ interface ItemOption {
 }
 
 export function FormulationsView() {
-  const { apiFetch, locale, rtl, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld } = useApp();
+  const { apiFetch, locale, rtl, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
+  const isLightTheme = visual.theme === 'light_professional';
   const isAr = locale === 'ar';
   const [deptFilter, setDeptFilter] = useState<string>(activeWorld || focusDepartment || 'all');
 
@@ -1369,7 +1370,9 @@ export function FormulationsView() {
       ? WORLD_MAP[activeWorld]
       : null;
   const activeAccent = detWorld?.hex || 'var(--accent)';
-  const activeAccentBright = detWorld?.hexBright || 'var(--accent-bright)';
+  const activeAccentBright = isLightTheme
+    ? (detWorld?.hexDeep || 'var(--accent-bright)')
+    : (detWorld?.hexBright || 'var(--accent-bright)');
   const uniquePhases = detScaled
     ? Array.from(new Set(detScaled.ingredients.map((i) => (i.phase || 'A').trim().toUpperCase().charAt(0))))
     : [];
