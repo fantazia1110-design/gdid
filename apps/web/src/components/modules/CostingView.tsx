@@ -107,6 +107,7 @@ interface RawInvItem {
   avg_cost: string;
   uom_code: string;
   item_type: string;
+  department?: string | null;
 }
 
 interface IngRow {
@@ -152,6 +153,7 @@ interface OperatingCostsState {
 interface SavedScenario {
   id: string;
   name: string;
+  department?: string | null;
   input: CostingEngineInput;
   result: CostingEngineOutput;
   createdAt: string;
@@ -704,8 +706,13 @@ export function CostingView() {
   const [amountScope, setAmountScope] = useState<'order' | 'unit'>('order');
   const [targetMoney, setTargetMoney] = useState<number>(0);
 
-  // Load reference lists (formulas, inventory raw items, saved scenarios)
+  // Strict single-department isolation sequence guard (prevents stale cross-department responses)
+  const loadSeqRef = useRef(0);
+
+  // Load reference lists strictly scoped to activeWorld (formulas, categories, inventory raw items, saved scenarios)
   const loadRefs = async () => {
+    const seq = ++loadSeqRef.current;
+    const expectedWorld = activeWorld;
     try {
       const [fRes, sRes, invRes] = await Promise.all([
         apiFetch<{
@@ -715,12 +722,21 @@ export function CostingView() {
         apiFetch<{ scenarios: SavedScenario[] }>('/api/v1/costing'),
         apiFetch<{ items: RawInvItem[] }>('/api/v1/inventory'),
       ]);
-      setFormulas(fRes.formulations || []);
-      setDeptCategories(fRes.categories || []);
-      setScenarios(sRes.scenarios || []);
+      if (seq !== loadSeqRef.current) return;
+      setFormulas(
+        (fRes.formulations || []).filter((f) => !expectedWorld || !f.department || f.department === expectedWorld)
+      );
+      setDeptCategories(
+        (fRes.categories || []).filter((c) => !expectedWorld || c.department === expectedWorld)
+      );
+      setScenarios(
+        (sRes.scenarios || []).filter((s) => !expectedWorld || !s.department || s.department === expectedWorld)
+      );
       setRawInventory(
-        (invRes.items || []).filter((i) =>
-          ['raw_material', 'oil', 'fragrance', 'chemical'].includes(i.item_type)
+        (invRes.items || []).filter(
+          (i) =>
+            ['raw_material', 'oil', 'fragrance', 'chemical'].includes(i.item_type) &&
+            (!expectedWorld || !i.department || i.department === expectedWorld)
         )
       );
     } catch {
@@ -733,53 +749,56 @@ export function CostingView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantSwitchCounter, activeWorld]);
 
-  // Subcategories dropdown catalog (built-in department subcategories + tenant custom categories)
+  // Strict single-department subcategories dropdown (each department is a completely isolated program)
+  const activeDeptCode: IndustrialDepartmentCode =
+    activeWorld === 'detergents' || activeWorld === 'cosmetics' || activeWorld === 'perfumes'
+      ? activeWorld
+      : 'detergents';
+
+  const activeDeptShortAr =
+    activeDeptCode === 'perfumes'
+      ? 'العطور'
+      : activeDeptCode === 'cosmetics'
+      ? 'مستحضرات التجميل'
+      : 'المنظفات';
+
   const { subcategoryOptions, resolveSubcategoryLabel } = useMemo(() => {
     const codeToLabel = new Map<string, string>();
     const byName = new Map<string, BravoSelectOption>();
-    const allDepts: IndustrialDepartmentCode[] = ['detergents', 'cosmetics', 'perfumes'];
-    const scopedDepts: IndustrialDepartmentCode[] =
-      activeWorld && allDepts.includes(activeWorld as IndustrialDepartmentCode)
-        ? [activeWorld as IndustrialDepartmentCode]
-        : allDepts;
+    const deptObj = INDUSTRIAL_DEPARTMENTS[activeDeptCode];
 
-    for (const dCode of allDepts) {
-      const deptObj = INDUSTRIAL_DEPARTMENTS[dCode];
-      for (const sub of deptObj.defaultSubcategories) {
-        codeToLabel.set(sub.code.toLowerCase(), sub.nameAr);
-      }
+    // Map ONLY this department's built-in subcategories (never leak another department's subcategories)
+    for (const sub of deptObj.defaultSubcategories) {
+      codeToLabel.set(sub.code.toLowerCase(), sub.nameAr);
     }
     for (const c of deptCategories) {
+      if (c.department !== activeDeptCode) continue;
       if (c.code && c.name_ar) codeToLabel.set(c.code.toLowerCase(), c.name_ar);
     }
 
-    const pushOpt = (label: string, hint: string) => {
+    const pushOpt = (label: string, hint?: string) => {
       const clean = label.trim();
       if (!clean || byName.has(clean)) return;
-      byName.set(clean, { value: clean, label: clean, hint });
+      byName.set(clean, hint ? { value: clean, label: clean, hint } : { value: clean, label: clean });
     };
 
-    // Built-in rich subcategories first (ordered clearly)
-    for (const dCode of scopedDepts) {
-      const deptObj = INDUSTRIAL_DEPARTMENTS[dCode];
-      const deptHint = deptObj.nameAr;
-      for (const sub of deptObj.defaultSubcategories) {
-        pushOpt(sub.nameAr, deptHint);
-      }
+    for (const sub of deptObj.defaultSubcategories) {
+      pushOpt(sub.nameAr);
     }
-    // Merge tenant custom categories from DB (public.categories)
+    // Merge ONLY tenant custom subcategories belonging strictly to this department
     for (const c of deptCategories) {
-      if (activeWorld && c.department !== activeWorld) continue;
-      const dObj = INDUSTRIAL_DEPARTMENTS[c.department as IndustrialDepartmentCode];
-      pushOpt(c.name_ar || c.code, c.is_custom ? `${dObj?.nameAr || 'تصنيف'} · مخصص` : dObj?.nameAr || 'قسم فرعي');
+      if (c.department !== activeDeptCode) continue;
+      pushOpt(c.name_ar || c.code, c.is_custom ? 'مخصص' : undefined);
     }
 
-    // Preserve any existing imported/manual label so selection is never lost
+    // Preserve any existing imported label belonging to this department
     const cur = sectionLabel.trim();
     if (cur && !byName.has(cur)) {
       const mapped = codeToLabel.get(cur.toLowerCase());
-      if (!mapped || !byName.has(mapped)) {
-        byName.set(cur, { value: cur, label: mapped || cur, hint: worldCfg ? getWorldTitle(worldCfg.id, 'ar') : 'تصنيف' });
+      if (mapped && byName.has(mapped)) {
+        // already in list under its Arabic label
+      } else {
+        byName.set(cur, { value: cur, label: mapped || cur });
       }
     }
 
@@ -793,9 +812,9 @@ export function CostingView() {
       subcategoryOptions: Array.from(byName.values()),
       resolveSubcategoryLabel: resolve,
     };
-  }, [activeWorld, deptCategories, sectionLabel, worldCfg]);
+  }, [activeDeptCode, deptCategories, sectionLabel]);
 
-  // Reset cleanly to Tab 1 when switching active department world
+  // Reset cleanly to Tab 1 and immediately purge prior department data when switching active department world
   const prevWorldRef = useRef<IndustrialWorld | null | undefined>(undefined);
   useEffect(() => {
     if (prevWorldRef.current === undefined) {
@@ -807,6 +826,10 @@ export function CostingView() {
       const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg';
       const nextUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
       const nextSmall = activeWorld === 'perfumes' ? 'ml' : 'g';
+      setFormulas([]);
+      setDeptCategories([]);
+      setScenarios([]);
+      setRawInventory([]);
       setActiveTab('formula');
       setName('');
       setCode('');
@@ -2275,20 +2298,20 @@ export function CostingView() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="space-y-1.5">
                     <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
-                      القسم الفرعي / الفئة
+                      قسم {activeDeptShortAr} الفرعي
                     </label>
                     <BravoSelect
                       searchable
                       value={resolveSubcategoryLabel(sectionLabel)}
                       onValueChange={(val) => setSectionLabel(val)}
                       placeholder={
-                        activeWorld === 'perfumes'
+                        activeDeptCode === 'perfumes'
                           ? 'اختر: عطور حريمي، رجالي...'
-                          : activeWorld === 'detergents'
+                          : activeDeptCode === 'detergents'
                           ? 'اختر: سائل أطباق، جل غسيل...'
                           : 'اختر: كريمات بشرة، سيروم...'
                       }
-                      searchPlaceholder="ابحث في الأقسام الفرعية..."
+                      searchPlaceholder={`ابحث في أقسام ${activeDeptShortAr}...`}
                       options={subcategoryOptions}
                       menuMinWidth={260}
                       className="bravo-input w-full px-2.5 py-2 font-bold"

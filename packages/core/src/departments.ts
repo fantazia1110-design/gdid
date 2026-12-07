@@ -47,7 +47,7 @@ export const INDUSTRIAL_DEPARTMENTS: Record<IndustrialDepartmentCode, Department
       { code: 'multi_purpose_cleaner', nameAr: 'منظف متعدد الأغراض', nameEn: 'Multi-Purpose Cleaner', nameFr: 'Nettoyant multi-usages' },
       { code: 'liquid_soap', nameAr: 'الصابون السائل', nameEn: 'Liquid Soap', nameFr: 'Savon liquide' },
       { code: 'hand_wash_foam', nameAr: 'صابون اليدين (سائل وفوم)', nameEn: 'Hand Wash & Foam', nameFr: 'Savon mains' },
-      { code: 'shampoo_det', nameAr: 'الشامبو المنزلي', nameEn: 'Shampoo', nameFr: 'Shampooing' },
+      { code: 'shampoo_det', nameAr: 'شامبو السجاد والأقمشة', nameEn: 'Carpet & Fabric Shampoo', nameFr: 'Shampooing tapis & tissus' },
       { code: 'disinfectants', nameAr: 'المطهرات', nameEn: 'Disinfectants', nameFr: 'Désinfectants' },
       { code: 'sanitizers', nameAr: 'المعقمات', nameEn: 'Sanitizers', nameFr: 'Solutions hydroalcooliques' },
       { code: 'carpet_upholstery', nameAr: 'منظفات السجاد والمفروشات', nameEn: 'Carpet & Upholstery Cleaners', nameFr: 'Nettoyants tapis' },

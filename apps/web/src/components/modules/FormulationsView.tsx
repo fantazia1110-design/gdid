@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import {
   FORMULATION_QUALITY_TIERS,
+  INDUSTRIAL_DEPARTMENTS,
   PRESET_SCALE_SIZES_KG,
   normalizeQualityTier,
   type FormulationQualityTier,
+  type IndustrialDepartmentCode,
 } from '@bravo/core/client';
 import { useApp } from '../AppContext';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
@@ -685,9 +687,11 @@ export function FormulationsView() {
   const [qualitySaving, setQualitySaving] = useState(false);
   const [detailTab, setDetailTab] = useState<'ingredients' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
   const [rows, setRows] = useState<FormulaRow[]>([]);
+  const [subcatFilter, setSubcatFilter] = useState<string>('all');
   const [categories, setCategories] = useState<{ id: string; code: string; department: string; name_ar: string; name_en: string }[]>([]);
   const [rawItems, setRawItems] = useState<ItemOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadSeqRef = useRef(0);
 
   // Full-Page Detail & Auto-Scaling state
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -718,7 +722,7 @@ export function FormulationsView() {
     nameAr: '',
     nameEn: '',
     department: dept,
-    subcategory: firstSub || (dept === 'cosmetics' ? 'serum' : dept === 'perfumes' ? 'edp' : 'dish_liquid'),
+    subcategory: firstSub || (dept === 'cosmetics' ? 'serums' : dept === 'perfumes' ? 'women_perfumes' : 'dish_liquid'),
     qualityTier: 'medium' as FormulationQualityTier,
     status: 'approved',
     imageUrl: '',
@@ -924,6 +928,9 @@ export function FormulationsView() {
   const viewMode = viewModes.formulations || 'grid';
 
   const load = async () => {
+    const seq = ++loadSeqRef.current;
+    const expectedWorld = activeWorld;
+    const effectiveDept = expectedWorld || deptFilter;
     setLoading(true);
     try {
       const [fRes, invRes] = await Promise.all([
@@ -932,13 +939,16 @@ export function FormulationsView() {
           tierCounts?: { all: number; vip: number; medium: number; economy: number };
           categories: { id: string; code: string; department: string; name_ar: string; name_en: string }[];
         }>(
-          `/api/v1/formulations?department=${deptFilter}&qualityTier=${qualityFilter}&search=${encodeURIComponent(search || globalSearch)}`
+          `/api/v1/formulations?department=${effectiveDept}&qualityTier=${qualityFilter}&search=${encodeURIComponent(search || globalSearch)}`
         ),
         apiFetch<{ items: ItemOption[] }>('/api/v1/inventory'),
       ]);
-      const normalized = fRes.formulations.map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
+      if (seq !== loadSeqRef.current) return;
+      const scopedFormulas = fRes.formulations.filter((r) => !expectedWorld || r.department === expectedWorld);
+      const scopedCats = fRes.categories.filter((c) => !expectedWorld || c.department === expectedWorld);
+      const normalized = scopedFormulas.map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
       setRows(normalized);
-      if (fRes.tierCounts) {
+      if (fRes.tierCounts && scopedFormulas.length === fRes.formulations.length) {
         setTierCounts(fRes.tierCounts);
       } else {
         setTierCounts({
@@ -948,7 +958,7 @@ export function FormulationsView() {
           economy: normalized.filter((r) => r.quality_tier === 'economy').length,
         });
       }
-      setCategories(fRes.categories);
+      setCategories(scopedCats);
       const mats = invRes.items.filter((i) => ['raw_material', 'oil', 'fragrance', 'chemical'].includes(i.item_type));
       setRawItems(mats);
       if (mats[0] && !newF.ingredients[0].itemId) {
@@ -958,9 +968,10 @@ export function FormulationsView() {
         }));
       }
     } catch (e) {
+      if (seq !== loadSeqRef.current) return;
       toast(e instanceof Error ? e.message : 'Load failed', 'error');
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   };
 
@@ -969,13 +980,59 @@ export function FormulationsView() {
     setDetail(null);
     setDiffResult(null);
     setScaleUnit('kg');
-    if (activeWorld) setDeptFilter(activeWorld);
+    setSubcatFilter('all');
+    setRows([]);
+    setCategories([]);
+    setRawItems([]);
+    if (activeWorld) {
+      setDeptFilter(activeWorld);
+      setNewCat((prev) => ({ ...prev, department: activeWorld }));
+    }
   }, [activeWorld, tenantSwitchCounter]);
+
+  const activeDeptForSubs: IndustrialDepartmentCode =
+    activeWorld === 'detergents' || activeWorld === 'cosmetics' || activeWorld === 'perfumes'
+      ? activeWorld
+      : deptFilter === 'detergents' || deptFilter === 'cosmetics' || deptFilter === 'perfumes'
+      ? deptFilter
+      : 'detergents';
+
+  const scopedCategories = useMemo(() => {
+    const map = new Map<string, { code: string; name_ar: string; name_en: string; department: string }>();
+    // Built-in defaults strictly for this single department
+    for (const sub of INDUSTRIAL_DEPARTMENTS[activeDeptForSubs].defaultSubcategories) {
+      map.set(sub.code, {
+        code: sub.code,
+        name_ar: sub.nameAr,
+        name_en: sub.nameEn,
+        department: activeDeptForSubs,
+      });
+    }
+    // Live DB categories strictly for this single department
+    for (const c of categories) {
+      if (c.department !== activeDeptForSubs) continue;
+      map.set(c.code, { code: c.code, name_ar: c.name_ar, name_en: c.name_en || c.name_ar, department: c.department });
+    }
+    return Array.from(map.values());
+  }, [activeDeptForSubs, categories]);
+
+  const getSubcatLabel = (code: string) => {
+    const found =
+      categories.find((c) => c.code === code) ||
+      scopedCategories.find((c) => c.code === code);
+    if (!found) return code;
+    return isAr ? found.name_ar : (found.name_en || found.name_ar);
+  };
+
+  const visibleRows = useMemo(
+    () => (subcatFilter === 'all' ? rows : rows.filter((r) => r.subcategory === subcatFilter)),
+    [rows, subcatFilter]
+  );
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deptFilter, qualityFilter, tenantSwitchCounter, globalSearch]);
+  }, [activeWorld, deptFilter, qualityFilter, tenantSwitchCounter, globalSearch]);
 
   const changeFormulaQualityTier = async (formulaId: string, nextTier: FormulationQualityTier) => {
     setQualitySaving(true);
@@ -1423,6 +1480,34 @@ export function FormulationsView() {
             onChange={setQualityFilter}
             counts={tierCounts}
           />
+          <BravoSelect
+            searchable
+            value={subcatFilter}
+            onValueChange={setSubcatFilter}
+            searchPlaceholder={
+              isAr
+                ? `ابحث في أقسام ${activeDeptForSubs === 'perfumes' ? 'العطور' : activeDeptForSubs === 'cosmetics' ? 'التجميل' : 'المنظفات'}...`
+                : 'Search subcategories...'
+            }
+            menuMinWidth={240}
+            className="bravo-input px-3 py-1.5 text-xs font-bold min-w-[175px]"
+            options={[
+              {
+                value: 'all',
+                label: isAr
+                  ? `كل أقسام ${activeDeptForSubs === 'perfumes' ? 'العطور' : activeDeptForSubs === 'cosmetics' ? 'التجميل' : 'المنظفات'} (${rows.length})`
+                  : `All subcategories (${rows.length})`,
+              },
+              ...scopedCategories.map((c) => {
+                const cnt = rows.filter((r) => r.subcategory === c.code).length;
+                return {
+                  value: c.code,
+                  label: isAr ? c.name_ar : c.name_en,
+                  hint: cnt > 0 ? `${cnt}` : undefined,
+                };
+              }),
+            ]}
+          />
         </div>
         <div className="flex items-center gap-1.5 w-full sm:w-auto">
           <input
@@ -1442,7 +1527,7 @@ export function FormulationsView() {
       {/* Grid View vs Table View */}
       {loading ? (
         <SkeletonGrid count={3} />
-      ) : rows.length === 0 ? (
+      ) : visibleRows.length === 0 ? (
         <div
           className="bravo-card p-10 text-center space-y-2"
           style={{ borderColor: 'var(--border-subtle)' }}
@@ -1453,21 +1538,24 @@ export function FormulationsView() {
             </span>
           </div>
           <div className="text-sm font-extrabold">
-            {isAr ? 'لا توجد تركيبات مطابقة لدرجة الجودة أو البحث المحدد' : 'No formulations match the selected quality tier or search'}
+            {isAr ? 'لا توجد تركيبات مطابقة للقسم الفرعي أو درجة الجودة أو البحث المحدد' : 'No formulations match the selected subcategory, quality tier, or search'}
           </div>
-          {qualityFilter !== 'all' && (
+          {(qualityFilter !== 'all' || subcatFilter !== 'all') && (
             <button
               type="button"
-              onClick={() => setQualityFilter('all')}
+              onClick={() => {
+                setQualityFilter('all');
+                setSubcatFilter('all');
+              }}
               className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-1.5 text-xs font-bold mt-2"
             >
-              {isAr ? 'عرض جميع الجودات' : 'Show all quality tiers'}
+              {isAr ? 'عرض جميع التركيبات' : 'Show all formulations'}
             </button>
           )}
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {rows.map((f) => {
+          {visibleRows.map((f) => {
             const tierMeta = FORMULATION_QUALITY_TIERS[normalizeQualityTier(f.quality_tier)];
             return (
             <div
@@ -1507,6 +1595,11 @@ export function FormulationsView() {
                     <QualityTierBadge tier={f.quality_tier} size="xs" />
                   </div>
                   <h3 className="text-[15px] font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
+                  {f.subcategory && (
+                    <div className="text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
+                      {getSubcatLabel(f.subcategory)}
+                    </div>
+                  )}
                   {f.description && (
                     <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description}</p>
                   )}
@@ -1557,7 +1650,7 @@ export function FormulationsView() {
         </div>
       ) : (
         <DataTable
-          rows={rows}
+          rows={visibleRows}
           enablePrint
           columns={[
             {
@@ -3757,13 +3850,17 @@ export function FormulationsView() {
                     </label>
                     <BravoSelect
                       searchable
-                      searchPlaceholder={isAr ? 'ابحث في الأقسام الفرعية...' : 'Search subcategories...'}
+                      searchPlaceholder={
+                        isAr
+                          ? `ابحث في أقسام ${modalDept === 'perfumes' ? 'العطور' : modalDept === 'cosmetics' ? 'التجميل' : 'المنظفات'}...`
+                          : 'Search subcategories...'
+                      }
                       value={newF.subcategory}
                       onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })}
                       menuMinWidth={260}
                       className="bravo-input w-full px-3 py-2"
                     >
-                      {categories.filter((c) => c.department === modalDept).map((c) => (
+                      {(modalDept === activeDeptForSubs ? scopedCategories : INDUSTRIAL_DEPARTMENTS[modalDept].defaultSubcategories.map((s) => ({ code: s.code, name_ar: s.nameAr, name_en: s.nameEn }))).map((c) => (
                         <option key={c.code} value={c.code}>{isAr ? c.name_ar : (c.name_en || c.name_ar)}</option>
                       ))}
                     </BravoSelect>
@@ -4472,16 +4569,54 @@ export function FormulationsView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="font-bold block mb-1">الكود البرمجي</label>
-                <input required dir="ltr" value={newCat.code} onChange={(e) => setNewCat({ ...newCat, code: e.target.value })} placeholder="car_shampoo" className="bravo-input w-full px-3 py-2" />
+                <input
+                  required
+                  dir="ltr"
+                  value={newCat.code}
+                  onChange={(e) => setNewCat({ ...newCat, code: e.target.value })}
+                  placeholder={
+                    (activeWorld || newCat.department) === 'perfumes'
+                      ? 'summer_perfumes'
+                      : (activeWorld || newCat.department) === 'cosmetics'
+                      ? 'acne_care'
+                      : 'car_shampoo'
+                  }
+                  className="bravo-input w-full px-3 py-2"
+                />
               </div>
               <div>
                 <label className="font-bold block mb-1">الاسم بالعربية</label>
-                <input required value={newCat.nameAr} onChange={(e) => setNewCat({ ...newCat, nameAr: e.target.value })} placeholder="شامبو سيارات بالفوم" className="bravo-input w-full px-3 py-2" />
+                <input
+                  required
+                  value={newCat.nameAr}
+                  onChange={(e) => setNewCat({ ...newCat, nameAr: e.target.value })}
+                  placeholder={
+                    (activeWorld || newCat.department) === 'perfumes'
+                      ? 'عطور صيفية منعشة'
+                      : (activeWorld || newCat.department) === 'cosmetics'
+                      ? 'العناية بالبشرة الدهنية'
+                      : 'شامبو سيارات بالفوم'
+                  }
+                  className="bravo-input w-full px-3 py-2"
+                />
               </div>
             </div>
             <div>
               <label className="font-bold block mb-1">الاسم بالإنجليزية</label>
-              <input required dir="ltr" value={newCat.nameEn} onChange={(e) => setNewCat({ ...newCat, nameEn: e.target.value })} placeholder="Snow Foam Car Shampoo" className="bravo-input w-full px-3 py-2" />
+              <input
+                required
+                dir="ltr"
+                value={newCat.nameEn}
+                onChange={(e) => setNewCat({ ...newCat, nameEn: e.target.value })}
+                placeholder={
+                  (activeWorld || newCat.department) === 'perfumes'
+                    ? 'Fresh Summer Perfumes'
+                    : (activeWorld || newCat.department) === 'cosmetics'
+                    ? 'Oily Skin & Acne Care'
+                    : 'Snow Foam Car Shampoo'
+                }
+                className="bravo-input w-full px-3 py-2"
+              />
             </div>
             <div className="flex justify-end gap-2">
               {editingCatId && (
