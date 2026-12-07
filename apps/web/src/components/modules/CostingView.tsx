@@ -2145,83 +2145,27 @@ export function CostingView() {
                     className="bravo-input w-full px-3.5 py-2.5 font-bold text-sm"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
-                  <div className="sm:col-span-5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
-                      <label className="font-bold" style={{ color: 'var(--text-secondary)' }}>
-                        وحدة قياس التركيبة
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => openSettingsTab('units')}
-                        className="text-[10px] font-extrabold underline underline-offset-2 cursor-pointer"
-                        style={{ color: ACCENT }}
-                      >
-                        إدارة الوحدات
-                      </button>
-                    </div>
-                    <BravoSelect
-                      searchable
-                      searchPlaceholder="ابحث: كيلو، جرام، طن، لتر، قطعة، كرتونة..."
-                      value={normalizeUnitCode(orderUnit, 'kg')}
-                      onValueChange={(val) => {
-                        setOrderUnit(val);
-                        const uObj = unitByCode.get(val);
-                        if (uObj?.dimension === 'volume' && uObj.category === 'measure') {
-                          setUnitMeasureCode('ml');
-                        } else if (uObj?.dimension === 'mass' && uObj.category === 'measure') {
-                          setUnitMeasureCode('g');
-                        }
-                      }}
-                      options={allUnitOptions}
-                      menuMinWidth={270}
-                      className="bravo-input w-full px-3 py-2 font-bold"
-                    />
-                  </div>
-                  <div className="sm:col-span-4 space-y-1.5">
-                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
-                      وحدة العبوة / البيع
-                    </label>
-                    <BravoSelect
-                      searchable
-                      searchPlaceholder="قطعة، عبوة، زجاجة، جركن، كرتونة..."
-                      value={normalizeUnitCode(productUnitCode, 'pcs')}
-                      onValueChange={(val) => {
-                        setProductUnitCode(val);
-                        const uObj = unitByCode.get(val);
-                        if (uObj) {
-                          if (uObj.netVolumeMl && uObj.netVolumeMl > 0) {
-                            setUnitWeightG(uObj.netVolumeMl);
-                            setUnitMeasureCode('ml');
-                          } else if (uObj.netWeightG && uObj.netWeightG > 0) {
-                            setUnitWeightG(uObj.netWeightG);
-                            setUnitMeasureCode('g');
-                          }
-                          if (uObj.defaultCost && uObj.defaultCost > 0) {
-                            setOp((prev) => ({ ...prev, bottlePerUnit: uObj.defaultCost! }));
-                          }
-                        }
-                      }}
-                      options={containerSelectOptions}
-                      menuMinWidth={270}
-                      className="bravo-input w-full px-3 py-2 font-bold"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 space-y-1.5">
-                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
-                      الكثافة (جم/مل)
-                    </label>
-                    <input
-                      type="number"
-                      min="0.05"
-                      max="10"
-                      step="0.01"
-                      value={density || ''}
-                      onChange={(e) => setDensity(Math.max(0.05, Number(e.target.value) || 1))}
-                      placeholder="1.00"
-                      className="bravo-input font-num w-full px-3 py-2 font-extrabold text-center"
-                    />
-                  </div>
+                <div className="space-y-1.5 text-xs">
+                  <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
+                    وحدة القياس
+                  </label>
+                  <BravoSelect
+                    searchable
+                    searchPlaceholder="ابحث: كيلو، جرام، طن، لتر، مل، قطعة، عبوة، كرتونة..."
+                    value={normalizeUnitCode(orderUnit, 'kg')}
+                    onValueChange={(val) => {
+                      setOrderUnit(val);
+                      const uObj = unitByCode.get(val);
+                      if (uObj?.dimension === 'volume' && uObj.category === 'measure') {
+                        setUnitMeasureCode('ml');
+                      } else if (uObj?.dimension === 'mass' && uObj.category === 'measure') {
+                        setUnitMeasureCode('g');
+                      }
+                    }}
+                    options={allUnitOptions}
+                    menuMinWidth={270}
+                    className="bravo-input w-full px-3.5 py-2.5 font-bold text-sm"
+                  />
                 </div>
               </div>
 
