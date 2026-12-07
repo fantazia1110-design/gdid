@@ -40,10 +40,12 @@ import {
 } from 'recharts';
 import {
   BUILTIN_UNITS,
+  INDUSTRIAL_DEPARTMENTS,
   UNIT_QUICK_TEMPLATES,
   type CostingEngineInput,
   type CostingEngineOutput,
   type FormulationQualityTier,
+  type IndustrialDepartmentCode,
   type UnitDefinition,
 } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
@@ -346,7 +348,7 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
     return {
       name: 'سائل غسيل أطباق بالليمون المركز',
       code: 'FM-DET-101',
-      section: 'منظفات منزلية',
+      section: 'سائل الأطباق',
       description: 'تركيبة عالية الرغوة وفعالة لإزالة الدهون بعطر الليمون الطبيعي',
       status: 'approved',
       qualityTier: 'medium' as FormulationQualityTier,
@@ -393,7 +395,7 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
     return {
       name: 'سيروم فيتامين سي والهيالورونيك',
       code: 'FM-COS-201',
-      section: 'العناية بالبشرة',
+      section: 'السيروم والأمبولات',
       description: 'سيروم إشراقة وترطيب عميق بفيتامين سي النقي وحمض الهيالورونيك',
       status: 'approved',
       qualityTier: 'medium' as FormulationQualityTier,
@@ -435,7 +437,7 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
   return {
     name: 'عطر الورد الدمشقي أو دو بارفان',
     code: 'FM-PER-301',
-    section: 'عطور فاخرة',
+    section: 'عطور شرقية وعود',
     description: 'ثبات عالٍ بمزيج الورد الدمشقي الطبيعي والمسك الأبيض النقي',
     status: 'approved',
     qualityTier: 'vip' as FormulationQualityTier,
@@ -496,7 +498,7 @@ export function CostingView() {
   const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg';
   const defaultUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
   const defaultSmallUnit: string = activeWorld === 'perfumes' ? 'ml' : 'g';
-  const defaultSectionLabel = worldCfg ? getWorldTitle(worldCfg.id, 'ar') : 'تصنيع صناعي';
+  const defaultSectionLabel = '';
   const deptIconName = activeWorld === 'cosmetics' ? 'cosmetics' : activeWorld === 'detergents' ? 'detergents' : 'perfumes';
 
   // ==================== FULL UNIFIED UNITS CATALOG (TENANT + BUILTIN + PACKAGING TEMPLATES) ====================
@@ -646,6 +648,9 @@ export function CostingView() {
 
   // ==================== REFERENCE DATA ====================
   const [formulas, setFormulas] = useState<FormulaRef[]>([]);
+  const [deptCategories, setDeptCategories] = useState<
+    Array<{ code: string; department: string; name_ar: string; name_en?: string; is_custom?: boolean }>
+  >([]);
   const [rawInventory, setRawInventory] = useState<RawInvItem[]>([]);
   const [scenarios, setScenarios] = useState<SavedScenario[]>([]);
   const [saving, setSaving] = useState(false);
@@ -703,11 +708,15 @@ export function CostingView() {
   const loadRefs = async () => {
     try {
       const [fRes, sRes, invRes] = await Promise.all([
-        apiFetch<{ formulations: FormulaRef[] }>('/api/v1/formulations'),
+        apiFetch<{
+          formulations: FormulaRef[];
+          categories?: Array<{ code: string; department: string; name_ar: string; name_en?: string; is_custom?: boolean }>;
+        }>('/api/v1/formulations'),
         apiFetch<{ scenarios: SavedScenario[] }>('/api/v1/costing'),
         apiFetch<{ items: RawInvItem[] }>('/api/v1/inventory'),
       ]);
       setFormulas(fRes.formulations || []);
+      setDeptCategories(fRes.categories || []);
       setScenarios(sRes.scenarios || []);
       setRawInventory(
         (invRes.items || []).filter((i) =>
@@ -724,6 +733,68 @@ export function CostingView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantSwitchCounter, activeWorld]);
 
+  // Subcategories dropdown catalog (built-in department subcategories + tenant custom categories)
+  const { subcategoryOptions, resolveSubcategoryLabel } = useMemo(() => {
+    const codeToLabel = new Map<string, string>();
+    const byName = new Map<string, BravoSelectOption>();
+    const allDepts: IndustrialDepartmentCode[] = ['detergents', 'cosmetics', 'perfumes'];
+    const scopedDepts: IndustrialDepartmentCode[] =
+      activeWorld && allDepts.includes(activeWorld as IndustrialDepartmentCode)
+        ? [activeWorld as IndustrialDepartmentCode]
+        : allDepts;
+
+    for (const dCode of allDepts) {
+      const deptObj = INDUSTRIAL_DEPARTMENTS[dCode];
+      for (const sub of deptObj.defaultSubcategories) {
+        codeToLabel.set(sub.code.toLowerCase(), sub.nameAr);
+      }
+    }
+    for (const c of deptCategories) {
+      if (c.code && c.name_ar) codeToLabel.set(c.code.toLowerCase(), c.name_ar);
+    }
+
+    const pushOpt = (label: string, hint: string) => {
+      const clean = label.trim();
+      if (!clean || byName.has(clean)) return;
+      byName.set(clean, { value: clean, label: clean, hint });
+    };
+
+    // Built-in rich subcategories first (ordered clearly)
+    for (const dCode of scopedDepts) {
+      const deptObj = INDUSTRIAL_DEPARTMENTS[dCode];
+      const deptHint = deptObj.nameAr;
+      for (const sub of deptObj.defaultSubcategories) {
+        pushOpt(sub.nameAr, deptHint);
+      }
+    }
+    // Merge tenant custom categories from DB (public.categories)
+    for (const c of deptCategories) {
+      if (activeWorld && c.department !== activeWorld) continue;
+      const dObj = INDUSTRIAL_DEPARTMENTS[c.department as IndustrialDepartmentCode];
+      pushOpt(c.name_ar || c.code, c.is_custom ? `${dObj?.nameAr || 'تصنيف'} · مخصص` : dObj?.nameAr || 'قسم فرعي');
+    }
+
+    // Preserve any existing imported/manual label so selection is never lost
+    const cur = sectionLabel.trim();
+    if (cur && !byName.has(cur)) {
+      const mapped = codeToLabel.get(cur.toLowerCase());
+      if (!mapped || !byName.has(mapped)) {
+        byName.set(cur, { value: cur, label: mapped || cur, hint: worldCfg ? getWorldTitle(worldCfg.id, 'ar') : 'تصنيف' });
+      }
+    }
+
+    const resolve = (raw?: string | null): string => {
+      const v = String(raw || '').trim();
+      if (!v) return '';
+      return codeToLabel.get(v.toLowerCase()) || v;
+    };
+
+    return {
+      subcategoryOptions: Array.from(byName.values()),
+      resolveSubcategoryLabel: resolve,
+    };
+  }, [activeWorld, deptCategories, sectionLabel, worldCfg]);
+
   // Reset cleanly to Tab 1 when switching active department world
   const prevWorldRef = useRef<IndustrialWorld | null | undefined>(undefined);
   useEffect(() => {
@@ -736,11 +807,10 @@ export function CostingView() {
       const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg';
       const nextUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
       const nextSmall = activeWorld === 'perfumes' ? 'ml' : 'g';
-      const nextSec = activeWorld ? getWorldTitle(activeWorld, 'ar') : 'تصنيع صناعي';
       setActiveTab('formula');
       setName('');
       setCode('');
-      setSectionLabel(nextSec);
+      setSectionLabel('');
       setStatus('draft');
       setDescription('');
       setQualityTier('medium');
@@ -1221,7 +1291,7 @@ export function CostingView() {
         fm.quality_tier === 'vip' || fm.quality_tier === 'economy' || fm.quality_tier === 'medium'
           ? fm.quality_tier
           : 'medium';
-      const sec = fm.subcategory || (dw ? getWorldTitle(dw.id, 'ar') : fm.department);
+      const sec = resolveSubcategoryLabel(fm.subcategory) || (dw ? getWorldTitle(dw.id, 'ar') : fm.department);
 
       setName(fm.name_ar);
       setCode(fm.code);
@@ -2171,29 +2241,13 @@ export function CostingView() {
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="مثال: سيروم فيتامين سي والهيالورونيك"
-                    className="bravo-input w-full px-3.5 py-2.5 font-bold text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5 text-xs">
-                  <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
-                    وحدة القياس
-                  </label>
-                  <BravoSelect
-                    searchable
-                    searchPlaceholder="ابحث: كيلو، جرام، طن، لتر، مل، قطعة، عبوة، كرتونة..."
-                    value={normalizeUnitCode(orderUnit, 'kg')}
-                    onValueChange={(val) => {
-                      setOrderUnit(val);
-                      const uObj = unitByCode.get(val);
-                      if (uObj?.dimension === 'volume' && uObj.category === 'measure') {
-                        setUnitMeasureCode('ml');
-                      } else if (uObj?.dimension === 'mass' && uObj.category === 'measure') {
-                        setUnitMeasureCode('g');
-                      }
-                    }}
-                    options={allUnitOptions}
-                    menuMinWidth={270}
+                    placeholder={
+                      activeWorld === 'perfumes'
+                        ? 'مثال: عطر عود ملكي فاخر (رجالي / حريمي)'
+                        : activeWorld === 'detergents'
+                        ? 'مثال: سائل أطباق مركز بالليمون'
+                        : 'مثال: سيروم فيتامين سي والهيالورونيك'
+                    }
                     className="bravo-input w-full px-3.5 py-2.5 font-bold text-sm"
                   />
                 </div>
@@ -2220,12 +2274,24 @@ export function CostingView() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="space-y-1.5">
-                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>القسم / الفئة</label>
-                    <input
-                      value={sectionLabel}
-                      onChange={(e) => setSectionLabel(e.target.value)}
-                      placeholder="العناية بالبشرة"
-                      className="bravo-input w-full px-3 py-2"
+                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
+                      القسم الفرعي / الفئة
+                    </label>
+                    <BravoSelect
+                      searchable
+                      value={resolveSubcategoryLabel(sectionLabel)}
+                      onValueChange={(val) => setSectionLabel(val)}
+                      placeholder={
+                        activeWorld === 'perfumes'
+                          ? 'اختر: عطور حريمي، رجالي...'
+                          : activeWorld === 'detergents'
+                          ? 'اختر: سائل أطباق، جل غسيل...'
+                          : 'اختر: كريمات بشرة، سيروم...'
+                      }
+                      searchPlaceholder="ابحث في الأقسام الفرعية..."
+                      options={subcategoryOptions}
+                      menuMinWidth={260}
+                      className="bravo-input w-full px-2.5 py-2 font-bold"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -3000,23 +3066,23 @@ export function CostingView() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                1. حجم الطلبية ووزن القطعة وعدد القطع
+                1. حجم التركيبة / الطلبية ووحدة القياس وعدد الـ{productUnitLabel}
               </h3>
               <span
                 className="font-num rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
                 style={{ background: ACCENT_GRAD }}
               >
                 {netUnits > 0
-                  ? `${fmtNum(netUnits, 0)} قطعة صافية · ${fmtNum(cartonsCount, 0)} كرتونة`
-                  : 'أدخل الحجم ووزن القطعة'}
+                  ? `${fmtNum(netUnits, 0)} ${productUnitLabel} صافية · ${fmtNum(cartonsCount, 0)} ${packUnitLabel}`
+                  : `أدخل حجم التركيبة ووزن الـ${productUnitLabel}`}
               </span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-              {/* Order Weight / Volume */}
+              {/* Order Weight / Volume + Measurement Unit Dropdown */}
               <div className="rounded-xl border p-3.5 space-y-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                 <label className="font-extrabold flex items-center justify-between" style={{ color: 'var(--text-primary)' }}>
-                  <span>حجم / وزن الطلبية <span className="text-rose-400">*</span></span>
+                  <span>حجم التركيبة / الطلبية ووحدة القياس <span className="text-rose-400">*</span></span>
                   {safeOrderSize > 0 && <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[3]" />}
                 </label>
                 <div className="flex gap-1.5">
@@ -3031,9 +3097,17 @@ export function CostingView() {
                   />
                   <BravoSelect
                     searchable
-                    searchPlaceholder="كجم، جم، طن، لتر، مل، قطعة، كرتونة..."
+                    searchPlaceholder="ابحث: كيلو، جرام، طن، لتر، مل، قطعة، كرتونة..."
                     value={normalizeUnitCode(orderUnit, 'kg')}
-                    onValueChange={(val) => setOrderUnit(val)}
+                    onValueChange={(val) => {
+                      setOrderUnit(val);
+                      const uObj = unitByCode.get(val);
+                      if (uObj?.dimension === 'volume' && uObj.category === 'measure') {
+                        setUnitMeasureCode('ml');
+                      } else if (uObj?.dimension === 'mass' && uObj.category === 'measure') {
+                        setUnitMeasureCode('g');
+                      }
+                    }}
                     options={allUnitOptions}
                     menuMinWidth={260}
                     className="bravo-input w-36 shrink-0 px-2.5 py-2 font-extrabold"
@@ -4231,7 +4305,7 @@ export function CostingView() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 mt-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
                       <span className="bravo-code-chip" dir="ltr">{f.code}</span>
-                      {f.subcategory && <span>{f.subcategory}</span>}
+                      {f.subcategory && <span>{resolveSubcategoryLabel(f.subcategory)}</span>}
                       {f.base_batch_size_kg && (
                         <span className="font-num">{fmtNum(Number(f.base_batch_size_kg), 0)} كجم</span>
                       )}

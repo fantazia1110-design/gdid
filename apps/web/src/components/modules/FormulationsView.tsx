@@ -1576,7 +1576,9 @@ export function FormulationsView() {
               render: (r) => (
                 <div>
                   <div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div>
-                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{r.subcategory}</div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {categories.find((c) => c.code === r.subcategory)?.[locale === 'ar' ? 'name_ar' : 'name_en'] || r.subcategory}
+                  </div>
                 </div>
               ),
             },
@@ -3753,9 +3755,16 @@ export function FormulationsView() {
                     <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
                       {isAr ? 'التصنيف الفرعي' : 'Subcategory'}
                     </label>
-                    <BravoSelect value={newF.subcategory} onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })} className="bravo-input w-full px-3 py-2">
+                    <BravoSelect
+                      searchable
+                      searchPlaceholder={isAr ? 'ابحث في الأقسام الفرعية...' : 'Search subcategories...'}
+                      value={newF.subcategory}
+                      onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })}
+                      menuMinWidth={260}
+                      className="bravo-input w-full px-3 py-2"
+                    >
                       {categories.filter((c) => c.department === modalDept).map((c) => (
-                        <option key={c.code} value={c.code}>{c.name_ar}</option>
+                        <option key={c.code} value={c.code}>{isAr ? c.name_ar : (c.name_en || c.name_ar)}</option>
                       ))}
                     </BravoSelect>
                   </div>
