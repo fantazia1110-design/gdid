@@ -44,7 +44,7 @@ export const users = pgTable('users', {
   isActive: boolean('is_active').notNull().default(true),
   seatActive: boolean('seat_active').notNull().default(true),
   language: text('language').notNull().default('ar'),
-  numeralStyle: text('numeral_style').notNull().default('western'),
+  numeralStyle: text('numeral_style').notNull().default('auto'),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -68,7 +68,17 @@ export const unitsOfMeasure = pgTable('units_of_measure', {
   nameEn: text('name_en').notNull(),
   nameFr: text('name_fr').notNull().default(''),
   dimension: text('dimension').notNull(), // mass | volume | count | length | area
+  category: text('category').notNull().default('measure'), // measure | container | carton
   factorToBase: numeric('factor_to_base', { precision: 18, scale: 8 }).notNull(),
+  netWeightG: numeric('net_weight_g', { precision: 18, scale: 4 }),
+  netVolumeMl: numeric('net_volume_ml', { precision: 18, scale: 4 }),
+  unitsPerPack: numeric('units_per_pack', { precision: 18, scale: 4 }),
+  innerUnitCode: text('inner_unit_code'),
+  tareWeightG: numeric('tare_weight_g', { precision: 18, scale: 4 }),
+  dimensionsCm: text('dimensions_cm'),
+  defaultCost: numeric('default_cost', { precision: 18, scale: 4 }),
+  notes: text('notes'),
+  isActive: boolean('is_active').notNull().default(true),
   isCustom: boolean('is_custom').notNull().default(false),
 });
 
@@ -185,6 +195,7 @@ export const formulations = pgTable('formulations', {
   nameEn: text('name_en').notNull(),
   department: text('department').notNull(), // detergents | cosmetics | perfumes
   subcategory: text('subcategory').notNull(),
+  qualityTier: text('quality_tier').notNull().default('medium'), // vip | medium | economy
   description: text('description').notNull().default(''),
   imageUrl: text('image_url').notNull().default(''),
   imagesJson: text('images_json').notNull().default('[]'),

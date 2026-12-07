@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RotateCcw, Plus, Check, Type, RefreshCw, ArrowLeftRight, Sparkles } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import {
   LUXURY_THEMES,
@@ -9,10 +8,17 @@ import {
   WORLD_COUNTRIES,
   WORLD_CURRENCIES,
   convertViaUsd,
+  formatNumber,
+  formatDigits as coreFormatDigits,
+  type ArabicDecimalSep,
+  type ArabicPercentSign,
   type SettingItemSpec,
   type SettingsEngineId,
+  type ThousandsSepMode,
+  type UnitLabelDisplay,
 } from '@bravo/core/client';
-import { useApp, type NavSectionId } from '../AppContext';
+import { useApp, type NavSectionId, type SettingsTabId } from '../AppContext';
+import { UnitsPackagingStudio } from './UnitsPackagingStudio';
 import { CurrencyBadge, DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 import { getCurrencyDef, getCurrencyName, getCurrencyRegion, getCurrencyShortLabel, getCurrencyVisual } from '@/lib/currency-meta';
 import {
@@ -33,7 +39,16 @@ export function SettingsView() {
     setTheme,
     setLocale,
     numeralStyle,
+    effectiveNumeralStyle,
     setNumeralStyle,
+    numeralPolicy,
+    numeralFormatOpts,
+    updateNumeralPolicy,
+    resetNumeralPolicy,
+    fmtDigits,
+    units: globalUnits,
+    setUnitsFromServer,
+    setUnitLabelDisplay,
     uiFont,
     setUiFont,
     numFont,
@@ -69,14 +84,14 @@ export function SettingsView() {
     toast,
     tenantSwitchCounter,
   } = useApp();
-  const [section, setSection] = useState<'engines' | 'users' | 'backups' | 'fx' | 'audit'>('engines');
+  const [section, setSection] = useState<SettingsTabId>('engines');
   const [activeEngine, setActiveEngine] = useState<SettingsEngineId>('theme');
 
   const [specs, setSpecs] = useState<SettingItemSpec[]>([]);
   const [values, setValues] = useState<Record<string, { value: unknown; defaultValue: unknown; enabled: boolean; updatedBy: string; updatedAt: string }>>({});
   const [changelog, setChangelog] = useState<{ engine: string; setting_key: string; old_value_json: string; new_value_json: string; changed_by: string; changed_at: string }[]>([]);
   const [currencies, setCurrencies] = useState<{ code: string; name_ar: string; symbol: string; rate_to_base: string; is_base: boolean }[]>([]);
-  const [units, setUnits] = useState<{ code: string; name_ar: string; dimension: string; factor_to_canonical: string; is_custom: boolean }[]>([]);
+  const [units, setUnits] = useState<Record<string, unknown>[]>([]);
 
   const [usersData, setUsersData] = useState<{
     users: { id: string; email: string; full_name: string; role_code: string; is_active: boolean; last_login_at: string | null }[];
@@ -112,6 +127,7 @@ export function SettingsView() {
       setCurrencies(res.currencies || []);
       setFxHistory(res.fxHistory || []);
       setUnits(res.units || []);
+      if (Array.isArray(res.units) && res.units.length > 0) setUnitsFromServer(res.units);
       if (res.values) applyServerSettingsMap(res.values);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error', 'error');
@@ -141,8 +157,8 @@ export function SettingsView() {
   }, [tenantSwitchCounter]);
 
   useEffect(() => {
-    if (settingsTabHint && ['engines', 'users', 'backups', 'fx', 'audit'].includes(settingsTabHint)) {
-      setSection(settingsTabHint as typeof section);
+    if (settingsTabHint && ['engines', 'users', 'backups', 'fx', 'units', 'audit'].includes(settingsTabHint)) {
+      setSection(settingsTabHint);
       clearSettingsTabHint();
     }
   }, [settingsTabHint, clearSettingsTabHint]);
@@ -165,8 +181,51 @@ export function SettingsView() {
     setValues(nextMap);
     applyServerSettingsMap(nextMap);
 
-    if (fullKey === 'localization.default_language' || fullKey === 'localization.language') setLocale(String(value) as 'ar' | 'en' | 'fr');
-    if (fullKey === 'localization.numeral_style' || fullKey === 'localization.numeralStyle') setNumeralStyle(String(value) as 'western' | 'arabic_indic');
+    if (fullKey === 'localization.default_language' || fullKey === 'localization.language') {
+      setLocale(String(value) as 'ar' | 'en' | 'fr', { skipServer: true });
+    }
+    if (fullKey === 'localization.numeral_style' || fullKey === 'localization.numeralStyle') {
+      setNumeralStyle(String(value) as 'auto' | 'western' | 'arabic_indic', { skipServer: true });
+    }
+    if (fullKey === 'localization.arabicDecimalSep') {
+      updateNumeralPolicy({ arabicDecimalSep: (enabled ? String(value) : 'momayyez') as ArabicDecimalSep }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'localization.thousandsSep') {
+      updateNumeralPolicy({ thousandsSep: (enabled ? String(value) : 'auto') as ThousandsSepMode }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'localization.arabicPercentSign') {
+      updateNumeralPolicy({ arabicPercentSign: (enabled ? String(value) : 'standard') as ArabicPercentSign }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'localization.autoConvertDomDigits') {
+      updateNumeralPolicy({ autoConvertDom: enabled && Boolean(value) }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'localization.normalizeArabicInput') {
+      updateNumeralPolicy({ normalizeArabicInput: enabled && Boolean(value) }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.moneyDecimalsMode') {
+      updateNumeralPolicy({ moneyDecimalsMode: (enabled ? String(value) : 'auto') as 'auto' | 'fixed' }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.moneyDecimals') {
+      updateNumeralPolicy({ moneyDecimals: enabled ? Number(value) : 2 }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.qtyDecimals') {
+      updateNumeralPolicy({ qtyDecimals: enabled ? Number(value) : 2 }, undefined, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.unitLabelDisplay') {
+      setUnitLabelDisplay((enabled ? String(value) : 'auto') as UnitLabelDisplay, { skipServer: true });
+    }
+    if (fullKey === 'theme.uiFont' && enabled) {
+      setUiFont(String(value) as typeof uiFont, { skipServer: true });
+    }
+    if (fullKey === 'theme.numFont' && enabled) {
+      setNumFont(String(value) as typeof numFont, { skipServer: true });
+    }
+    if (fullKey === 'theme.fontScale' && enabled) {
+      setFontScale(Number(value), { skipServer: true });
+    }
+    if (fullKey === 'theme.highContrastText') {
+      setTextClarity(enabled && Boolean(value) ? 'high' : 'standard', { skipServer: true });
+    }
     if (fullKey === 'currency_units.baseCurrency') setActiveCurrency(String(value));
     if (fullKey === 'currency_units.autoSyncFx') setAutoSyncFx(Boolean(value));
     if (fullKey === 'currency_units.showCurrencyChips') {
@@ -263,8 +322,8 @@ export function SettingsView() {
       });
       toast(
         res.verified
-          ? `✓ النسخة سليمة 100%! فك التشفير AES-GCM + SHA-256 مطابق (${res.tableCount} جدول)`
-          : '⚠️ تحذير: فشل التحقق من سلامة النسخة الاحتياطية!',
+          ? `النسخة سليمة 100%! فك التشفير AES-GCM + SHA-256 مطابق (${res.tableCount} جدول)`
+          : 'تحذير: فشل التحقق من سلامة النسخة الاحتياطية!',
         res.verified ? 'success' : 'error'
       );
       void loadOthers();
@@ -311,7 +370,8 @@ export function SettingsView() {
           { id: 'engines', label: 'محركات الإعدادات (10)', icon: <Icon3D name="settings" className="h-4 w-4" glow={false} /> },
           { id: 'users', label: 'المستخدمون والمقاعد وRBAC', icon: <Icon3D name="partners" className="h-4 w-4" glow={false} /> },
           { id: 'backups', label: 'النسخ الاحتياطي المشفر', icon: <Icon3D name="backup" className="h-4 w-4" glow={false} /> },
-          { id: 'fx', label: 'العملات والدول والوحدات', icon: <Icon3D name="globe" className="h-4 w-4" glow={false} /> },
+          { id: 'fx', label: 'العملات والدول', icon: <Icon3D name="globe" className="h-4 w-4" glow={false} /> },
+          { id: 'units', label: `الوحدات والعبوات والكراتين (${globalUnits.length})`, icon: <Icon3D name="inventory" className="h-4 w-4" glow={false} /> },
           { id: 'audit', label: 'سجل التدقيق (Audit Log)', icon: <Icon3D name="history" className="h-4 w-4" glow={false} /> },
         ]}
       />
@@ -339,7 +399,7 @@ export function SettingsView() {
               onClick={() => void resetEngine()}
               className="bravo-btn w-full rounded-xl border border-rose-500/35 text-rose-300 py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 mt-2"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> استعادة كل الإعدادات الافتراضية
+              <Icon3D name="reset" size="sm" glow={false} /> استعادة كل الإعدادات الافتراضية
             </button>
           </div>
 
@@ -500,7 +560,7 @@ export function SettingsView() {
                         color: 'var(--accent-bright)',
                       }}
                     >
-                      <Type className="h-4 w-4" />
+                      <Icon3D name="type_font" size="sm" glow={false} />
                     </span>
                     <div>
                       <h3 className="text-sm font-extrabold">
@@ -531,7 +591,20 @@ export function SettingsView() {
                     <div
                       className="inline-flex items-center rounded-xl border p-1 text-xs font-extrabold"
                       style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                      data-numeral-raw="true"
                     >
+                      <button
+                        type="button"
+                        onClick={() => setNumeralStyle('auto')}
+                        className="rounded-lg px-3 py-1 cursor-pointer transition-colors"
+                        style={{
+                          background: numeralStyle === 'auto' ? 'var(--accent)' : 'transparent',
+                          color: numeralStyle === 'auto' ? 'var(--accent-contrast)' : 'var(--text-muted)',
+                        }}
+                        title="يتحوّل تلقائيًا: عربي (١٢٣) عند اللغة العربية · إنجليزي (123) عند الإنجليزية والفرنسية"
+                      >
+                        تلقائي ({effectiveNumeralStyle === 'arabic_indic' ? '١٢٣' : '123'})
+                      </button>
                       <button
                         type="button"
                         onClick={() => setNumeralStyle('western')}
@@ -566,7 +639,7 @@ export function SettingsView() {
                   >
                     <div>
                       <div className="text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-muted)' }}>
-                        معاينة مباشرة للخط والحجم ({fontScale}%) والوضوح ({textClarity === 'high' ? 'عالٍ' : 'قياسي'})
+                        معاينة مباشرة للخط والحجم ({fontScale}%) والوضوح ({textClarity === 'high' ? 'عالٍ' : 'قياسي'}) · الأرقام ({numeralStyle === 'auto' ? 'تلقائي' : effectiveNumeralStyle === 'arabic_indic' ? 'عربي' : 'إنجليزي'})
                       </div>
                       <div className="text-[15px] font-extrabold">
                         ماء منزوع الأيونات (RO) · <span className="bravo-code-chip" dir="ltr">RM-WTR-01</span>
@@ -574,10 +647,10 @@ export function SettingsView() {
                     </div>
                     <div className="flex flex-wrap items-center gap-4 text-sm font-extrabold">
                       <span>
-                        <span className="font-num">{numeralStyle === 'arabic_indic' ? '٧٢.٥٠%' : '72.50%'}</span>
+                        <span className="font-num">{fmtNum(72.5, 2)}%</span>
                       </span>
                       <span>
-                        <span className="font-num">{numeralStyle === 'arabic_indic' ? '٧٢,٥٠٠.٠' : '72,500.0'}</span>
+                        <span className="font-num">{fmtNum(72500, 1)}</span>
                         <span className="bravo-unit-tag">جم</span>
                       </span>
                       <span style={{ color: 'var(--accent-bright)' }}>
@@ -715,7 +788,7 @@ export function SettingsView() {
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
-                                {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                {active && <Icon3D name="check" size="sm" glow={false} />}
                                 {fp.nameAr}
                               </span>
                               <span
@@ -761,7 +834,7 @@ export function SettingsView() {
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-extrabold inline-flex items-center gap-1.5">
-                                {active && <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                                {active && <Icon3D name="check" size="sm" glow={false} />}
                                 {np.nameAr}
                               </span>
                               <span className="text-[9.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
@@ -778,14 +851,347 @@ export function SettingsView() {
                                 color: active ? 'var(--accent-bright)' : 'var(--text-primary)',
                               }}
                             >
-                              {numeralStyle === 'arabic_indic'
-                                ? '٠١٢٣٤٥ · ٧٢,٥٠٠.٠'
-                                : '012345 · 72,500.0'}
+                              {`${fmtDigits('012345')} · ${fmtNum(72500, 1)}`}
                             </div>
                           </button>
                         );
                       })}
                     </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Numeral & Arabic Numeral Formatting Studio — live app-wide */}
+            {(activeEngine === 'theme' || activeEngine === 'localization' || activeEngine === 'currency_units') && (
+              <div
+                className="bravo-card p-5 space-y-4 text-xs"
+                style={{
+                  background:
+                    'linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--bg-surface)) 0%, var(--bg-surface) 70%, color-mix(in srgb, #0284c7 8%, var(--bg-surface)) 100%)',
+                  borderColor: 'color-mix(in srgb, var(--accent) 30%, var(--border-subtle))',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <h3 className="text-sm font-black flex items-center gap-2">
+                      <Icon3D name="sparkles" size="sm" glow={false} />
+                      <span>استوديو شكل الأرقام والأرقام العربية والخانات العشرية</span>
+                    </h3>
+                    <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      تحكم كامل في شكل الأرقام العربية والإنجليزية، الفاصلة العشرية، فاصل الآلاف، علامة النسبة، ودقة الكسور — يسري فورًا وتلقائيًا على كل شاشة وجدول وأي سجل جديد.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSection('units')}
+                      className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[11px] font-extrabold"
+                    >
+                      إدارة الوحدات والعبوات والكراتين ({globalUnits.length}) ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetNumeralPolicy}
+                      className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[11px] font-bold inline-flex items-center gap-1"
+                    >
+                      <Icon3D name="reset" size="xs" glow={false} /> استعادة الافتراضي
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 1: Numeral System Mode */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5" data-numeral-raw="1">
+                    <label className="text-[11px] font-extrabold block" style={{ color: 'var(--text-secondary)' }}>
+                      ١. نظام الأرقام العام
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'auto', title: 'تلقائي ذكي', sample: 'ع: ١٢٣ / EN: 123' },
+                          { id: 'arabic_indic', title: 'عربي مشرقي', sample: '٠١٢٣٤٥٦٧٨٩' },
+                          { id: 'western', title: 'إنجليزي قياسي', sample: '0123456789' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setNumeralStyle(m.id)}
+                          className={`rounded-xl border p-2.5 text-center cursor-pointer transition-all ${
+                            numeralStyle === m.id ? 'bravo-btn-primary border-transparent' : ''
+                          }`}
+                          style={
+                            numeralStyle === m.id
+                              ? undefined
+                              : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                          }
+                        >
+                          <div className="font-extrabold text-[11px]">{m.title}</div>
+                          <div className="font-num text-[10.5px] opacity-85 mt-0.5">{m.sample}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Arabic Decimal Separator */}
+                  <div className="space-y-1.5" data-numeral-raw="1">
+                    <label className="text-[11px] font-extrabold block" style={{ color: 'var(--text-secondary)' }}>
+                      ٢. الفاصلة العشرية للأرقام العربية
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'momayyez', title: 'مميز عربي (٫)', sample: '٢٤٩٫٧٥' },
+                          { id: 'dot', title: 'نقطة قياسية (.)', sample: '٢٤٩.٧٥' },
+                          { id: 'comma', title: 'فاصلة (,)', sample: '٢٤٩,٧٥' },
+                        ] as const
+                      ).map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() =>
+                            updateNumeralPolicy(
+                              { arabicDecimalSep: d.id },
+                              `تغيير الفاصلة العشرية للأرقام العربية إلى (${d.title})`
+                            )
+                          }
+                          className={`rounded-xl border p-2.5 text-center cursor-pointer transition-all ${
+                            numeralPolicy.arabicDecimalSep === d.id ? 'bravo-btn-primary border-transparent' : ''
+                          }`}
+                          style={
+                            numeralPolicy.arabicDecimalSep === d.id
+                              ? undefined
+                              : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                          }
+                        >
+                          <div className="font-extrabold text-[11px]">{d.title}</div>
+                          <div className="font-num text-[11px] opacity-90 mt-0.5">{d.sample}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 2: Thousands Separator + Percent Sign */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                  <div className="lg:col-span-8 space-y-1.5" data-numeral-raw="1">
+                    <label className="text-[11px] font-extrabold block" style={{ color: 'var(--text-secondary)' }}>
+                      ٣. فاصل الآلاف (Grouping)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'auto', label: 'تلقائي (٬ / ,)', sample: effectiveNumeralStyle === 'arabic_indic' ? '١٢٬٤٥٠' : '12,450' },
+                          { id: 'arabic_comma', label: 'عربي (٬)', sample: '١٢٬٤٥٠' },
+                          { id: 'comma', label: 'لاتيني (,)', sample: '١٢,٤٥٠' },
+                          { id: 'space', label: 'مسافة رفيعة', sample: '١٢\u202F٤٥٠' },
+                          { id: 'none', label: 'بدون فاصل', sample: '١٢٤٥٠' },
+                        ] as const
+                      ).map((th) => (
+                        <button
+                          key={th.id}
+                          type="button"
+                          onClick={() =>
+                            updateNumeralPolicy(
+                              { thousandsSep: th.id },
+                              `تغيير فاصل الآلاف إلى (${th.label})`
+                            )
+                          }
+                          className={`rounded-xl border px-3 py-1.5 text-[10.5px] font-extrabold cursor-pointer ${
+                            numeralPolicy.thousandsSep === th.id ? 'bravo-btn-primary border-transparent' : ''
+                          }`}
+                          style={
+                            numeralPolicy.thousandsSep === th.id
+                              ? undefined
+                              : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                          }
+                        >
+                          {th.label} <span className="font-num opacity-80 ms-1">({th.sample})</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-4 space-y-1.5" data-numeral-raw="1">
+                    <label className="text-[11px] font-extrabold block" style={{ color: 'var(--text-secondary)' }}>
+                      ٤. علامة النسبة المئوية
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { id: 'standard', label: 'قياسية % (١٤%)' },
+                          { id: 'arabic', label: 'عربية ٪ (١٤٪)' },
+                        ] as const
+                      ).map((pc) => (
+                        <button
+                          key={pc.id}
+                          type="button"
+                          onClick={() =>
+                            updateNumeralPolicy(
+                              { arabicPercentSign: pc.id },
+                              `تغيير رمز النسبة المئوية إلى (${pc.label})`
+                            )
+                          }
+                          className={`rounded-xl border px-2.5 py-2 text-[10.5px] font-extrabold cursor-pointer ${
+                            numeralPolicy.arabicPercentSign === pc.id ? 'bravo-btn-primary border-transparent' : ''
+                          }`}
+                          style={
+                            numeralPolicy.arabicPercentSign === pc.id
+                              ? undefined
+                              : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                          }
+                        >
+                          {pc.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 3: Decimal Precision + Automation Switches */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  <div className="rounded-xl border p-3 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-extrabold">٥. دقة المبالغ والأسعار</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateNumeralPolicy({ moneyDecimalsMode: 'auto' }, 'تعيين عشرية المبالغ تلقائيًا حسب العملة')}
+                          className={`rounded-lg px-2 py-1 text-[10px] font-extrabold border cursor-pointer ${
+                            numeralPolicy.moneyDecimalsMode === 'auto' ? 'bravo-btn-primary border-transparent' : ''
+                          }`}
+                          style={numeralPolicy.moneyDecimalsMode === 'auto' ? undefined : { borderColor: 'var(--border-subtle)' }}
+                        >
+                          تلقائي حسب العملة
+                        </button>
+                        {[0, 1, 2, 3, 4].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() =>
+                              updateNumeralPolicy(
+                                { moneyDecimalsMode: 'fixed', moneyDecimals: d },
+                                `تثبيت الخانات العشرية للمبالغ على ${d}`
+                              )
+                            }
+                            className={`rounded-lg px-2 py-1 text-[10px] font-num font-extrabold border cursor-pointer ${
+                              numeralPolicy.moneyDecimalsMode === 'fixed' && numeralPolicy.moneyDecimals === d
+                                ? 'bravo-btn-primary border-transparent'
+                                : ''
+                            }`}
+                            style={
+                              numeralPolicy.moneyDecimalsMode === 'fixed' && numeralPolicy.moneyDecimals === d
+                                ? undefined
+                                : { borderColor: 'var(--border-subtle)' }
+                            }
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 flex-wrap pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <span className="text-[11px] font-extrabold">٦. دقة الكميات والأوزان الافتراضية</span>
+                      <div className="flex items-center gap-1">
+                        {[0, 1, 2, 3, 4].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() =>
+                              updateNumeralPolicy(
+                                { qtyDecimals: d },
+                                `تغيير الخانات العشرية للكميات إلى ${d}`
+                              )
+                            }
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-num font-extrabold border cursor-pointer ${
+                              numeralPolicy.qtyDecimals === d ? 'bravo-btn-primary border-transparent' : ''
+                            }`}
+                            style={numeralPolicy.qtyDecimals === d ? undefined : { borderColor: 'var(--border-subtle)' }}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border p-3 space-y-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-extrabold text-[11px]">تحويل تلقائي شامل لكل نصوص الواجهة</div>
+                        <div className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                          يطبق شكل الأرقام على كل جدول ومخطط وبطاقة وأي عنصر جديد (مع حماية الأكواد والروابط)
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => updateNumeralPolicy({ autoConvertDom: !numeralPolicy.autoConvertDom })}
+                        className={`w-11 h-6 rounded-full transition relative shrink-0 cursor-pointer ${
+                          numeralPolicy.autoConvertDom ? 'bg-emerald-500' : 'bg-slate-600'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
+                            numeralPolicy.autoConvertDom ? 'end-0.5' : 'start-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div>
+                        <div className="font-extrabold text-[11px]">تطبيع الأرقام العربية داخل حقول الإدخال</div>
+                        <div className="text-[9.5px]" style={{ color: 'var(--text-muted)' }}>
+                          يقبل كتابة ولصق ٠-٩ و ٫ داخل كل حقول الأرقام والأسعار والحاسبات تلقائيًا
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => updateNumeralPolicy({ normalizeArabicInput: !numeralPolicy.normalizeArabicInput })}
+                        className={`w-11 h-6 rounded-full transition relative shrink-0 cursor-pointer ${
+                          numeralPolicy.normalizeArabicInput ? 'bg-emerald-500' : 'bg-slate-600'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
+                            numeralPolicy.normalizeArabicInput ? 'end-0.5' : 'start-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Preview Strip */}
+                <div
+                  className="rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                  style={{ background: 'var(--bg-base)', borderColor: 'color-mix(in srgb, var(--accent) 32%, var(--border-subtle))' }}
+                  data-numeral-raw="1"
+                >
+                  <span className="text-[10.5px] font-black text-amber-400">معاينة حية:</span>
+                  <div className="flex flex-wrap items-center gap-4 font-num text-xs font-extrabold">
+                    <span>مبلغ: {fmtMoney(12450.75, activeCurrency)}</span>
+                    <span>
+                      كمية:{' '}
+                      {formatNumber(1250.5, {
+                        decimals: numeralPolicy.qtyDecimals,
+                        numeralStyle: effectiveNumeralStyle,
+                        locale,
+                        ...numeralFormatOpts,
+                      })}{' '}
+                      كجم
+                    </span>
+                    <span>
+                      ضريبة:{' '}
+                      {coreFormatDigits('14%', effectiveNumeralStyle, locale, numeralFormatOpts)}
+                    </span>
+                    <span>
+                      تاريخ:{' '}
+                      {coreFormatDigits('2027-04-15', effectiveNumeralStyle, locale, numeralFormatOpts)}
+                    </span>
+                    <span className="text-[10.5px] opacity-75" dir="ltr">
+                      كود محمي: WH-DET-01 · RM-WTR-01
+                    </span>
                   </div>
                 </div>
               </div>
@@ -827,6 +1233,7 @@ export function SettingsView() {
                           value={String(val)}
                           onChange={(e) => void saveSetting(s.engine, s.key, e.target.value)}
                           className="bravo-input px-3 py-1.5 text-xs font-bold"
+                          rawNumerals={['numeralStyle', 'arabicDecimalSep', 'thousandsSep', 'arabicPercentSign'].includes(s.key)}
                         >
                           {s.options.map((o) => (
                             <option key={o.value} value={o.value}>
@@ -889,7 +1296,7 @@ export function SettingsView() {
               </div>
             </div>
             <button type="button" onClick={() => setUserOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" /> مستخدم جديد
+              <Icon3D name="plus" size="sm" glow={false} /> مستخدم جديد
             </button>
           </div>
           <DataTable
@@ -958,7 +1365,7 @@ export function SettingsView() {
               <div className="flex flex-wrap items-center gap-2">
                 <CurrencyBadge code="USD" size="md" gleam live locale={currencyDisplayLocale} />
                 <span className="text-sm font-black">
-                  <Sparkles className="inline h-4 w-4 me-1 text-emerald-300" />
+                  <Icon3D name="sparkles" size="sm" glow={false} className="inline me-1" />
                   {locale === 'ar'
                     ? 'محرك العملات المربوط بالدولار الأمريكي'
                     : locale === 'fr'
@@ -1049,7 +1456,7 @@ export function SettingsView() {
                   ['--curr-glow' as string]: 'rgba(16, 185, 129, 0.56)',
                 }}
               >
-                <RefreshCw className={`relative z-10 h-4 w-4 ${fxSyncing ? 'animate-spin' : ''}`} />
+                <Icon3D name="refresh" size="sm" glow={false} className={`relative z-10 ${fxSyncing ? 'animate-spin' : ''}`} />
                 <span className="relative z-10">
                   {fxSyncing
                     ? locale === 'ar'
@@ -1072,7 +1479,7 @@ export function SettingsView() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 font-extrabold text-xs">
-                  <Sparkles className="h-4 w-4" style={{ color: 'var(--accent-bright)' }} />
+                  <Icon3D name="sparkles" size="sm" glow={false} />
                   <span>
                     {locale === 'ar'
                       ? 'التحكم المركزي في شكل ولمعان ولغة شارات العملات'
@@ -1107,7 +1514,7 @@ export function SettingsView() {
                   }}
                   className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[10.5px] font-extrabold inline-flex items-center gap-1"
                 >
-                  <RotateCcw className="h-3 w-3" />
+                  <Icon3D name="reset" size="xs" glow={false} />
                   <span>{locale === 'ar' ? 'افتراضي' : locale === 'fr' ? 'Défaut' : 'Reset'}</span>
                 </button>
               </div>
@@ -1257,7 +1664,7 @@ export function SettingsView() {
           <div className="bravo-card p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-extrabold text-xs">
-                <ArrowLeftRight className="h-4 w-4" style={{ color: 'var(--accent-bright)' }} />
+                <Icon3D name="exchange" size="sm" glow={false} />
                 <span>
                   {locale === 'ar'
                     ? 'محوّل العملات الفوري (الحساب عبر الدولار الأمريكي)'
@@ -1302,7 +1709,7 @@ export function SettingsView() {
                   className="bravo-btn bravo-btn-ghost rounded-xl h-9 w-9 inline-flex items-center justify-center"
                   title={locale === 'ar' ? 'عكس العملتين' : locale === 'fr' ? 'Inverser les devises' : 'Swap currencies'}
                 >
-                  <ArrowLeftRight className="h-4 w-4" />
+                  <Icon3D name="exchange" size="sm" glow={false} />
                 </button>
               </div>
               <div className="sm:col-span-2">
@@ -1371,7 +1778,7 @@ export function SettingsView() {
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         {isCur ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-black text-emerald-300">
-                            <Check className="h-3 w-3" /> {locale === 'ar' ? 'نشطة' : locale === 'fr' ? 'Active' : 'Active'}
+                            <Icon3D name="check" size="xs" glow={false} /> {locale === 'ar' ? 'نشطة' : locale === 'fr' ? 'Active' : 'Active'}
                           </span>
                         ) : (
                           <button
@@ -1473,7 +1880,16 @@ export function SettingsView() {
           {/* Bottom Row: Countries + FX Rate History */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bravo-card p-4 space-y-2.5">
-              <h4 className="font-extrabold">الدول العربية والعالمية ({WORLD_COUNTRIES.length}) · الوحدات ({units.length})</h4>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h4 className="font-extrabold">الدول العربية والعالمية ({WORLD_COUNTRIES.length}) · الوحدات ({globalUnits.length})</h4>
+                <button
+                  type="button"
+                  onClick={() => setSection('units')}
+                  className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold"
+                >
+                  + إدارة الوحدات والعبوات والكراتين ←
+                </button>
+              </div>
               <div className="max-h-72 overflow-y-auto space-y-1.5 pe-0.5">
                 {WORLD_COUNTRIES.map((c) => (
                   <div key={c.code} className="flex justify-between items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--bg-elevated)' }}>
@@ -1530,6 +1946,11 @@ export function SettingsView() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Units, Containers, Bottles, Jerrycans, Drums & Cartons Studio */}
+      {section === 'units' && (
+        <UnitsPackagingStudio onUnitsChanged={() => void loadSettings()} />
       )}
 
       {/* Immutable Audit Logs */}

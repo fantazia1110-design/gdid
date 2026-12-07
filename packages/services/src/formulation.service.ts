@@ -1,11 +1,14 @@
 import {
+  FORMULATION_QUALITY_TIERS,
   INDUSTRIAL_DEPARTMENTS,
   createFormulationSchema,
   diffFormulationVersions,
   generateUuid,
+  normalizeQualityTier,
   roundQty,
   scaleFormulation,
   toDec,
+  updateFormulationQualitySchema,
   validatePercentagesSum,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
@@ -13,7 +16,7 @@ import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTen
 
 export async function listFormulations(
   ctx: AuthContext,
-  filters?: { department?: string; search?: string },
+  filters?: { department?: string; qualityTier?: string; search?: string },
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'formulations', 'view');
@@ -26,13 +29,14 @@ export async function listFormulations(
   );
   const rows = await conn.queryRaw<{
     id: string; code: string; name_ar: string; name_en: string; department: string;
-    subcategory: string; description: string; image_url: string; base_batch_size_kg: string;
+    subcategory: string; quality_tier: string; description: string; image_url: string; base_batch_size_kg: string;
     density_g_ml: string | null; current_version: number; status: string;
     safety_precautions: string; equipment_required: string; final_specs: string;
     notes: string; finished_item_id: string | null; updated_at: string;
     cost_per_kg: string; cost_per_liter: string | null; version_id: string; ingredient_count: string;
   }>(`
     SELECT f.*,
+      COALESCE(f.quality_tier, 'medium') AS quality_tier,
       fv.id AS version_id,
       COALESCE(fv.cost_per_kg, 0)::text AS cost_per_kg,
       fv.cost_per_liter::text AS cost_per_liter,
@@ -43,15 +47,34 @@ export async function listFormulations(
     ORDER BY f.department ASC, f.code ASC
   `);
 
+  const deptScoped = rows
+    .filter((r) => !(filters?.department && filters.department !== 'all' && r.department !== filters.department))
+    .map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
+
+  const tierCounts = {
+    all: deptScoped.length,
+    vip: deptScoped.filter((r) => r.quality_tier === 'vip').length,
+    medium: deptScoped.filter((r) => r.quality_tier === 'medium').length,
+    economy: deptScoped.filter((r) => r.quality_tier === 'economy').length,
+  };
+
+  const tierFilter =
+    filters?.qualityTier && filters.qualityTier !== 'all' ? normalizeQualityTier(filters.qualityTier) : null;
   const q = filters?.search?.trim().toLowerCase() ?? '';
-  const filtered = rows.filter((r) => {
-    if (filters?.department && filters.department !== 'all' && r.department !== filters.department) return false;
-    if (q && !`${r.code} ${r.name_ar} ${r.name_en} ${r.subcategory}`.toLowerCase().includes(q)) return false;
+  const filtered = deptScoped.filter((r) => {
+    if (tierFilter && r.quality_tier !== tierFilter) return false;
+    if (q) {
+      const tMeta = FORMULATION_QUALITY_TIERS[r.quality_tier];
+      const hay = `${r.code} ${r.name_ar} ${r.name_en} ${r.subcategory} ${r.quality_tier} ${tMeta.labelAr} ${tMeta.labelEn} ${tMeta.labelFr}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
   return {
     departments: INDUSTRIAL_DEPARTMENTS,
+    qualityTiers: FORMULATION_QUALITY_TIERS,
+    tierCounts,
     categories,
     formulations: filtered,
   };
@@ -120,7 +143,15 @@ export async function getFormulationDetail(
     [formulationId]
   );
 
-  return { formula, versions, activeVersion, ingredients, steps, scaled, media };
+  return {
+    formula: { ...formula, quality_tier: normalizeQualityTier(String(formula.quality_tier ?? 'medium')) },
+    versions,
+    activeVersion,
+    ingredients,
+    steps,
+    scaled,
+    media,
+  };
 }
 
 export async function createFormulation(
@@ -183,10 +214,11 @@ export async function createFormulation(
   const fId = generateUuid();
   const vId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,'approved',$11,$12,$13,$14)`,
+    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1,'approved',$12,$13,$14,$15)`,
     [
       fId, code, input.nameAr, input.nameEn, input.department, input.subcategory,
+      normalizeQualityTier(input.qualityTier),
       input.description, input.imageUrl || deptImg, roundQty(input.baseBatchSizeKg, 4),
       scaled.formulaDensityGPerMl, input.safetyPrecautions, input.equipmentRequired,
       input.finalSpecs, input.notes,
@@ -215,8 +247,46 @@ export async function createFormulation(
     );
   }
 
-  await recordAudit(conn, ctx, { action: 'FORMULATION_CREATED', module: 'formulations', entityType: 'formulation', entityId: fId, after: { code, costPerKg: scaled.costPerKg } });
-  return { id: fId, versionId: vId, code, scaled };
+  await recordAudit(conn, ctx, { action: 'FORMULATION_CREATED', module: 'formulations', entityType: 'formulation', entityId: fId, after: { code, qualityTier: input.qualityTier, costPerKg: scaled.costPerKg } });
+  return { id: fId, versionId: vId, code, qualityTier: normalizeQualityTier(input.qualityTier), scaled };
+}
+
+export async function updateFormulationQualityTier(
+  ctx: AuthContext,
+  formulationId: string,
+  rawInput: unknown,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'edit');
+  const parsed = updateFormulationQualitySchema.parse(rawInput);
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  const fRows = await conn.queryRaw<{ id: string; code: string; department: string; quality_tier: string }>(
+    `SELECT id, code, department, COALESCE(quality_tier, 'medium') AS quality_tier FROM public.formulations WHERE id = $1`,
+    [formulationId]
+  );
+  const formula = fRows[0];
+  if (!formula) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(formula.department, departmentScope, 'التركيبة');
+
+  const beforeTier = normalizeQualityTier(formula.quality_tier);
+  const afterTier = parsed.qualityTier;
+  await conn.queryRaw(
+    `UPDATE public.formulations SET quality_tier = $1, version = version + 1, updated_at = NOW() WHERE id = $2`,
+    [afterTier, formulationId]
+  );
+
+  await recordAudit(conn, ctx, {
+    action: 'FORMULATION_QUALITY_UPDATED',
+    module: 'formulations',
+    entityType: 'formulation',
+    entityId: formulationId,
+    before: { code: formula.code, qualityTier: beforeTier },
+    after: { code: formula.code, qualityTier: afterTier },
+  });
+
+  return { id: formulationId, code: formula.code, quality_tier: afterTier, qualityTier: afterTier };
 }
 
 export async function createFormulationVersion(

@@ -1,13 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 export function PurchasingView() {
-  const { apiFetch, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, fmtMoney, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
   const [tab, setTab] = useState<'pos' | 'prs' | 'quotes' | 'history'>('pos');
   const [data, setData] = useState<{
     requests: { id: string; request_no: string; source_mo_no: string | null; status: string; notes: string; requested_by: string; items: { itemName?: string; item_name_ar?: string; qty: number | string }[] }[];
@@ -20,7 +19,7 @@ export function PurchasingView() {
   const [items, setItems] = useState<{ id: string; code: string; name_ar: string; purchase_price: string; uom_code: string }[]>([]);
 
   const [poOpen, setPoOpen] = useState(false);
-  const [poForm, setPoForm] = useState({ supplierId: '', warehouseId: '', itemId: '', qty: '50', unitPrice: '80', taxPct: '14', notes: '' });
+  const [poForm, setPoForm] = useState({ supplierId: '', warehouseId: '', itemId: '', uomCode: 'kg', qty: '50', unitPrice: '80', taxPct: '14', notes: '' });
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [qForm, setQForm] = useState({ supplierId: '', itemId: '', qty: '100', unitPrice: '78', leadTimeDays: '4' });
 
@@ -71,7 +70,7 @@ export function PurchasingView() {
           warehouseId: poForm.warehouseId,
           taxPct: Number(poForm.taxPct),
           notes: poForm.notes,
-          items: [{ itemId: poForm.itemId, itemCode: it?.code, itemName: it?.name_ar, uomCode: it?.uom_code || 'kg', qty: Number(poForm.qty), unitPrice: Number(poForm.unitPrice) }],
+          items: [{ itemId: poForm.itemId, itemCode: it?.code, itemName: it?.name_ar, uomCode: poForm.uomCode || it?.uom_code || 'kg', qty: Number(poForm.qty), unitPrice: Number(poForm.unitPrice) }],
         }),
       });
       toast('تم إصدار أمر الشراء بنجاح!', 'success');
@@ -123,7 +122,7 @@ export function PurchasingView() {
           <>
             <button type="button" onClick={() => setQuoteOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--border-subtle)' }}>+ عرض سعر مورد</button>
             <button type="button" onClick={() => setPoOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" /> أمر شراء جديد
+              <Icon3D name="plus" size="sm" glow={false} /> أمر شراء جديد
             </button>
           </>
         }
@@ -203,8 +202,14 @@ export function PurchasingView() {
         <form onSubmit={createPo} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">المورد</label><BravoSelect value={poForm.supplierId} onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">المستودع المستلم</label><BravoSelect value={poForm.warehouseId} onChange={(e) => setPoForm({ ...poForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
-          <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={poForm.itemId} onChange={(e) => { const it = items.find((x) => x.id === e.target.value); setPoForm({ ...poForm, itemId: e.target.value, unitPrice: it ? String(Number(it.purchase_price)) : poForm.unitPrice }); }} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
-          <div className="grid grid-cols-3 gap-2">
+          <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={poForm.itemId} onChange={(e) => { const it = items.find((x) => x.id === e.target.value); setPoForm({ ...poForm, itemId: e.target.value, uomCode: it?.uom_code || poForm.uomCode, unitPrice: it ? String(Number(it.purchase_price)) : poForm.unitPrice }); }} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar} ({fmtUnit(i.uom_code)})</option>)}</BravoSelect></div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label className="font-bold block mb-1">الوحدة / العبوة</label>
+              <BravoSelect value={poForm.uomCode} onChange={(e) => setPoForm({ ...poForm, uomCode: e.target.value })} className="bravo-input w-full px-2 py-2 text-[11px]" searchable>
+                {activeUnits.map((u) => <option key={u.code} value={u.code}>{u.name_ar} ({u.code})</option>)}
+              </BravoSelect>
+            </div>
             <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.1" required value={poForm.qty} onChange={(e) => setPoForm({ ...poForm, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={poForm.unitPrice} onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={poForm.taxPct} onChange={(e) => setPoForm({ ...poForm, taxPct: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>

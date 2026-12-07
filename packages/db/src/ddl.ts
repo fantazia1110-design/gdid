@@ -260,7 +260,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   seat_active BOOLEAN NOT NULL DEFAULT TRUE,
   language TEXT NOT NULL DEFAULT 'ar',
-  numeral_style TEXT NOT NULL DEFAULT 'western',
+  numeral_style TEXT NOT NULL DEFAULT 'auto',
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -285,7 +285,17 @@ CREATE TABLE IF NOT EXISTS public.units_of_measure (
   name_en TEXT NOT NULL,
   name_fr TEXT NOT NULL DEFAULT '',
   dimension TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'measure',
   factor_to_base NUMERIC(18,8) NOT NULL,
+  net_weight_g NUMERIC(18,4),
+  net_volume_ml NUMERIC(18,4),
+  units_per_pack NUMERIC(18,4),
+  inner_unit_code TEXT,
+  tare_weight_g NUMERIC(18,4),
+  dimensions_cm TEXT,
+  default_cost NUMERIC(18,4),
+  notes TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   is_custom BOOLEAN NOT NULL DEFAULT FALSE
 );
 
@@ -405,6 +415,7 @@ CREATE TABLE IF NOT EXISTS public.formulations (
   name_en TEXT NOT NULL,
   department TEXT NOT NULL,
   subcategory TEXT NOT NULL,
+  quality_tier TEXT NOT NULL DEFAULT 'medium',
   description TEXT NOT NULL DEFAULT '',
   image_url TEXT NOT NULL DEFAULT '',
   images_json TEXT NOT NULL DEFAULT '[]',
@@ -973,8 +984,10 @@ ALTER TABLE public.pos_shifts ADD COLUMN IF NOT EXISTS department TEXT NOT NULL 
 ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
 ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
 ALTER TABLE public.costing_scenarios ADD COLUMN IF NOT EXISTS department TEXT NOT NULL DEFAULT 'detergents';
+ALTER TABLE public.formulations ADD COLUMN IF NOT EXISTS quality_tier TEXT NOT NULL DEFAULT 'medium';
 
 CREATE INDEX IF NOT EXISTS idx_warehouses_dept ON public.warehouses(department);
+CREATE INDEX IF NOT EXISTS idx_formulations_quality_tier ON public.formulations(quality_tier);
 CREATE INDEX IF NOT EXISTS idx_partners_dept ON public.partners(department);
 CREATE INDEX IF NOT EXISTS idx_pr_dept ON public.purchase_requests(department);
 CREATE INDEX IF NOT EXISTS idx_sq_dept ON public.supplier_quotes(department);

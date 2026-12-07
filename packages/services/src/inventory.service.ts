@@ -171,11 +171,11 @@ export async function createItem(
   const defaultImg =
     input.imageUrl ||
     (input.department === 'detergents'
-      ? '/images/dept-detergents.png'
+      ? '/images/dept-detergents.jpg'
       : input.department === 'cosmetics'
-        ? '/images/dept-cosmetics.png'
+        ? '/images/dept-cosmetics.jpg'
         : input.department === 'perfumes'
-          ? '/images/dept-perfumes.png'
+          ? '/images/dept-perfumes.jpg'
           : '');
 
   await conn.queryRaw(

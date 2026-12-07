@@ -3,21 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  RefreshCw,
-  Menu,
-  X,
-  PanelLeftClose,
-  PanelLeftOpen,
   MoreHorizontal,
-  Command,
   Check,
-  ArrowUpLeft,
   ChevronDown,
-  Type,
-  Search,
-  Sparkles,
 } from 'lucide-react';
-import { LUXURY_THEMES, WORLD_CURRENCIES } from '@bravo/core/client';
+import { LUXURY_THEMES, WORLD_CURRENCIES, normalizeDigitsToWestern } from '@bravo/core/client';
 import { useApp, type NavSectionId } from './AppContext';
 import { BravoLogo, BravoSelect, CurrencyBadge } from './ui';
 import { Icon3D } from './Icons3D';
@@ -43,25 +33,25 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', labelKey: 'dashboard', keywords: 'home kpi overview لوحة القيادة الرئيسية', icon: <Icon3D name="dashboard" className="h-[22px] w-[22px]" />, group: 'core' },
-  { id: 'formulations', labelKey: 'formulations', keywords: 'formula recipe perfumes cosmetics detergents تركيبات عطور تجميل منظفات', icon: <Icon3D name="formulations" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-cosmetics)' },
-  { id: 'costing', labelKey: 'costing', keywords: 'price calculator margin تكاليف تسعير حاسبة', icon: <Icon3D name="costing" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-perfumes)' },
-  { id: 'inventory', labelKey: 'inventory', keywords: 'stock raw material warehouse batch fifo fefo مخزون خامات مستودع', icon: <Icon3D name="inventory" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-inventory)' },
-  { id: 'manufacturing', labelKey: 'manufacturing', keywords: 'production mo factory work order تصنيع إنتاج أوامر', icon: <Icon3D name="manufacturing" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-manufacturing)' },
-  { id: 'qc', labelKey: 'qc', keywords: 'quality inspection lab quarantine جودة فحص معمل', icon: <Icon3D name="qc" className="h-[22px] w-[22px]" />, group: 'core', accent: 'var(--dept-detergents)' },
+  { id: 'dashboard', labelKey: 'dashboard', keywords: 'home kpi overview لوحة القيادة الرئيسية', icon: <Icon3D name="dashboard" size="md" />, group: 'core' },
+  { id: 'formulations', labelKey: 'formulations', keywords: 'formula recipe perfumes cosmetics detergents تركيبات عطور تجميل منظفات', icon: <Icon3D name="formulations" size="md" />, group: 'core', accent: 'var(--dept-cosmetics)' },
+  { id: 'costing', labelKey: 'costing', keywords: 'price calculator margin تكاليف تسعير حاسبة', icon: <Icon3D name="costing" size="md" />, group: 'core', accent: 'var(--dept-perfumes)' },
+  { id: 'inventory', labelKey: 'inventory', keywords: 'stock raw material warehouse batch fifo fefo مخزون خامات مستودع', icon: <Icon3D name="inventory" size="md" />, group: 'core', accent: 'var(--dept-inventory)' },
+  { id: 'manufacturing', labelKey: 'manufacturing', keywords: 'production mo factory work order تصنيع إنتاج أوامر', icon: <Icon3D name="manufacturing" size="md" />, group: 'core', accent: 'var(--dept-manufacturing)' },
+  { id: 'qc', labelKey: 'qc', keywords: 'quality inspection lab quarantine جودة فحص معمل', icon: <Icon3D name="qc" size="md" />, group: 'core', accent: 'var(--dept-detergents)' },
 
-  { id: 'purchasing', labelKey: 'purchasing', keywords: 'po rfq supplier buy مشتريات موردين طلب شراء', icon: <Icon3D name="purchasing" className="h-[22px] w-[22px]" />, group: 'trade' },
-  { id: 'sales', labelKey: 'sales', keywords: 'invoice order return vat مبيعات فواتير', icon: <Icon3D name="sales" className="h-[22px] w-[22px]" />, group: 'trade' },
-  { id: 'pos', labelKey: 'pos', keywords: 'cashier checkout barcode shift نقطة البيع كاشير', icon: <Icon3D name="pos" className="h-[22px] w-[22px]" />, group: 'trade', accent: '#10b981' },
-  { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Icon3D name="partners" className="h-[22px] w-[22px]" />, group: 'trade' },
-  { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <Icon3D name="accounting" className="h-[22px] w-[22px]" />, group: 'trade', accent: 'var(--dept-accounting)' },
-  { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <Icon3D name="reports" className="h-[22px] w-[22px]" />, group: 'trade' },
-  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <Icon3D name="courses" className="h-[22px] w-[22px]" />, group: 'trade', accent: '#f59e0b' },
+  { id: 'purchasing', labelKey: 'purchasing', keywords: 'po rfq supplier buy مشتريات موردين طلب شراء', icon: <Icon3D name="purchasing" size="md" />, group: 'trade' },
+  { id: 'sales', labelKey: 'sales', keywords: 'invoice order return vat مبيعات فواتير', icon: <Icon3D name="sales" size="md" />, group: 'trade' },
+  { id: 'pos', labelKey: 'pos', keywords: 'cashier checkout barcode shift نقطة البيع كاشير', icon: <Icon3D name="pos" size="md" />, group: 'trade', accent: '#10b981' },
+  { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Icon3D name="partners" size="md" />, group: 'trade' },
+  { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <Icon3D name="accounting" size="md" />, group: 'trade', accent: 'var(--dept-accounting)' },
+  { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <Icon3D name="reports" size="md" />, group: 'trade' },
+  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <Icon3D name="courses" size="md" />, group: 'trade', accent: '#f59e0b' },
 
-  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Icon3D name="control_plane" className="h-[22px] w-[22px]" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
-  { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <Icon3D name="sync_center" className="h-[22px] w-[22px]" />, group: 'platform' },
-  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <Icon3D name="update_center" className="h-[22px] w-[22px]" />, group: 'platform', superAdminOnly: true },
-  { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Icon3D name="settings" className="h-[22px] w-[22px]" />, group: 'platform' },
+  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Icon3D name="control_plane" size="md" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
+  { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <Icon3D name="sync_center" size="md" />, group: 'platform' },
+  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <Icon3D name="update_center" size="md" />, group: 'platform', superAdminOnly: true },
+  { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Icon3D name="settings" size="md" />, group: 'platform' },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -77,7 +67,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     locale,
     setLocale,
     numeralStyle,
+    effectiveNumeralStyle,
+    numeralFormatOpts,
     setNumeralStyle,
+    fmtNum,
     uiFont,
     setUiFont,
     numFont,
@@ -261,8 +254,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="bravo-nav-hover-tint absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" />
                   )}
                   <span
-                    className={`relative z-10 flex shrink-0 items-center justify-center rounded-[10px] border transition-transform duration-200 group-hover:scale-105 ${
-                      compact ? 'h-9 w-9' : 'h-8 w-8'
+                    className={`bravo-icon-tile-3d relative z-10 rounded-xl transition-transform duration-200 group-hover:scale-105 ${
+                      compact ? 'h-9 w-9' : 'h-9 w-9'
                     }`}
                     style={
                       active
@@ -392,7 +385,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
             aria-label="Toggle sidebar"
           >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            {collapsed ? <Icon3D name="sidebar_expand" size="sm" glow={false} /> : <Icon3D name="sidebar_collapse" size="sm" glow={false} />}
           </button>
           <button
             type="button"
@@ -401,7 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             style={{ color: 'var(--text-muted)' }}
             aria-label="Expand tablet menu"
           >
-            <Menu className="h-4 w-4" />
+            <Icon3D name="menu" size="sm" glow={false} />
           </button>
         </div>
 
@@ -535,7 +528,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl p-2"
               aria-label="Open menu"
             >
-              <Menu className="h-5 w-5" />
+              <Icon3D name="menu" size="md" glow={false} />
             </button>
 
             <div className="sm:hidden flex items-center gap-2 font-extrabold text-sm truncate">
@@ -736,7 +729,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="font-num inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-bold shrink-0"
               style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
             >
-              <Command className="h-2.5 w-2.5" />K
+              <Icon3D name="command" size="xs" glow={false} />K
             </kbd>
           </button>
 
@@ -777,7 +770,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 disabled={syncing}
                 className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-xl h-9 px-3 text-[11px]"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                <Icon3D name="refresh" size="sm" glow={false} className={syncing ? 'animate-spin' : ''} />
                 <span className="font-num">{pendingCount}</span>
               </button>
             )}
@@ -827,7 +820,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </span>
                       )}
                       <span className="hidden lg:inline-flex font-num rounded-md bg-black/28 border border-white/25 px-1.5 py-[1px] text-[9.5px] font-black text-white/95">
-                        {formatUsdPegLabel(activeCurrency, curRate, currencyDisplayLocale)}
+                        {formatUsdPegLabel(activeCurrency, curRate, currencyDisplayLocale, effectiveNumeralStyle, numeralFormatOpts)}
                       </span>
                       <ChevronDown
                         className={`h-3 w-3 opacity-90 transition-transform duration-200 ${currMenuOpen ? 'rotate-180' : ''}`}
@@ -864,7 +857,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </span>
                         <div className="min-w-0">
                           <div className="text-xs font-extrabold truncate flex items-center gap-1">
-                            <Sparkles className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-bright)' }} />
+                            <Icon3D name="sparkles" size="xs" glow={false} />
                             <span>
                               {locale === 'ar'
                                 ? 'عملة البرنامج (مربوطة بالدولار)'
@@ -901,7 +894,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="bravo-modal-close h-7 w-7 rounded-lg"
                         aria-label="Close currency menu"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <Icon3D name="close" size="xs" glow={false} />
                       </button>
                     </div>
 
@@ -943,7 +936,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         onClick={() => void refreshFxRates()}
                         className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold disabled:opacity-50"
                       >
-                        <RefreshCw className={`h-3 w-3 ${fxSyncing ? 'animate-spin' : ''}`} />
+                        <Icon3D name="refresh" size="xs" glow={false} className={fxSyncing ? 'animate-spin' : ''} />
                         <span>
                           {fxSyncing
                             ? locale === 'ar'
@@ -962,9 +955,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     {/* Search input */}
                     <div className="relative">
-                      <Search
-                        className="h-3.5 w-3.5 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
-                        style={{ color: 'var(--text-muted)' }}
+                      <Icon3D
+                        name="search"
+                        size="xs"
+                        glow={false}
+                        className="absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
                       />
                       <input
                         type="text"
@@ -984,9 +979,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {/* 14 Gleaming Currency Cards */}
                     <div className="bravo-menu-scroll max-h-[280px] overflow-y-auto space-y-1.5 pe-0.5">
                       {WORLD_CURRENCIES.filter((c) => {
-                        const q = currQuery.trim().toLowerCase();
+                        const q = normalizeDigitsToWestern(currQuery).trim().toLowerCase();
                         if (!q) return true;
                         const v = getCurrencyVisual(c.code);
+                        const perUsdStr = String(c.code === 'USD' ? 1 : usdRates[c.code] || c.defaultRateToUsd);
                         return (
                           c.code.toLowerCase().includes(q) ||
                           c.nameAr.toLowerCase().includes(q) ||
@@ -994,7 +990,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           c.nameFr.toLowerCase().includes(q) ||
                           c.symbol.toLowerCase().includes(q) ||
                           v.shortAr.toLowerCase().includes(q) ||
-                          v.shortFr.toLowerCase().includes(q)
+                          v.shortFr.toLowerCase().includes(q) ||
+                          perUsdStr.includes(q)
                         );
                       }).map((c) => {
                         const isCur = c.code === activeCurrency;
@@ -1066,7 +1063,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
                                 }
                               >
-                                {formatUsdPegLabel(c.code, perUsd, currencyDisplayLocale)}
+                                {formatUsdPegLabel(c.code, perUsd, currencyDisplayLocale, effectiveNumeralStyle, numeralFormatOpts)}
                               </span>
                               {isCur && (
                                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/25 text-white">
@@ -1098,7 +1095,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               ? 'Gérer les taux de change'
                               : 'Manage USD rates'}
                         </span>
-                        <ArrowUpLeft className="h-3 w-3" />
+                        <Icon3D name="arrow_go" size="xs" glow={false} />
                       </button>
                     </div>
                   </motion.div>
@@ -1137,7 +1134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 title={locale === 'ar' ? 'تغيير الخطوط والأرقام' : 'Fonts & Numerals'}
               >
-                <Type className="h-3.5 w-3.5 shrink-0" />
+                <Icon3D name="type_font" size="sm" glow={false} />
                 <span className="hidden sm:inline">{locale === 'ar' ? 'الخطوط' : 'Fonts'}</span>
               </button>
               <button
@@ -1159,7 +1156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label="Theme Picker"
                 title={locale === 'ar' ? 'الألوان والثيمات' : 'Color Themes'}
               >
-                <Icon3D name="palette" className="h-[18px] w-[18px]" glow={false} />
+                <Icon3D name="palette" size="md" glow={false} />
               </button>
               <AnimatePresence>
                 {themeMenuOpen && (
@@ -1195,7 +1192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         className="bravo-modal-close h-7 w-7 rounded-lg"
                         aria-label="Close appearance menu"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <Icon3D name="close" size="xs" glow={false} />
                       </button>
                     </div>
 
@@ -1492,16 +1489,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                         >
                           <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
-                            {locale === 'ar' ? 'نظام الأرقام' : 'Digit Script'}
+                            {locale === 'ar' ? 'نظام الأرقام' : locale === 'fr' ? 'Chiffres' : 'Digit Script'}
                           </span>
                           <div
-                            className="inline-flex rounded-lg border p-0.5 text-[11px] font-extrabold"
+                            className="inline-flex rounded-lg border p-0.5 text-[10.5px] font-extrabold"
                             style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                            data-numeral-raw="true"
                           >
                             <button
                               type="button"
+                              onClick={() => setNumeralStyle('auto')}
+                              className="rounded-md px-2 py-1 cursor-pointer transition-all"
+                              style={
+                                numeralStyle === 'auto'
+                                  ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
+                                  : { background: 'transparent', color: 'var(--text-muted)' }
+                              }
+                              title={locale === 'ar' ? 'تلقائي: عربي ١٢٣ / إنجليزي وفرنسي 123' : 'Auto: AR ١٢٣ / EN-FR 123'}
+                            >
+                              {locale === 'ar' ? 'تلقائي' : 'Auto'}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setNumeralStyle('western')}
-                              className="rounded-md px-2.5 py-1 cursor-pointer transition-all"
+                              className="rounded-md px-2 py-1 cursor-pointer transition-all"
                               style={
                                 numeralStyle === 'western'
                                   ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
@@ -1513,7 +1524,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <button
                               type="button"
                               onClick={() => setNumeralStyle('arabic_indic')}
-                              className="rounded-md px-2.5 py-1 cursor-pointer transition-all"
+                              className="rounded-md px-2 py-1 cursor-pointer transition-all"
                               style={
                                 numeralStyle === 'arabic_indic'
                                   ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
@@ -1568,9 +1579,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     color: active ? '#ffffff' : 'var(--text-secondary)',
                                   }}
                                 >
-                                  <span>{numeralStyle === 'arabic_indic' ? '٧٢,٥٠٠.٠' : '72,500.0'}</span>
-                                  <span>{numeralStyle === 'arabic_indic' ? '١٩٨.١٣' : '198.13'}</span>
-                                  <span>{numeralStyle === 'arabic_indic' ? '١٠٠.٠٠%' : '100.00%'}</span>
+                                  <span>{fmtNum(72500, 1)}</span>
+                                  <span>{fmtNum(198.13, 2)}</span>
+                                  <span>{fmtNum(100, 2)}%</span>
                                 </div>
                               </button>
                             );
@@ -1580,12 +1591,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
 
                     <div
-                      className="pt-2 border-t text-[10px] font-semibold text-center"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                      className="pt-2 border-t flex items-center justify-between gap-2 text-[10px] font-extrabold"
+                      style={{ borderColor: 'var(--border-subtle)' }}
                     >
-                      {locale === 'ar'
-                        ? 'يتم حفظ الخطوط والألوان تلقائيًا على هذا الجهاز'
-                        : 'Saved automatically on this device'}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setThemeMenuOpen(false);
+                          openSettingsTab('engines');
+                        }}
+                        className="text-amber-400 hover:underline cursor-pointer"
+                      >
+                        {locale === 'ar' ? 'إعدادات الأرقام العربية ←' : 'Numeral Studio →'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setThemeMenuOpen(false);
+                          openSettingsTab('units');
+                        }}
+                        className="text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        {locale === 'ar' ? 'الوحدات والعبوات والكراتين ←' : 'Units & Cartons →'}
+                      </button>
                     </div>
                   </motion.div>
                 )}
@@ -1698,7 +1726,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold cursor-pointer"
           style={{ color: drawerOpen ? 'var(--accent)' : 'var(--text-muted)' }}
         >
-          <MoreHorizontal className="h-[18px] w-[18px]" />
+          <MoreHorizontal className="h-5 w-5" />
           <span>{tr('more')}</span>
         </button>
       </nav>
@@ -1749,7 +1777,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="bravo-modal-close"
                   aria-label="Close drawer"
                 >
-                  <X className="h-4 w-4" />
+                  <Icon3D name="close" size="sm" glow={false} />
                 </button>
               </div>
               {worldCfg && (
@@ -1994,7 +2022,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             {locale === 'ar' ? 'الحالي' : 'Active'}
                           </span>
                         )}
-                        <ArrowUpLeft className={`h-3.5 w-3.5 shrink-0 ${isHi ? 'text-white' : 'opacity-45'}`} />
+                        <Icon3D name="arrow_go" size="xs" glow={false} className={isHi ? '' : 'opacity-70'} />
                       </span>
                     </button>
                   );
@@ -2024,7 +2052,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       type="button"
                       title={th.nameAr}
                       onClick={() => setTheme(th.id)}
-                      className="h-4.5 w-4.5 rounded-full border-2 cursor-pointer transition-transform hover:scale-125 shadow-sm"
+                      className="h-4 w-4 rounded-full border-2 cursor-pointer transition-transform hover:scale-125 shadow-sm"
                       style={{
                         background: `linear-gradient(135deg, ${th.previewSwatches[0]}, ${th.previewSwatches[1]})`,
                         borderColor: visual.theme === th.id ? '#ffffff' : 'rgba(255,255,255,0.2)',

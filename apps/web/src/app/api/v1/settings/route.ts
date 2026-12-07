@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import {
   addCustomUnit,
+  deleteCustomUnit,
   getAllSettings,
   getUserViewPreferences,
   resetEngineDefaults,
   saveUserViewPreference,
   syncUsdPeggedRates,
   updateCurrencyRate,
+  updateCustomUnit,
   updateSetting,
 } from '@bravo/services';
 import { requireAuth, withApi } from '@/lib/api-helpers';
@@ -32,6 +34,10 @@ export const POST = withApi(async (req) => {
       return NextResponse.json(await syncUsdPeggedRates(ctx, body));
     case 'add_unit':
       return NextResponse.json(await addCustomUnit(ctx, body), { status: 201 });
+    case 'update_unit':
+      return NextResponse.json(await updateCustomUnit(ctx, body));
+    case 'delete_unit':
+      return NextResponse.json(await deleteCustomUnit(ctx, String(body.id || body.unitId || '')));
     default:
       return NextResponse.json(await updateSetting(ctx, body));
   }

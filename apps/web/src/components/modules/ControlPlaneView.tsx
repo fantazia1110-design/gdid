@@ -2,30 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Plus,
-  PauseCircle,
-  PlayCircle,
-  RefreshCw,
-  ArrowRightLeft,
-  Pencil,
-  Search,
-  ChevronDown,
-  ChevronUp,
-  History,
-  Sparkles,
-  Rocket,
-  LifeBuoy,
-  Sliders,
-  ArrowUpLeft,
-  GitCommitHorizontal,
-  Building2,
-  Coins,
-  RotateCcw,
-  Type,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { WORLD_CURRENCIES } from '@bravo/core/client';
 import { getCurrencyName, getCurrencyShortLabel } from '@/lib/currency-meta';
+import { matchesDigitAgnostic } from '@/lib/numeral-engine';
 import { FONT_SCALE_PRESETS } from '@/lib/typography';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
@@ -207,7 +187,10 @@ const ACTION_LABELS_AR: Record<string, string> = {
   CURRENCY_RATE_UPDATED: 'تحديث سعر صرف عملة',
   FX_USD_RATES_SYNCED: 'مزامنة أسعار الصرف المربوطة بالدولار',
   CURRENCY_POLICY_UPDATED: 'تحديث سياسة العملات والشارات المركزية',
-  CUSTOM_UNIT_CREATED: 'إضافة وحدة قياس مخصصة',
+  NUMERAL_POLICY_UPDATED: 'تحديث سياسة وشكل الأرقام المركزية',
+  CUSTOM_UNIT_CREATED: 'إضافة وحدة / عبوة / كرتونة مخصصة',
+  CUSTOM_UNIT_UPDATED: 'تعديل وحدة / عبوة / كرتونة',
+  CUSTOM_UNIT_DELETED: 'حذف وحدة / عبوة / كرتونة مخصصة',
   MEDIA_UPLOADED: 'رفع ملف وسائط/صورة',
   FORMULATION_CREATED: 'إنشاء تركيبة كيميائية جديدة',
   FORMULATION_VERSION_CREATED: 'إضافة إصدار جديد لتركيبة',
@@ -342,6 +325,16 @@ export function ControlPlaneView() {
     openSettingsTab,
     locale,
     setLocale,
+    numeralStyle,
+    effectiveNumeralStyle,
+    setNumeralStyle,
+    numeralPolicy,
+    updateNumeralPolicy,
+    units,
+    containerUnits,
+    cartonUnits,
+    unitLabelDisplay,
+    setUnitLabelDisplay,
     fontScale,
     setFontScale,
     textClarity,
@@ -579,21 +572,21 @@ export function ControlPlaneView() {
   }, [auditLogs]);
 
   const filteredLogs = useMemo(() => {
-    const q = logSearch.trim().toLowerCase();
+    const q = logSearch.trim();
     return auditLogs.filter((l) => {
       if (sourceFilter !== 'all' && l.source !== sourceFilter) return false;
       if (tenantFilter !== 'all' && (l.tenantSlug || '') !== tenantFilter) return false;
       if (moduleFilter !== 'all' && l.module !== moduleFilter) return false;
       if (!q) return true;
-      const label = (l.titleAr || ACTION_LABELS_AR[l.action] || l.action).toLowerCase();
-      const sum = summarizeDetails(l).toLowerCase();
+      const label = l.titleAr || ACTION_LABELS_AR[l.action] || l.action;
+      const sum = summarizeDetails(l);
       return (
-        label.includes(q) ||
-        sum.includes(q) ||
-        l.action.toLowerCase().includes(q) ||
-        l.actor.toLowerCase().includes(q) ||
-        (l.tenantSlug || '').toLowerCase().includes(q) ||
-        (l.version || '').toLowerCase().includes(q)
+        matchesDigitAgnostic(label, q) ||
+        matchesDigitAgnostic(sum, q) ||
+        matchesDigitAgnostic(l.action, q) ||
+        matchesDigitAgnostic(l.actor, q) ||
+        matchesDigitAgnostic(l.tenantSlug, q) ||
+        matchesDigitAgnostic(l.version, q)
       );
     });
   }, [auditLogs, sourceFilter, tenantFilter, moduleFilter, logSearch]);
@@ -626,21 +619,21 @@ export function ControlPlaneView() {
               className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
               title="تحديث البيانات والسجل الحي"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} /> تحديث
+              <Icon3D name="refresh" size="sm" glow={false} className={`.5 .5 ${refreshing ? 'animate-spin' : ''}`} /> تحديث
             </button>
             <button
               type="button"
               onClick={() => setLogOpen(true)}
               className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <History className="h-3.5 w-3.5" /> توثيق تعديل
+              <Icon3D name="history" size="sm" glow={false} /> توثيق تعديل
             </button>
             <button
               type="button"
               onClick={() => setProvOpen(true)}
               className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5"
             >
-              <Plus className="h-4 w-4" /> إنشاء شركة + قاعدة معزولة
+              <Icon3D name="plus" size="sm" glow={false} /> إنشاء شركة + قاعدة معزولة
             </button>
           </>
         }
@@ -705,25 +698,25 @@ export function ControlPlaneView() {
                 {
                   id: 'overview',
                   label: 'الشركات والتراخيص',
-                  icon: <Building2 className="h-3.5 w-3.5" />,
+                  icon: <Icon3D name="building" size="sm" glow={false} />,
                   badge: data.tenants?.length ?? 0,
                 },
                 {
                   id: 'changes',
                   label: 'سجل التعديلات المركزي',
-                  icon: <History className="h-3.5 w-3.5" />,
+                  icon: <Icon3D name="history" size="sm" glow={false} />,
                   badge: stats.totalChanges,
                 },
                 {
                   id: 'releases',
                   label: 'إصدارات وتطويرات النظام',
-                  icon: <Rocket className="h-3.5 w-3.5" />,
+                  icon: <Icon3D name="rocket" size="sm" glow={false} />,
                   badge: releases.length,
                 },
                 {
                   id: 'tickets',
                   label: 'التذاكر والسياسات المركزية',
-                  icon: <Sliders className="h-3.5 w-3.5" />,
+                  icon: <Icon3D name="sliders" size="sm" glow={false} />,
                   badge: tickets.length,
                 },
               ]}
@@ -795,7 +788,7 @@ export function ControlPlaneView() {
                       sortValue: (r) => r.company_name,
                       render: (r) => (
                         <div>
-                          <div className="font-extrabold flex items-center gap-1.5">
+                          <div className="font-extrabold flex items-center justify-center gap-1.5">
                             <span>{r.company_name}</span>
                             {r.is_beta_canary && (
                               <span className="rounded-md bg-purple-500/20 border border-purple-400/35 px-1.5 py-0.5 text-[9.5px] font-bold text-purple-300">
@@ -859,7 +852,7 @@ export function ControlPlaneView() {
                             className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1"
                             style={{ borderColor: 'var(--accent)', color: 'var(--accent-bright)' }}
                           >
-                            <ArrowRightLeft className="h-3 w-3" /> دخول DB
+                            <Icon3D name="exchange" size="xs" glow={false} /> دخول DB
                           </button>
                           <button
                             type="button"
@@ -868,7 +861,7 @@ export function ControlPlaneView() {
                             style={{ borderColor: 'var(--border-medium)' }}
                             title="تعديل بيانات الشركة"
                           >
-                            <Pencil className="h-3 w-3" /> تعديل
+                            <Icon3D name="edit" size="xs" glow={false} /> تعديل
                           </button>
                           <button
                             type="button"
@@ -908,7 +901,7 @@ export function ControlPlaneView() {
                               }
                               className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-2 py-1 text-[10px] font-bold inline-flex items-center gap-0.5"
                             >
-                              <RefreshCw className="h-3 w-3" /> تجديد
+                              <Icon3D name="refresh" size="xs" glow={false} /> تجديد
                             </button>
                           )}
                           <button
@@ -927,11 +920,11 @@ export function ControlPlaneView() {
                           >
                             {r.status === 'suspended' ? (
                               <>
-                                <PlayCircle className="h-3 w-3" /> تفعيل
+                                <Icon3D name="play" size="xs" glow={false} /> تفعيل
                               </>
                             ) : (
                               <>
-                                <PauseCircle className="h-3 w-3" /> تعليق
+                                <Icon3D name="pause" size="xs" glow={false} /> تعليق
                               </>
                             )}
                           </button>
@@ -950,7 +943,7 @@ export function ControlPlaneView() {
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white border border-white/20 shadow-xs"
                           style={{ background: 'linear-gradient(135deg, #c026d3 0%, #701a75 100%)' }}
                         >
-                          <History className="h-4 w-4" />
+                          <Icon3D name="history" size="sm" glow={false} />
                         </span>
                         <div className="min-w-0">
                           <h4 className="font-extrabold truncate">آخر التعديلات الموثّقة</h4>
@@ -966,7 +959,7 @@ export function ControlPlaneView() {
                         style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)' }}
                       >
                         <span>السجل الكامل</span>
-                        <ArrowUpLeft className="h-3 w-3" />
+                        <Icon3D name="arrow_go" size="xs" glow={false} />
                       </button>
                     </div>
                     <div className="relative z-10 space-y-2 max-h-64 overflow-y-auto pe-0.5">
@@ -1157,7 +1150,7 @@ export function ControlPlaneView() {
                 <SpotlightCard className="p-4 space-y-3">
                   <div className="relative z-10 flex flex-col lg:flex-row lg:items-center gap-2.5">
                     <div className="relative flex-1 min-w-[200px]">
-                      <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 opacity-55 pointer-events-none" />
+                      <Icon3D name="search" size="sm" glow={false} className="absolute top-1/2 -translate-y-1/2 start-3 opacity-55 pointer-events-none" />
                       <input
                         value={logSearch}
                         onChange={(e) => setLogSearch(e.target.value)}
@@ -1206,7 +1199,7 @@ export function ControlPlaneView() {
                         onClick={() => setLogOpen(true)}
                         className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
                       >
-                        <Plus className="h-3.5 w-3.5" /> توثيق تعديل جديد
+                        <Icon3D name="plus" size="sm" glow={false} /> توثيق تعديل جديد
                       </button>
                     </div>
                   </div>
@@ -1287,7 +1280,7 @@ export function ControlPlaneView() {
                                 )}
                                 {log.commitRef && (
                                   <span className="inline-flex items-center gap-0.5 rounded-md bg-white/5 border border-white/10 px-1.5 py-0.5 font-num text-[10px] opacity-80">
-                                    <GitCommitHorizontal className="h-3 w-3" /> {log.commitRef}
+                                    <Icon3D name="git_commit" size="xs" glow={false} /> {log.commitRef}
                                   </span>
                                 )}
                               </div>
@@ -1396,7 +1389,7 @@ export function ControlPlaneView() {
                     onClick={() => setActiveSection('update_center')}
                     className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5"
                   >
-                    <Rocket className="h-3.5 w-3.5" /> فتح مركز التحديثات والطرح
+                    <Icon3D name="rocket" size="sm" glow={false} /> فتح مركز التحديثات والطرح
                   </button>
                 </div>
 
@@ -1472,7 +1465,7 @@ export function ControlPlaneView() {
                         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white border border-white/25 shadow-sm"
                         style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 60%, #78350f 100%)' }}
                       >
-                        <Coins className="h-5 w-5" />
+                        <Icon3D name="coins" size="md" glow={false} />
                       </span>
                       <div className="min-w-0">
                         <h3 className="text-sm font-extrabold">السياسة المركزية للعملات والشارات واللغة والخطوط</h3>
@@ -1495,7 +1488,7 @@ export function ControlPlaneView() {
                         className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1.5"
                       >
                         <span>استوديو الصرف الكامل</span>
-                        <ArrowUpLeft className="h-3.5 w-3.5" />
+                        <Icon3D name="arrow_go" size="sm" glow={false} />
                       </button>
                       <button
                         type="button"
@@ -1506,7 +1499,7 @@ export function ControlPlaneView() {
                         }}
                         className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" />
+                        <Icon3D name="reset" size="sm" glow={false} />
                         <span>افتراضي</span>
                       </button>
                     </div>
@@ -1573,7 +1566,7 @@ export function ControlPlaneView() {
                         }}
                         className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-[11px] font-extrabold inline-flex items-center gap-1.5 disabled:opacity-60"
                       >
-                        <RefreshCw className={`h-3.5 w-3.5 ${fxSyncing ? 'animate-spin' : ''}`} />
+                        <Icon3D name="refresh" size="sm" glow={false} className={`.5 .5 ${fxSyncing ? 'animate-spin' : ''}`} />
                         <span>{fxSyncing ? 'جارٍ المزامنة...' : 'مزامنة أسعار الصرف الآن'}</span>
                       </button>
                     </div>
@@ -1724,10 +1717,49 @@ export function ControlPlaneView() {
                           <button
                             key={loc.id}
                             type="button"
-                            onClick={() => setLocale(loc.id)}
+                            onClick={() => {
+                              setLocale(loc.id);
+                              window.setTimeout(() => void load(true), 240);
+                            }}
                             className={`rounded-lg px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${locale === loc.id ? 'bravo-btn-primary' : ''}`}
                           >
                             {loc.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div
+                        className="inline-flex items-center gap-1 rounded-xl border p-1"
+                        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                        data-numeral-raw="true"
+                        title="محرك الأرقام التلقائي: يوحّد جميع الأرقام الحالية والجديدة في البرنامج كله ويحوّل الإدخال العربي تلقائيًا"
+                      >
+                        <span className="text-[10px] font-bold px-1.5" style={{ color: 'var(--text-muted)' }}>
+                          الأرقام:
+                        </span>
+                        {([
+                          { id: 'auto', label: `تلقائي (${effectiveNumeralStyle === 'arabic_indic' ? '١٢٣' : '123'})` },
+                          { id: 'arabic_indic', label: '١٢٣ عربي' },
+                          { id: 'western', label: '123 إنجليزي' },
+                        ] as const).map((ns) => (
+                          <button
+                            key={ns.id}
+                            type="button"
+                            onClick={() => {
+                              setNumeralStyle(ns.id);
+                              toast(
+                                ns.id === 'auto'
+                                  ? 'تم تفعيل نظام الأرقام التلقائي حسب لغة البرنامج'
+                                  : ns.id === 'arabic_indic'
+                                    ? 'تم تثبيت الأرقام العربية المشرقية في كل البرنامج'
+                                    : 'تم تثبيت الأرقام الإنجليزية القياسية في كل البرنامج',
+                                'success'
+                              );
+                              window.setTimeout(() => void load(true), 240);
+                            }}
+                            className={`rounded-lg px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${numeralStyle === ns.id ? 'bravo-btn-primary' : ''}`}
+                          >
+                            {ns.label}
                           </button>
                         ))}
                       </div>
@@ -1742,7 +1774,7 @@ export function ControlPlaneView() {
                         }}
                         className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[10.5px] font-extrabold inline-flex items-center gap-1.5"
                       >
-                        <Type className="h-3.5 w-3.5" />
+                        <Icon3D name="type_font" size="sm" glow={false} />
                         <span>وضوح النصوص: {textClarity === 'high' ? 'فائق ✓' : 'قياسي'}</span>
                       </button>
 
@@ -1760,6 +1792,152 @@ export function ControlPlaneView() {
                           </button>
                         ))}
                       </div>
+
+                      {/* Quick Arabic Numeral Shape + Units/Packaging Central Controls */}
+                      <div
+                        className="w-full grid grid-cols-1 lg:grid-cols-2 gap-3 pt-3 mt-1 border-t"
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                      >
+                        <div
+                          className="rounded-xl border p-3 space-y-2"
+                          style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                          data-numeral-raw="1"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[11px] font-black">شكل الأرقام العربية والفواصل والدقة</span>
+                            <button
+                              type="button"
+                              onClick={() => openSettingsTab('engines')}
+                              className="text-[10px] font-extrabold text-amber-400 hover:underline cursor-pointer"
+                            >
+                              استوديو الأرقام الكامل ←
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span style={{ color: 'var(--text-muted)' }}>عشري عربي:</span>
+                            {(
+                              [
+                                { id: 'momayyez', label: '٫ (٢٤٩٫٧٥)' },
+                                { id: 'dot', label: '. (٢٤٩.٧٥)' },
+                                { id: 'comma', label: ', (٢٤٩,٧٥)' },
+                              ] as const
+                            ).map((d) => (
+                              <button
+                                key={d.id}
+                                type="button"
+                                onClick={() => {
+                                  updateNumeralPolicy({ arabicDecimalSep: d.id });
+                                  window.setTimeout(() => void load(true), 240);
+                                }}
+                                className={`rounded-lg px-2 py-0.5 font-num font-extrabold border cursor-pointer ${
+                                  numeralPolicy.arabicDecimalSep === d.id ? 'bravo-btn-primary border-transparent' : ''
+                                }`}
+                                style={numeralPolicy.arabicDecimalSep === d.id ? undefined : { borderColor: 'var(--border-subtle)' }}
+                              >
+                                {d.label}
+                              </button>
+                            ))}
+                            <span className="ms-1" style={{ color: 'var(--text-muted)' }}>%:</span>
+                            {(
+                              [
+                                { id: 'standard', label: '%' },
+                                { id: 'arabic', label: '٪' },
+                              ] as const
+                            ).map((pc) => (
+                              <button
+                                key={pc.id}
+                                type="button"
+                                onClick={() => {
+                                  updateNumeralPolicy({ arabicPercentSign: pc.id });
+                                  window.setTimeout(() => void load(true), 240);
+                                }}
+                                className={`rounded-lg px-2 py-0.5 font-num font-extrabold border cursor-pointer ${
+                                  numeralPolicy.arabicPercentSign === pc.id ? 'bravo-btn-primary border-transparent' : ''
+                                }`}
+                                style={numeralPolicy.arabicPercentSign === pc.id ? undefined : { borderColor: 'var(--border-subtle)' }}
+                              >
+                                {pc.label}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span style={{ color: 'var(--text-muted)' }}>فاصل الآلاف:</span>
+                            {(
+                              [
+                                { id: 'auto', label: 'تلقائي' },
+                                { id: 'arabic_comma', label: '٬' },
+                                { id: 'comma', label: ',' },
+                                { id: 'space', label: 'مسافة' },
+                                { id: 'none', label: 'بدون' },
+                              ] as const
+                            ).map((th) => (
+                              <button
+                                key={th.id}
+                                type="button"
+                                onClick={() => {
+                                  updateNumeralPolicy({ thousandsSep: th.id });
+                                  window.setTimeout(() => void load(true), 240);
+                                }}
+                                className={`rounded-lg px-2 py-0.5 font-extrabold border cursor-pointer ${
+                                  numeralPolicy.thousandsSep === th.id ? 'bravo-btn-primary border-transparent' : ''
+                                }`}
+                                style={numeralPolicy.thousandsSep === th.id ? undefined : { borderColor: 'var(--border-subtle)' }}
+                              >
+                                {th.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div
+                          className="rounded-xl border p-3 space-y-2"
+                          style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[11px] font-black">
+                              وحدات القياس والعبوات والكراتين ({units.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openSettingsTab('units')}
+                              className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[10px] font-extrabold cursor-pointer"
+                            >
+                              + إضافة / إدارة الوحدات والعبوات ←
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                            <span>عبوات وجراكن وبراميل: <strong className="font-num text-violet-300">{containerUnits.length}</strong></span>
+                            <span>·</span>
+                            <span>كراتين وباليتات: <strong className="font-num text-emerald-300">{cartonUnits.length}</strong></span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                            <span style={{ color: 'var(--text-muted)' }}>عرض الوحدة:</span>
+                            {(
+                              [
+                                { id: 'auto', label: 'تلقائي' },
+                                { id: 'name_ar', label: 'عربي' },
+                                { id: 'code', label: 'كود' },
+                                { id: 'both', label: 'الاثنان' },
+                              ] as const
+                            ).map((ud) => (
+                              <button
+                                key={ud.id}
+                                type="button"
+                                onClick={() => {
+                                  setUnitLabelDisplay(ud.id);
+                                  window.setTimeout(() => void load(true), 240);
+                                }}
+                                className={`rounded-lg px-2 py-0.5 font-extrabold border cursor-pointer ${
+                                  unitLabelDisplay === ud.id ? 'bravo-btn-primary border-transparent' : ''
+                                }`}
+                                style={unitLabelDisplay === ud.id ? undefined : { borderColor: 'var(--border-subtle)' }}
+                              >
+                                {ud.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </SpotlightCard>
@@ -1772,7 +1950,7 @@ export function ControlPlaneView() {
                         className="flex h-10 w-10 items-center justify-center rounded-xl text-white border border-white/20 shadow-sm"
                         style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)' }}
                       >
-                        <Sparkles className="h-5 w-5" />
+                        <Icon3D name="sparkles" size="md" glow={false} />
                       </span>
                       <div>
                         <h3 className="text-sm font-extrabold">سياسة تأثيرات المرور والأنيميشن المركزية</h3>
@@ -1887,7 +2065,7 @@ export function ControlPlaneView() {
                         className="flex h-10 w-10 items-center justify-center rounded-xl text-white border border-white/20 shadow-sm"
                         style={{ background: 'linear-gradient(135deg, #0284c7 0%, #075985 100%)' }}
                       >
-                        <LifeBuoy className="h-5 w-5" />
+                        <Icon3D name="lifebuoy" size="md" glow={false} />
                       </span>
                       <div>
                         <h3 className="text-sm font-extrabold">تذاكر الدعم الفني للشركات ({tickets.length})</h3>
@@ -1901,7 +2079,7 @@ export function ControlPlaneView() {
                       onClick={() => setTicketOpen(true)}
                       className="bravo-btn bravo-btn-primary rounded-xl px-3 py-1.5 text-[11px] inline-flex items-center gap-1"
                     >
-                      <Plus className="h-3.5 w-3.5" /> تذكرة جديدة
+                      <Icon3D name="plus" size="sm" glow={false} /> تذكرة جديدة
                     </button>
                   </div>
 
@@ -2124,7 +2302,7 @@ export function ControlPlaneView() {
         onClose={() => setEditTenant(null)}
         title={editTenant ? `تعديل بيانات الشركة: ${editTenant.company_name}` : ''}
         subtitle={editTenant ? `${editTenant.db_name} · يتم توثيق كل تعديل تلقائيًا في السجل المركزي` : undefined}
-        icon={<Pencil className="h-4 w-4" />}
+        icon={<Icon3D name="edit" size="sm" glow={false} />}
         accent="#c026d3"
         maxWidth="max-w-lg"
       >
@@ -2228,7 +2406,7 @@ export function ControlPlaneView() {
         onClose={() => setLogOpen(false)}
         title="توثيق تعديل جديد في النظام المركزي"
         subtitle="إضافة سجل رسمي موثّق بالوقت والمستخدم داخل public.central_audit_logs"
-        icon={<History className="h-4 w-4" />}
+        icon={<Icon3D name="history" size="sm" glow={false} />}
         accent="#059669"
         maxWidth="max-w-lg"
       >
@@ -2339,7 +2517,7 @@ export function ControlPlaneView() {
         onClose={() => setTicketOpen(false)}
         title="فتح تذكرة دعم فني جديدة"
         subtitle="تُسجّل التذكرة مباشرة في قاعدة التحكم المركزي وسجل التعديلات"
-        icon={<LifeBuoy className="h-4 w-4" />}
+        icon={<Icon3D name="lifebuoy" size="sm" glow={false} />}
         accent="#0284c7"
         maxWidth="max-w-md"
       >

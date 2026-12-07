@@ -83,9 +83,31 @@ export async function bootstrapTenantDatabase(
   // 2. Built-in Units of Measure
   for (const u of BUILTIN_UNITS) {
     await conn.queryRaw(
-      `INSERT INTO public.units_of_measure (id, code, name_ar, name_en, name_fr, dimension, factor_to_base, is_custom)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE) ON CONFLICT (code) DO NOTHING`,
-      [generateUuid(), u.code, u.nameAr, u.nameEn, u.nameFr, u.dimension, u.factorToBase]
+      `INSERT INTO public.units_of_measure (
+         id, code, name_ar, name_en, name_fr, dimension, category, factor_to_base,
+         net_weight_g, net_volume_ml, units_per_pack, inner_unit_code, tare_weight_g,
+         dimensions_cm, default_cost, notes, is_active, is_custom
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,TRUE,FALSE)
+       ON CONFLICT (code) DO NOTHING`,
+      [
+        generateUuid(),
+        u.code,
+        u.nameAr,
+        u.nameEn,
+        u.nameFr,
+        u.dimension,
+        u.category ?? 'measure',
+        u.factorToBase,
+        u.netWeightG ?? null,
+        u.netVolumeMl ?? null,
+        u.unitsPerPack ?? null,
+        u.innerUnitCode ?? null,
+        u.tareWeightG ?? null,
+        u.dimensionsCm ?? null,
+        u.defaultCost ?? null,
+        u.notes ?? null,
+      ]
     );
   }
 
@@ -189,7 +211,7 @@ export async function bootstrapTenantDatabase(
   const adminId = generateUuid();
   await conn.queryRaw(
     `INSERT INTO public.users (id, email, password_hash, full_name, role_code, is_active, seat_active, language, numeral_style)
-     VALUES ($1, $2, $3, $4, 'company_admin', TRUE, TRUE, 'ar', 'western')
+     VALUES ($1, $2, $3, $4, 'company_admin', TRUE, TRUE, 'ar', 'auto')
      ON CONFLICT (email) DO NOTHING`,
     [adminId, options.adminEmail.toLowerCase().trim(), hashPassword(options.adminPassword), options.adminName]
   );

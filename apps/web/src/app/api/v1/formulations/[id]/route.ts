@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { compareFormulationVersions, createFormulationVersion, getFormulationDetail } from '@bravo/services';
+import { compareFormulationVersions, createFormulationVersion, getFormulationDetail, updateFormulationQualityTier } from '@bravo/services';
 import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req, { params }) => {
@@ -20,5 +20,16 @@ export const POST = withApi(async (req, { params }) => {
   const { id } = await params;
   const scope = extractDepartmentScope(req);
   const body = await req.json();
+  if (body?.action === 'update_quality_tier') {
+    return NextResponse.json(await updateFormulationQualityTier(ctx, id, body, undefined, scope));
+  }
   return NextResponse.json(await createFormulationVersion(ctx, id, body, undefined, scope), { status: 201 });
+});
+
+export const PATCH = withApi(async (req, { params }) => {
+  const ctx = await requireAuth(req);
+  const { id } = await params;
+  const scope = extractDepartmentScope(req);
+  const body = await req.json();
+  return NextResponse.json(await updateFormulationQualityTier(ctx, id, body, undefined, scope));
 });

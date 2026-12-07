@@ -1,32 +1,18 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Copy,
-  Download,
-  Eye,
-  Gauge,
-  Loader2,
-  Plus,
-  ShieldCheck,
-  Thermometer,
-  Trash2,
-  UserCheck,
-  Wrench,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
-import { PRESET_SCALE_SIZES_KG } from '@bravo/core/client';
+import {
+  FORMULATION_QUALITY_TIERS,
+  FORMULATION_QUALITY_TIER_LIST,
+  PRESET_SCALE_SIZES_KG,
+  normalizeQualityTier,
+  type FormulationQualityTier,
+} from '@bravo/core/client';
 import { useApp } from '../AppContext';
-import { assetUrl } from '@/lib/static-preview';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
-import { DataTable, DeptBadge, Modal, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
+import { DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 interface DraftPrepStep {
   stepNo: number;
@@ -346,7 +332,7 @@ function PrepStepsEditor({
             className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/25 text-white shadow-sm"
             style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
           >
-            <Wrench className="h-3.5 w-3.5" />
+            <Icon3D name="wrench" size="sm" glow={false} />
           </span>
           <div>
             <div className="font-extrabold text-xs leading-tight">
@@ -372,20 +358,20 @@ function PrepStepsEditor({
                 className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
                 style={{ background: 'linear-gradient(135deg, #0284c7, #075985)' }}
               >
-                <Clock className="h-3 w-3" /> {totalMins} {isAr ? 'د' : 'm'}
+                <Icon3D name="clock" size="xs" glow={false} /> {totalMins} {isAr ? 'د' : 'm'}
               </span>
               <span
                 className="hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
                 style={{ background: 'linear-gradient(135deg, #059669, #065f46)' }}
               >
-                <Gauge className="h-3 w-3" /> {maxRpm} RPM
+                <Icon3D name="gauge" size="xs" glow={false} /> {maxRpm} RPM
               </span>
               {minT !== null && maxT !== null && (
                 <span
                   className="hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
                   style={{ background: 'linear-gradient(135deg, #ea580c, #9a3412)' }}
                 >
-                  <Thermometer className="h-3 w-3" />
+                  <Icon3D name="thermometer" size="xs" glow={false} />
                   {minT === maxT ? `${minT}°C` : `${minT}°–${maxT}°C`}
                 </span>
               )}
@@ -397,7 +383,7 @@ function PrepStepsEditor({
             className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/25 inline-flex items-center gap-1"
             style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Icon3D name="plus" size="sm" glow={false} />
             <span>{isAr ? 'إضافة خطوة' : 'Add Step'}</span>
           </button>
         </div>
@@ -439,7 +425,7 @@ function PrepStepsEditor({
               onClick={addStep}
               className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Icon3D name="plus" size="sm" glow={false} />
               <span>{isAr ? 'إضافة أول خطوة تحضير' : 'Add First Step'}</span>
             </button>
           </div>
@@ -494,7 +480,7 @@ function PrepStepsEditor({
                     title={isAr ? 'تكرار الخطوة' : 'Duplicate step'}
                     className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border"
                   >
-                    <Copy className="h-3.5 w-3.5" />
+                    <Icon3D name="copy" size="sm" glow={false} />
                   </button>
                   <button
                     type="button"
@@ -503,7 +489,7 @@ function PrepStepsEditor({
                     className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white border border-white/15"
                     style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Icon3D name="trash" size="sm" glow={false} />
                   </button>
                 </div>
               </div>
@@ -528,7 +514,7 @@ function PrepStepsEditor({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                    <Clock className="h-3 w-3" /> {isAr ? 'مدة الخلط' : 'Duration'}
+                    <Icon3D name="clock" size="xs" glow={false} /> {isAr ? 'مدة الخلط' : 'Duration'}
                   </label>
                   <div className="bravo-input-group bravo-input-group-sm">
                     <input
@@ -544,7 +530,7 @@ function PrepStepsEditor({
                 </div>
                 <div>
                   <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                    <Gauge className="h-3 w-3" /> {isAr ? 'سرعة التقليب' : 'Speed'}
+                    <Icon3D name="gauge" size="xs" glow={false} /> {isAr ? 'سرعة التقليب' : 'Speed'}
                   </label>
                   <div className="bravo-input-group bravo-input-group-sm">
                     <input
@@ -560,7 +546,7 @@ function PrepStepsEditor({
                 </div>
                 <div>
                   <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                    <Thermometer className="h-3 w-3" /> {isAr ? 'درجة الحرارة' : 'Temp'}
+                    <Icon3D name="thermometer" size="xs" glow={false} /> {isAr ? 'درجة الحرارة' : 'Temp'}
                   </label>
                   <div className="bravo-input-group bravo-input-group-sm">
                     <input
@@ -577,7 +563,7 @@ function PrepStepsEditor({
                 </div>
                 <div>
                   <label className="text-[10px] font-bold mb-0.5 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                    <Wrench className="h-3 w-3" /> {isAr ? 'المعدة / الخلاط' : 'Equipment'}
+                    <Icon3D name="wrench" size="xs" glow={false} /> {isAr ? 'المعدة / الخلاط' : 'Equipment'}
                   </label>
                   <input
                     value={st.equipment}
@@ -645,6 +631,7 @@ interface FormulaRow {
   name_en: string;
   department: 'detergents' | 'cosmetics' | 'perfumes';
   subcategory: string;
+  quality_tier: FormulationQualityTier;
   description: string;
   image_url: string;
   base_batch_size_kg: string;
@@ -678,6 +665,9 @@ export function FormulationsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusDepartment]);
   const [search, setSearch] = useState('');
+  const [qualityFilter, setQualityFilter] = useState<'all' | FormulationQualityTier>('all');
+  const [tierCounts, setTierCounts] = useState({ all: 0, vip: 0, medium: 0, economy: 0 });
+  const [qualitySaving, setQualitySaving] = useState(false);
   const [rows, setRows] = useState<FormulaRow[]>([]);
   const [categories, setCategories] = useState<{ code: string; department: string; name_ar: string; name_en: string }[]>([]);
   const [rawItems, setRawItems] = useState<ItemOption[]>([]);
@@ -701,6 +691,7 @@ export function FormulationsView() {
     nameEn: '',
     department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes',
     subcategory: activeWorld === 'cosmetics' ? 'serum' : activeWorld === 'perfumes' ? 'edp' : 'dish_liquid',
+    qualityTier: 'medium' as FormulationQualityTier,
     baseBatchSizeKg: '100',
     densityGPerMl: '1.03',
     description: '',
@@ -728,12 +719,27 @@ export function FormulationsView() {
     setLoading(true);
     try {
       const [fRes, invRes] = await Promise.all([
-        apiFetch<{ formulations: FormulaRow[]; categories: { code: string; department: string; name_ar: string; name_en: string }[] }>(
-          `/api/v1/formulations?department=${deptFilter}&search=${encodeURIComponent(search || globalSearch)}`
+        apiFetch<{
+          formulations: FormulaRow[];
+          tierCounts?: { all: number; vip: number; medium: number; economy: number };
+          categories: { code: string; department: string; name_ar: string; name_en: string }[];
+        }>(
+          `/api/v1/formulations?department=${deptFilter}&qualityTier=${qualityFilter}&search=${encodeURIComponent(search || globalSearch)}`
         ),
         apiFetch<{ items: ItemOption[] }>('/api/v1/inventory'),
       ]);
-      setRows(fRes.formulations);
+      const normalized = fRes.formulations.map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
+      setRows(normalized);
+      if (fRes.tierCounts) {
+        setTierCounts(fRes.tierCounts);
+      } else {
+        setTierCounts({
+          all: normalized.length,
+          vip: normalized.filter((r) => r.quality_tier === 'vip').length,
+          medium: normalized.filter((r) => r.quality_tier === 'medium').length,
+          economy: normalized.filter((r) => r.quality_tier === 'economy').length,
+        });
+      }
       setCategories(fRes.categories);
       const mats = invRes.items.filter((i) => ['raw_material', 'oil', 'fragrance', 'chemical'].includes(i.item_type));
       setRawItems(mats);
@@ -761,7 +767,29 @@ export function FormulationsView() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deptFilter, tenantSwitchCounter, globalSearch]);
+  }, [deptFilter, qualityFilter, tenantSwitchCounter, globalSearch]);
+
+  const changeFormulaQualityTier = async (formulaId: string, nextTier: FormulationQualityTier) => {
+    setQualitySaving(true);
+    try {
+      await apiFetch(`/api/v1/formulations/${formulaId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ qualityTier: nextTier }),
+      });
+      setDetail((prev) =>
+        prev && prev.formula && typeof prev.formula === 'object'
+          ? { ...prev, formula: { ...(prev.formula as Record<string, unknown>), quality_tier: nextTier } }
+          : prev
+      );
+      const label = isAr ? FORMULATION_QUALITY_TIERS[nextTier].labelAr : FORMULATION_QUALITY_TIERS[nextTier].labelEn;
+      toast(isAr ? `تم تحديث درجة الجودة إلى: ${label}` : `Quality tier updated to: ${label}`, 'success');
+      void load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Update failed', 'error');
+    } finally {
+      setQualitySaving(false);
+    }
+  };
 
   const openDetail = async (id: string, customScale?: number, unitOverride?: 'kg' | 'L') => {
     const isRescale = selectedId === id && detail !== null;
@@ -903,6 +931,7 @@ export function FormulationsView() {
         nameEn: '',
         department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes',
         subcategory: activeWorld === 'cosmetics' ? 'serum' : activeWorld === 'perfumes' ? 'edp' : 'dish_liquid',
+        qualityTier: 'medium' as FormulationQualityTier,
         baseBatchSizeKg: '100',
         densityGPerMl: '1.03',
         description: '',
@@ -1081,7 +1110,7 @@ export function FormulationsView() {
                   onClick={() => setCreateOpen(true)}
                   className="bravo-btn bravo-btn-primary rounded-xl h-9 px-3.5 text-xs inline-flex items-center gap-1.5"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Icon3D name="plus" size="sm" glow={false} />
                   {isAr ? 'تركيبة جديدة' : 'New Formula'}
                 </button>
               </>
@@ -1120,35 +1149,155 @@ export function FormulationsView() {
         </div>
       </div>
 
+      {/* Quality Tier Filter Bar (VIP High / Medium / Commercial Economy) */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border p-2.5 sm:px-3.5"
+        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+      >
+        <div className="flex items-center gap-2 text-xs font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+          <Icon3D name="award" size="sm" glow={false} />
+          <span>{isAr ? 'تصنيف درجة الجودة:' : 'Quality Tier:'}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              {
+                id: 'all' as const,
+                label: isAr ? 'الكل' : 'All Tiers',
+                count: tierCounts.all,
+                grad: 'linear-gradient(135deg, #475569 0%, #1e293b 100%)',
+                border: 'rgba(148,163,184,0.45)',
+                icon: 'sparkles' as const,
+              },
+              {
+                id: 'vip' as const,
+                label: isAr ? 'عالية VIP' : 'VIP High',
+                count: tierCounts.vip,
+                grad: FORMULATION_QUALITY_TIERS.vip.badgeGradient,
+                border: FORMULATION_QUALITY_TIERS.vip.borderHex,
+                icon: 'award' as const,
+              },
+              {
+                id: 'medium' as const,
+                label: isAr ? 'متوسطة' : 'Medium',
+                count: tierCounts.medium,
+                grad: FORMULATION_QUALITY_TIERS.medium.badgeGradient,
+                border: FORMULATION_QUALITY_TIERS.medium.borderHex,
+                icon: 'star' as const,
+              },
+              {
+                id: 'economy' as const,
+                label: isAr ? 'شعبية تجارية' : 'Commercial',
+                count: tierCounts.economy,
+                grad: FORMULATION_QUALITY_TIERS.economy.badgeGradient,
+                border: FORMULATION_QUALITY_TIERS.economy.borderHex,
+                icon: 'layers' as const,
+              },
+            ]
+          ).map((t) => {
+            const active = qualityFilter === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setQualityFilter(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold transition-all cursor-pointer ${
+                  active ? 'text-white shadow-md scale-[1.02]' : 'hover:opacity-90'
+                }`}
+                style={
+                  active
+                    ? { background: t.grad, borderColor: t.border, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32), 0 4px 12px -4px rgba(2,6,23,0.45)' }
+                    : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                }
+              >
+                <Icon3D name={t.icon} size="xs" glow={false} />
+                <span>{t.label}</span>
+                <span
+                  className="font-num inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-black"
+                  style={
+                    active
+                      ? { background: 'rgba(0,0,0,0.28)', color: '#fff' }
+                      : { background: 'var(--surface-pill)', color: 'var(--text-muted)' }
+                  }
+                >
+                  {fmtNum(t.count, 0)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Grid View vs Table View */}
       {loading ? (
         <SkeletonGrid count={3} />
+      ) : rows.length === 0 ? (
+        <div
+          className="bravo-card p-10 text-center space-y-2"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex justify-center">
+            <span className="bravo-icon-tile-3d h-12 w-12 rounded-2xl">
+              <Icon3D name="formulations" size="lg" />
+            </span>
+          </div>
+          <div className="text-sm font-extrabold">
+            {isAr ? 'لا توجد تركيبات مطابقة لدرجة الجودة أو البحث المحدد' : 'No formulations match the selected quality tier or search'}
+          </div>
+          {qualityFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setQualityFilter('all')}
+              className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-1.5 text-xs font-bold mt-2"
+            >
+              {isAr ? 'عرض جميع الجودات' : 'Show all quality tiers'}
+            </button>
+          )}
+        </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {rows.map((f) => (
-            <div key={f.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
-              <div className="relative h-52 overflow-hidden bg-black/50">
-                <img src={assetUrl(f.image_url || '/images/hero-lab.png')} alt={f.name_ar} className="h-full w-full object-cover bravo-img-zoom" />
-                <div
-                  className="absolute inset-0"
-                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.45) 0%, rgba(5,7,12,0.05) 45%, rgba(5,7,12,0.92) 100%)' }}
+          {rows.map((f) => {
+            const tierMeta = FORMULATION_QUALITY_TIERS[normalizeQualityTier(f.quality_tier)];
+            return (
+            <div
+              key={f.id}
+              className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col"
+              style={
+                tierMeta.code === 'vip'
+                  ? { borderColor: 'color-mix(in srgb, #f59e0b 48%, var(--border-subtle))' }
+                  : undefined
+              }
+            >
+              <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
+                <FullFrameImage
+                  src={f.image_url || '/images/hero-lab.png'}
+                  alt={locale === 'ar' ? f.name_ar : f.name_en}
+                  zoomable
+                  className="h-full w-full"
                 />
-                <div className="absolute top-3.5 start-3.5 flex items-center gap-1.5">
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
+                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.5) 0%, rgba(5,7,12,0) 100%)' }}
+                />
+                <div className="pointer-events-none absolute top-3 start-3 z-20 flex items-center gap-1.5">
                   <DeptBadge department={f.department} />
-                  <span className="rounded-full bg-black/60 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/20">
+                  <span className="rounded-full bg-black/65 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/20">
                     v{f.current_version}
                   </span>
                 </div>
-                <div className="absolute top-3.5 end-3.5">
+                <div className="pointer-events-none absolute top-3 end-3 z-20">
                   <StatusBadge status={f.status} />
                 </div>
-                <div className="absolute bottom-3.5 inset-x-4 text-white space-y-0.5">
-                  <div className="text-[11px] font-num text-amber-300 font-bold tracking-wide">{f.code}</div>
-                  <h3 className="text-base font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
-                </div>
               </div>
-              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description || '—'}</p>
+              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-num text-amber-400 font-bold tracking-wide">{f.code}</span>
+                    <QualityTierBadge tier={f.quality_tier} size="xs" />
+                  </div>
+                  <h3 className="text-base font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
+                  <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description || '—'}</p>
+                </div>
                 <div className="grid grid-cols-3 gap-2 rounded-2xl p-3 text-center border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div>
                     <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر الكيلو' : 'Cost/kg'}</div>
@@ -1173,7 +1322,8 @@ export function FormulationsView() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <DataTable
@@ -1192,6 +1342,13 @@ export function FormulationsView() {
                   <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{r.subcategory}</div>
                 </div>
               ),
+            },
+            {
+              key: 'quality',
+              header: isAr ? 'درجة الجودة' : 'Quality Tier',
+              align: 'center',
+              sortValue: (r) => FORMULATION_QUALITY_TIERS[normalizeQualityTier(r.quality_tier)].rank,
+              render: (r) => <QualityTierBadge tier={r.quality_tier} compact size="xs" />,
             },
             { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
             {
@@ -1217,7 +1374,7 @@ export function FormulationsView() {
                   className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold hover:bg-white/10"
                   style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}
                 >
-                  <Eye className="h-3.5 w-3.5" /> فتح
+                  <Icon3D name="eye" size="sm" glow={false} /> فتح
                 </button>
               ),
             },
@@ -1292,7 +1449,7 @@ export function FormulationsView() {
                   }}
                   className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3.5 text-xs font-bold inline-flex items-center gap-1.5"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Icon3D name="plus" size="sm" glow={false} />
                   <span>{isAr ? 'إصدار جديد' : 'New Version'}</span>
                 </button>
                 <button
@@ -1300,7 +1457,7 @@ export function FormulationsView() {
                   onClick={exportScaledCsv}
                   className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3.5 text-xs font-bold inline-flex items-center gap-1.5"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Icon3D name="download" size="sm" glow={false} />
                   <span>{isAr ? 'تصدير CSV' : 'Export CSV'}</span>
                 </button>
                 <button
@@ -1332,13 +1489,13 @@ export function FormulationsView() {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                   <div className="flex items-start gap-4 min-w-0">
                     <div
-                      className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl overflow-hidden border-2 bg-black shadow-lg"
+                      className="w-32 sm:w-44 aspect-[11/6] shrink-0 rounded-2xl overflow-hidden border-2 bg-[#06080d] shadow-lg"
                       style={{ borderColor: activeAccent }}
                     >
                       <ZoomableThumb
-                        src={assetUrl(detFormula.image_url || detWorld?.img || '/images/hero-lab.png')}
+                        src={detFormula.image_url || detWorld?.img || '/images/hero-lab.png'}
                         alt={isAr ? detFormula.name_ar : detFormula.name_en}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full"
                       />
                     </div>
 
@@ -1361,6 +1518,7 @@ export function FormulationsView() {
                         >
                           v{detFormula.current_version}
                         </span>
+                        <QualityTierBadge tier={detFormula.quality_tier} size="sm" />
                         <StatusBadge status={detFormula.status} />
                       </div>
 
@@ -1423,6 +1581,73 @@ export function FormulationsView() {
                     </div>
                   </div>
                 </div>
+
+                {/* Live Quality Tier Classification Strip (VIP / Medium / Commercial Economy) */}
+                {(() => {
+                  const curTier = normalizeQualityTier(detFormula.quality_tier);
+                  const curMeta = FORMULATION_QUALITY_TIERS[curTier];
+                  return (
+                    <div
+                      className="mt-4 pt-3.5 border-t flex flex-col md:flex-row md:items-center justify-between gap-3"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                        <span
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-white shadow-sm"
+                          style={{ background: curMeta.badgeGradient, borderColor: curMeta.borderHex }}
+                        >
+                          <Icon3D
+                            name={curTier === 'vip' ? 'award' : curTier === 'medium' ? 'star' : 'layers'}
+                            size="sm"
+                            glow={false}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+                            <span>{isAr ? `درجة جودة التركيبة: ${curMeta.labelAr}` : `Quality Tier: ${curMeta.labelEn}`}</span>
+                            <span
+                              className="font-num rounded-full px-2 py-0.5 text-[10px] font-bold border"
+                              style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+                            >
+                              {isAr ? `هامش ربح مقترح: ${curMeta.targetMarginHint}` : `Suggested margin: ${curMeta.targetMarginHint}`}
+                            </span>
+                          </div>
+                          <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                            {isAr ? curMeta.taglineAr : curMeta.taglineEn}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0 no-print">
+                        {FORMULATION_QUALITY_TIER_LIST.map((tm) => {
+                          const isCur = tm.code === curTier;
+                          return (
+                            <button
+                              key={tm.code}
+                              type="button"
+                              disabled={qualitySaving || isCur}
+                              onClick={() => void changeFormulaQualityTier(detFormula.id, tm.code)}
+                              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
+                                isCur ? 'text-white shadow-sm cursor-default' : 'cursor-pointer hover:opacity-90 disabled:opacity-50'
+                              }`}
+                              style={
+                                isCur
+                                  ? { background: tm.badgeGradient, borderColor: tm.borderHex }
+                                  : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                              }
+                            >
+                              <Icon3D
+                                name={tm.code === 'vip' ? 'award' : tm.code === 'medium' ? 'star' : 'layers'}
+                                size="xs"
+                                glow={false}
+                              />
+                              <span>{isAr ? tm.shortAr : tm.shortEn}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* 2. Full-Width Interactive Auto-Scaling Engine */}
@@ -2076,7 +2301,7 @@ export function FormulationsView() {
                               <div className="font-bold text-[13.5px] leading-snug" style={{ color: 'var(--text-primary)' }}>
                                 {ing.itemName}
                               </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
                                 <span className="bravo-code-chip" dir="ltr">{ing.itemCode}</span>
                                 {ing.notes ? (
                                   <span className="text-[11px] truncate max-w-[240px]" style={{ color: 'var(--text-muted)' }}>
@@ -2087,12 +2312,12 @@ export function FormulationsView() {
                             </td>
 
                             {/* Percentage + Proportional Bar */}
-                            <td className="text-end whitespace-nowrap">
+                            <td className="text-center whitespace-nowrap">
                               <div className="font-num text-[13px] font-extrabold" style={{ color: ps.color }}>
                                 {fmtNum(ing.percentage, 2)}%
                               </div>
                               <div
-                                className="ms-auto mt-1.5 h-1.5 w-20 rounded-full overflow-hidden"
+                                className="mx-auto mt-1.5 h-1.5 w-20 rounded-full overflow-hidden"
                                 style={{ background: 'var(--surface-pill)' }}
                               >
                                 <div
@@ -2167,18 +2392,18 @@ export function FormulationsView() {
                             </td>
 
                             {/* Line Cost + Share Bar */}
-                            <td className="text-end whitespace-nowrap">
+                            <td className="text-center whitespace-nowrap">
                               <div className="font-num text-[13.5px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
                                 {fmtMoney(ing.lineCost)}
                               </div>
-                              <div className="mt-1 flex items-center justify-end gap-1.5 text-[10.5px]">
+                              <div className="mt-1 flex items-center justify-center gap-1.5 text-[10.5px]">
                                 <span style={{ color: isMajorCost ? '#fbbf24' : 'var(--text-muted)' }}>
                                   <span className="font-num font-bold">{costShareLabel}</span>{' '}
                                   <span>{isAr ? 'من التكلفة' : 'of cost'}</span>
                                 </span>
                               </div>
                               <div
-                                className="ms-auto mt-1 h-1 w-20 rounded-full overflow-hidden"
+                                className="mx-auto mt-1 h-1 w-20 rounded-full overflow-hidden"
                                 style={{ background: 'var(--surface-pill)' }}
                               >
                                 <div
@@ -2197,8 +2422,8 @@ export function FormulationsView() {
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={3} className="text-start">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
+                        <td colSpan={3} className="text-center">
+                          <div className="flex flex-wrap items-center justify-center gap-2">
                             <span className="text-[13.5px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
                               {isAr ? 'الإجمالي الكلي للتشغيلة' : 'Total Batch Sum'}
                             </span>
@@ -2340,7 +2565,7 @@ export function FormulationsView() {
                             background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #075985 100%)',
                           }}
                         >
-                          <Clock className="h-4 w-4 shrink-0 text-white" />
+                          <Icon3D name="clock" size="sm" glow={false} />
                           <div className="min-w-0">
                             <div className="text-[10px] font-semibold truncate text-white/90">
                               {isAr ? 'إجمالي الزمن' : 'Total Time'}
@@ -2358,7 +2583,7 @@ export function FormulationsView() {
                             background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #4c1d95 100%)',
                           }}
                         >
-                          <Gauge className="h-4 w-4 shrink-0 text-white" />
+                          <Icon3D name="gauge" size="sm" glow={false} />
                           <div className="min-w-0">
                             <div className="text-[10px] font-semibold truncate text-white/90">
                               {isAr ? 'أقصى سرعة' : 'Peak Speed'}
@@ -2376,7 +2601,7 @@ export function FormulationsView() {
                             background: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
                           }}
                         >
-                          <Thermometer className="h-4 w-4 shrink-0 text-white" />
+                          <Icon3D name="thermometer" size="sm" glow={false} />
                           <div className="min-w-0">
                             <div className="text-[10px] font-semibold truncate text-white/90">
                               {isAr ? 'نطاق الحرارة' : 'Temp Range'}
@@ -2484,7 +2709,7 @@ export function FormulationsView() {
                                     }}
                                   >
                                     <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/90">
-                                      <Clock className="h-3.5 w-3.5 shrink-0 text-white" />
+                                      <Icon3D name="clock" size="sm" glow={false} />
                                       <span>{isAr ? 'الزمن' : 'Duration'}</span>
                                     </div>
                                     <div className="text-[13.5px] font-black text-white whitespace-nowrap">
@@ -2500,7 +2725,7 @@ export function FormulationsView() {
                                     }}
                                   >
                                     <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/90">
-                                      <Gauge className="h-3.5 w-3.5 shrink-0 text-white" />
+                                      <Icon3D name="gauge" size="sm" glow={false} />
                                       <span>{isAr ? 'سرعة الخلط' : 'Speed'}</span>
                                     </div>
                                     <div className="text-[13.5px] font-black text-white whitespace-nowrap" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
@@ -2516,7 +2741,7 @@ export function FormulationsView() {
                                     }}
                                   >
                                     <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/90">
-                                      <Thermometer className="h-3.5 w-3.5 shrink-0 text-white" />
+                                      <Icon3D name="thermometer" size="sm" glow={false} />
                                       <span>{isAr ? 'درجة الحرارة' : 'Temperature'}</span>
                                     </div>
                                     <div className="text-[13.5px] font-black text-white whitespace-nowrap font-num" dir="ltr" style={{ textAlign: rtl ? 'right' : 'left' }}>
@@ -2531,7 +2756,7 @@ export function FormulationsView() {
                                     }}
                                   >
                                     <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-white/85">
-                                      <Wrench className="h-3.5 w-3.5 shrink-0 text-white" />
+                                      <Icon3D name="wrench" size="sm" glow={false} />
                                       <span>{isAr ? 'الأداة / الجهاز' : 'Equipment'}</span>
                                     </div>
                                     <div
@@ -2602,14 +2827,14 @@ export function FormulationsView() {
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-black/20 shrink-0">
-                          <Icon3D name="alert" className="h-4.5 w-4.5" glow={false} />
+                          <Icon3D name="alert" size="md" glow={false} />
                         </span>
                         <h3 className="text-sm font-extrabold text-white">
                           {isAr ? 'احتياطات السلامة (GMP)' : 'Safety Precautions (GMP)'}
                         </h3>
                       </div>
                       <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 text-[10.5px] font-extrabold text-white">
-                        <ShieldCheck className="h-3 w-3 shrink-0" />
+                        <Icon3D name="shield" size="xs" glow={false} />
                         <span>{safetyBadgeText}</span>
                       </span>
                     </div>
@@ -2630,7 +2855,7 @@ export function FormulationsView() {
                                   : 'linear-gradient(135deg, #d97706 0%, #92400e 100%)',
                               }}
                             >
-                              <CheckCircle2 className="h-3 w-3 shrink-0" />
+                              <Icon3D name="check" size="xs" glow={false} />
                               <span>{isAr ? tg.ar : tg.en}</span>
                             </span>
                           ))}
@@ -2704,7 +2929,7 @@ export function FormulationsView() {
                                       background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
                                     }}
                                   >
-                                    <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                    <Icon3D name="check" size="xs" glow={false} />
                                     <span>{isAr ? 'أساسي' : 'Required'}</span>
                                   </span>
                                 </td>
@@ -2776,7 +3001,7 @@ export function FormulationsView() {
                                             className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
                                             style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
                                           >
-                                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                            <Icon3D name="check" size="xs" glow={false} />
                                             <span>{sp.value}</span>
                                           </span>
                                         ) : isNumericSpec ? (
@@ -2911,7 +3136,7 @@ export function FormulationsView() {
                       </p>
                       <div className="flex items-center justify-between gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                         <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-                          <UserCheck className="h-3.5 w-3.5 opacity-70" />
+                          <Icon3D name="user_check" size="sm" glow={false} className="opacity-70" />
                           <span>{v.approved_by || '—'}</span>
                         </span>
                         <span className="font-extrabold text-emerald-400">
@@ -2985,7 +3210,7 @@ export function FormulationsView() {
                                     color: activeAccentBright,
                                   }}
                                 >
-                                  <UserCheck className="h-3.5 w-3.5" />
+                                  <Icon3D name="user_check" size="sm" glow={false} />
                                 </span>
                                 <span>{v.approved_by}</span>
                               </span>
@@ -2998,7 +3223,7 @@ export function FormulationsView() {
                               className="inline-flex items-center gap-1.5 text-[11.5px]"
                               style={{ color: 'var(--text-muted)' }}
                             >
-                              <Calendar className="h-3.5 w-3.5 opacity-65 shrink-0" />
+                              <Icon3D name="calendar" size="sm" glow={false} className="opacity-65" />
                               <span className="font-num font-semibold" dir="ltr">
                                 {formatVersionDate(v.created_at)}
                               </span>
@@ -3123,7 +3348,7 @@ export function FormulationsView() {
                   className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white flex items-center gap-2 border border-white/20"
                   style={{ background: DEPT_BADGE_META[activeWorld].bg }}
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <Icon3D name="shield" size="sm" glow={false} />
                   <span className="truncate">{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
                 </div>
               ) : (
@@ -3160,6 +3385,63 @@ export function FormulationsView() {
             <div>
               <label className="font-bold block mb-1">الاسم بالإنجليزية</label>
               <input required value={newF.nameEn} onChange={(e) => setNewF({ ...newF, nameEn: e.target.value })} dir="ltr" className="bravo-input w-full px-3 py-2" placeholder="Pine Ultra Floor Cleaner" />
+            </div>
+          </div>
+
+          {/* 3-Card Quality Tier Selector (VIP High / Medium / Commercial Economy) */}
+          <div className="space-y-1.5">
+            <label className="font-bold block">
+              {isAr ? 'درجة جودة التركيبة (التصنيف التجاري)' : 'Formulation Quality Tier'}
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {FORMULATION_QUALITY_TIER_LIST.map((tm) => {
+                const selected = newF.qualityTier === tm.code;
+                return (
+                  <button
+                    key={tm.code}
+                    type="button"
+                    onClick={() => setNewF({ ...newF, qualityTier: tm.code })}
+                    className={`rounded-2xl border p-3 text-start transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                      selected ? 'text-white shadow-md scale-[1.01]' : 'hover:opacity-95'
+                    }`}
+                    style={
+                      selected
+                        ? {
+                            background: tm.badgeGradient,
+                            borderColor: tm.borderHex,
+                            boxShadow: `0 10px 22px -12px ${tm.glowRgba}, inset 0 1px 0 rgba(255,255,255,0.32)`,
+                          }
+                        : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-extrabold text-xs">
+                        <Icon3D
+                          name={tm.code === 'vip' ? 'award' : tm.code === 'medium' ? 'star' : 'layers'}
+                          size="sm"
+                          glow={false}
+                        />
+                        {isAr ? tm.labelAr : tm.labelEn}
+                      </span>
+                      {selected && (
+                        <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[9px] font-black text-white">✓</span>
+                      )}
+                    </div>
+                    <p
+                      className="text-[10.5px] leading-snug"
+                      style={{ color: selected ? 'rgba(255,255,255,0.88)' : 'var(--text-muted)' }}
+                    >
+                      {isAr ? tm.taglineAr : tm.taglineEn}
+                    </p>
+                    <div
+                      className="text-[9.5px] font-num font-bold pt-0.5"
+                      style={{ color: selected ? '#fef3c7' : tm.badgeHex }}
+                    >
+                      {isAr ? `هامش مستهدف: ${tm.targetMarginHint}` : `Target margin: ${tm.targetMarginHint}`}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -3257,7 +3539,7 @@ export function FormulationsView() {
                               arr[idx].percentage = e.target.value;
                               setNewF({ ...newF, ingredients: arr });
                             }}
-                            className="bravo-input-bare font-num text-end"
+                            className="bravo-input-bare font-num text-center"
                             placeholder="0"
                           />
                           <span className="bravo-input-unit">%</span>
@@ -3283,7 +3565,7 @@ export function FormulationsView() {
                           className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white border border-white/15 disabled:opacity-35"
                           style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Icon3D name="trash" size="sm" glow={false} />
                         </button>
                       </td>
                     </tr>
@@ -3305,7 +3587,7 @@ export function FormulationsView() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="font-bold mb-1 flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+                <Icon3D name="shield" size="sm" glow={false} />
                 <span>{isAr ? 'احتياطات السلامة (PPE / ATEX)' : 'Safety Precautions'}</span>
               </label>
               <textarea
@@ -3318,7 +3600,7 @@ export function FormulationsView() {
             </div>
             <div>
               <label className="font-bold mb-1 flex items-center gap-1">
-                <Wrench className="h-3.5 w-3.5 text-sky-400" />
+                <Icon3D name="wrench" size="sm" glow={false} />
                 <span>{isAr ? 'المعدات والأدوات المطلوبة' : 'Required Equipment'}</span>
               </label>
               <textarea
@@ -3331,7 +3613,7 @@ export function FormulationsView() {
             </div>
             <div>
               <label className="font-bold mb-1 flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                <Icon3D name="check" size="sm" glow={false} />
                 <span>{isAr ? 'المواصفات النهائية (QC)' : 'Final Specifications'}</span>
               </label>
               <textarea
@@ -3431,7 +3713,7 @@ export function FormulationsView() {
                               c[idx].percentage = e.target.value;
                               setVerIngs(c);
                             }}
-                            className="bravo-input-bare font-num text-end"
+                            className="bravo-input-bare font-num text-center"
                           />
                           <span className="bravo-input-unit">%</span>
                         </div>
@@ -3474,7 +3756,7 @@ export function FormulationsView() {
                 className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white flex items-center gap-2 border border-white/20"
                 style={{ background: DEPT_BADGE_META[activeWorld].bg }}
               >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <Icon3D name="shield" size="sm" glow={false} />
                 <span>{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
               </div>
             ) : (

@@ -1,13 +1,33 @@
 import { describe, it, expect } from 'vitest';
 import {
+  add,
   toDec,
   roundMoney,
   convertUnit,
+  BUILTIN_UNITS,
+  UNIT_QUICK_TEMPLATES,
+  DEFAULT_SETTINGS_SPECS,
+  formatUnitLabel,
   scaleFormulation,
   diffFormulationVersions,
   calculateCosting,
   comparePlannedVsActual,
   validateDoubleEntryLines,
+  resolveNumeralStyle,
+  normalizeDigitsToWestern,
+  normalizeNumericString,
+  parseLocalizedNumber,
+  formatDigits,
+  formatNumber,
+  formatCurrency,
+  FORMULATION_QUALITY_TIERS,
+  FORMULATION_QUALITY_TIER_LIST,
+  normalizeQualityTier,
+  getQualityTierLabel,
+  createFormulationSchema,
+  convertLocalizedDigitsInText,
+  convertViaUsd,
+  numericStringSchema,
 } from '@bravo/core';
 
 describe('Exact Decimal Math & Units Conversion Engine', () => {
@@ -136,6 +156,187 @@ describe('14-Metric Costing Engine & Planned vs Actual Variance', () => {
         { accountCode: '1101', debit: 100, credit: 0 },
         { accountCode: '4101', debit: 0, credit: 99.99 },
       ])
+    ).toThrow();
+  });
+});
+
+describe('Automatic Arabic / English Numeral System Engine', () => {
+  it('resolves auto mode by UI locale and preserves explicit overrides', () => {
+    expect(resolveNumeralStyle('auto', 'ar')).toBe('arabic_indic');
+    expect(resolveNumeralStyle('auto', 'en')).toBe('western');
+    expect(resolveNumeralStyle('auto', 'fr')).toBe('western');
+    expect(resolveNumeralStyle('western', 'ar')).toBe('western');
+    expect(resolveNumeralStyle('arabic_indic', 'en')).toBe('arabic_indic');
+    expect(resolveNumeralStyle(undefined, 'ar')).toBe('arabic_indic');
+  });
+
+  it('normalizes Eastern Arabic-Indic & Persian digits in toDec, Zod schemas, and FX conversion', () => {
+    expect(normalizeDigitsToWestern('١٢٣٬٤٥٦٫٧٨٪')).toBe('123,456.78%');
+    expect(normalizeDigitsToWestern('۴۲٫۵۰')).toBe('42.50');
+    expect(normalizeNumericString('١٬٢٥٠٫٧٥')).toBe('1250.75');
+    expect(parseLocalizedNumber('٢٥٠٫٥')).toBe(250.5);
+    expect(add('١٬٢٥٠٫٢٥', '٢٤٩٫٧٥').toFixed(2)).toBe('1500.00');
+    expect(toDec('١٬٢٥٠٫٢٥').plus(toDec('٢٤٩٫٧٥')).toFixed(2)).toBe('1500.00');
+    expect(numericStringSchema.parse('١٩٬٩٩٥٫٥')).toBe('19995.5');
+    expect(convertViaUsd('١٠٠', 'USD', 'EGP', { USD: 1, EGP: 50 })).toBe(5000);
+  });
+
+  it('formats numbers & currencies cleanly without corrupting currency dots or prose periods', () => {
+    expect(formatNumber(72500.5, { decimals: 2, numeralStyle: 'arabic_indic', locale: 'ar' })).toBe('٧٢٬٥٠٠٫٥٠');
+    expect(formatNumber('٧٢٬٥٠٠٫٥', { decimals: 2, numeralStyle: 'western', locale: 'ar' })).toBe('72,500.50');
+    expect(formatCurrency(2534.15, 'EGP', { numeralStyle: 'auto', locale: 'ar' })).toBe('٢٬٥٣٤٫١٥ ج.م');
+    expect(formatCurrency(2534.15, 'EGP', { numeralStyle: 'auto', locale: 'en' })).toBe('EGP 2,534.15');
+    expect(formatCurrency(2534.15, 'EGP', { numeralStyle: 'auto', locale: 'fr' })).toBe('2,534.15 LE');
+    expect(formatDigits('السعر 1,250.50 ج.م فقط.', 'arabic_indic')).toBe('السعر ١٬٢٥٠٫٥٠ ج.م فقط.');
+    expect(formatDigits('السعر ١٬٢٥٠٫٥٠ ج.م فقط.', 'western')).toBe('السعر 1,250.50 ج.م فقط.');
+  });
+
+  it('protects technical tokens (URLs, emails, UUIDs, hex, hashes, SKUs, crypto) while converting UI numbers', () => {
+    const sample =
+      'تاريخ 2026-12-06 18:10:17 · إصدار 2027.4.1 · SKU RM-WTR-01 · AES-256-GCM · SHA-256 · Ed25519 · #0284c7 · owner@bravo-erp.com · https://example.com/v2/items/42 · 8fc2bd3a-1381-4e20-9395-8bf02b275211 · fac0360def0a596d · 264.7 KB · +20 · 72.50%';
+    const ar = convertLocalizedDigitsInText(sample, 'arabic_indic');
+    expect(ar).toContain('٢٠٢٦-١٢-٠٦ ١٨:١٠:١٧');
+    expect(ar).toContain('٢٠٢٧.٤.١');
+    expect(ar).toContain('RM-WTR-01');
+    expect(ar).toContain('AES-256-GCM');
+    expect(ar).toContain('SHA-256');
+    expect(ar).toContain('Ed25519');
+    expect(ar).toContain('#0284c7');
+    expect(ar).toContain('owner@bravo-erp.com');
+    expect(ar).toContain('https://example.com/v2/items/42');
+    expect(ar).toContain('8fc2bd3a-1381-4e20-9395-8bf02b275211');
+    expect(ar).toContain('fac0360def0a596d');
+    expect(ar).toContain('٢٦٤٫٧ KB');
+    expect(ar).toContain('+٢٠');
+    expect(ar).toContain('٧٢٫٥٠%');
+
+    // Converting back to western restores ASCII digits cleanly
+    expect(convertLocalizedDigitsInText(ar, 'western')).toBe(sample);
+  });
+
+  it('supports customizable Arabic decimal separators, thousands separators, and percent sign', () => {
+    expect(
+      formatNumber(12450.75, {
+        decimals: 2,
+        numeralStyle: 'arabic_indic',
+        arabicDecimalSep: 'momayyez',
+        thousandsSep: 'auto',
+      })
+    ).toBe('١٢٬٤٥٠٫٧٥');
+    expect(
+      formatNumber(12450.75, {
+        decimals: 2,
+        numeralStyle: 'arabic_indic',
+        arabicDecimalSep: 'dot',
+        thousandsSep: 'comma',
+      })
+    ).toBe('١٢,٤٥٠.٧٥');
+    expect(
+      formatNumber(12450.75, {
+        decimals: 2,
+        numeralStyle: 'arabic_indic',
+        arabicDecimalSep: 'comma',
+        thousandsSep: 'space',
+      })
+    ).toBe('١٢\u202F٤٥٠,٧٥');
+    expect(
+      formatNumber(12450.75, {
+        decimals: 2,
+        numeralStyle: 'arabic_indic',
+        arabicDecimalSep: 'dot',
+        thousandsSep: 'none',
+      })
+    ).toBe('١٢٤٥٠.٧٥');
+    expect(
+      convertLocalizedDigitsInText('ضريبة 14.5% وإجمالي 1,250.75 — كود WH-DET-01', 'arabic_indic', {
+        arabicDecimalSep: 'dot',
+        thousandsSep: 'none',
+        arabicPercentSign: 'arabic',
+      })
+    ).toBe('ضريبة ١٤.٥٪ وإجمالي ١٢٥٠.٧٥ — كود WH-DET-01');
+  });
+
+  it('supports built-in ton, 24 quick packaging templates, unit label display modes, and custom container/carton conversions', () => {
+    expect(BUILTIN_UNITS.some((u) => u.code === 'ton')).toBe(true);
+    expect(UNIT_QUICK_TEMPLATES.length).toBeGreaterThanOrEqual(24);
+    expect(DEFAULT_SETTINGS_SPECS.length).toBe(64);
+
+    // 1.5 ton -> 1500 kg
+    expect(convertUnit(1.5, 'ton', 'kg').value.toNumber()).toBe(1500);
+
+    // Custom 4L jerrycan + 24-piece carton with netWeightG & netVolumeMl
+    const customUnits = [
+      ...UNIT_QUICK_TEMPLATES,
+      {
+        code: 'ctn_24x500g',
+        nameAr: 'كرتونة 24 عبوة 500 جم',
+        nameEn: 'Carton 24x500g',
+        nameFr: 'Carton 24x500g',
+        dimension: 'count' as const,
+        category: 'carton' as const,
+        factorToBase: '24',
+        unitsPerPack: '24',
+        netWeightG: '12000',
+        netVolumeMl: '12000',
+        tareWeightG: '650',
+        defaultCost: '18.5',
+        isActive: true,
+        isCustom: true,
+      },
+    ];
+
+    // 3 jerrycans (4L each) -> 12 L
+    expect(convertUnit(3, 'jrc_4l', 'l', { customUnits }).value.toNumber()).toBe(12);
+    // 2 sacks (25kg each) -> 50000 g
+    expect(convertUnit(2, 'sack_25kg', 'g', { customUnits }).value.toNumber()).toBe(50000);
+    // 5 cartons (24 pcs each) -> 120 pcs
+    expect(convertUnit(5, 'ctn_24x500g', 'pcs', { customUnits }).value.toNumber()).toBe(120);
+    // 5 cartons (12 kg net each) -> 60 kg (count -> mass bridge via netWeightG)
+    expect(convertUnit(5, 'ctn_24x500g', 'kg', { customUnits }).value.toNumber()).toBe(60);
+    // 30 kg -> 2.5 cartons (mass -> count bridge via netWeightG)
+    expect(convertUnit(30, 'kg', 'ctn_24x500g', { customUnits }).value.toNumber()).toBe(2.5);
+    // Arabic digits supported seamlessly in convertUnit
+    expect(convertUnit('٢', 'drum_200kg', 'kg', { customUnits }).value.toNumber()).toBe(400);
+    // Unit display modes
+    expect(formatUnitLabel('jrc_4l', customUnits, { locale: 'ar', display: 'name_ar' })).toBe('جركن 4 لتر');
+    expect(formatUnitLabel('jrc_4l', customUnits, { locale: 'ar', display: 'code' })).toBe('jrc_4l');
+    expect(formatUnitLabel('jrc_4l', customUnits, { locale: 'ar', display: 'both' })).toBe('جركن 4 لتر (jrc_4l)');
+  });
+
+  it('classifies formulation quality tiers (VIP high, medium, commercial economy)', () => {
+    expect(FORMULATION_QUALITY_TIER_LIST.map((t) => t.code)).toEqual(['vip', 'medium', 'economy']);
+    expect(FORMULATION_QUALITY_TIERS.vip.rank).toBeGreaterThan(FORMULATION_QUALITY_TIERS.medium.rank);
+    expect(FORMULATION_QUALITY_TIERS.medium.rank).toBeGreaterThan(FORMULATION_QUALITY_TIERS.economy.rank);
+    expect(normalizeQualityTier('vip')).toBe('vip');
+    expect(normalizeQualityTier('HIGH')).toBe('vip');
+    expect(normalizeQualityTier('commercial')).toBe('economy');
+    expect(normalizeQualityTier('economy')).toBe('economy');
+    expect(normalizeQualityTier(undefined)).toBe('medium');
+    expect(getQualityTierLabel('vip', 'ar')).toBe('جودة عالية VIP');
+    expect(getQualityTierLabel('medium', 'ar', true)).toBe('متوسطة');
+    expect(getQualityTierLabel('economy', 'ar')).toBe('جودة شعبية تجارية');
+    expect(getQualityTierLabel('vip', 'en', true)).toBe('VIP High');
+
+    const parsed = createFormulationSchema.parse({
+      code: 'FM-TEST-1',
+      nameAr: 'تركيبة تجريبية',
+      nameEn: 'Test Formula',
+      department: 'detergents',
+      subcategory: 'dish_liquid',
+      qualityTier: 'economy',
+      ingredients: [{ itemId: 'itm-1', additionOrder: 1, percentage: 100 }],
+    });
+    expect(parsed.qualityTier).toBe('economy');
+    expect(() =>
+      createFormulationSchema.parse({
+        code: 'FM-BAD',
+        nameAr: 'x',
+        nameEn: 'x',
+        department: 'detergents',
+        subcategory: 'dish_liquid',
+        qualityTier: 'invalid_tier',
+        ingredients: [{ itemId: 'itm-1', additionOrder: 1, percentage: 100 }],
+      })
     ).toThrow();
   });
 });

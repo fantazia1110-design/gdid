@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { normalizeNumericString } from './localization';
 
 Decimal.set({
   precision: 28,
@@ -12,7 +13,7 @@ export function toDec(value: NumericInput, fallback: string | number = 0): Decim
     return new Decimal(fallback);
   }
   if (value instanceof Decimal) return value;
-  const cleaned = typeof value === 'string' ? value.trim() : value;
+  const cleaned = typeof value === 'string' ? normalizeNumericString(value) : value;
   if (cleaned === '') return new Decimal(fallback);
   return new Decimal(cleaned);
 }

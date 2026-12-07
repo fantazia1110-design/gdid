@@ -1,9 +1,13 @@
 import { z } from 'zod';
+import { normalizeNumericString } from './localization';
 
-export const numericStringSchema = z.union([z.number(), z.string()]).transform((v) => String(v).trim()).refine(
-  (v) => v !== '' && !Number.isNaN(Number(v)) && Number.isFinite(Number(v)),
-  'Must be a valid finite number'
-);
+export const numericStringSchema = z
+  .union([z.number(), z.string()])
+  .transform((v) => (typeof v === 'string' ? normalizeNumericString(v) : String(v).trim()))
+  .refine(
+    (v) => v !== '' && !Number.isNaN(Number(v)) && Number.isFinite(Number(v)),
+    'Must be a valid finite number'
+  );
 
 export const positiveNumericSchema = numericStringSchema.refine((v) => Number(v) > 0, 'Must be greater than 0');
 export const nonNegativeNumericSchema = numericStringSchema.refine((v) => Number(v) >= 0, 'Must be >= 0');
@@ -52,7 +56,7 @@ export const createItemSchema = z.object({
   ]),
   department: z.enum(['detergents', 'cosmetics', 'perfumes', 'general']).default('general'),
   categoryCode: z.string().max(64).optional().default('general'),
-  uomCode: z.string().min(1).max(16).default('kg'),
+  uomCode: z.string().min(1).max(32).default('kg'),
   densityGPerMl: z.union([z.number(), z.string(), z.null()]).optional(),
   allocationPolicy: z.enum(['FIFO', 'FEFO']).default('FEFO'),
   purchasePrice: nonNegativeNumericSchema.default('0'),
@@ -67,12 +71,19 @@ export const createItemSchema = z.object({
   initialExpiry: z.string().optional().nullable(),
 });
 
+export const formulationQualityTierSchema = z.enum(['vip', 'medium', 'economy']);
+
+export const updateFormulationQualitySchema = z.object({
+  qualityTier: formulationQualityTierSchema,
+});
+
 export const createFormulationSchema = z.object({
   code: z.string().min(2).max(48),
   nameAr: z.string().min(1).max(180),
   nameEn: z.string().min(1).max(180),
   department: z.enum(['detergents', 'cosmetics', 'perfumes']),
   subcategory: z.string().min(1).max(80),
+  qualityTier: formulationQualityTierSchema.optional().default('medium'),
   description: z.string().max(2000).optional().default(''),
   imageUrl: z.string().max(500).optional().default(''),
   baseBatchSizeKg: positiveNumericSchema.default('100'),
@@ -132,7 +143,7 @@ export const createInvoiceSchema = z.object({
     description: z.string().min(1).max(240),
     qty: positiveNumericSchema,
     unitPrice: nonNegativeNumericSchema,
-    uomCode: z.string().max(16).optional().default('pcs'),
+    uomCode: z.string().max(32).optional().default('pcs'),
     lotNumber: z.string().max(64).optional(),
     expiryDate: z.string().optional().nullable(),
   })).min(1),

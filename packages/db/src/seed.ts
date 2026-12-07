@@ -612,6 +612,27 @@ export async function seedAll(customManager?: MultiTenantDbManager): Promise<voi
         },
       },
     },
+    {
+      actor: 'owner@bravo-erp.com',
+      action: 'UI_POLICY_UPDATED',
+      targetType: 'ui_policy',
+      targetId: 'auto-numeral-system-engine',
+      hoursAgo: 0.0005,
+      details: {
+        source: 'ui_policy',
+        module: 'settings',
+        version: '2027.4.2',
+        titleAr: 'تفعيل محرك الأرقام التلقائي الشامل (عربي ١٢٣ / إنجليزي 123) لكل الحالي والجديد',
+        summary: 'محرك موحّد (auto / arabic_indic / western) يحوّل تلقائيًا جميع الأرقام في الجداول والبطاقات والرسوم البيانية والتواريخ والنوافذ وأي عنصر يُنشأ مستقبلًا مع حماية الأكواد والروابط والإيميلات وبصمات SHA-256، وتطبيع إدخال ولصق الأرقام العربية والفارسية في الحقول وDecimal.js وZod ونتائج البحث',
+        after: {
+          numeralStyleDefault: 'auto',
+          modes: ['auto', 'arabic_indic', 'western'],
+          autoDomSync: true,
+          arabicKeyboardInputNormalize: true,
+          decimalJsLocalizedParse: true,
+        },
+      },
+    },
   ];
 
   for (const a of seedAuditEntries) {
@@ -733,7 +754,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     { key: 'pkgDetBottle', code: 'PK-BTL-1L', barcode: '6221002000018', ar: 'عبوة PET شفافة 1 لتر للمنظفات', en: '1L Clear PET Detergent Bottle', type: 'bottle', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 6.5, sell: 0, min: 500, max: 10000, wh: whDetPkgId, rack: 'DP-01', qty: 3200, expDays: null, sup: supDetPkgId },
     { key: 'pkgDetLabel', code: 'PK-DET-LBL', barcode: '6221002000049', ar: 'استيكر مقاوم للماء — عبوات المنظفات', en: 'Waterproof Detergent Label', type: 'label', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 1.75, sell: 0, min: 800, max: 15000, wh: whDetPkgId, rack: 'DP-02', qty: 4200, expDays: null, sup: supDetPkgId },
     { key: 'pkgDetCarton', code: 'PK-DET-CTN', barcode: '6221002000056', ar: 'كرتونة شحن منظفات (12 عبوة × 1 لتر)', en: 'Detergents Master Carton (12 pcs)', type: 'carton', dept: 'detergents', uom: 'pcs', density: null, policy: 'FIFO', buy: 14, sell: 0, min: 100, max: 2000, wh: whDetPkgId, rack: 'DP-03', qty: 410, expDays: null, sup: supDetPkgId },
-    { key: 'fgDish', code: 'FG-DET-001', barcode: '6221003000015', ar: 'برافو كريستال سائل أطباق بالليمون 1 لتر', en: 'BRAVO Crystal Lemon Dish Wash 1L', type: 'finished_good', dept: 'detergents', uom: 'pcs', density: '1.035000', policy: 'FEFO', buy: 28.5, sell: 55, min: 100, max: 3000, wh: whDetFgId, rack: 'FG-D1', qty: 480, expDays: 520, sup: null, img: '/images/dept-detergents.png' },
+    { key: 'fgDish', code: 'FG-DET-001', barcode: '6221003000015', ar: 'برافو كريستال سائل أطباق بالليمون 1 لتر', en: 'BRAVO Crystal Lemon Dish Wash 1L', type: 'finished_good', dept: 'detergents', uom: 'pcs', density: '1.035000', policy: 'FEFO', buy: 28.5, sell: 55, min: 100, max: 3000, wh: whDetFgId, rack: 'FG-D1', qty: 480, expDays: 520, sup: null, img: '/images/dept-detergents.jpg' },
 
     // === COSMETICS (10 items) ===
     { key: 'waterCos', code: 'RM-COS-WTR', barcode: '6221001000219', ar: 'ماء مقطر معقم طبي للتجميل (WFI/RO)', en: 'Sterile Purified Cosmetic Water', type: 'raw_material', dept: 'cosmetics', uom: 'kg', density: '1.000000', policy: 'FEFO', buy: 4.5, sell: 0, min: 150, max: 1500, wh: whCosRmId, rack: 'COS-T1', qty: 650, expDays: 240, sup: supCosChemId },
@@ -745,7 +766,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     { key: 'pkgSerumDropper', code: 'PK-DRP-30', barcode: '6221002000025', ar: 'زجاجة سيروم بنفسجية 30 مل بالقطارة', en: '30ml Amethyst Glass Dropper Bottle', type: 'bottle', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 19.5, sell: 0, min: 300, max: 5000, wh: whCosPkgId, rack: 'CP-01', qty: 1800, expDays: null, sup: supCosPkgId },
     { key: 'pkgCosLabel', code: 'PK-COS-LBL', barcode: '6221002000117', ar: 'استيكر فاخر مذهّب — عبوات التجميل', en: 'Gold-Foil Cosmetic Label', type: 'label', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 2.6, sell: 0, min: 500, max: 10000, wh: whCosPkgId, rack: 'CP-02', qty: 2400, expDays: null, sup: supCosPkgId },
     { key: 'pkgCosCarton', code: 'PK-COS-BOX', barcode: '6221002000124', ar: 'علبة كرتون فردية مطبوعة — سيروم 30 مل', en: 'Embossed Cosmetic Retail Box (30ml)', type: 'carton', dept: 'cosmetics', uom: 'pcs', density: null, policy: 'FIFO', buy: 6.2, sell: 0, min: 300, max: 5000, wh: whCosPkgId, rack: 'CP-03', qty: 1650, expDays: null, sup: supCosPkgId },
-    { key: 'fgSerum', code: 'FG-COS-001', barcode: '6221003000022', ar: 'سيروم هيدرا جولد بالهيالورونيك والنياسيناميد 30 مل', en: 'Hydra Gold Hyaluronic & B3 Serum 30ml', type: 'finished_good', dept: 'cosmetics', uom: 'pcs', density: '1.040000', policy: 'FEFO', buy: 98, sell: 295, min: 50, max: 1500, wh: whCosFgId, rack: 'FG-C1', qty: 240, expDays: 390, sup: null, img: '/images/dept-cosmetics.png' },
+    { key: 'fgSerum', code: 'FG-COS-001', barcode: '6221003000022', ar: 'سيروم هيدرا جولد بالهيالورونيك والنياسيناميد 30 مل', en: 'Hydra Gold Hyaluronic & B3 Serum 30ml', type: 'finished_good', dept: 'cosmetics', uom: 'pcs', density: '1.040000', policy: 'FEFO', buy: 98, sell: 295, min: 50, max: 1500, wh: whCosFgId, rack: 'FG-C1', qty: 240, expDays: 390, sup: null, img: '/images/dept-cosmetics.jpg' },
 
     // === PERFUMES (8 items) ===
     { key: 'waterPer', code: 'RM-PER-WTR', barcode: '6221001000318', ar: 'ماء مقطر منزوع المعادن للعطور', en: 'Demineralized Perfumery Water', type: 'raw_material', dept: 'perfumes', uom: 'kg', density: '1.000000', policy: 'FIFO', buy: 3.0, sell: 0, min: 80, max: 800, wh: whPerRmId, rack: 'PER-T1', qty: 320, expDays: 365, sup: supPerOilId },
@@ -755,7 +776,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
     { key: 'pkgPerfBottle', code: 'PK-PRF-100', barcode: '6221002000032', ar: 'زجاجة برفان فاخرة 100 مل + غطاء ذهبي', en: '100ml Luxury Perfume Glass + Gold Cap', type: 'bottle', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 44, sell: 0, min: 200, max: 3000, wh: whPerPkgId, rack: 'PP-01', qty: 950, expDays: null, sup: supPerPkgId },
     { key: 'pkgPerLabel', code: 'PK-PER-LBL', barcode: '6221002000216', ar: 'بلاكيت معدني مذهّب — زجاجات العطور', en: 'Gold Metallic Perfume Plate Label', type: 'label', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 3.5, sell: 0, min: 300, max: 6000, wh: whPerPkgId, rack: 'PP-02', qty: 1400, expDays: null, sup: supPerPkgId },
     { key: 'pkgPerBox', code: 'PK-PER-BOX', barcode: '6221002000223', ar: 'علبة هدايا فاخرة مغناطيسية — عطر 100 مل', en: 'Luxury Magnetic Perfume Box (100ml)', type: 'carton', dept: 'perfumes', uom: 'pcs', density: null, policy: 'FIFO', buy: 18, sell: 0, min: 150, max: 2500, wh: whPerPkgId, rack: 'PP-03', qty: 820, expDays: null, sup: supPerPkgId },
-    { key: 'fgOud', code: 'FG-PER-001', barcode: '6221003000039', ar: 'عطر رويال عود أو دو بارفان 100 مل', en: 'Royal Oud Eau de Parfum 100ml', type: 'finished_good', dept: 'perfumes', uom: 'pcs', density: '0.842000', policy: 'FEFO', buy: 265, sell: 780, min: 40, max: 800, wh: whPerFgId, rack: 'FG-P1', qty: 165, expDays: 900, sup: null, img: '/images/dept-perfumes.png' },
+    { key: 'fgOud', code: 'FG-PER-001', barcode: '6221003000039', ar: 'عطر رويال عود أو دو بارفان 100 مل', en: 'Royal Oud Eau de Parfum 100ml', type: 'finished_good', dept: 'perfumes', uom: 'pcs', density: '0.842000', policy: 'FEFO', buy: 265, sell: 780, min: 40, max: 800, wh: whPerFgId, rack: 'FG-P1', qty: 165, expDays: 900, sup: null, img: '/images/dept-perfumes.jpg' },
   ];
 
   const ids: Record<string, string> = {};
@@ -764,7 +785,7 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   for (const it of itemSpec) {
     const id = generateUuid();
     ids[it.key] = id;
-    const img = (it as { img?: string }).img ?? (it.dept === 'detergents' ? '/images/dept-detergents.png' : it.dept === 'cosmetics' ? '/images/dept-cosmetics.png' : it.dept === 'perfumes' ? '/images/dept-perfumes.png' : '');
+    const img = (it as { img?: string }).img ?? (it.dept === 'detergents' ? '/images/dept-detergents.jpg' : it.dept === 'cosmetics' ? '/images/dept-cosmetics.jpg' : it.dept === 'perfumes' ? '/images/dept-perfumes.jpg' : '');
     await conn.queryRaw(
       `INSERT INTO public.items (id, code, barcode, name_ar, name_en, item_type, department, category_code, uom_code, density_g_ml, allocation_policy, purchase_price, avg_cost, sale_price, min_stock, max_stock, default_warehouse_id, rack_location, preferred_supplier_id, image_url, last_movement_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14,$15,$16,$17,$18,$19,NOW())`,
@@ -824,10 +845,10 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   const detV2Scaled = scaleFormulation(detV2Ings, 100, 1.035);
 
   await conn.queryRaw(
-    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, finished_item_id)
-     VALUES ($1,'FM-DET-101','سائل أطباق كريستال بالليمون فائق التركيز','Crystal Ultra Lemon Dishwashing Liquid','detergents','dish_liquid',
-       'تركيبة صناعية عالية الرغوة وإزالة الدهون بقيمة pH متعادلة 7.0 آمنة على اليدين.',
-       '/images/dept-detergents.png',100,1.035,2,'approved',
+    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, finished_item_id)
+     VALUES ($1,'FM-DET-101','سائل أطباق كريستال بالليمون فائق التركيز','Crystal Ultra Lemon Dishwashing Liquid','detergents','dish_liquid','vip',
+       'تركيبة فاخرة VIP عالية الرغوة وإزالة الدهون بقيمة pH متعادلة 7.0 آمنة على اليدين.',
+       '/images/dept-detergents.jpg',100,1.035,2,'approved',
        'ارتداء قفازات مقاومة للكيماويات ونظارة واقية عند تذويب الصودا الكاوية وتجنب استنشاق الأبخرة.',
        'خلاط ستانلس ستيل 316L سعة 500 كجم، مقياس pH رقمي، فيسكوميتر بروكفيلد.',
        'pH: 6.8–7.2 | اللزوجة: 1800–2200 cP | المظهر: شفاف لامع | الكثافة: 1.035 g/ml',$2)`,
@@ -881,10 +902,10 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   ];
   const cosScaled = scaleFormulation(cosIngs, 20, 1.04);
   await conn.queryRaw(
-    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, finished_item_id)
-     VALUES ($1,'FM-COS-201','سيروم هيدرا جولد للوجه بالهيالورونيك 2%','Hydra Gold Hyaluronic 2% & B3 Serum','cosmetics','serums',
+    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, finished_item_id)
+     VALUES ($1,'FM-COS-201','سيروم هيدرا جولد للوجه بالهيالورونيك 2%','Hydra Gold Hyaluronic 2% & B3 Serum','cosmetics','serums','vip',
        'سيروم فاخر للترطيب العميق وتوحيد لون البشرة مع النياسيناميد 5% وزيت الأرجان المغربي.',
-       '/images/dept-cosmetics.png',20,1.04,1,'approved',
+       '/images/dept-cosmetics.jpg',20,1.04,1,'approved',
        'التعقيم الكامل لأسطح التحضير وارتداء قفازات معقمة وكمامة (GMP ISO 22716).',
        'هوموجينايزر فراغي ستانلس 316L، ميزان حساس 0.01 جم، حمام مائي مضبوط الحرارة.',
        'pH: 5.2–5.6 | اللزوجة: 3200 cP | اختبار ثبات ميكروبيولوجي: مطابق',$2)`,
@@ -920,10 +941,10 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   ];
   const perScaled = scaleFormulation(perIngs, 25, 0.842);
   await conn.queryRaw(
-    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, finished_item_id)
-     VALUES ($1,'FM-PER-301','عطر رويال عود أو دو بارفان (تركيز 22%)','Royal Oud Eau de Parfum (22% Oil)','perfumes','eau_de_parfum',
+    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, finished_item_id)
+     VALUES ($1,'FM-PER-301','عطر رويال عود أو دو بارفان (تركيز 22%)','Royal Oud Eau de Parfum (22% Oil)','perfumes','eau_de_parfum','vip',
        'عطر شرقي فاخر بتركيز زيوت 22% مع تعتيق بارد 21 يومًا وثبات يتجاوز 12 ساعة.',
-       '/images/dept-perfumes.png',25,0.842,1,'approved',
+       '/images/dept-perfumes.jpg',25,0.842,1,'approved',
        'مادة قابلة للاشتعال: يُمنع أي مصدر شرر أو لهب. تهوية ميكانيكية مستمرة (ATEX).',
        'تانك تعتيق زجاجي/ستانلس محكم الإغلاق، وحدة تبريد وترشيح 1 ميكرون.',
        'نسبة الزيت: 22% | الكثافة: 0.842 g/ml | اللون: عنبري ذهبي نقي | التعتيق: 21 يوم عند 8°C',$2)`,
@@ -947,6 +968,204 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
        ($3,$2,2,'إضافة الماء المقطر والتعتيق البارد','يُضاف الماء تدريجيًا ثم يُبرد المزيج عند 8°C لمدة 21 يومًا ويُرشّح.',15,120,8,'وحدة ترشيح مبردة')`,
     [generateUuid(), fvPer1Id, generateUuid()]
   );
+
+  // D. Balanced Medium & Economy (Commercial) Quality Tier Formulations per Isolated Department
+  const tieredFormulations = [
+    // Detergents — Medium & Economy (single iconic dept-detergents.jpg)
+    {
+      code: 'FM-DET-102',
+      ar: 'سائل أطباق بالليمون قياسي متوازن',
+      en: 'Standard Balanced Lemon Dish Wash',
+      dept: 'detergents',
+      sub: 'dish_liquid',
+      tier: 'medium',
+      desc: 'تركيبة متوسطة الجودة متوازنة بين قوة التنظيف والتكلفة، مثالية للسوبرماركت والاستخدام المنزلي اليومي.',
+      img: '/images/dept-detergents.jpg',
+      batchKg: 100,
+      density: 1.024,
+      safety: 'ارتداء قفازات ونظارة أمان عند تذويب الصودا الكاوية ومعادلة السلفونيك.',
+      equip: 'خلاط ستانلس 316L، مقياس pH رقمي، فيسكوميتر.',
+      specs: 'الجودة: متوسطة قياسية | pH: 6.8–7.2 | اللزوجة: 1300–1600 cP | المادة الفعالة ~15.8%',
+      ings: [
+        { itemId: ids.waterDet, additionOrder: 1, phase: 'A', percentage: 81.2, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
+        { itemId: ids.naoh, additionOrder: 2, phase: 'A', percentage: 0.9, unitCostPerKg: 48, densityGPerMl: 2.13 },
+        { itemId: ids.labsa, additionOrder: 3, phase: 'A', percentage: 6.5, unitCostPerKg: 84, densityGPerMl: 1.06 },
+        { itemId: ids.sles, additionOrder: 4, phase: 'B', percentage: 7.5, unitCostPerKg: 92, densityGPerMl: 1.05 },
+        { itemId: ids.betaine, additionOrder: 5, phase: 'B', percentage: 1.8, unitCostPerKg: 78, densityGPerMl: 1.04 },
+        { itemId: ids.salt, additionOrder: 6, phase: 'C', percentage: 1.55, unitCostPerKg: 6, densityGPerMl: 2.16 },
+        { itemId: ids.lemonFrag, additionOrder: 7, phase: 'D', percentage: 0.35, unitCostPerKg: 420, densityGPerMl: 0.89 },
+        { itemId: ids.preservDet, additionOrder: 8, phase: 'D', percentage: 0.2, unitCostPerKg: 295, densityGPerMl: 1.102 },
+      ],
+      steps: [
+        { no: 1, t: 'التعادل المائي', i: 'إذابة الصودا الكاوية في ماء RO ثم إضافة السلفونيك حتى pH 7.0.', min: 20, rpm: 240, temp: 28, eq: 'خلاط 316L' },
+        { no: 2, t: 'المواد الفعالة والتعطير', i: 'إضافة التكسابون والبيتايين ثم العطر والحافظة والملح لضبط اللزوجة.', min: 30, rpm: 160, temp: 25, eq: 'فيسكوميتر' },
+      ],
+    },
+    {
+      code: 'FM-DET-103',
+      ar: 'سائل أطباق ليمون تجاري اقتصادي (شعبي)',
+      en: 'Economy Commercial Lemon Dish Wash',
+      dept: 'detergents',
+      sub: 'dish_liquid',
+      tier: 'economy',
+      desc: 'تركيبة شعبية تجارية بتكلفة اقتصادية منافسة مخصصة لأسواق الجملة والتعبئة السائبة والكميات الكبيرة.',
+      img: '/images/dept-detergents.jpg',
+      batchKg: 200,
+      density: 1.015,
+      safety: 'ارتداء قفازات ونظارة واقية عند التعامل مع السلفونيك والصودا.',
+      equip: 'خلاط ستانلس 316L سعة 500 كجم، مقياس pH.',
+      specs: 'الجودة: شعبية تجارية | pH: 6.8–7.4 | اللزوجة: 850–1100 cP | المادة الفعالة ~8.5%',
+      ings: [
+        { itemId: ids.waterDet, additionOrder: 1, phase: 'A', percentage: 89.1, unitCostPerKg: 1.5, densityGPerMl: 1.0 },
+        { itemId: ids.naoh, additionOrder: 2, phase: 'A', percentage: 0.5, unitCostPerKg: 48, densityGPerMl: 2.13 },
+        { itemId: ids.labsa, additionOrder: 3, phase: 'A', percentage: 3.5, unitCostPerKg: 84, densityGPerMl: 1.06 },
+        { itemId: ids.sles, additionOrder: 4, phase: 'B', percentage: 4.2, unitCostPerKg: 92, densityGPerMl: 1.05 },
+        { itemId: ids.betaine, additionOrder: 5, phase: 'B', percentage: 0.8, unitCostPerKg: 78, densityGPerMl: 1.04 },
+        { itemId: ids.salt, additionOrder: 6, phase: 'C', percentage: 1.5, unitCostPerKg: 6, densityGPerMl: 2.16 },
+        { itemId: ids.lemonFrag, additionOrder: 7, phase: 'D', percentage: 0.2, unitCostPerKg: 420, densityGPerMl: 0.89 },
+        { itemId: ids.preservDet, additionOrder: 8, phase: 'D', percentage: 0.2, unitCostPerKg: 295, densityGPerMl: 1.102 },
+      ],
+      steps: [
+        { no: 1, t: 'التحضير والتعادل', i: 'خلط ماء RO مع الصودا ثم معادلة السلفونيك تدريجيًا.', min: 18, rpm: 220, temp: 26, eq: 'خلاط 316L' },
+        { no: 2, t: 'الإنهاء وضبط اللزوجة', i: 'إذابة SLES والبيتايين وإضافة العطر والملح حتى التجانس التام.', min: 25, rpm: 150, temp: 24, eq: 'مقياس pH رقمي' },
+      ],
+    },
+    // Cosmetics — Medium & Economy (single iconic dept-cosmetics.jpg)
+    {
+      code: 'FM-COS-202',
+      ar: 'سيروم هيدرا اليومي بالهيالورونيك 1%',
+      en: 'Daily Hydra Hyaluronic 1% & B3 Serum',
+      dept: 'cosmetics',
+      sub: 'serums',
+      tier: 'medium',
+      desc: 'تركيبة متوسطة الجودة متوازنة للصيدليات والعناية اليومية بترطيب ثابت وملمس خفيف سريع الامتصاص.',
+      img: '/images/dept-cosmetics.jpg',
+      batchKg: 25,
+      density: 1.028,
+      safety: 'تعقيم كامل للأدوات وارتداء قفازات نيتريل وكمامة داخل غرفة نظيفة.',
+      equip: 'هوموجينايزر فراغي 316L، ميزان دقيق 0.01 جم، مقياس pH.',
+      specs: 'الجودة: متوسطة قياسية | pH: 5.2–5.7 | اللزوجة: 2100 cP | هيالورونيك 1% + B3 3%',
+      ings: [
+        { itemId: ids.waterCos, additionOrder: 1, phase: 'A', percentage: 87.2, unitCostPerKg: 4.5, densityGPerMl: 1.0 },
+        { itemId: ids.glycerin, additionOrder: 2, phase: 'A', percentage: 6.0, unitCostPerKg: 115, densityGPerMl: 1.261 },
+        { itemId: ids.niacinamide, additionOrder: 3, phase: 'B', percentage: 3.0, unitCostPerKg: 890, densityGPerMl: 1.4 },
+        { itemId: ids.argan, additionOrder: 4, phase: 'C', percentage: 2.0, unitCostPerKg: 1450, densityGPerMl: 0.912 },
+        { itemId: ids.hyaluronic, additionOrder: 5, phase: 'B', percentage: 1.0, unitCostPerKg: 4200, densityGPerMl: 1.12 },
+        { itemId: ids.preservative, additionOrder: 6, phase: 'D', percentage: 0.8, unitCostPerKg: 295, densityGPerMl: 1.102 },
+      ],
+      steps: [
+        { no: 1, t: 'ترطيب الهيالورونيك', i: 'تشتيت الهيالورونيك 1% في الجلسرين وإضافته تدريجيًا للماء المعقم.', min: 20, rpm: 700, temp: 28, eq: 'هوموجينايزر' },
+        { no: 2, t: 'دمج الفيتامين والزيت والحفظ', i: 'إضافة النياسيناميد وزيت الأرجان والفينوكسي إيثانول تحت التفريغ.', min: 25, rpm: 1000, temp: 36, eq: 'هوموجينايزر فراغي' },
+      ],
+    },
+    {
+      code: 'FM-COS-203',
+      ar: 'جل ترطيب تجاري بالجلسرين والنياسيناميد',
+      en: 'Commercial Hydrating Glycerin & B3 Gel',
+      dept: 'cosmetics',
+      sub: 'serums',
+      tier: 'economy',
+      desc: 'تركيبة تجارية اقتصادية خفيفة لخطوط البيع الواسع والجملة بترطيب لطيف وتكلفة عبوة منافسة.',
+      img: '/images/dept-cosmetics.jpg',
+      batchKg: 50,
+      density: 1.016,
+      safety: 'تعقيم العبوات والخلاط قبل التشغيل والالتزام بمعايير النظافة القياسية.',
+      equip: 'خلاط تجميل ستانلس 316L، مقياس pH رقمي.',
+      specs: 'الجودة: شعبية تجارية | pH: 5.3–5.8 | اللزوجة: 1400 cP | هيالورونيك 0.3%',
+      ings: [
+        { itemId: ids.waterCos, additionOrder: 1, phase: 'A', percentage: 92.2, unitCostPerKg: 4.5, densityGPerMl: 1.0 },
+        { itemId: ids.glycerin, additionOrder: 2, phase: 'A', percentage: 4.8, unitCostPerKg: 115, densityGPerMl: 1.261 },
+        { itemId: ids.niacinamide, additionOrder: 3, phase: 'B', percentage: 1.5, unitCostPerKg: 890, densityGPerMl: 1.4 },
+        { itemId: ids.argan, additionOrder: 4, phase: 'C', percentage: 0.5, unitCostPerKg: 1450, densityGPerMl: 0.912 },
+        { itemId: ids.hyaluronic, additionOrder: 5, phase: 'B', percentage: 0.3, unitCostPerKg: 4200, densityGPerMl: 1.12 },
+        { itemId: ids.preservative, additionOrder: 6, phase: 'D', percentage: 0.7, unitCostPerKg: 295, densityGPerMl: 1.102 },
+      ],
+      steps: [
+        { no: 1, t: 'تحضير القاعدة المائية', i: 'خلط الجلسرين مع الهيالورونيك ثم الماء المعقم حتى الذوبان.', min: 15, rpm: 600, temp: 26, eq: 'خلاط 316L' },
+        { no: 2, t: 'الإضافات والتثبيت', i: 'إضافة النياسيناميد وزيت الأرجان والمادة الحافظة وفحص pH.', min: 20, rpm: 800, temp: 26, eq: 'مقياس pH رقمي' },
+      ],
+    },
+    // Perfumes — Medium & Economy (single iconic dept-perfumes.jpg)
+    {
+      code: 'FM-PER-302',
+      ar: 'عطر رويال عود أو دو تواليت (تركيز 14%)',
+      en: 'Royal Oud Eau de Toilette (14% Oil)',
+      dept: 'perfumes',
+      sub: 'alcohol_perfumes',
+      tier: 'medium',
+      desc: 'إصدار متوسط الجودة بتركيز زيت عطري 14% مناسب للاستخدام اليومي بثبات 6–8 ساعات وسعر متوازن.',
+      img: '/images/dept-perfumes.jpg',
+      batchKg: 30,
+      density: 0.848,
+      safety: 'سائل قابل للاشتعال — يمنع اللهب أو الشرر مع تهوية ميكانيكية مستمرة.',
+      equip: 'تانك تعتيق محكم 316L، وحدة ترشيح مبردة.',
+      specs: 'الجودة: متوسطة قياسية | نسبة الزيت: 14% | الكثافة: 0.848 g/ml | التعتيق: 14 يوم',
+      ings: [
+        { itemId: ids.ethanol, additionOrder: 1, phase: 'A', percentage: 75.0, unitCostPerKg: 128, densityGPerMl: 0.805 },
+        { itemId: ids.oudOil, additionOrder: 2, phase: 'A', percentage: 14.0, unitCostPerKg: 6800, densityGPerMl: 0.945 },
+        { itemId: ids.fixative, additionOrder: 3, phase: 'B', percentage: 3.0, unitCostPerKg: 210, densityGPerMl: 1.023 },
+        { itemId: ids.waterPer, additionOrder: 4, phase: 'C', percentage: 8.0, unitCostPerKg: 3.0, densityGPerMl: 1.0 },
+      ],
+      steps: [
+        { no: 1, t: 'الخلط العطري', i: 'مزج زيت العود 14% مع DPG والإيثانول النقي ببطء.', min: 30, rpm: 180, temp: 18, eq: 'تانك تعتيق ATEX' },
+        { no: 2, t: 'التخفيف والتعتيق', i: 'إضافة الماء المقطر والتعتيق البارد 14 يومًا ثم الترشيح.', min: 15, rpm: 120, temp: 10, eq: 'فلتر 1 ميكرون' },
+      ],
+    },
+    {
+      code: 'FM-PER-303',
+      ar: 'معطر عود تجاري اقتصادي (تركيز 7%)',
+      en: 'Commercial Oud Body Mist (7% Oil)',
+      dept: 'perfumes',
+      sub: 'body_mists',
+      tier: 'economy',
+      desc: 'تركيبة شعبية تجارية اقتصادية بتركيز 7% مناسبة لسبراي الجسم ومبيعات الجملة والعروض الترويجية.',
+      img: '/images/dept-perfumes.jpg',
+      batchKg: 50,
+      density: 0.861,
+      safety: 'تهوية جيدة والالتزام بضوابط تخزين الكحول بعيدًا عن الحرارة.',
+      equip: 'تانك خلط ستانلس، فلتر ترشيح قياسي.',
+      specs: 'الجودة: شعبية تجارية | نسبة الزيت: 7% | الكثافة: 0.861 g/ml | التعتيق: 7 أيام',
+      ings: [
+        { itemId: ids.ethanol, additionOrder: 1, phase: 'A', percentage: 76.0, unitCostPerKg: 128, densityGPerMl: 0.805 },
+        { itemId: ids.oudOil, additionOrder: 2, phase: 'A', percentage: 7.0, unitCostPerKg: 6800, densityGPerMl: 0.945 },
+        { itemId: ids.fixative, additionOrder: 3, phase: 'B', percentage: 2.0, unitCostPerKg: 210, densityGPerMl: 1.023 },
+        { itemId: ids.waterPer, additionOrder: 4, phase: 'C', percentage: 15.0, unitCostPerKg: 3.0, densityGPerMl: 1.0 },
+      ],
+      steps: [
+        { no: 1, t: 'إذابة الزيت العطري', i: 'إضافة زيت العود 7% والمثبت إلى الكحول مع التقليب الهادئ.', min: 20, rpm: 160, temp: 20, eq: 'تانك خلط' },
+        { no: 2, t: 'إضافة الماء والتصفية', i: 'إضافة الماء المقطر والتصفية بعد 7 أيام تعتيق.', min: 15, rpm: 120, temp: 12, eq: 'وحدة ترشيح' },
+      ],
+    },
+  ];
+  for (const tf of tieredFormulations) {
+    const fId = generateUuid();
+    const vId = generateUuid();
+    const sc = scaleFormulation(tf.ings, tf.batchKg, tf.density);
+    await conn.queryRaw(
+      `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1,'approved',$12,$13,$14)`,
+      [fId, tf.code, tf.ar, tf.en, tf.dept, tf.sub, tf.tier, tf.desc, tf.img, tf.batchKg, tf.density, tf.safety, tf.equip, tf.specs]
+    );
+    await conn.queryRaw(
+      `INSERT INTO public.formulation_versions (id, formulation_id, version_no, change_summary, status, total_pct, cost_per_kg, cost_per_liter, approved_by, approved_at)
+       VALUES ($1,$2,1,'الإصدار القياسي المعتمد حسب درجة الجودة','approved',100,$3,$4,'د. نادية حسام',$5)`,
+      [vId, fId, sc.costPerKg, sc.costPerLiter, addDays(-12).toISOString()]
+    );
+    for (const ing of sc.ingredients) {
+      await conn.queryRaw(
+        `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, density_g_ml, unit_cost_snapshot)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [generateUuid(), vId, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.densityGPerMl, ing.unitCostPerKg]
+      );
+    }
+    for (const st of tf.steps) {
+      await conn.queryRaw(
+        `INSERT INTO public.formulation_steps (id, version_id, step_no, title, instruction, stirring_minutes, stirring_rpm, temperature_c, equipment)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [generateUuid(), vId, st.no, st.t, st.i, st.min, st.rpm, st.temp, st.eq]
+      );
+    }
+  }
 
   // Saved Costing Scenarios
   const scDetInput = {
@@ -1259,9 +1478,9 @@ async function seedBravoEliteTenant(manager: MultiTenantDbManager, demoPassword:
   const c3Id = generateUuid();
   await conn.queryRaw(
     `INSERT INTO public.courses (id, code, title_ar, title_en, content_type, category, description, price, currency_code, cover_url, lessons_count) VALUES
-       ($1,'CRS-DET-01','دبلومة تصنيع المنظفات الصناعية الحديثة','Modern Industrial Detergents Diploma','course','detergents','24 محاضرة عملية شاملة لتركيبات سائل الأطباق والبرسيل جل والمطهرات وضبط الجودة.',2450,'EGP','/images/dept-detergents.png',24),
-       ($2,'BK-COS-02','موسوعة تركيبات مستحضرات التجميل وفق ISO 22716','Cosmetics Formulation Encyclopedia (PDF)','book','cosmetics','كتاب رقمي يحتوي على 120 تركيبة احترافية للسيروم والكريمات واللوشن مع خطوات التحضير.',890,'EGP','/images/dept-cosmetics.png',12),
-       ($3,'VID-PER-03','ورشة هندسة العطور الشرقية والتعتيق البارد','Fine Perfumery & Cold Maceration Masterclass','video','perfumes','سلسلة فيديوهات تطبيقية لحساب الهرم العطري والمثبتات والترشيح المبرد.',1750,'EGP','/images/dept-perfumes.png',14)`,
+       ($1,'CRS-DET-01','دبلومة تصنيع المنظفات الصناعية الحديثة','Modern Industrial Detergents Diploma','course','detergents','24 محاضرة عملية شاملة لتركيبات سائل الأطباق والبرسيل جل والمطهرات وضبط الجودة.',2450,'EGP','/images/dept-detergents.jpg',24),
+       ($2,'BK-COS-02','موسوعة تركيبات مستحضرات التجميل وفق ISO 22716','Cosmetics Formulation Encyclopedia (PDF)','book','cosmetics','كتاب رقمي يحتوي على 120 تركيبة احترافية للسيروم والكريمات واللوشن مع خطوات التحضير.',890,'EGP','/images/dept-cosmetics.jpg',12),
+       ($3,'VID-PER-03','ورشة هندسة العطور الشرقية والتعتيق البارد','Fine Perfumery & Cold Maceration Masterclass','video','perfumes','سلسلة فيديوهات تطبيقية لحساب الهرم العطري والمثبتات والترشيح المبرد.',1750,'EGP','/images/dept-perfumes.jpg',14)`,
     [c1Id, c2Id, c3Id]
   );
   await conn.queryRaw(
@@ -1296,7 +1515,7 @@ async function seedEleganceMaisonMinimal(manager: MultiTenantDbManager): Promise
   const itemId = generateUuid();
   await conn.queryRaw(
     `INSERT INTO public.items (id, code, barcode, name_ar, name_en, item_type, department, uom_code, density_g_ml, purchase_price, avg_cost, sale_price, min_stock, default_warehouse_id, image_url)
-     VALUES ($1,'ELG-OUD-999','6281009990011','مسك الطائف الملكي الخاص (سري - دار الأناقة)','Taif Royal Musk Private Blend','finished_good','perfumes','pcs',0.91,180,180,540,20,$2,'/images/dept-perfumes.png')`,
+     VALUES ($1,'ELG-OUD-999','6281009990011','مسك الطائف الملكي الخاص (سري - دار الأناقة)','Taif Royal Musk Private Blend','finished_good','perfumes','pcs',0.91,180,180,540,20,$2,'/images/dept-perfumes.jpg')`,
     [itemId, whId]
   );
   await conn.queryRaw(

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, RotateCcw } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
@@ -142,7 +141,7 @@ export function AccountingView() {
               <Icon3D name="printer" className="h-4 w-4" /> طباعة
             </button>
             <button type="button" onClick={() => setJOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" /> قيد يومية جديد
+              <Icon3D name="plus" size="sm" glow={false} /> قيد يومية جديد
             </button>
           </>
         }
@@ -204,7 +203,7 @@ export function AccountingView() {
                   <span className="font-num text-[11px] opacity-65">{String(j.entry_date).slice(0, 10)} · {j.created_by}</span>
                   {j.status === 'posted' && (
                     <button type="button" onClick={() => setRevModal({ id: j.id, entryNo: j.entry_no })} className="bravo-btn rounded-lg border border-amber-500/40 text-amber-300 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 no-print">
-                      <RotateCcw className="h-3 w-3" /> عكس القيد
+                      <Icon3D name="reset" size="xs" glow={false} /> عكس القيد
                     </button>
                   )}
                 </div>

@@ -1,4 +1,5 @@
 import { toDec, mul, div, roundMoney, roundRate } from './math';
+import { parseLocalizedNumber } from './localization';
 
 export interface CurrencyDefinition {
   code: string;
@@ -71,7 +72,7 @@ export function convertViaUsd(
   toCode: string,
   usdRates: Record<string, number>
 ): number {
-  const num = Number(amount ?? 0);
+  const num = parseLocalizedNumber(amount, Number.NaN);
   if (!Number.isFinite(num)) return 0;
   const from = (fromCode || 'EGP').toUpperCase();
   const to = (toCode || from).toUpperCase();

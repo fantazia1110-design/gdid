@@ -1,25 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  RefreshCw,
-  Plus,
-  Trash2,
-  Printer,
-  Save,
-  Sparkles,
-  Scale,
-  CheckCircle2,
-  AlertTriangle,
-  FlaskConical,
-  Factory,
-  Package,
-  TrendingUp,
-  Layers,
-  Award,
-  Download,
-  ArrowUpRight,
-} from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import {
   ResponsiveContainer,
@@ -31,7 +13,7 @@ import {
   CartesianGrid,
   Cell,
 } from 'recharts';
-import { calculateCosting, type CostingEngineInput, type CostingEngineOutput } from '@bravo/core/client';
+import { calculateCosting, getQualityTierLabel, type CostingEngineInput, type CostingEngineOutput } from '@bravo/core/client';
 import { useApp } from '../AppContext';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
 import { KpiCard, SectionHeader, BravoSelect } from '../ui';
@@ -67,9 +49,9 @@ const CHART_PALETTE = [
 ];
 
 export function CostingView() {
-  const { apiFetch, locale, fmtMoney, fmtMoneyText, fmtNum, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, locale, fmtMoney, fmtMoneyText, fmtNum, activeCurrency, currencyDisplayLocale, containerUnits, cartonUnits, openSettingsTab, toast, tenantSwitchCounter } = useApp();
   const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
-  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string }[]>([]);
+  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
   const [selectedFormulaId, setSelectedFormulaId] = useState('');
   const [scenarios, setScenarios] = useState<SavedScenario[]>([]);
   const [saving, setSaving] = useState(false);
@@ -108,7 +90,7 @@ export function CostingView() {
   const loadRefs = async () => {
     try {
       const [fRes, sRes] = await Promise.all([
-        apiFetch<{ formulations: { id: string; code: string; name_ar: string }[] }>('/api/v1/formulations'),
+        apiFetch<{ formulations: { id: string; code: string; name_ar: string; quality_tier?: string }[] }>('/api/v1/formulations'),
         apiFetch<{ scenarios: SavedScenario[] }>('/api/v1/costing'),
       ]);
       setFormulas(fRes.formulations);
@@ -324,7 +306,7 @@ export function CostingView() {
               onClick={() => window.print()}
               className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-bold gap-1.5"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Icon3D name="printer" size="sm" glow={false} />
               طباعة PDF
             </button>
             <button
@@ -334,7 +316,7 @@ export function CostingView() {
               className="bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold text-white gap-1.5 border border-white/20 shadow-md hover:brightness-110"
               style={{ background: 'linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%)' }}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${saving ? 'animate-spin' : ''}`} />
+              <Icon3D name="refresh" size="sm" glow={false} className={`.5 .5 ${saving ? 'animate-spin' : ''}`} />
               جلب أسعار المخزون
             </button>
             <button
@@ -343,7 +325,7 @@ export function CostingView() {
               disabled={saving}
               className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs gap-1.5"
             >
-              <Save className="h-3.5 w-3.5" />
+              <Icon3D name="save" size="sm" glow={false} />
               حفظ السيناريو
             </button>
           </div>
@@ -360,7 +342,7 @@ export function CostingView() {
               value={fmtMoney(calc.unitCost)}
               sub={<><span>سعر مقترح:</span>{fmtMoney(calc.suggestedSellingPrice)}<span>· {fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة صافية</span></>}
               accent="#F5C451"
-              icon={<Package className="h-5 w-5" />}
+              icon={<Icon3D name="bottle" size="md" glow={false} />}
             />
             <KpiCard
               index={1}
@@ -368,7 +350,7 @@ export function CostingView() {
               value={fmtMoney(calc.unitProfit)}
               sub={`هامش ${fmtNum(calc.profitMarginPct, 1)}% · زيادة Markup ${fmtNum(calc.markupPct, 1)}%`}
               accent={isProfitable ? '#10B981' : '#FB7185'}
-              icon={<TrendingUp className="h-5 w-5" />}
+              icon={<Icon3D name="trending_up" size="md" glow={false} />}
             />
             <KpiCard
               index={2}
@@ -376,7 +358,7 @@ export function CostingView() {
               value={fmtMoney(calc.totalOrderCost)}
               sub={<><span>قبل الضريبة</span>{fmtMoney(calc.subtotalOrderCost)}<span>+ ضريبة</span>{fmtMoney(calc.taxAmount)}</>}
               accent="#38BDF8"
-              icon={<Layers className="h-5 w-5" />}
+              icon={<Icon3D name="layers" size="md" glow={false} />}
             />
             <KpiCard
               index={3}
@@ -384,7 +366,7 @@ export function CostingView() {
               value={fmtMoney(calc.orderProfit)}
               sub={`نقطة التعادل: ${fmtNum(calc.breakEvenUnits, 0)} قطعة · ${fmtNum(orderWeightNum, 0)} كجم`}
               accent="#C084FC"
-              icon={<Sparkles className="h-5 w-5" />}
+              icon={<Icon3D name="sparkles" size="md" glow={false} />}
             />
           </div>
 
@@ -402,9 +384,9 @@ export function CostingView() {
                 }}
               >
                 {!isProfitable ? (
-                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <Icon3D name="alert" size="sm" glow={false} />
                 ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <Icon3D name="check" size="sm" glow={false} />
                 )}
                 {!isProfitable
                   ? 'تنبيه: السعر أقل من التكلفة!'
@@ -537,7 +519,7 @@ export function CostingView() {
             <div className="lg:col-span-5">
               <label className="bravo-field-label">
                 <span className="inline-flex items-center gap-1.5">
-                  <FlaskConical className="h-3.5 w-3.5" style={{ color: 'var(--accent-bright)' }} />
+                  <Icon3D name="formulations" size="sm" glow={false} />
                   استيراد تركيبة محفوظة (بأسعار المخزون الحية)
                 </span>
                 <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
@@ -552,7 +534,7 @@ export function CostingView() {
                 <option value="">— إدخال يدوي حر أو اختر تركيبة معتمدة —</option>
                 {formulas.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.code} — {f.name_ar}
+                    {f.code} — {f.name_ar} [{getQualityTierLabel(f.quality_tier, 'ar', true)}]
                   </option>
                 ))}
               </BravoSelect>
@@ -649,6 +631,36 @@ export function CostingView() {
                     </button>
                   );
                 })}
+                {containerUnits
+                  .filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0)
+                  .slice(0, 8)
+                  .map((u) => {
+                    const grams = Number(u.net_weight_g || u.net_volume_ml || 0);
+                    const cost = u.default_cost != null && Number(u.default_cost) > 0 ? Number(u.default_cost) : null;
+                    const active = Number(form.unitWeightGrams) === grams;
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            unitWeightGrams: grams,
+                            ...(cost !== null ? { bottleCostPerUnit: cost } : {}),
+                          })
+                        }
+                        title={cost !== null ? `${u.name_ar} — وزن ${grams} جم · تكلفة افتراضية ${cost}` : `${u.name_ar} — ${grams} جم`}
+                        className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold transition border cursor-pointer"
+                        style={
+                          active
+                            ? { background: 'linear-gradient(135deg, #7c3aed, #5b21b6)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }
+                            : { background: 'color-mix(in srgb, #7c3aed 12%, var(--surface-pill))', color: 'var(--text-primary)', borderColor: 'rgba(124,58,237,0.35)' }
+                        }
+                      >
+                        {u.name_ar}
+                      </button>
+                    );
+                  })}
               </div>
             </div>
 
@@ -754,7 +766,7 @@ export function CostingView() {
                   : 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
               }}
             >
-              {isPctBalanced ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+              {isPctBalanced ? <Icon3D name="check" size="sm" glow={false} /> : <Icon3D name="alert" size="sm" glow={false} />}
               <span>المجموع:</span>
               <span className="font-num">{totalPct.toFixed(2)}%</span>
               {!isPctBalanced && (
@@ -769,7 +781,7 @@ export function CostingView() {
                 className="bravo-btn rounded-xl px-3 py-1.5 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1 no-print"
                 style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
               >
-                <Scale className="h-3.5 w-3.5" />
+                <Icon3D name="scale" size="sm" glow={false} />
                 موازنة 100%
               </button>
             )}
@@ -792,7 +804,7 @@ export function CostingView() {
               className="bravo-btn rounded-xl px-3 py-1.5 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1 no-print"
               style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Icon3D name="plus" size="sm" glow={false} />
               إضافة مكون
             </button>
           </div>
@@ -842,12 +854,12 @@ export function CostingView() {
                           arr[idx] = { ...arr[idx], percentage: Number(e.target.value) };
                           setForm({ ...form, ingredients: arr });
                         }}
-                        className="bravo-input-bare font-num text-end"
+                        className="bravo-input-bare font-num text-center"
                       />
                       <span className="bravo-input-unit">%</span>
                     </div>
                   </td>
-                  <td className="text-end whitespace-nowrap font-num font-bold text-xs">
+                  <td className="text-center whitespace-nowrap font-num font-bold text-xs">
                     {fmtNum(ing.weightKg, 2)}{' '}
                     <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>كجم</span>
                   </td>
@@ -863,7 +875,7 @@ export function CostingView() {
                           arr[idx] = { ...arr[idx], pricePerKg: Number(e.target.value) };
                           setForm({ ...form, ingredients: arr });
                         }}
-                        className="bravo-input-bare font-num text-end"
+                        className="bravo-input-bare font-num text-center"
                       />
                       <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
                     </div>
@@ -885,7 +897,7 @@ export function CostingView() {
                           }}
                         />
                       </div>
-                      <span className="font-num text-[11px] font-bold w-11 text-end">
+                      <span className="font-num text-[11px] font-bold w-11 text-center">
                         {fmtNum(ing.sharePct, 1)}%
                       </span>
                     </div>
@@ -904,7 +916,7 @@ export function CostingView() {
                       style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
                       title="حذف المكون"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Icon3D name="trash" size="sm" glow={false} />
                     </button>
                   </td>
                 </tr>
@@ -934,10 +946,10 @@ export function CostingView() {
                 <td className="text-center font-num text-[11px] font-bold whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
                   متوسط: {calc ? fmtMoney(calc.costPerKg) : '—'}/كجم
                 </td>
-                <td className="text-end font-num font-extrabold text-sm whitespace-nowrap bravo-col-emphasis">
+                <td className="text-center font-num font-extrabold text-sm whitespace-nowrap bravo-col-emphasis">
                   {fmtMoney(calc ? calc.totalRawMaterialsCost : ingredientRows.rawTotal)}
                 </td>
-                <td className="font-num text-[11px] font-extrabold text-end pe-1">100.0%</td>
+                <td className="font-num text-[11px] font-extrabold text-center">100.0%</td>
                 <td className="no-print" />
               </tr>
             </tfoot>
@@ -959,7 +971,7 @@ export function CostingView() {
               </span>
               <div>
                 <h3 className="text-sm font-extrabold leading-tight flex items-center gap-1.5">
-                  <Factory className="h-3.5 w-3.5 text-violet-400" />
+                  <Icon3D name="manufacturing" size="sm" glow={false} />
                   تكاليف التشغيل لإجمالي الطلبية
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -1034,7 +1046,7 @@ export function CostingView() {
               </span>
               <div>
                 <h3 className="text-sm font-extrabold leading-tight flex items-center gap-1.5">
-                  <Package className="h-3.5 w-3.5 text-amber-400" />
+                  <Icon3D name="bottle" size="sm" glow={false} />
                   العبوات والتغليف وسعر البيع
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -1053,6 +1065,46 @@ export function CostingView() {
           </div>
 
           <div className="p-4 sm:p-5 space-y-4">
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[10.5px]" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-extrabold" style={{ color: 'var(--text-muted)' }}>قوالب الكراتين:</span>
+                {cartonUnits
+                  .filter((c) => Number(c.units_per_pack || c.factor_to_base || 0) >= 1)
+                  .map((c) => {
+                    const cnt = Number(c.units_per_pack || c.factor_to_base);
+                    const cost = c.default_cost != null && Number(c.default_cost) > 0 ? Number(c.default_cost) : null;
+                    const active = Number(form.unitsPerCarton) === cnt;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            unitsPerCarton: cnt,
+                            ...(cost !== null ? { cartonCost: cost } : {}),
+                          })
+                        }
+                        className="rounded-lg border px-2 py-0.5 font-extrabold cursor-pointer transition"
+                        style={
+                          active
+                            ? { background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', borderColor: 'transparent' }
+                            : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }
+                        }
+                      >
+                        {c.name_ar}
+                      </button>
+                    );
+                  })}
+              </div>
+              <button
+                type="button"
+                onClick={() => openSettingsTab('units')}
+                className="text-[10px] font-extrabold text-amber-400 hover:underline cursor-pointer shrink-0"
+              >
+                + إضافة عبوة / كرتونة من الإعدادات
+              </button>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {(
                 [
@@ -1099,7 +1151,7 @@ export function CostingView() {
                 }}
               >
                 <label className="bravo-field-label" style={{ color: '#34d399' }}>
-                  <span>سعر البيع المستهدف ★</span>
+                    <span className="inline-flex items-center gap-1">سعر البيع المستهدف <Icon3D name="star" size="xs" glow={false} /></span>
                   {calc && (
                     <span className="font-num text-[10px]">
                       هامش {fmtNum(calc.profitMarginPct, 1)}%
@@ -1229,7 +1281,7 @@ export function CostingView() {
                                   }}
                                 />
                               </div>
-                              <span className="font-num text-[10.5px] font-bold w-10 text-end">
+                              <span className="font-num text-[10.5px] font-bold w-10 text-center">
                                 {fmtNum(row.sharePct, 1)}%
                               </span>
                             </div>
@@ -1250,10 +1302,10 @@ export function CostingView() {
                     <td className="text-end font-num font-extrabold text-sm bravo-col-emphasis whitespace-nowrap">
                       {fmtMoney(calc.totalOrderCost)}
                     </td>
-                    <td className="text-end font-num font-extrabold text-xs whitespace-nowrap">
+                    <td className="text-center font-num font-extrabold text-xs whitespace-nowrap">
                       {fmtMoney(calc.unitCost)} / ق
                     </td>
-                    <td className="font-num text-[11px] font-extrabold text-end pe-1">100.0%</td>
+                    <td className="font-num text-[11px] font-extrabold text-center">100.0%</td>
                   </tr>
                 </tfoot>
               </table>
@@ -1426,7 +1478,7 @@ export function CostingView() {
                         className="inline-flex h-12 w-12 items-center justify-center rounded-2xl text-white border border-white/20 shadow-lg"
                         style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)' }}
                       >
-                        <Save className="h-5 w-5" />
+                        <Icon3D name="save" size="md" glow={false} />
                       </span>
                       <div className="text-sm font-extrabold">لا توجد سيناريوهات محفوظة بعد</div>
                       <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
@@ -1438,7 +1490,7 @@ export function CostingView() {
                         disabled={saving}
                         className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs gap-1.5 mt-1 no-print"
                       >
-                        <Save className="h-3.5 w-3.5" />
+                        <Icon3D name="save" size="sm" glow={false} />
                         حفظ السيناريو الحالي الآن
                       </button>
                     </div>
@@ -1457,13 +1509,13 @@ export function CostingView() {
                       <td>
                         <div className="font-extrabold text-xs leading-snug">{s.name}</div>
                         {(isBestMargin || isLowestCost) && (
-                          <div className="flex flex-wrap gap-1 mt-1">
+                          <div className="flex flex-wrap justify-center gap-1 mt-1">
                             {isBestMargin && (
                               <span
                                 className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold text-white border border-white/20"
                                 style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
                               >
-                                <Award className="h-2.5 w-2.5" />
+                                <Icon3D name="award" size="xs" glow={false} />
                                 أعلى هامش
                               </span>
                             )}
@@ -1472,7 +1524,7 @@ export function CostingView() {
                                 className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold text-white border border-white/20"
                                 style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
                               >
-                                <Sparkles className="h-2.5 w-2.5" />
+                                <Icon3D name="sparkles" size="xs" glow={false} />
                                 أقل تكلفة قطعة
                               </span>
                             )}
@@ -1530,7 +1582,7 @@ export function CostingView() {
                             className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1"
                             style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
                           >
-                            <Download className="h-3 w-3" />
+                            <Icon3D name="download" size="xs" glow={false} />
                             تحميل
                           </button>
                           <button
@@ -1540,7 +1592,7 @@ export function CostingView() {
                             style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
                             title="حذف السيناريو"
                           >
-                            <Trash2 className="h-3 w-3" />
+                            <Icon3D name="trash" size="xs" glow={false} />
                           </button>
                         </div>
                       </td>

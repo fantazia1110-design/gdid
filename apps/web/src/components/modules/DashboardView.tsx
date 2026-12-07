@@ -3,11 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowUpLeft,
-  Copy,
-  Check,
-} from 'lucide-react';
-import {
   ResponsiveContainer,
   AreaChart,
   Area,
@@ -17,7 +12,7 @@ import {
   Tooltip,
 } from 'recharts';
 import { useApp } from '../AppContext';
-import { DeptBadge, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge } from '../ui';
+import { DeptBadge, FullFrameImage, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge } from '../ui';
 import { Icon3D, type Icon3DName } from '../Icons3D';
 import { WORLD_MAP, getWorldTitle } from '@/lib/worlds';
 import { assetUrl } from '@/lib/static-preview';
@@ -89,7 +84,7 @@ const DEPT_META = [
     tagEn: 'Home & Industrial Care',
     descAr: 'سائل أطباق، صابون، شامبو، مطهرات، مزيلات دهون',
     descEn: 'Dish liquids, soaps, sanitizers, degreasers',
-    img: assetUrl('/images/dept-detergents.png'),
+    img: assetUrl('/images/dept-detergents.jpg'),
     hex: '#38bdf8',
   },
   {
@@ -100,7 +95,7 @@ const DEPT_META = [
     tagEn: 'Serums & Luxury Skincare',
     descAr: 'سيروم فيتامين C، كريمات، لوشن، زيوت نباتية',
     descEn: 'Vitamin C serums, creams, lotions, botanical oils',
-    img: assetUrl('/images/dept-cosmetics.png'),
+    img: assetUrl('/images/dept-cosmetics.jpg'),
     hex: '#c084fc',
   },
   {
@@ -111,7 +106,7 @@ const DEPT_META = [
     tagEn: 'Oud & Extrait de Parfum',
     descAr: 'عطور زيتية وكحولية، برفانات EDP، معطرات وبخور',
     descEn: 'Fine EDP, concentrated oils, mists & bakhoor',
-    img: assetUrl('/images/dept-perfumes.png'),
+    img: assetUrl('/images/dept-perfumes.jpg'),
     hex: '#f5c451',
   },
 ];
@@ -137,6 +132,7 @@ export function DashboardView() {
     rtl,
     fmtMoney,
     fmtNum,
+    fmtUnit,
     activeCurrency,
     currencyDisplayLocale,
     convertAmount,
@@ -391,7 +387,7 @@ export function DashboardView() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-[22px] border min-h-[205px] sm:min-h-[225px] p-6 sm:p-8 flex flex-col justify-between gap-6"
+        className="relative overflow-hidden rounded-[22px] border p-5 sm:p-6 lg:p-7 bg-[#06080d]"
         style={{
           borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 54%, var(--border-subtle))` : 'var(--border-medium)',
           boxShadow: worldCfg
@@ -399,30 +395,25 @@ export function DashboardView() {
             : '0 22px 52px -26px rgba(0,0,0,0.72)',
         }}
       >
-        {/* Crisp Full-Opacity World Studio Photography */}
+        {/* Soft Ambient Blurred World Backdrop — fills wide screens seamlessly */}
         <img
           src={worldCfg ? worldCfg.img : assetUrl('/images/hero-lab.png')}
-          alt={worldCfg ? worldCfg.worldTitleEn : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
-          className="absolute inset-0 h-full w-full object-cover object-center"
+          alt=""
+          aria-hidden="true"
+          className="bravo-img-backdrop opacity-60"
         />
 
-        {/* Directional Gradient Scrim — Dark behind text, bright & crystal clear over the laboratory */}
+        {/* Directional Gradient Scrim for rich typography contrast */}
         <div
-          className="absolute inset-0"
+          className="pointer-events-none absolute inset-0"
           style={{
             background: rtl
-              ? `linear-gradient(270deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 40%, rgba(6,8,13,0.95))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 22%, rgba(6,8,13,0.74))` : 'rgba(6,8,13,0.72)'} 42%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)`
-              : `linear-gradient(90deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 40%, rgba(6,8,13,0.95))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 22%, rgba(6,8,13,0.74))` : 'rgba(6,8,13,0.72)'} 42%, rgba(6,8,13,0.18) 72%, rgba(6,8,13,0.06) 100%)`,
+              ? `linear-gradient(270deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 52%, rgba(6,8,13,0.94))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 34%, rgba(6,8,13,0.78))` : 'rgba(6,8,13,0.78)'} 55%, rgba(6,8,13,0.48) 100%)`
+              : `linear-gradient(90deg, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 52%, rgba(6,8,13,0.94))` : 'rgba(6,8,13,0.92)'} 0%, ${worldCfg ? `color-mix(in srgb, ${worldCfg.hexDeep} 34%, rgba(6,8,13,0.78))` : 'rgba(6,8,13,0.78)'} 55%, rgba(6,8,13,0.48) 100%)`,
           }}
         />
         <div
-          className="absolute inset-0"
-          style={{
-            background: 'linear-gradient(180deg, rgba(6,8,13,0.18) 0%, rgba(6,8,13,0.04) 45%, rgba(6,8,13,0.58) 100%)',
-          }}
-        />
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] z-20"
           style={{
             background: worldCfg
               ? `linear-gradient(90deg, transparent, ${worldCfg.hexBright}, ${worldCfg.hex}, transparent)`
@@ -430,68 +421,93 @@ export function DashboardView() {
           }}
         />
 
-        {/* Top: Clear Section & World Identity (Zero Buttons) */}
-        <div className="relative z-10 flex items-center gap-3 max-w-xl">
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-black/55 backdrop-blur-md shadow-lg"
-            style={{
-              borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, transparent)` : 'rgba(252,211,77,0.35)',
-              boxShadow: worldCfg ? `0 8px 24px -10px ${worldCfg.glow}` : undefined,
-            }}
-          >
-            <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} className="h-6 w-6" />
-          </span>
-          <div className="leading-tight">
+        {/* Responsive 2-Column Editorial Hero: Identity on Start + Full Uncropped 11:6 Photo Stage on End */}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-5 lg:gap-7">
+          <div className="lg:col-span-6 xl:col-span-7 flex flex-col justify-between gap-5 min-w-0">
+            {/* Top: Clear Section & World Identity */}
+            <div className="flex items-center gap-3.5 max-w-xl">
+              <span
+                className="bravo-icon-tile-3d h-12 w-12 rounded-2xl bg-black/55 backdrop-blur-md"
+                style={{
+                  borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, transparent)` : 'rgba(252,211,77,0.35)',
+                  boxShadow: worldCfg ? `0 8px 24px -10px ${worldCfg.glow}` : undefined,
+                }}
+              >
+                <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} size="xl" />
+              </span>
+              <div className="leading-tight min-w-0">
+                <div
+                  className="text-[11px] font-bold tracking-wide"
+                  style={{ color: worldCfg ? worldCfg.hexBright : '#fcd34d' }}
+                >
+                  {worldCfg
+                    ? isAr
+                      ? worldCfg.nameAr
+                      : worldCfg.nameEn
+                    : isAr
+                      ? 'القسم الحالي'
+                      : 'Current Section'}
+                </div>
+                <div className="text-base sm:text-xl font-extrabold text-white tracking-tight truncate">
+                  {worldCfg
+                    ? isAr
+                      ? `لوحة قيادة ${worldCfg.shortAr}`
+                      : `${worldCfg.shortEn} Dashboard`
+                    : isAr
+                      ? 'لوحة القيادة التنفيذية'
+                      : 'Executive Dashboard'}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom: Clean User, Role/Permission & Company Strip */}
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="space-y-1">
+                <h1 className="text-xl sm:text-[26px] font-extrabold tracking-tight text-white leading-snug drop-shadow">
+                  {isAr ? `أهلاً، ${displayName}` : `Welcome, ${displayName}`}
+                </h1>
+                <p className="text-xs sm:text-[13px] text-slate-200/90 flex items-center gap-1.5 font-medium">
+                  <Icon3D name="building" size="sm" />
+                  <span className="truncate">{user?.companyName}</span>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
+                <span
+                  className="inline-flex items-center gap-2 rounded-xl border bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white"
+                  style={{
+                    borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 38%, transparent)` : 'rgba(252,211,77,0.30)',
+                  }}
+                >
+                  <Icon3D name="user_role" size="sm" glow={false} />
+                  <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
+                  <span className="h-3 w-px bg-white/20" />
+                  <span className="font-medium" style={{ color: worldCfg ? worldCfg.hexBright : 'rgba(253,230,138,0.92)' }}>
+                    {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Dedicated Full-Frame Uncropped Studio Photo Window (100% visible on every screen size) */}
+          <div className="lg:col-span-6 xl:col-span-5 w-full">
             <div
-              className="text-[11px] font-bold tracking-wide"
-              style={{ color: worldCfg ? worldCfg.hexBright : '#fcd34d' }}
-            >
-              {worldCfg
-                ? isAr
-                  ? worldCfg.nameAr
-                  : worldCfg.nameEn
-                : isAr
-                  ? 'القسم الحالي'
-                  : 'Current Section'}
-            </div>
-            <div className="text-base sm:text-xl font-extrabold text-white tracking-tight">
-              {worldCfg
-                ? isAr
-                  ? `لوحة قيادة ${worldCfg.shortAr}`
-                  : `${worldCfg.shortEn} Dashboard`
-                : isAr
-                  ? 'لوحة القيادة التنفيذية'
-                  : 'Executive Dashboard'}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom: Clean User, Role/Permission & Company Strip (no buttons) */}
-        <div className="relative z-10 space-y-2.5 max-w-2xl">
-          <div className="space-y-1">
-            <h1 className="text-xl sm:text-[26px] font-extrabold tracking-tight text-white leading-snug drop-shadow">
-              {isAr ? `أهلاً، ${displayName}` : `Welcome, ${displayName}`}
-            </h1>
-            <p className="text-xs sm:text-[13px] text-slate-200/90 flex items-center gap-1.5 font-medium">
-              <Icon3D name="building" className="h-4 w-4" />
-              <span className="truncate">{user?.companyName}</span>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
-            <span
-              className="inline-flex items-center gap-2 rounded-xl border bg-black/55 backdrop-blur-md px-3 py-1.5 font-bold text-white"
+              className="rounded-2xl overflow-hidden border shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)]"
               style={{
-                borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 38%, transparent)` : 'rgba(252,211,77,0.30)',
+                borderColor: worldCfg
+                  ? `color-mix(in srgb, ${worldCfg.hexBright} 48%, rgba(255,255,255,0.2))`
+                  : 'rgba(252,211,77,0.32)',
               }}
             >
-              <Icon3D name="user_role" className="h-4 w-4" glow={false} />
-              <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
-              <span className="h-3 w-px bg-white/20" />
-              <span className="font-medium" style={{ color: worldCfg ? worldCfg.hexBright : 'rgba(253,230,138,0.92)' }}>
-                {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
-              </span>
-            </span>
+              <FullFrameImage
+                src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
+                alt={worldCfg ? (isAr ? worldCfg.nameAr : worldCfg.worldTitleEn) : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
+                loading="eager"
+                zoomable
+                className="aspect-[11/6] w-full"
+              />
+            </div>
           </div>
         </div>
       </motion.section>
@@ -602,7 +618,7 @@ export function DashboardView() {
                 style={{ color: 'var(--accent)' }}
               >
                 <span>{isAr ? 'كل التركيبات' : 'All formulas'}</span>
-                <ArrowUpLeft className="h-3.5 w-3.5" />
+                <Icon3D name="arrow_go" size="sm" glow={false} />
               </button>
             </div>
 
@@ -620,48 +636,48 @@ export function DashboardView() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 + i * 0.07, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                     onClick={() => openDivision(d.code)}
-                    className="group relative h-56 rounded-[20px] overflow-hidden text-start border transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+                    className="group relative flex flex-col rounded-[20px] overflow-hidden text-start border transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-[#090d16]"
                     style={{
                       borderColor: 'var(--border-medium)',
                       boxShadow: '0 20px 44px -22px rgba(0,0,0,0.75)',
                     }}
                   >
-                    {/* Crisp High-Opacity Studio Photo */}
-                    <img
-                      src={d.img}
-                      alt={isAr ? d.titleAr : d.titleEn}
-                      className="absolute inset-0 h-full w-full object-cover bravo-img-zoom"
-                    />
-                    {/* Minimal Editorial Scrim — Keeps the glass flacon/beaker razor sharp! */}
-                    <div
-                      className="absolute inset-0 transition-opacity duration-300"
-                      style={{
-                        background:
-                          'linear-gradient(180deg, rgba(5,7,12,0.52) 0%, rgba(5,7,12,0.08) 42%, rgba(5,7,12,0.94) 100%)',
-                      }}
-                    />
                     {/* Hover Accent Glow Rim */}
                     <div
-                      className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[20px]"
+                      className="pointer-events-none absolute inset-0 z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[20px]"
                       style={{ boxShadow: `inset 0 0 0 1.5px ${d.hex}` }}
                     />
 
-                    {/* Top Bar */}
-                    <div className="relative z-10 flex items-center justify-between p-4">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/25 shadow-md"
-                        style={{ background: `linear-gradient(135deg, ${d.hex} 0%, color-mix(in srgb, ${d.hex} 62%, #020617) 100%)` }}
-                      >
-                        <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} className="h-4 w-4" glow={false} />
-                        {isAr ? d.titleAr : d.titleEn}
-                      </span>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 border border-white/25 text-white transition-transform duration-300 group-hover:scale-110 group-hover:bg-white group-hover:text-black shadow-md">
-                        <ArrowUpLeft className="h-4 w-4" />
-                      </span>
+                    {/* Full-Frame Uncropped Studio Photo Stage (exact 11:6) */}
+                    <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10">
+                      <FullFrameImage
+                        src={d.img}
+                        alt={isAr ? d.titleAr : d.titleEn}
+                        className="h-full w-full"
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
+                        style={{
+                          background: 'linear-gradient(180deg, rgba(5,7,12,0.52) 0%, rgba(5,7,12,0) 100%)',
+                        }}
+                      />
+                      {/* Top Bar */}
+                      <div className="absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/25 shadow-md"
+                          style={{ background: `linear-gradient(135deg, ${d.hex} 0%, color-mix(in srgb, ${d.hex} 62%, #020617) 100%)` }}
+                        >
+                          <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} size="sm" glow={false} />
+                          {isAr ? d.titleAr : d.titleEn}
+                        </span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/90 border border-white/25 text-white transition-transform duration-300 group-hover:scale-110 shadow-md">
+                          <Icon3D name="arrow_go" size="sm" glow={false} />
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Bottom Frosted Dock */}
-                    <div className="absolute inset-x-0 bottom-0 z-10 p-4 space-y-2.5">
+                    {/* Clean Bottom Dock BELOW the full uncropped photo */}
+                    <div className="relative z-10 p-4 space-y-2.5 flex-1 flex flex-col justify-between" style={{ background: 'linear-gradient(180deg, #0b101b 0%, #070a12 100%)' }}>
                       <div>
                         <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: d.hex }}>
                           {isAr ? d.tagAr : d.tagEn}
@@ -1172,13 +1188,13 @@ export function DashboardView() {
                             {/* Mini Studio Photo Avatar + Rank Badge */}
                             <div className="relative shrink-0">
                               <div
-                                className="h-10 w-10 rounded-xl overflow-hidden border bg-black"
+                                className="h-9 w-16 rounded-xl overflow-hidden border bg-[#06080d]"
                                 style={{
                                   borderColor: `color-mix(in srgb, ${item.color} 55%, transparent)`,
                                   boxShadow: isActive ? `0 0 12px -2px ${item.color}` : undefined,
                                 }}
                               >
-                                <img src={item.img} alt={item.name} className="h-full w-full object-cover bravo-img-zoom" />
+                                <FullFrameImage src={item.img} alt={item.name} className="h-full w-full" />
                               </div>
                               <span
                                 className="font-num absolute -top-1.5 -start-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-extrabold border shadow"
@@ -1207,7 +1223,7 @@ export function DashboardView() {
                                       background: `linear-gradient(135deg, ${item.color} 0%, color-mix(in srgb, ${item.color} 62%, #020617) 100%)`,
                                     }}
                                   >
-                                    <Icon3D name="control_plane" className="h-3 w-3" glow={false} />
+                                    <Icon3D name="control_plane" size="xs" glow={false} />
                                     {isAr ? 'الأعلى' : 'Top'}
                                   </span>
                                 )}
@@ -1297,9 +1313,9 @@ export function DashboardView() {
                         {license.licenseKey}
                       </span>
                       {copiedKey ? (
-                        <Check className="h-3 w-3 text-white shrink-0" />
+                        <Icon3D name="check" size="xs" glow={false} />
                       ) : (
-                        <Copy className="h-3 w-3 text-white/80 shrink-0" />
+                        <Icon3D name="copy" size="xs" glow={false} />
                       )}
                     </button>
                   </div>
@@ -1355,7 +1371,7 @@ export function DashboardView() {
                   }}
                 >
                   <span>{isAr ? 'عرض الكل' : 'View all'}</span>
-                  <ArrowUpLeft className="h-3 w-3" />
+                  <Icon3D name="arrow_go" size="xs" glow={false} />
                 </button>
               </div>
 
@@ -1463,7 +1479,7 @@ export function DashboardView() {
                                 color: 'var(--text-secondary)',
                               }}
                             >
-                              <Icon3D name="scale" className="h-3 w-3" glow={false} />
+                              <Icon3D name="scale" size="xs" glow={false} />
                               <span>{fmtNum(mo.planned_weight_kg, 0)} kg</span>
                             </span>
                             {mo.planned_units > 0 && (
@@ -1615,7 +1631,7 @@ export function DashboardView() {
                                   {it.code}
                                 </span>
                                 <span>
-                                  {isAr ? 'الحد الأدنى' : 'Min'} {fmtNum(min, 0)} {it.uom_code}
+                                  {isAr ? 'الحد الأدنى' : 'Min'} {fmtNum(min, 0)} {fmtUnit(it.uom_code)}
                                 </span>
                               </div>
                             </div>
@@ -1624,10 +1640,10 @@ export function DashboardView() {
                                 className="inline-block font-num font-extrabold text-white rounded-lg border border-white/15 px-2 py-0.5 text-[11px] whitespace-nowrap shadow-xs"
                                 style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
                               >
-                                {fmtNum(avail, 1)} {it.uom_code}
+                                {fmtNum(avail, 1)} {fmtUnit(it.uom_code)}
                               </span>
                               <div className="font-num text-[9.5px] font-bold text-amber-400/85 whitespace-nowrap">
-                                {isAr ? `عجز ${fmtNum(deficit, 1)} ${it.uom_code}` : `-${fmtNum(deficit, 1)} ${it.uom_code}`}
+                                {isAr ? `عجز ${fmtNum(deficit, 1)} ${fmtUnit(it.uom_code)}` : `-${fmtNum(deficit, 1)} ${fmtUnit(it.uom_code)}`}
                               </div>
                             </div>
                           </div>
@@ -1698,7 +1714,7 @@ export function DashboardView() {
                                 </span>
                                 {Number(ex.qty_on_hand) > 0 && (
                                   <span>
-                                    {fmtNum(ex.qty_on_hand, 1)} {ex.uom_code}
+                                    {fmtNum(ex.qty_on_hand, 1)} {fmtUnit(ex.uom_code)}
                                   </span>
                                 )}
                               </div>
@@ -1708,7 +1724,7 @@ export function DashboardView() {
                                 className="inline-flex items-center gap-1 font-num font-extrabold text-white text-[11px] rounded-lg border border-white/15 px-2 py-0.5 whitespace-nowrap shadow-xs"
                                 style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
                               >
-                                <Icon3D name="clock" className="h-3 w-3" glow={false} />
+                                <Icon3D name="clock" size="xs" glow={false} />
                                 {String(ex.expiry_date).slice(0, 10)}
                               </span>
                               {dLabel && (
@@ -1776,7 +1792,7 @@ export function DashboardView() {
                   }}
                 >
                   <span>{isAr ? 'عرض الكل' : 'View all'}</span>
-                  <ArrowUpLeft className="h-3 w-3" />
+                  <Icon3D name="arrow_go" size="xs" glow={false} />
                 </button>
               </div>
 

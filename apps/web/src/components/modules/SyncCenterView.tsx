@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, PlusCircle } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { KpiCard, SectionHeader, StatusBadge } from '../ui';
@@ -154,7 +153,7 @@ export function SyncCenterView() {
               className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <PlusCircle className="h-3.5 w-3.5" /> إضافة عملية لقائمة الانتظار
+              <Icon3D name="plus" size="sm" glow={false} /> إضافة عملية لقائمة الانتظار
             </button>
             <button
               type="button"
@@ -170,7 +169,7 @@ export function SyncCenterView() {
               disabled={!isOnline || syncing}
               className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-40"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} /> مزامنة الآن ({pendingLocal.length})
+              <Icon3D name="refresh" size="sm" glow={false} className={`.5 .5 ${syncing ? 'animate-spin' : ''}`} /> مزامنة الآن ({pendingLocal.length})
             </button>
           </>
         }

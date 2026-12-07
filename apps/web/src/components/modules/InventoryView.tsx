@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, ArrowLeftRight, SlidersHorizontal } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
@@ -16,7 +15,7 @@ interface InvItem {
 }
 
 export function InventoryView() {
-  const { apiFetch, downloadExport, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter, globalSearch, activeWorld } = useApp();
+  const { apiFetch, downloadExport, locale, fmtMoney, fmtNum, fmtUnit, activeUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter, globalSearch, activeWorld } = useApp();
   const [tab, setTab] = useState<'items' | 'batches' | 'movements' | 'converter'>('items');
   const [deptFilter, setDeptFilter] = useState(activeWorld || 'all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -186,13 +185,13 @@ export function InventoryView() {
               <Icon3D name="warehouse" className="h-4 w-4" glow={false} /> مستودع
             </button>
             <button type="button" onClick={() => setTrfOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <ArrowLeftRight className="h-3.5 w-3.5" /> تحويل
+              <Icon3D name="exchange" size="sm" glow={false} /> تحويل
             </button>
             <button type="button" onClick={() => setAdjOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <SlidersHorizontal className="h-3.5 w-3.5" /> جرد/تسوية
+              <Icon3D name="sliders" size="sm" glow={false} /> جرد/تسوية
             </button>
             <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" /> صنف جديد
+              <Icon3D name="plus" size="sm" glow={false} /> صنف جديد
             </button>
           </>
         }
@@ -254,7 +253,7 @@ export function InventoryView() {
             {data.items.map((it) => (
               <div key={it.id} className="bravo-card bravo-card-interactive p-3.5 flex flex-col gap-2.5">
                 <div className="flex items-start gap-3">
-                  <ZoomableThumb src={it.image_url} alt={it.name_ar} className="h-14 w-14" />
+                  <ZoomableThumb src={it.image_url} alt={it.name_ar} className="h-14 w-[96px]" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-num text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{it.code}</span>
@@ -296,7 +295,7 @@ export function InventoryView() {
               { key: 'name', header: 'الصنف', sortValue: (r) => r.name_ar, render: (r) => <div><div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div><div className="text-[10px] opacity-60">{r.item_type} · رف: {r.rack_location || '—'}</div></div> },
               { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
               { key: 'pol', header: 'السياسة', align: 'center', render: (r) => <span className="font-num text-[11px] font-bold rounded-md px-2 py-0.5 bg-white/10">{r.allocation_policy}</span> },
-              { key: 'onhand', header: 'الفعلي', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)} {r.uom_code}</span> },
+              { key: 'onhand', header: 'الفعلي', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)} {fmtUnit(r.uom_code)}</span> },
               { key: 'res', header: 'محجوز MO', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
               { key: 'avail', header: 'المتاح', align: 'end', sortValue: (r) => Number(r.qty_available), render: (r) => <span className={`font-num font-extrabold ${r.is_low_stock ? 'text-rose-400' : 'text-emerald-400'}`}>{fmtNum(r.qty_available, 2)}</span> },
               { key: 'cost', header: 'متوسط التكلفة', align: 'end', sortValue: (r) => Number(r.avg_cost), render: (r) => <span className="font-num">{fmtMoney(r.avg_cost)}</span> },
@@ -364,19 +363,27 @@ export function InventoryView() {
                 <label className="bravo-field-label"><span>القيمة</span></label>
                 <div className="bravo-input-group">
                   <input type="number" step="0.01" value={conv.value} onChange={(e) => setConv({ ...conv, value: e.target.value })} className="bravo-input-bare font-num text-end" />
-                  <span className="bravo-input-unit font-num">{conv.fromUnit}</span>
+                  <span className="bravo-input-unit">{fmtUnit(conv.fromUnit)}</span>
                 </div>
               </div>
               <div>
-                <label className="bravo-field-label"><span>من وحدة</span></label>
-                <BravoSelect value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
-                  {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
+                <label className="bravo-field-label"><span>من وحدة / عبوة / كرتونة</span></label>
+                <BravoSelect value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
+                  {activeUnits.map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {locale === 'ar' ? `${u.name_ar} (${u.code})` : `${u.name_en} (${u.code})`}
+                    </option>
+                  ))}
                 </BravoSelect>
               </div>
               <div>
-                <label className="bravo-field-label"><span>إلى وحدة</span></label>
-                <BravoSelect value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2 font-num">
-                  {['mg', 'g', 'kg', 'ml', 'cm3', 'l', 'pcs', 'pack', 'carton', 'm', 'm2'].map((u) => <option key={u} value={u}>{u}</option>)}
+                <label className="bravo-field-label"><span>إلى وحدة / عبوة / كرتونة</span></label>
+                <BravoSelect value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
+                  {activeUnits.map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {locale === 'ar' ? `${u.name_ar} (${u.code})` : `${u.name_en} (${u.code})`}
+                    </option>
+                  ))}
                 </BravoSelect>
               </div>
               <div>
@@ -450,9 +457,23 @@ export function InventoryView() {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="font-bold block mb-1">الوحدة</label>
-              <BravoSelect value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2">
-                {['kg', 'g', 'l', 'ml', 'pcs', 'pack', 'carton'].map((u) => <option key={u} value={u}>{u}</option>)}
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <label className="font-bold">الوحدة / العبوة</label>
+                <button
+                  type="button"
+                  onClick={() => { setAddOpen(false); openSettingsTab('units'); }}
+                  className="text-[10px] font-extrabold text-amber-400 hover:underline cursor-pointer"
+                >
+                  + إدارة
+                </button>
+              </div>
+              <BravoSelect value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
+                {activeUnits.map((u) => (
+                  <option key={u.code} value={u.code}>
+                    {u.category === 'carton' ? '[كرتونة] ' : u.category === 'container' ? '[عبوة] ' : ''}
+                    {locale === 'ar' ? `${u.name_ar} (${u.code})` : `${u.name_en} (${u.code})`}
+                  </option>
+                ))}
               </BravoSelect>
             </div>
             <div><label className="font-bold block mb-1">الكثافة g/ml</label><input type="number" step="0.001" value={itemForm.densityGPerMl} onChange={(e) => setItemForm({ ...itemForm, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>

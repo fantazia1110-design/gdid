@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Pause, RotateCcw } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { Modal, SectionHeader, SpotlightCard, StatusBadge, BravoSelect } from '../ui';
@@ -76,7 +75,7 @@ export function UpdateCenterView() {
         icon={<Icon3D name="update_center" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-            <Plus className="h-4 w-4" /> إصدار جديد
+            <Icon3D name="plus" size="sm" glow={false} /> إصدار جديد
           </button>
         }
       />
@@ -125,12 +124,12 @@ export function UpdateCenterView() {
                     )}
                     {r.status === 'rolling_out' && (
                       <button type="button" onClick={() => void act({ action: 'pause', releaseId: r.id }, 'تم إيقاف الطرح مؤقتًا')} className="bravo-btn rounded-lg border border-amber-500/40 text-amber-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
-                        <Pause className="h-3 w-3" /> إيقاف
+                        <Icon3D name="pause" size="xs" glow={false} /> إيقاف
                       </button>
                     )}
                     {r.status !== 'rolled_back' && (
                       <button type="button" onClick={() => void act({ action: 'rollback', releaseId: r.id, reason: 'Rollback from Update Center' }, `تم التراجع عن الإصدار v${r.version}!`)} className="bravo-btn rounded-lg border border-rose-500/40 text-rose-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
-                        <RotateCcw className="h-3 w-3" /> تراجع
+                        <Icon3D name="reset" size="xs" glow={false} /> تراجع
                       </button>
                     )}
                     <button type="button" onClick={() => void act({ action: 'run_safe_migration', releaseId: r.id, targetMode: 'canary' }, `تم أخذ نسخة احتياطية مشفّرة إلزامية ثم ترقية قواعد Canary للإصدار v${r.version}!`)} className="bravo-btn rounded-lg border border-sky-500/40 text-sky-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">

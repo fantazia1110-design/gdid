@@ -67,6 +67,7 @@ function BravoWorkspace() {
       <>
         <LoginScreen />
         <ToastContainer />
+        <ImageLightbox />
       </>
     );
   }
@@ -76,6 +77,7 @@ function BravoWorkspace() {
       <>
         <WorldSelectorScreen />
         <ToastContainer />
+        <ImageLightbox />
       </>
     );
   }

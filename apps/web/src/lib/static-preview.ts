@@ -1,5 +1,7 @@
 'use client';
 
+import { convertUnit as coreConvertUnit, type UnitDefinition } from '@bravo/core/client';
+
 export const IS_STATIC_PREVIEW = process.env.NEXT_PUBLIC_STATIC_PREVIEW === '1';
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -313,9 +315,31 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
         ? qWorld
         : null;
 
-  // Settings (persist theme/visual changes in localStorage!)
+  // Settings (persist theme/visual & custom units/packaging changes in localStorage!)
+  const previewUnitsKey = `bravo_preview_units_v1_${tenantSlug}`;
+  const loadPreviewUnits = (): Record<string, unknown>[] => {
+    const seeded = Array.isArray((tenant.global.settings as Record<string, unknown> | undefined)?.units)
+      ? ((tenant.global.settings as Record<string, unknown>).units as Record<string, unknown>[])
+      : [];
+    try {
+      const saved = window.localStorage.getItem(previewUnitsKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return seeded.map((u) => ({
+      category: u.category ?? (u.code === 'carton' ? 'carton' : u.code === 'pack' ? 'container' : 'measure'),
+      is_active: u.is_active !== false,
+      ...u,
+    }));
+  };
+
   if (path === '/api/v1/settings') {
     const baseSettings = { ...(tenant.global.settings || {}) } as Record<string, unknown>;
+    baseSettings.units = loadPreviewUnits();
     try {
       const saved = window.localStorage.getItem(PREVIEW_VISUAL_KEY);
       if (saved) baseSettings.visual = { ...(baseSettings.visual as object), ...JSON.parse(saved) };
@@ -331,6 +355,122 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
         // ignore
       }
       const actor = stored?.email || 'owner@bravo-erp.com';
+      if (body.action === 'add_unit') {
+        const list = loadPreviewUnits();
+        const code = String(body.code || '').trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
+        if (!code || !String(body.nameAr || '').trim()) {
+          return jsonResp({ error: { code: 'UNIT_INVALID', message: 'يرجى إدخال كود واسم الوحدة' } }, 400);
+        }
+        if (list.some((u) => String(u.code).toLowerCase() === code)) {
+          return jsonResp({ error: { code: 'UNIT_EXISTS', message: `الكود (${code}) موجود بالفعل` } }, 400);
+        }
+        const created = {
+          id: `unit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          code,
+          name_ar: String(body.nameAr).trim(),
+          name_en: String(body.nameEn || body.nameAr).trim(),
+          name_fr: String(body.nameFr || body.nameEn || body.nameAr).trim(),
+          dimension: String(body.dimension || 'count'),
+          category: String(body.category || 'measure'),
+          factor_to_base: String(body.factorToBase || '1'),
+          net_weight_g: body.netWeightG ?? null,
+          net_volume_ml: body.netVolumeMl ?? null,
+          units_per_pack: body.unitsPerPack ?? null,
+          inner_unit_code: body.innerUnitCode || null,
+          tare_weight_g: body.tareWeightG ?? null,
+          dimensions_cm: body.dimensionsCm || null,
+          default_cost: body.defaultCost ?? null,
+          notes: body.notes || null,
+          is_active: body.isActive !== false,
+          is_custom: true,
+        };
+        const next = [...list, created];
+        try { window.localStorage.setItem(previewUnitsKey, JSON.stringify(next)); } catch { /* ignore */ }
+        appendPreviewCentralLog({
+          actor,
+          action: 'CUSTOM_UNIT_CREATED',
+          target_type: 'unit_of_measure',
+          target_id: created.id,
+          source: 'tenant',
+          module: 'settings',
+          tenantSlug,
+          department: world,
+          titleAr: `إضافة وحدة/عبوة جديدة: ${created.name_ar} (${created.code})`,
+          summary: `النوع: ${created.category} · البعد: ${created.dimension} · المعامل: ${created.factor_to_base}`,
+          version: null,
+          commitRef: null,
+          details: { after: created },
+        });
+        return jsonResp({ id: created.id, unit: created }, 201);
+      }
+      if (body.action === 'update_unit') {
+        const list = loadPreviewUnits();
+        const idx = list.findIndex((u) => String(u.id) === String(body.id));
+        if (idx === -1) return jsonResp({ error: { code: 'UNIT_NOT_FOUND', message: 'الوحدة غير موجودة' } }, 404);
+        const prev = list[idx];
+        const updated: Record<string, unknown> = {
+          ...prev,
+          ...(body.nameAr !== undefined ? { name_ar: String(body.nameAr).trim() } : {}),
+          ...(body.nameEn !== undefined ? { name_en: String(body.nameEn).trim() } : {}),
+          ...(body.nameFr !== undefined ? { name_fr: String(body.nameFr).trim() } : {}),
+          ...(body.category !== undefined ? { category: String(body.category) } : {}),
+          ...(prev.is_custom && body.dimension !== undefined ? { dimension: String(body.dimension) } : {}),
+          ...(prev.is_custom && body.factorToBase !== undefined ? { factor_to_base: String(body.factorToBase) } : {}),
+          ...(body.netWeightG !== undefined ? { net_weight_g: body.netWeightG === '' ? null : body.netWeightG } : {}),
+          ...(body.netVolumeMl !== undefined ? { net_volume_ml: body.netVolumeMl === '' ? null : body.netVolumeMl } : {}),
+          ...(body.unitsPerPack !== undefined ? { units_per_pack: body.unitsPerPack === '' ? null : body.unitsPerPack } : {}),
+          ...(body.innerUnitCode !== undefined ? { inner_unit_code: body.innerUnitCode || null } : {}),
+          ...(body.tareWeightG !== undefined ? { tare_weight_g: body.tareWeightG === '' ? null : body.tareWeightG } : {}),
+          ...(body.dimensionsCm !== undefined ? { dimensions_cm: body.dimensionsCm || null } : {}),
+          ...(body.defaultCost !== undefined ? { default_cost: body.defaultCost === '' ? null : body.defaultCost } : {}),
+          ...(body.notes !== undefined ? { notes: body.notes || null } : {}),
+          ...(body.isActive !== undefined ? { is_active: Boolean(body.isActive) } : {}),
+        };
+        list[idx] = updated;
+        try { window.localStorage.setItem(previewUnitsKey, JSON.stringify(list)); } catch { /* ignore */ }
+        appendPreviewCentralLog({
+          actor,
+          action: 'CUSTOM_UNIT_UPDATED',
+          target_type: 'unit_of_measure',
+          target_id: String(updated.id),
+          source: 'tenant',
+          module: 'settings',
+          tenantSlug,
+          department: world,
+          titleAr: `تعديل وحدة/عبوة: ${String(updated.name_ar)} (${String(updated.code)})`,
+          summary: `المعامل: ${String(updated.factor_to_base)}`,
+          version: null,
+          commitRef: null,
+          details: { after: updated },
+        });
+        return jsonResp({ id: updated.id, unit: updated });
+      }
+      if (body.action === 'delete_unit') {
+        const list = loadPreviewUnits();
+        const target = list.find((u) => String(u.id) === String(body.id || body.unitId));
+        if (!target) return jsonResp({ error: { code: 'UNIT_NOT_FOUND', message: 'الوحدة غير موجودة' } }, 404);
+        if (!target.is_custom) {
+          return jsonResp({ error: { code: 'UNIT_BUILTIN_LOCKED', message: 'لا يمكن حذف وحدة أساسية للنظام' } }, 400);
+        }
+        const next = list.filter((u) => String(u.id) !== String(target.id));
+        try { window.localStorage.setItem(previewUnitsKey, JSON.stringify(next)); } catch { /* ignore */ }
+        appendPreviewCentralLog({
+          actor,
+          action: 'CUSTOM_UNIT_DELETED',
+          target_type: 'unit_of_measure',
+          target_id: String(target.id),
+          source: 'tenant',
+          module: 'settings',
+          tenantSlug,
+          department: world,
+          titleAr: `حذف وحدة/عبوة: ${String(target.name_ar)} (${String(target.code)})`,
+          summary: 'حذف من سجل الوحدات والعبوات',
+          version: null,
+          commitRef: null,
+          details: { before: target },
+        });
+        return jsonResp({ ok: true, id: target.id, code: target.code });
+      }
       if (body.action === 'sync_fx_usd') {
         appendPreviewCentralLog({
           actor,
@@ -683,6 +823,27 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
   const fMatch = path.match(/^\/api\/v1\/formulations\/([^/]+)$/);
   if (fMatch) {
     const detail = tenant.formulaDetails?.[fMatch[1]];
+    if ((method === 'PATCH' || method === 'POST') && detail) {
+      let body: Record<string, unknown> = {};
+      try {
+        body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      } catch {
+        body = {};
+      }
+      if (method === 'PATCH' || body.action === 'update_quality_tier') {
+        const tier = String(body.qualityTier || 'medium');
+        const nextTier = tier === 'vip' || tier === 'economy' ? tier : 'medium';
+        if (detail.formula && typeof detail.formula === 'object') {
+          (detail.formula as Record<string, unknown>).quality_tier = nextTier;
+        }
+        for (const wObj of Object.values(tenant.worlds || {})) {
+          const fmList = ((wObj?.formulations as Record<string, unknown> | undefined)?.formulations as Array<Record<string, unknown>> | undefined) || [];
+          const hit = fmList.find((x) => x.id === fMatch[1]);
+          if (hit) hit.quality_tier = nextTier;
+        }
+        return jsonResp({ id: fMatch[1], quality_tier: nextTier, qualityTier: nextTier });
+      }
+    }
     if (method === 'GET' && detail) {
       const fDept = String(((detail.formula as Record<string, unknown>)?.department) || '');
       if (!scopeAll && world && fDept && fDept !== world) {
@@ -767,19 +928,45 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     }
   }
 
-  // Unit converter interactive preview
+  // Unit converter interactive preview (supports all custom containers, bottles & cartons!)
   if (path === '/api/v1/inventory' && method === 'POST' && body.action === 'convert_unit') {
-    const res = convertSimpleUnit(
-      Number(body.value || 0),
-      String(body.fromUnit || 'g'),
-      String(body.toUnit || 'ml'),
-      body.densityGPerMl ? Number(body.densityGPerMl) : undefined
-    );
-    return jsonResp({
-      formatted: `${res.value.toFixed(4)} ${body.toUnit}`,
-      value: res.value.toFixed(4),
-      usedDensity: res.usedDensity,
-    });
+    const customUnits: UnitDefinition[] = loadPreviewUnits().map((u) => ({
+      code: String(u.code || ''),
+      nameAr: String(u.name_ar || u.code || ''),
+      nameEn: String(u.name_en || u.code || ''),
+      nameFr: String(u.name_fr || u.name_en || u.code || ''),
+      dimension: (String(u.dimension || 'count') as UnitDefinition['dimension']),
+      category: (String(u.category || 'measure') as UnitDefinition['category']),
+      factorToBase: String(u.factor_to_base || '1'),
+      netWeightG: u.net_weight_g as string | number | null,
+      netVolumeMl: u.net_volume_ml as string | number | null,
+      unitsPerPack: u.units_per_pack as string | number | null,
+      innerUnitCode: (u.inner_unit_code as string | null) ?? null,
+      tareWeightG: u.tare_weight_g as string | number | null,
+      dimensionsCm: (u.dimensions_cm as string | null) ?? null,
+      defaultCost: u.default_cost as string | number | null,
+      notes: (u.notes as string | null) ?? null,
+      isActive: u.is_active !== false,
+      isCustom: Boolean(u.is_custom),
+    }));
+    try {
+      const res = coreConvertUnit(
+        String(body.value ?? '0'),
+        String(body.fromUnit || 'g'),
+        String(body.toUnit || 'ml'),
+        { densityGPerMl: body.densityGPerMl as string | number | null, customUnits }
+      );
+      return jsonResp({
+        formatted: res.formatted,
+        value: res.value.toString(),
+        usedDensity: res.usedDensity,
+      });
+    } catch (err) {
+      return jsonResp(
+        { error: { code: 'UNIT_CONVERT_ERROR', message: err instanceof Error ? err.message : 'تعذر التحويل' } },
+        400
+      );
+    }
   }
 
   // Dashboard
@@ -798,14 +985,29 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     if (payload !== undefined) {
       const search = (u.searchParams.get('search') || '').trim().toLowerCase();
       const itemType = u.searchParams.get('itemType') || 'all';
-      if (ep === 'formulations' && search) {
-        const list = ((payload.formulations as Array<Record<string, string>>) || []).filter(
-          (f) =>
+      if (ep === 'formulations') {
+        const qualityTier = (u.searchParams.get('qualityTier') || 'all').toLowerCase();
+        const allList: Array<Record<string, string>> = ((payload.formulations as Array<Record<string, string>>) || []).map((f) => ({
+          ...f,
+          quality_tier: f.quality_tier || 'vip',
+        }));
+        const tierCounts = {
+          all: allList.length,
+          vip: allList.filter((f) => f.quality_tier === 'vip').length,
+          medium: allList.filter((f) => f.quality_tier === 'medium').length,
+          economy: allList.filter((f) => f.quality_tier === 'economy').length,
+        };
+        const list = allList.filter((f) => {
+          const okTier = !qualityTier || qualityTier === 'all' || f.quality_tier === qualityTier;
+          const okSearch =
+            !search ||
             (f.code || '').toLowerCase().includes(search) ||
             (f.name_ar || '').toLowerCase().includes(search) ||
-            (f.name_en || '').toLowerCase().includes(search)
-        );
-        return jsonResp({ ...payload, formulations: list });
+            (f.name_en || '').toLowerCase().includes(search) ||
+            (f.quality_tier || '').toLowerCase().includes(search);
+          return okTier && okSearch;
+        });
+        return jsonResp({ ...payload, tierCounts, formulations: list });
       }
       if (ep === 'inventory' && (search || (itemType && itemType !== 'all'))) {
         const list = ((payload.items as Array<Record<string, string>>) || []).filter((i) => {

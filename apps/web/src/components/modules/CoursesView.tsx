@@ -1,12 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { assetUrl } from '@/lib/static-preview';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
-import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { DataTable, DeptBadge, FullFrameImage, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface CourseRow {
   id: string; code: string; content_type: string; title_ar: string; title_en: string;
@@ -79,7 +77,7 @@ export function CoursesView() {
         icon={<Icon3D name="courses" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-            <Plus className="h-4 w-4" /> دورة / كتاب جديد
+            <Icon3D name="plus" size="sm" glow={false} /> دورة / كتاب جديد
           </button>
         }
       />
@@ -87,19 +85,26 @@ export function CoursesView() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {courses.map((c) => (
           <div key={c.id} className="bravo-card bravo-card-interactive overflow-hidden flex flex-col">
-            <div className="relative h-40 overflow-hidden">
-              <img src={assetUrl(c.cover_url || '/images/hero-lab.png')} alt={c.title_ar} className="h-full w-full object-cover bravo-img-zoom" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-              <div className="absolute top-3 start-3 flex gap-1.5">
+            <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
+              <FullFrameImage
+                src={c.cover_url || '/images/hero-lab.png'}
+                alt={c.title_ar}
+                zoomable
+                className="h-full w-full"
+              />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/48 to-transparent" />
+              <div className="pointer-events-none absolute top-3 start-3 z-20 flex gap-1.5">
                 <DeptBadge department={c.category} />
-                <span className="rounded-lg bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-lg bg-black/70 backdrop-blur-md border border-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
                   {c.content_type === 'book' ? 'كتاب PDF' : `دورة (${c.lessons_count} درس)`}
                 </span>
               </div>
-              <div className="absolute bottom-3 inset-x-3 text-white font-extrabold text-sm">{c.title_ar}</div>
             </div>
             <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{c.description}</p>
+              <div className="space-y-1.5">
+                <h3 className="font-extrabold text-sm leading-snug">{c.title_ar}</h3>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>{c.description}</p>
+              </div>
               <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <span className="font-num text-base font-extrabold" style={{ color: 'var(--accent)' }}>{fmtMoney(c.price, c.currency_code)}</span>
                 <button type="button" onClick={() => setSellTarget(c)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1">

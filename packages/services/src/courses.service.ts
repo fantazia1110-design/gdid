@@ -39,7 +39,7 @@ export async function createCourseOrBook(
   const conn = await openVerifiedTenant(ctx, manager);
   const category = normalizeDepartment(departmentScope) ?? normalizeDepartment(input.category) ?? 'detergents';
   const id = generateUuid();
-  const cover = input.coverUrl || (category === 'perfumes' ? '/images/dept-perfumes.png' : category === 'cosmetics' ? '/images/dept-cosmetics.png' : '/images/dept-detergents.png');
+  const cover = input.coverUrl || (category === 'perfumes' ? '/images/dept-perfumes.jpg' : category === 'cosmetics' ? '/images/dept-cosmetics.jpg' : '/images/dept-detergents.jpg');
   await conn.queryRaw(
     `INSERT INTO public.courses (id, code, title_ar, title_en, content_type, category, description, price, currency_code, cover_url, resource_url, lessons_count)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,

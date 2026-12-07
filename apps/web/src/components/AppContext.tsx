@@ -1,18 +1,38 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bravoFetch } from '@/lib/static-preview';
 import {
+  BUILTIN_UNITS,
+  DEFAULT_NUMERAL_POLICY,
+  clampDecimals,
   convertViaUsd,
   formatCurrency,
+  formatDigits,
   formatNumber,
+  formatUnitLabel,
   getDefaultUsdRatesMap,
   isRtlLocale,
+  isValidArabicDecimalSep,
+  isValidArabicPercentSign,
+  isValidNumeralStyle,
+  isValidThousandsSep,
+  isValidUnitLabelDisplay,
+  parseLocalizedNumber,
+  resolveNumeralStyle,
   t as translateKey,
   type LocaleCode,
+  type NumeralFormatOptions,
+  type NumeralFormatPolicy,
   type NumeralStyle,
+  type ResolvedNumeralStyle,
   type ThemePresetId,
+  type UnitCategory,
+  type UnitDefinition,
+  type UnitDimension,
+  type UnitLabelDisplay,
 } from '@bravo/core/client';
+import { createAutoNumeralEngine, type AutoNumeralController } from '@/lib/numeral-engine';
 import {
   cacheApiResponse,
   cacheLicenseSnapshot,
@@ -200,6 +220,110 @@ export interface FxMetaState {
   refreshHours: number;
 }
 
+export type SettingsTabId = 'engines' | 'users' | 'backups' | 'fx' | 'units' | 'audit';
+
+export interface TenantUnitRecord {
+  id: string;
+  code: string;
+  name_ar: string;
+  name_en: string;
+  name_fr: string;
+  dimension: UnitDimension;
+  category: UnitCategory;
+  factor_to_base: string;
+  net_weight_g: string | null;
+  net_volume_ml: string | null;
+  units_per_pack: string | null;
+  inner_unit_code: string | null;
+  tare_weight_g: string | null;
+  dimensions_cm: string | null;
+  default_cost: string | null;
+  notes: string | null;
+  is_active: boolean;
+  is_custom: boolean;
+}
+
+const DEFAULT_TENANT_UNITS: TenantUnitRecord[] = BUILTIN_UNITS.map((u) => ({
+  id: `builtin-${u.code}`,
+  code: u.code,
+  name_ar: u.nameAr,
+  name_en: u.nameEn,
+  name_fr: u.nameFr,
+  dimension: u.dimension,
+  category: u.category ?? 'measure',
+  factor_to_base: u.factorToBase,
+  net_weight_g: u.netWeightG != null ? String(u.netWeightG) : null,
+  net_volume_ml: u.netVolumeMl != null ? String(u.netVolumeMl) : null,
+  units_per_pack: u.unitsPerPack != null ? String(u.unitsPerPack) : null,
+  inner_unit_code: u.innerUnitCode ?? null,
+  tare_weight_g: u.tareWeightG != null ? String(u.tareWeightG) : null,
+  dimensions_cm: u.dimensionsCm ?? null,
+  default_cost: u.defaultCost != null ? String(u.defaultCost) : null,
+  notes: u.notes ?? null,
+  is_active: true,
+  is_custom: false,
+}));
+
+function normalizeUnitRow(raw: Record<string, unknown>): TenantUnitRecord {
+  const code = String(raw.code || '').trim();
+  const catRaw = String(raw.category || '');
+  const category: UnitCategory =
+    catRaw === 'container' || catRaw === 'carton' || catRaw === 'measure'
+      ? catRaw
+      : code === 'carton'
+        ? 'carton'
+        : code === 'pack'
+          ? 'container'
+          : 'measure';
+  const dimRaw = String(raw.dimension || 'count');
+  const dimension: UnitDimension =
+    dimRaw === 'mass' || dimRaw === 'volume' || dimRaw === 'count' || dimRaw === 'length' || dimRaw === 'area'
+      ? dimRaw
+      : 'count';
+  return {
+    id: String(raw.id || `unit-${code}`),
+    code,
+    name_ar: String(raw.name_ar || raw.nameAr || code),
+    name_en: String(raw.name_en || raw.nameEn || code),
+    name_fr: String(raw.name_fr || raw.nameFr || raw.name_en || code),
+    dimension,
+    category,
+    factor_to_base: String(raw.factor_to_base ?? raw.factorToBase ?? '1'),
+    net_weight_g: raw.net_weight_g != null && raw.net_weight_g !== '' ? String(raw.net_weight_g) : null,
+    net_volume_ml: raw.net_volume_ml != null && raw.net_volume_ml !== '' ? String(raw.net_volume_ml) : null,
+    units_per_pack: raw.units_per_pack != null && raw.units_per_pack !== '' ? String(raw.units_per_pack) : null,
+    inner_unit_code: raw.inner_unit_code ? String(raw.inner_unit_code) : null,
+    tare_weight_g: raw.tare_weight_g != null && raw.tare_weight_g !== '' ? String(raw.tare_weight_g) : null,
+    dimensions_cm: raw.dimensions_cm ? String(raw.dimensions_cm) : null,
+    default_cost: raw.default_cost != null && raw.default_cost !== '' ? String(raw.default_cost) : null,
+    notes: raw.notes ? String(raw.notes) : null,
+    is_active: raw.is_active !== false,
+    is_custom: Boolean(raw.is_custom),
+  };
+}
+
+function toUnitDefinitions(rows: TenantUnitRecord[]): UnitDefinition[] {
+  return rows.map((u) => ({
+    code: u.code,
+    nameAr: u.name_ar,
+    nameEn: u.name_en,
+    nameFr: u.name_fr,
+    dimension: u.dimension,
+    category: u.category,
+    factorToBase: u.factor_to_base,
+    netWeightG: u.net_weight_g,
+    netVolumeMl: u.net_volume_ml,
+    unitsPerPack: u.units_per_pack,
+    innerUnitCode: u.inner_unit_code,
+    tareWeightG: u.tare_weight_g,
+    dimensionsCm: u.dimensions_cm,
+    defaultCost: u.default_cost,
+    notes: u.notes,
+    isActive: u.is_active,
+    isCustom: u.is_custom,
+  }));
+}
+
 interface AppContextValue {
   user: SessionUser | null;
   license: LicenseSnapshot | null;
@@ -212,18 +336,36 @@ interface AppContextValue {
   exitToWorldSelector: () => void;
   worldSwitchCounter: number;
   locale: LocaleCode;
-  setLocale: (l: LocaleCode) => void;
+  setLocale: (l: LocaleCode, opts?: { skipServer?: boolean }) => void;
   rtl: boolean;
   numeralStyle: NumeralStyle;
-  setNumeralStyle: (s: NumeralStyle) => void;
+  effectiveNumeralStyle: ResolvedNumeralStyle;
+  setNumeralStyle: (s: NumeralStyle, opts?: { skipServer?: boolean }) => void;
+  numeralPolicy: NumeralFormatPolicy;
+  numeralFormatOpts: NumeralFormatOptions;
+  updateNumeralPolicy: (
+    patch: Partial<NumeralFormatPolicy>,
+    titleAr?: string,
+    opts?: { skipServer?: boolean }
+  ) => void;
+  resetNumeralPolicy: () => void;
   uiFont: UiFontId;
-  setUiFont: (f: UiFontId) => void;
+  setUiFont: (f: UiFontId, opts?: { skipServer?: boolean }) => void;
   numFont: NumFontId;
-  setNumFont: (f: NumFontId) => void;
+  setNumFont: (f: NumFontId, opts?: { skipServer?: boolean }) => void;
   fontScale: number;
-  setFontScale: (pct: number) => void;
+  setFontScale: (pct: number, opts?: { skipServer?: boolean }) => void;
   textClarity: TextClarityMode;
-  setTextClarity: (mode: TextClarityMode) => void;
+  setTextClarity: (mode: TextClarityMode, opts?: { skipServer?: boolean }) => void;
+  units: TenantUnitRecord[];
+  activeUnits: TenantUnitRecord[];
+  containerUnits: TenantUnitRecord[];
+  cartonUnits: TenantUnitRecord[];
+  unitLabelDisplay: UnitLabelDisplay;
+  setUnitLabelDisplay: (mode: UnitLabelDisplay, opts?: { skipServer?: boolean }) => void;
+  setUnitsFromServer: (rows: Record<string, unknown>[]) => void;
+  refreshUnits: () => Promise<void>;
+  fmtUnit: (code: string | null | undefined, opts?: { compact?: boolean }) => string;
   activeCurrency: string;
   setActiveCurrency: (code: string) => void;
   currencyPolicy: CurrencyUiPolicy;
@@ -237,8 +379,8 @@ interface AppContextValue {
   refreshFxRates: (opts?: { silent?: boolean }) => Promise<LiveUsdFetchResult>;
   updateSingleUsdRate: (code: string, ratePerUsd: number) => Promise<void>;
   convertAmount: (v: string | number | null | undefined, fromCode?: string, toCode?: string) => number;
-  settingsTabHint: string | null;
-  openSettingsTab: (tab: 'engines' | 'users' | 'backups' | 'fx' | 'audit') => void;
+  settingsTabHint: SettingsTabId | null;
+  openSettingsTab: (tab: SettingsTabId) => void;
   clearSettingsTabHint: () => void;
   sectionTheming: boolean;
   setSectionTheming: (enabled: boolean) => void;
@@ -248,6 +390,8 @@ interface AppContextValue {
   setTheme: (preset: ThemePresetId) => void;
   tr: (key: string) => string;
   fmtNum: (v: string | number | null | undefined, decimals?: number) => string;
+  fmtDigits: (input: string) => string;
+  parseNum: (value: unknown, fallback?: number) => number;
   fmtMoney: (v: string | number | null | undefined, currency?: string, decimals?: number) => React.ReactNode;
   fmtMoneyText: (v: string | number | null | undefined, currency?: string, decimals?: number) => string;
   isOnline: boolean;
@@ -323,7 +467,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [worldSwitchCounter, setWorldSwitchCounter] = useState(0);
   const [activeSection, setActiveSection] = useState<NavSectionId>('dashboard');
   const [locale, setLocaleState] = useState<LocaleCode>('ar');
-  const [numeralStyle, setNumeralStyleState] = useState<NumeralStyle>('western');
+  const [numeralPolicy, setNumeralPolicyState] = useState<NumeralFormatPolicy>(DEFAULT_NUMERAL_POLICY);
+  const numeralPolicyRef = useRef<NumeralFormatPolicy>(DEFAULT_NUMERAL_POLICY);
+  const numeralStyle: NumeralStyle = numeralPolicy.style;
+  const effectiveNumeralStyle: ResolvedNumeralStyle = resolveNumeralStyle(numeralPolicy.style, locale);
+  const numeralFormatOpts = useMemo<NumeralFormatOptions>(
+    () => ({
+      arabicDecimalSep: numeralPolicy.arabicDecimalSep,
+      thousandsSep: numeralPolicy.thousandsSep,
+      arabicPercentSign: numeralPolicy.arabicPercentSign,
+    }),
+    [numeralPolicy.arabicDecimalSep, numeralPolicy.thousandsSep, numeralPolicy.arabicPercentSign]
+  );
+  const numeralEngineRef = useRef<AutoNumeralController | null>(null);
+  const [units, setUnitsState] = useState<TenantUnitRecord[]>(DEFAULT_TENANT_UNITS);
+  const [unitLabelDisplay, setUnitLabelDisplayState] = useState<UnitLabelDisplay>('auto');
   const [uiFont, setUiFontState] = useState<UiFontId>(DEFAULT_UI_FONT);
   const [numFont, setNumFontState] = useState<NumFontId>(DEFAULT_NUM_FONT);
   const [fontScale, setFontScaleState] = useState<number>(DEFAULT_FONT_SCALE);
@@ -346,7 +504,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [fxSyncing, setFxSyncing] = useState(false);
   const fxSyncInFlightRef = useRef(false);
-  const [settingsTabHint, setSettingsTabHint] = useState<string | null>(null);
+  const [settingsTabHint, setSettingsTabHint] = useState<SettingsTabId | null>(null);
   const [sectionTheming, setSectionThemingState] = useState<boolean>(true);
   const [visual, setVisual] = useState<VisualConfig>(DEFAULT_VISUAL);
   const [browserOnline, setBrowserOnline] = useState(true);
@@ -410,6 +568,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-num-font', numFont);
     root.setAttribute('data-font-scale', String(fontScale));
     root.setAttribute('data-text-clarity', textClarity);
+    root.setAttribute('data-numeral-mode', numeralStyle);
+    root.setAttribute('data-numeral-style', effectiveNumeralStyle);
     const currVis = getCurrencyVisual(activeCurrency);
     root.style.setProperty('--active-curr-g0', currVis.gradient[0]);
     root.style.setProperty('--active-curr-g1', currVis.gradient[1]);
@@ -427,7 +587,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--curr-gleam-edge', intCss.badgeEdge);
     root.style.setProperty('--curr-chip-alpha', intCss.chipAlpha);
     root.style.setProperty('--curr-chip-edge', intCss.chipEdge);
-  }, [activeWorld, activeSection, user, sectionTheming, locale, rtl, visual, uiFont, numFont, fontScale, textClarity, activeCurrency, currencyPolicy]);
+  }, [activeWorld, activeSection, user, sectionTheming, locale, rtl, numeralStyle, effectiveNumeralStyle, visual, uiFont, numFont, fontScale, textClarity, activeCurrency, currencyPolicy]);
+
+  // Global Automatic Numeral Synchronization Engine:
+  // Converts all rendered numbers across the entire DOM (tables, cards, badges, SVG charts,
+  // modals, toasts, dates, AND any future/newly created items) + normalizes Arabic/Persian
+  // digits typed or pasted into numeric inputs according to the Central Numeral Policy.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const cfg = {
+      style: effectiveNumeralStyle,
+      arabicDecimalSep: numeralPolicy.arabicDecimalSep,
+      thousandsSep: numeralPolicy.thousandsSep,
+      arabicPercentSign: numeralPolicy.arabicPercentSign,
+      autoConvertDom: numeralPolicy.autoConvertDom,
+      normalizeArabicInput: numeralPolicy.normalizeArabicInput,
+    };
+    if (!numeralEngineRef.current) {
+      numeralEngineRef.current = createAutoNumeralEngine(cfg);
+    } else {
+      numeralEngineRef.current.setConfig(cfg);
+    }
+  }, [
+    effectiveNumeralStyle,
+    numeralPolicy.arabicDecimalSep,
+    numeralPolicy.thousandsSep,
+    numeralPolicy.arabicPercentSign,
+    numeralPolicy.autoConvertDom,
+    numeralPolicy.normalizeArabicInput,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      numeralEngineRef.current?.destroy();
+      numeralEngineRef.current = null;
+    };
+  }, []);
 
   // Universal 60fps pointer-tracking radial spotlight across ALL 17 pages
   useEffect(() => {
@@ -483,8 +678,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (savedTheme) setVisual((v) => ({ ...v, theme: savedTheme }));
     const savedLoc = readSafeStorage('local', 'bravo_locale') as LocaleCode | null;
     if (savedLoc === 'ar' || savedLoc === 'en' || savedLoc === 'fr') setLocaleState(savedLoc);
-    const savedNum = readSafeStorage('local', 'bravo_numerals') as NumeralStyle | null;
-    if (savedNum === 'western' || savedNum === 'arabic_indic') setNumeralStyleState(savedNum);
+    const savedNumPolRaw = readSafeStorage('local', 'bravo_numeral_policy_v1');
+    const loadedPol: NumeralFormatPolicy = { ...DEFAULT_NUMERAL_POLICY };
+    if (savedNumPolRaw) {
+      try {
+        const p = JSON.parse(savedNumPolRaw) as Partial<NumeralFormatPolicy>;
+        if (isValidNumeralStyle(p.style)) loadedPol.style = p.style;
+        if (isValidArabicDecimalSep(p.arabicDecimalSep)) loadedPol.arabicDecimalSep = p.arabicDecimalSep;
+        if (isValidThousandsSep(p.thousandsSep)) loadedPol.thousandsSep = p.thousandsSep;
+        if (isValidArabicPercentSign(p.arabicPercentSign)) loadedPol.arabicPercentSign = p.arabicPercentSign;
+        if (typeof p.autoConvertDom === 'boolean') loadedPol.autoConvertDom = p.autoConvertDom;
+        if (typeof p.normalizeArabicInput === 'boolean') loadedPol.normalizeArabicInput = p.normalizeArabicInput;
+        if (p.moneyDecimalsMode === 'auto' || p.moneyDecimalsMode === 'fixed') loadedPol.moneyDecimalsMode = p.moneyDecimalsMode;
+        if (p.moneyDecimals !== undefined) loadedPol.moneyDecimals = clampDecimals(p.moneyDecimals, 2);
+        if (p.qtyDecimals !== undefined) loadedPol.qtyDecimals = clampDecimals(p.qtyDecimals, 2);
+      } catch {
+        // ignore
+      }
+    }
+    const savedNum = readSafeStorage('local', 'bravo_numerals');
+    if (isValidNumeralStyle(savedNum)) loadedPol.style = savedNum;
+    numeralPolicyRef.current = loadedPol;
+    setNumeralPolicyState(loadedPol);
+    const savedUnitDisplay = readSafeStorage('local', 'bravo_unit_label_display_v1');
+    if (isValidUnitLabelDisplay(savedUnitDisplay)) setUnitLabelDisplayState(savedUnitDisplay);
+    const savedUnitsRaw = readSafeStorage('local', 'bravo_units_cache_v1');
+    if (savedUnitsRaw) {
+      try {
+        const parsedU = JSON.parse(savedUnitsRaw);
+        if (Array.isArray(parsedU) && parsedU.length > 0) {
+          setUnitsState(parsedU.map((r) => normalizeUnitRow(r as Record<string, unknown>)));
+        }
+      } catch {
+        // ignore
+      }
+    }
     const savedUiFont = readSafeStorage('local', 'bravo_ui_font_v1');
     if (isValidUiFont(savedUiFont)) setUiFontState(savedUiFont);
     const savedNumFont = readSafeStorage('local', 'bravo_num_font_v1');
@@ -593,21 +821,143 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const setLocale = useCallback((l: LocaleCode) => {
+  const setLocale = useCallback((l: LocaleCode, opts?: { skipServer?: boolean }) => {
     setLocaleState(l);
     writeSafeStorage('local', 'bravo_locale', l);
     logCentralUiChange(`تغيير لغة الواجهة إلى (${l.toUpperCase()})`, 'locale', { locale: l });
+    if (!opts?.skipServer) {
+      const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+      if (tok) {
+        void bravoFetch('/api/v1/settings', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', [SESSION_HEADER_NAME]: tok },
+          body: JSON.stringify({ engine: 'localization', key: 'language', value: l, enabled: true }),
+        }).catch(() => {});
+      }
+    }
   }, [logCentralUiChange]);
 
-  const setNumeralStyle = useCallback((s: NumeralStyle) => {
-    setNumeralStyleState(s);
-    writeSafeStorage('local', 'bravo_numerals', s);
-    logCentralUiChange(
-      `تغيير نمط الأرقام إلى ${s === 'arabic_indic' ? 'الأرقام العربية الهندية' : 'الأرقام اللاتينية القياسية'}`,
-      'numerals',
-      { numeralStyle: s }
-    );
-  }, [logCentralUiChange]);
+  const persistSingleSetting = useCallback((engine: string, key: string, value: unknown) => {
+    const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
+    if (!tok) return;
+    void bravoFetch('/api/v1/settings', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', [SESSION_HEADER_NAME]: tok },
+      body: JSON.stringify({ engine, key, value, enabled: true }),
+    }).catch(() => {});
+  }, []);
+
+  const updateNumeralPolicy = useCallback(
+    (patch: Partial<NumeralFormatPolicy>, titleAr?: string, opts?: { skipServer?: boolean }) => {
+      const prev = numeralPolicyRef.current;
+      const next: NumeralFormatPolicy = {
+        ...prev,
+        ...patch,
+        style: patch.style !== undefined && isValidNumeralStyle(patch.style) ? patch.style : prev.style,
+        arabicDecimalSep:
+          patch.arabicDecimalSep !== undefined && isValidArabicDecimalSep(patch.arabicDecimalSep)
+            ? patch.arabicDecimalSep
+            : prev.arabicDecimalSep,
+        thousandsSep:
+          patch.thousandsSep !== undefined && isValidThousandsSep(patch.thousandsSep)
+            ? patch.thousandsSep
+            : prev.thousandsSep,
+        arabicPercentSign:
+          patch.arabicPercentSign !== undefined && isValidArabicPercentSign(patch.arabicPercentSign)
+            ? patch.arabicPercentSign
+            : prev.arabicPercentSign,
+        moneyDecimalsMode:
+          patch.moneyDecimalsMode === 'auto' || patch.moneyDecimalsMode === 'fixed'
+            ? patch.moneyDecimalsMode
+            : prev.moneyDecimalsMode,
+        moneyDecimals:
+          patch.moneyDecimals !== undefined ? clampDecimals(patch.moneyDecimals, prev.moneyDecimals) : prev.moneyDecimals,
+        qtyDecimals:
+          patch.qtyDecimals !== undefined ? clampDecimals(patch.qtyDecimals, prev.qtyDecimals) : prev.qtyDecimals,
+      };
+      numeralPolicyRef.current = next;
+      setNumeralPolicyState(next);
+      writeSafeStorage('local', 'bravo_numeral_policy_v1', JSON.stringify(next));
+      writeSafeStorage('local', 'bravo_numerals', next.style);
+
+      const parts: string[] = [];
+      if (patch.style !== undefined) parts.push(`النظام: ${next.style}`);
+      if (patch.arabicDecimalSep !== undefined) parts.push(`الفاصلة العشرية العربية: ${next.arabicDecimalSep}`);
+      if (patch.thousandsSep !== undefined) parts.push(`فاصل الآلاف: ${next.thousandsSep}`);
+      if (patch.arabicPercentSign !== undefined) parts.push(`علامة %: ${next.arabicPercentSign}`);
+      if (patch.autoConvertDom !== undefined) parts.push(`تحويل تلقائي شامل: ${next.autoConvertDom ? 'مفعّل' : 'موقوف'}`);
+      if (patch.normalizeArabicInput !== undefined) parts.push(`تطبيع الإدخال العربي: ${next.normalizeArabicInput ? 'مفعّل' : 'موقوف'}`);
+      if (patch.moneyDecimalsMode !== undefined) parts.push(`دقة المبالغ: ${next.moneyDecimalsMode}`);
+      if (patch.moneyDecimals !== undefined) parts.push(`عشريات المبالغ: ${next.moneyDecimals}`);
+      if (patch.qtyDecimals !== undefined) parts.push(`عشريات الكميات: ${next.qtyDecimals}`);
+
+      logCentralUiChange(
+        titleAr || 'تحديث إعدادات وشكل الأرقام المركزية',
+        'localization.numeralPolicy',
+        patch as Record<string, unknown>,
+        parts.join(' · ') || 'تحديث سياسة الأرقام العربية والإنجليزية'
+      );
+
+      if (!opts?.skipServer) {
+        if (patch.style !== undefined) persistSingleSetting('localization', 'numeralStyle', next.style);
+        if (patch.arabicDecimalSep !== undefined) persistSingleSetting('localization', 'arabicDecimalSep', next.arabicDecimalSep);
+        if (patch.thousandsSep !== undefined) persistSingleSetting('localization', 'thousandsSep', next.thousandsSep);
+        if (patch.arabicPercentSign !== undefined) persistSingleSetting('localization', 'arabicPercentSign', next.arabicPercentSign);
+        if (patch.autoConvertDom !== undefined) persistSingleSetting('localization', 'autoConvertDomDigits', next.autoConvertDom);
+        if (patch.normalizeArabicInput !== undefined) persistSingleSetting('localization', 'normalizeArabicInput', next.normalizeArabicInput);
+        if (patch.moneyDecimalsMode !== undefined) persistSingleSetting('currency_units', 'moneyDecimalsMode', next.moneyDecimalsMode);
+        if (patch.moneyDecimals !== undefined) persistSingleSetting('currency_units', 'moneyDecimals', next.moneyDecimals);
+        if (patch.qtyDecimals !== undefined) persistSingleSetting('currency_units', 'qtyDecimals', next.qtyDecimals);
+      }
+    },
+    [logCentralUiChange, persistSingleSetting]
+  );
+
+  const resetNumeralPolicy = useCallback(() => {
+    updateNumeralPolicy(DEFAULT_NUMERAL_POLICY, 'استعادة الإعدادات الافتراضية لنظام وشكل الأرقام');
+  }, [updateNumeralPolicy]);
+
+  const setNumeralStyle = useCallback(
+    (s: NumeralStyle, opts?: { skipServer?: boolean }) => {
+      const safe: NumeralStyle = isValidNumeralStyle(s) ? s : 'auto';
+      const labelAr =
+        safe === 'auto'
+          ? 'الوضع التلقائي (عربي ١٢٣ / إنجليزي 123)'
+          : safe === 'arabic_indic'
+            ? 'الأرقام العربية المشرقية دائمًا (١٢٣)'
+            : 'الأرقام الإنجليزية القياسية دائمًا (123)';
+      updateNumeralPolicy({ style: safe }, `تغيير نظام الأرقام إلى ${labelAr}`, opts);
+    },
+    [updateNumeralPolicy]
+  );
+
+  const setUnitLabelDisplay = useCallback(
+    (mode: UnitLabelDisplay, opts?: { skipServer?: boolean }) => {
+      const safe: UnitLabelDisplay = isValidUnitLabelDisplay(mode) ? mode : 'auto';
+      setUnitLabelDisplayState(safe);
+      writeSafeStorage('local', 'bravo_unit_label_display_v1', safe);
+      logCentralUiChange(
+        `تغيير طريقة عرض وحدات القياس والعبوات إلى (${safe})`,
+        'currency_units.unitLabelDisplay',
+        { unitLabelDisplay: safe }
+      );
+      if (!opts?.skipServer) {
+        persistSingleSetting('currency_units', 'unitLabelDisplay', safe);
+      }
+    },
+    [logCentralUiChange, persistSingleSetting]
+  );
+
+  const setUnitsFromServer = useCallback((rows: Record<string, unknown>[]) => {
+    if (!Array.isArray(rows)) return;
+    const normalized = rows.map(normalizeUnitRow);
+    if (normalized.length > 0) {
+      setUnitsState(normalized);
+      writeSafeStorage('local', 'bravo_units_cache_v1', JSON.stringify(normalized));
+    }
+  }, []);
 
   const setSectionTheming = useCallback((enabled: boolean) => {
     setSectionThemingState(enabled);
@@ -619,19 +969,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }, [logCentralUiChange]);
 
-  const setUiFont = useCallback((f: UiFontId) => {
+  const setUiFont = useCallback((f: UiFontId, opts?: { skipServer?: boolean }) => {
     setUiFontState(f);
     writeSafeStorage('local', 'bravo_ui_font_v1', f);
     logCentralUiChange(`تحديث خط الواجهة إلى (${f})`, 'fonts.ui', { uiFont: f });
-  }, [logCentralUiChange]);
+    if (!opts?.skipServer) persistSingleSetting('theme', 'uiFont', f);
+  }, [logCentralUiChange, persistSingleSetting]);
 
-  const setNumFont = useCallback((f: NumFontId) => {
+  const setNumFont = useCallback((f: NumFontId, opts?: { skipServer?: boolean }) => {
     setNumFontState(f);
     writeSafeStorage('local', 'bravo_num_font_v1', f);
     logCentralUiChange(`تحديث خط الأرقام إلى (${f})`, 'fonts.num', { numFont: f });
-  }, [logCentralUiChange]);
+    if (!opts?.skipServer) persistSingleSetting('theme', 'numFont', f);
+  }, [logCentralUiChange, persistSingleSetting]);
 
-  const setFontScale = useCallback((pct: number) => {
+  const setFontScale = useCallback((pct: number, opts?: { skipServer?: boolean }) => {
     const clamped = clampFontScale(pct);
     setFontScaleState(clamped);
     writeSafeStorage('local', 'bravo_font_scale_v1', String(clamped));
@@ -639,11 +991,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (fontScaleLogTimerRef.current) window.clearTimeout(fontScaleLogTimerRef.current);
       fontScaleLogTimerRef.current = window.setTimeout(() => {
         logCentralUiChange(`تغيير حجم خط البرنامج بالكامل إلى ${clamped}%`, 'theme.fontScale', { fontScale: clamped });
+        if (!opts?.skipServer) persistSingleSetting('theme', 'fontScale', clamped);
       }, 550);
     }
-  }, [logCentralUiChange]);
+  }, [logCentralUiChange, persistSingleSetting]);
 
-  const setTextClarity = useCallback((mode: TextClarityMode) => {
+  const setTextClarity = useCallback((mode: TextClarityMode, opts?: { skipServer?: boolean }) => {
     setTextClarityState(mode);
     writeSafeStorage('local', 'bravo_text_clarity_v1', mode);
     logCentralUiChange(
@@ -651,7 +1004,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       'theme.highContrastText',
       { textClarity: mode, highContrastText: mode === 'high' }
     );
-  }, [logCentralUiChange]);
+    if (!opts?.skipServer) persistSingleSetting('theme', 'highContrastText', mode === 'high');
+  }, [logCentralUiChange, persistSingleSetting]);
 
   const persistUsdRatesToServer = useCallback(async (rates: Record<string, number>, source: string) => {
     const token = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
@@ -857,7 +1211,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [locale, logCentralUiChange, persistUsdRatesToServer, toast]
   );
 
-  const openSettingsTab = useCallback((tab: 'engines' | 'users' | 'backups' | 'fx' | 'audit') => {
+  const openSettingsTab = useCallback((tab: SettingsTabId) => {
     setSettingsTabHint(tab);
     setActiveSection('settings');
   }, []);
@@ -919,6 +1273,93 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         accounting: String(getVal('theme.deptColorAccounting', prev.deptColors.accounting)),
       },
     }));
+    if (values['localization.language']) {
+      const srvLoc = String(values['localization.language'].value);
+      if (values['localization.language'].enabled && (srvLoc === 'ar' || srvLoc === 'en' || srvLoc === 'fr')) {
+        setLocaleState(srvLoc);
+        writeSafeStorage('local', 'bravo_locale', srvLoc);
+      }
+    }
+    const numPatch: Partial<NumeralFormatPolicy> = {};
+    if (values['localization.numeralStyle']) {
+      const srvNum = String(values['localization.numeralStyle'].value);
+      if (isValidNumeralStyle(srvNum)) {
+        numPatch.style = values['localization.numeralStyle'].enabled ? srvNum : 'auto';
+      }
+    }
+    if (values['localization.arabicDecimalSep']) {
+      const d = String(values['localization.arabicDecimalSep'].value);
+      if (isValidArabicDecimalSep(d)) {
+        numPatch.arabicDecimalSep = values['localization.arabicDecimalSep'].enabled ? d : 'momayyez';
+      }
+    }
+    if (values['localization.thousandsSep']) {
+      const th = String(values['localization.thousandsSep'].value);
+      if (isValidThousandsSep(th)) {
+        numPatch.thousandsSep = values['localization.thousandsSep'].enabled ? th : 'auto';
+      }
+    }
+    if (values['localization.arabicPercentSign']) {
+      const pc = String(values['localization.arabicPercentSign'].value);
+      if (isValidArabicPercentSign(pc)) {
+        numPatch.arabicPercentSign = values['localization.arabicPercentSign'].enabled ? pc : 'standard';
+      }
+    }
+    if (values['localization.autoConvertDomDigits']) {
+      numPatch.autoConvertDom =
+        values['localization.autoConvertDomDigits'].enabled &&
+        Boolean(values['localization.autoConvertDomDigits'].value);
+    }
+    if (values['localization.normalizeArabicInput']) {
+      numPatch.normalizeArabicInput =
+        values['localization.normalizeArabicInput'].enabled &&
+        Boolean(values['localization.normalizeArabicInput'].value);
+    }
+    if (values['currency_units.moneyDecimalsMode']) {
+      const m = String(values['currency_units.moneyDecimalsMode'].value);
+      if (m === 'auto' || m === 'fixed') {
+        numPatch.moneyDecimalsMode = values['currency_units.moneyDecimalsMode'].enabled ? m : 'auto';
+      }
+    }
+    if (values['currency_units.moneyDecimals']) {
+      numPatch.moneyDecimals = values['currency_units.moneyDecimals'].enabled
+        ? clampDecimals(values['currency_units.moneyDecimals'].value, 2)
+        : 2;
+    }
+    if (values['currency_units.qtyDecimals']) {
+      numPatch.qtyDecimals = values['currency_units.qtyDecimals'].enabled
+        ? clampDecimals(values['currency_units.qtyDecimals'].value, 2)
+        : 2;
+    }
+    if (Object.keys(numPatch).length > 0) {
+      const mergedNum = { ...numeralPolicyRef.current, ...numPatch };
+      numeralPolicyRef.current = mergedNum;
+      setNumeralPolicyState(mergedNum);
+      writeSafeStorage('local', 'bravo_numeral_policy_v1', JSON.stringify(mergedNum));
+      writeSafeStorage('local', 'bravo_numerals', mergedNum.style);
+    }
+    if (values['currency_units.unitLabelDisplay']) {
+      const ud = String(values['currency_units.unitLabelDisplay'].value);
+      if (isValidUnitLabelDisplay(ud)) {
+        const nextUd: UnitLabelDisplay = values['currency_units.unitLabelDisplay'].enabled ? ud : 'auto';
+        setUnitLabelDisplayState(nextUd);
+        writeSafeStorage('local', 'bravo_unit_label_display_v1', nextUd);
+      }
+    }
+    if (values['theme.uiFont']) {
+      const uf = String(values['theme.uiFont'].value);
+      if (isValidUiFont(uf) && values['theme.uiFont'].enabled) {
+        setUiFontState(uf);
+        writeSafeStorage('local', 'bravo_ui_font_v1', uf);
+      }
+    }
+    if (values['theme.numFont']) {
+      const nf = String(values['theme.numFont'].value);
+      if (isValidNumFont(nf) && values['theme.numFont'].enabled) {
+        setNumFontState(nf);
+        writeSafeStorage('local', 'bravo_num_font_v1', nf);
+      }
+    }
     if (values['theme.fontScale']) {
       const nextScale = values['theme.fontScale'].enabled ? clampFontScale(values['theme.fontScale'].value) : DEFAULT_FONT_SCALE;
       setFontScaleState(nextScale);
@@ -1038,6 +1479,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (stRes.ok) {
           const stData = await stRes.json();
           if (stData.values) applyServerSettingsMap(stData.values);
+          if (Array.isArray(stData.units) && stData.units.length > 0) {
+            setUnitsFromServer(stData.units as Record<string, unknown>[]);
+          }
           if (Array.isArray(stData.currencies) && stData.currencies.length > 0) {
             const hasSavedLocal = Boolean(readSafeStorage('local', 'bravo_usd_rates_v1'));
             if (!hasSavedLocal) {
@@ -1058,8 +1502,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // ignore if offline
       }
     },
-    [applyServerSettingsMap]
+    [applyServerSettingsMap, setUnitsFromServer]
   );
+
+  const refreshUnits = useCallback(async () => {
+    await hydrateTenantSettings();
+  }, [hydrateTenantSettings]);
 
   const completeLogin = useCallback(
     async (payload: {
@@ -1409,10 +1857,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.email, isOnline, fxMeta.autoSync, fxMeta.refreshHours]);
 
+  const activeUnits = useMemo(() => units.filter((u) => u.is_active !== false), [units]);
+  const containerUnits = useMemo(
+    () => activeUnits.filter((u) => u.category === 'container'),
+    [activeUnits]
+  );
+  const cartonUnits = useMemo(
+    () => activeUnits.filter((u) => u.category === 'carton'),
+    [activeUnits]
+  );
+  const unitDefs = useMemo(() => toUnitDefinitions(units), [units]);
+  const fmtUnit = useCallback(
+    (code: string | null | undefined, opts?: { compact?: boolean }) =>
+      formatUnitLabel(code, unitDefs, {
+        locale,
+        display: unitLabelDisplay,
+        compact: opts?.compact ?? true,
+      }),
+    [locale, unitDefs, unitLabelDisplay]
+  );
+
   const tr = useCallback((key: string) => translateKey(locale, key), [locale]);
+  const fmtDigits = useCallback(
+    (input: string) => formatDigits(input, effectiveNumeralStyle, locale, numeralFormatOpts),
+    [effectiveNumeralStyle, locale, numeralFormatOpts]
+  );
+  const parseNum = useCallback(
+    (value: unknown, fallback = 0) => parseLocalizedNumber(value, fallback),
+    []
+  );
   const fmtNum = useCallback(
-    (v: string | number | null | undefined, decimals = 2) => formatNumber(v, { decimals, numeralStyle, locale }),
-    [numeralStyle, locale]
+    (v: string | number | null | undefined, decimals?: number) =>
+      formatNumber(v, {
+        decimals: decimals ?? numeralPolicy.qtyDecimals,
+        numeralStyle: effectiveNumeralStyle,
+        locale,
+        ...numeralFormatOpts,
+      }),
+    [effectiveNumeralStyle, locale, numeralFormatOpts, numeralPolicy.qtyDecimals]
   );
   const convertAmount = useCallback(
     (v: string | number | null | undefined, fromCode?: string, toCode?: string) => {
@@ -1427,10 +1909,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const sourceCode = (currency || user?.baseCurrency || 'EGP').toUpperCase();
       const targetCode = (activeCurrency || user?.baseCurrency || 'EGP').toUpperCase();
       const converted = convertViaUsd(v, sourceCode, targetCode, usdRates);
-      const dec = decimals ?? getCurrencyDef(targetCode).decimals;
-      return formatCurrency(converted, targetCode, { decimals: dec, numeralStyle, locale: currencyDisplayLocale });
+      const dec =
+        decimals !== undefined
+          ? decimals
+          : numeralPolicy.moneyDecimalsMode === 'fixed'
+            ? numeralPolicy.moneyDecimals
+            : getCurrencyDef(targetCode).decimals;
+      return formatCurrency(converted, targetCode, {
+        decimals: dec,
+        numeralStyle: effectiveNumeralStyle,
+        locale: currencyDisplayLocale,
+        ...numeralFormatOpts,
+      });
     },
-    [activeCurrency, currencyDisplayLocale, numeralStyle, usdRates, user?.baseCurrency]
+    [
+      activeCurrency,
+      currencyDisplayLocale,
+      effectiveNumeralStyle,
+      numeralFormatOpts,
+      numeralPolicy.moneyDecimals,
+      numeralPolicy.moneyDecimalsMode,
+      usdRates,
+      user?.baseCurrency,
+    ]
   );
   const fmtMoney = useCallback(
     (v: string | number | null | undefined, currency?: string, decimals?: number): React.ReactNode => {
@@ -1438,8 +1939,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const targetCode = (activeCurrency || user?.baseCurrency || 'EGP').toUpperCase();
       const converted = convertViaUsd(v, sourceCode, targetCode, usdRates);
       const def = getCurrencyDef(targetCode);
-      const dec = decimals ?? def.decimals;
-      const numStr = formatNumber(converted, { decimals: dec, numeralStyle, locale });
+      const dec =
+        decimals !== undefined
+          ? decimals
+          : numeralPolicy.moneyDecimalsMode === 'fixed'
+            ? numeralPolicy.moneyDecimals
+            : def.decimals;
+      const numStr = formatNumber(converted, {
+        decimals: dec,
+        numeralStyle: effectiveNumeralStyle,
+        locale,
+        ...numeralFormatOpts,
+      });
       const chipLabel = getCurrencyShortLabel(targetCode, currencyDisplayLocale);
       const currTitle = getCurrencyName(targetCode, currencyDisplayLocale);
       return (
@@ -1458,7 +1969,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         </span>
       );
     },
-    [activeCurrency, currencyDisplayLocale, locale, numeralStyle, usdRates, user?.baseCurrency]
+    [
+      activeCurrency,
+      currencyDisplayLocale,
+      effectiveNumeralStyle,
+      locale,
+      numeralFormatOpts,
+      numeralPolicy.moneyDecimals,
+      numeralPolicy.moneyDecimalsMode,
+      usdRates,
+      user?.baseCurrency,
+    ]
   );
 
   return (
@@ -1478,7 +1999,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLocale,
         rtl,
         numeralStyle,
+        effectiveNumeralStyle,
         setNumeralStyle,
+        numeralPolicy,
+        numeralFormatOpts,
+        updateNumeralPolicy,
+        resetNumeralPolicy,
         uiFont,
         setUiFont,
         numFont,
@@ -1487,6 +2013,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setFontScale,
         textClarity,
         setTextClarity,
+        units,
+        activeUnits,
+        containerUnits,
+        cartonUnits,
+        unitLabelDisplay,
+        setUnitLabelDisplay,
+        setUnitsFromServer,
+        refreshUnits,
+        fmtUnit,
         activeCurrency,
         setActiveCurrency,
         currencyPolicy,
@@ -1511,6 +2046,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTheme,
         tr,
         fmtNum,
+        fmtDigits,
+        parseNum,
         fmtMoney,
         fmtMoneyText,
         isOnline,

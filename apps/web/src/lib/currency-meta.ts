@@ -1,4 +1,11 @@
-import { WORLD_CURRENCIES, getDefaultUsdRatesMap, type CurrencyDefinition } from '@bravo/core/client';
+import {
+  WORLD_CURRENCIES,
+  formatDigits,
+  getDefaultUsdRatesMap,
+  type CurrencyDefinition,
+  type NumeralFormatOptions,
+  type NumeralStyle,
+} from '@bravo/core/client';
 
 export interface CurrencyVisualMeta {
   code: string;
@@ -287,13 +294,21 @@ export function getCurrencyRegion(code: string, locale: 'ar' | 'en' | 'fr' = 'ar
   return locale === 'ar' ? vis.regionAr : locale === 'fr' ? vis.regionFr : vis.regionEn;
 }
 
-/** Localized 1-USD peg pill text (zero mixed languages). */
-export function formatUsdPegLabel(code: string, rate: number, locale: 'ar' | 'en' | 'fr' = 'ar'): string {
+/** Localized 1-USD peg pill text (zero mixed languages, numeral-system aware). */
+export function formatUsdPegLabel(
+  code: string,
+  rate: number,
+  locale: 'ar' | 'en' | 'fr' = 'ar',
+  numeralStyle: NumeralStyle = 'auto',
+  fmtOpts?: NumeralFormatOptions
+): string {
   const upper = (code || 'EGP').toUpperCase();
-  const valStr = upper === 'USD' ? '1.00' : rate >= 10 ? rate.toFixed(2) : rate.toFixed(3);
-  if (locale === 'ar') return `1 دولار = ${valStr}`;
-  if (locale === 'fr') return `1 $ US = ${valStr}`;
-  return `1 USD = ${valStr}`;
+  const rawVal = upper === 'USD' ? '1.00' : rate >= 10 ? rate.toFixed(2) : rate.toFixed(3);
+  const one = formatDigits('1', numeralStyle, locale, fmtOpts);
+  const valStr = formatDigits(rawVal, numeralStyle, locale, fmtOpts);
+  if (locale === 'ar') return `${one} دولار = ${valStr}`;
+  if (locale === 'fr') return `${one} $ US = ${valStr}`;
+  return `${one} USD = ${valStr}`;
 }
 
 export function isSupportedCurrency(code: string | null | undefined): code is string {

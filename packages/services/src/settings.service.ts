@@ -10,7 +10,7 @@ import {
   toDec,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
-import { openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { DomainError, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 
 export async function getAllSettings(
   ctx: AuthContext,
@@ -45,7 +45,12 @@ export async function getAllSettings(
   const changelog = await conn.queryRaw('SELECT * FROM public.settings_changelog ORDER BY changed_at DESC LIMIT 60');
   const currencies = await conn.queryRaw('SELECT * FROM public.currencies ORDER BY is_base DESC, code ASC');
   const fxHistory = await conn.queryRaw('SELECT * FROM public.exchange_rate_history ORDER BY recorded_at DESC LIMIT 40');
-  const units = await conn.queryRaw('SELECT * FROM public.units_of_measure ORDER BY dimension, is_custom, code');
+  await ensureUnitPackagingColumns(conn);
+  const units = await conn.queryRaw(
+    `SELECT * FROM public.units_of_measure
+     ORDER BY CASE category WHEN 'measure' THEN 0 WHEN 'container' THEN 1 WHEN 'carton' THEN 2 ELSE 3 END,
+              dimension, is_custom, code`
+  );
 
   return {
     engines: SETTINGS_ENGINES,
@@ -296,27 +301,291 @@ export async function syncUsdPeggedRates(
   };
 }
 
+export interface CustomUnitPayload {
+  code: string;
+  nameAr: string;
+  nameEn?: string;
+  nameFr?: string;
+  dimension: 'mass' | 'volume' | 'count' | 'length' | 'area';
+  category?: 'measure' | 'container' | 'carton';
+  factorToBase: string | number;
+  netWeightG?: string | number | null;
+  netVolumeMl?: string | number | null;
+  unitsPerPack?: string | number | null;
+  innerUnitCode?: string | null;
+  tareWeightG?: string | number | null;
+  dimensionsCm?: string | null;
+  defaultCost?: string | number | null;
+  notes?: string | null;
+  isActive?: boolean;
+}
+
+export interface UnitDbRow {
+  id: string;
+  code: string;
+  name_ar: string;
+  name_en: string;
+  name_fr: string;
+  dimension: 'mass' | 'volume' | 'count' | 'length' | 'area';
+  category: 'measure' | 'container' | 'carton';
+  factor_to_base: string;
+  net_weight_g: string | null;
+  net_volume_ml: string | null;
+  units_per_pack: string | null;
+  inner_unit_code: string | null;
+  tare_weight_g: string | null;
+  dimensions_cm: string | null;
+  default_cost: string | null;
+  notes: string | null;
+  is_active: boolean;
+  is_custom: boolean;
+}
+
+const VALID_DIMENSIONS = new Set(['mass', 'volume', 'count', 'length', 'area']);
+const VALID_CATEGORIES = new Set(['measure', 'container', 'carton']);
+
+function toNullableDecimalStr(v: string | number | null | undefined, maxScale = 4): string | null {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  const d = toDec(v);
+  if (d.lt(0)) throw new DomainError('UNIT_VALUE_INVALID', 'القيمة الرقمية يجب أن تكون أكبر من أو تساوي صفر', 400);
+  return d.toFixed(maxScale);
+}
+
+async function ensureUnitPackagingColumns(conn: Awaited<ReturnType<typeof openVerifiedTenant>>): Promise<void> {
+  const cols: [string, string][] = [
+    ['category', "TEXT NOT NULL DEFAULT 'measure'"],
+    ['net_weight_g', 'NUMERIC(18,4)'],
+    ['net_volume_ml', 'NUMERIC(18,4)'],
+    ['units_per_pack', 'NUMERIC(18,4)'],
+    ['inner_unit_code', 'TEXT'],
+    ['tare_weight_g', 'NUMERIC(18,4)'],
+    ['dimensions_cm', 'TEXT'],
+    ['default_cost', 'NUMERIC(18,4)'],
+    ['notes', 'TEXT'],
+    ['is_active', 'BOOLEAN NOT NULL DEFAULT TRUE'],
+  ];
+  for (const [col, def] of cols) {
+    await conn.queryRaw(`ALTER TABLE public.units_of_measure ADD COLUMN IF NOT EXISTS ${col} ${def}`).catch(() => {});
+  }
+}
+
+export async function listTenantUnits(
+  ctx: AuthContext,
+  manager: MultiTenantDbManager = getDbManager()
+): Promise<UnitDbRow[]> {
+  const conn = await openVerifiedTenant(ctx, manager);
+  await ensureUnitPackagingColumns(conn);
+  return conn.queryRaw<UnitDbRow>(
+    `SELECT * FROM public.units_of_measure
+     ORDER BY CASE category WHEN 'measure' THEN 0 WHEN 'container' THEN 1 WHEN 'carton' THEN 2 ELSE 3 END,
+              dimension, is_custom, code`
+  );
+}
+
 export async function addCustomUnit(
   ctx: AuthContext,
-  input: { code: string; nameAr: string; nameEn: string; dimension: 'mass' | 'volume' | 'count' | 'length' | 'area'; factorToBase: string | number },
+  input: CustomUnitPayload,
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'settings', 'settings');
   const conn = await openVerifiedTenant(ctx, manager);
-  const id = generateUuid();
-  await conn.queryRaw(
-    `INSERT INTO public.units_of_measure (id, code, name_ar, name_en, dimension, factor_to_base, is_custom)
-     VALUES ($1,$2,$3,$4,$5,$6,TRUE)`,
-    [id, input.code.trim().toLowerCase(), input.nameAr, input.nameEn, input.dimension, String(input.factorToBase)]
+  await ensureUnitPackagingColumns(conn);
+
+  const code = String(input.code || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-z0-9_.-]/g, '');
+  if (!code || code.length < 1 || code.length > 32) {
+    throw new DomainError('UNIT_CODE_INVALID', 'يرجى إدخال كود وحدة صالح بالإنجليزية (1 إلى 32 حرفًا)', 400);
+  }
+  const nameAr = String(input.nameAr || '').trim();
+  if (!nameAr) {
+    throw new DomainError('UNIT_NAME_REQUIRED', 'يرجى إدخال الاسم العربي للوحدة أو العبوة', 400);
+  }
+  const nameEn = String(input.nameEn || '').trim() || nameAr;
+  const nameFr = String(input.nameFr || '').trim() || nameEn;
+  const dimension = VALID_DIMENSIONS.has(String(input.dimension)) ? input.dimension : 'count';
+  const category = VALID_CATEGORIES.has(String(input.category)) ? input.category! : 'measure';
+  const factorDec = toDec(input.factorToBase ?? 1);
+  if (factorDec.lte(0)) {
+    throw new DomainError('UNIT_FACTOR_INVALID', 'معامل التحويل يجب أن يكون أكبر من صفر', 400);
+  }
+
+  const existing = await conn.queryRaw<{ id: string }>(
+    'SELECT id FROM public.units_of_measure WHERE LOWER(code) = $1',
+    [code]
   );
+  if (existing.length > 0) {
+    throw new DomainError('UNIT_CODE_EXISTS', `الكود (${code}) موجود بالفعل، اختر كودًا آخر أو عدّل الوحدة الحالية`, 409);
+  }
+
+  const id = generateUuid();
+  const netWeightG = toNullableDecimalStr(input.netWeightG);
+  const netVolumeMl = toNullableDecimalStr(input.netVolumeMl);
+  const unitsPerPack = toNullableDecimalStr(input.unitsPerPack);
+  const tareWeightG = toNullableDecimalStr(input.tareWeightG);
+  const defaultCost = toNullableDecimalStr(input.defaultCost);
+  const innerUnitCode = input.innerUnitCode ? String(input.innerUnitCode).trim().toLowerCase() : null;
+  const dimensionsCm = input.dimensionsCm ? String(input.dimensionsCm).trim().slice(0, 80) : null;
+  const notes = input.notes ? String(input.notes).trim().slice(0, 240) : null;
+  const isActive = input.isActive !== false;
+
+  await conn.queryRaw(
+    `INSERT INTO public.units_of_measure (
+       id, code, name_ar, name_en, name_fr, dimension, category, factor_to_base,
+       net_weight_g, net_volume_ml, units_per_pack, inner_unit_code, tare_weight_g,
+       dimensions_cm, default_cost, notes, is_active, is_custom
+     )
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,TRUE)`,
+    [
+      id, code, nameAr, nameEn, nameFr, dimension, category, factorDec.toFixed(8),
+      netWeightG, netVolumeMl, unitsPerPack, innerUnitCode, tareWeightG,
+      dimensionsCm, defaultCost, notes, isActive,
+    ]
+  );
+
+  const [created] = await conn.queryRaw<UnitDbRow>('SELECT * FROM public.units_of_measure WHERE id = $1', [id]);
   await recordAudit(conn, ctx, {
     action: 'CUSTOM_UNIT_CREATED',
     module: 'settings',
     entityType: 'unit_of_measure',
     entityId: id,
-    after: { code: input.code.trim().toLowerCase(), nameAr: input.nameAr, dimension: input.dimension, factorToBase: input.factorToBase },
+    after: {
+      code,
+      nameAr,
+      category,
+      dimension,
+      factorToBase: factorDec.toString(),
+      netWeightG,
+      netVolumeMl,
+      unitsPerPack,
+      defaultCost,
+    },
   });
-  return { id, ...input };
+  return { id, unit: created };
+}
+
+export async function updateCustomUnit(
+  ctx: AuthContext,
+  input: Partial<CustomUnitPayload> & { id: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'settings', 'settings');
+  const conn = await openVerifiedTenant(ctx, manager);
+  await ensureUnitPackagingColumns(conn);
+
+  const rows = await conn.queryRaw<UnitDbRow>('SELECT * FROM public.units_of_measure WHERE id = $1', [String(input.id)]);
+  if (rows.length === 0) {
+    throw new DomainError('UNIT_NOT_FOUND', 'الوحدة المطلوبة غير موجودة', 404);
+  }
+  const prev = rows[0];
+  const nameAr = input.nameAr !== undefined ? String(input.nameAr).trim() || prev.name_ar : prev.name_ar;
+  const nameEn = input.nameEn !== undefined ? String(input.nameEn).trim() || prev.name_en : prev.name_en;
+  const nameFr = input.nameFr !== undefined ? String(input.nameFr).trim() : prev.name_fr;
+  const dimension =
+    prev.is_custom && input.dimension && VALID_DIMENSIONS.has(String(input.dimension))
+      ? input.dimension
+      : prev.dimension;
+  const category =
+    input.category && VALID_CATEGORIES.has(String(input.category))
+      ? input.category
+      : prev.category;
+  const factorStr =
+    prev.is_custom && input.factorToBase !== undefined && String(input.factorToBase).trim() !== ''
+      ? (() => {
+          const d = toDec(input.factorToBase);
+          if (d.lte(0)) throw new DomainError('UNIT_FACTOR_INVALID', 'معامل التحويل يجب أن يكون أكبر من صفر', 400);
+          return d.toFixed(8);
+        })()
+      : prev.factor_to_base;
+
+  const netWeightG = input.netWeightG !== undefined ? toNullableDecimalStr(input.netWeightG) : prev.net_weight_g;
+  const netVolumeMl = input.netVolumeMl !== undefined ? toNullableDecimalStr(input.netVolumeMl) : prev.net_volume_ml;
+  const unitsPerPack = input.unitsPerPack !== undefined ? toNullableDecimalStr(input.unitsPerPack) : prev.units_per_pack;
+  const tareWeightG = input.tareWeightG !== undefined ? toNullableDecimalStr(input.tareWeightG) : prev.tare_weight_g;
+  const defaultCost = input.defaultCost !== undefined ? toNullableDecimalStr(input.defaultCost) : prev.default_cost;
+  const innerUnitCode =
+    input.innerUnitCode !== undefined
+      ? input.innerUnitCode
+        ? String(input.innerUnitCode).trim().toLowerCase()
+        : null
+      : prev.inner_unit_code;
+  const dimensionsCm =
+    input.dimensionsCm !== undefined
+      ? input.dimensionsCm
+        ? String(input.dimensionsCm).trim().slice(0, 80)
+        : null
+      : prev.dimensions_cm;
+  const notes =
+    input.notes !== undefined
+      ? input.notes
+        ? String(input.notes).trim().slice(0, 240)
+        : null
+      : prev.notes;
+  const isActive = input.isActive !== undefined ? Boolean(input.isActive) : prev.is_active;
+
+  await conn.queryRaw(
+    `UPDATE public.units_of_measure
+     SET name_ar = $2, name_en = $3, name_fr = $4, dimension = $5, category = $6,
+         factor_to_base = $7, net_weight_g = $8, net_volume_ml = $9, units_per_pack = $10,
+         inner_unit_code = $11, tare_weight_g = $12, dimensions_cm = $13, default_cost = $14,
+         notes = $15, is_active = $16
+     WHERE id = $1`,
+    [
+      prev.id, nameAr, nameEn, nameFr, dimension, category,
+      factorStr, netWeightG, netVolumeMl, unitsPerPack,
+      innerUnitCode, tareWeightG, dimensionsCm, defaultCost,
+      notes, isActive,
+    ]
+  );
+
+  const [updated] = await conn.queryRaw<UnitDbRow>('SELECT * FROM public.units_of_measure WHERE id = $1', [prev.id]);
+  await recordAudit(conn, ctx, {
+    action: 'CUSTOM_UNIT_UPDATED',
+    module: 'settings',
+    entityType: 'unit_of_measure',
+    entityId: prev.id,
+    before: { code: prev.code, nameAr: prev.name_ar, category: prev.category, factorToBase: prev.factor_to_base, isActive: prev.is_active },
+    after: { code: prev.code, nameAr, category, factorToBase: factorStr, netWeightG, netVolumeMl, unitsPerPack, defaultCost, isActive },
+  });
+  return { id: prev.id, unit: updated };
+}
+
+export async function deleteCustomUnit(
+  ctx: AuthContext,
+  unitId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'settings', 'settings');
+  const conn = await openVerifiedTenant(ctx, manager);
+  await ensureUnitPackagingColumns(conn);
+
+  const rows = await conn.queryRaw<UnitDbRow>('SELECT * FROM public.units_of_measure WHERE id = $1', [String(unitId)]);
+  if (rows.length === 0) {
+    throw new DomainError('UNIT_NOT_FOUND', 'الوحدة المطلوبة غير موجودة', 404);
+  }
+  const unit = rows[0];
+  if (!unit.is_custom) {
+    throw new DomainError('UNIT_BUILTIN_LOCKED', 'لا يمكن حذف وحدة أساسية للنظام — يمكنك تعديل اسمها أو تعطيلها بدلًا من ذلك', 400);
+  }
+  const usedItems = await conn.queryRaw<{ cnt: string }>(
+    'SELECT COUNT(*)::text AS cnt FROM public.items WHERE LOWER(uom_code) = LOWER($1)',
+    [unit.code]
+  );
+  if (Number(usedItems[0]?.cnt || 0) > 0) {
+    throw new DomainError('UNIT_IN_USE', `الوحدة (${unit.name_ar}) مستخدمة في ${usedItems[0].cnt} صنف — يمكنك تعطيلها بدلًا من حذفها`, 409);
+  }
+
+  await conn.queryRaw('DELETE FROM public.units_of_measure WHERE id = $1', [unit.id]);
+  await recordAudit(conn, ctx, {
+    action: 'CUSTOM_UNIT_DELETED',
+    module: 'settings',
+    entityType: 'unit_of_measure',
+    entityId: unit.id,
+    before: { code: unit.code, nameAr: unit.name_ar, category: unit.category, dimension: unit.dimension },
+  });
+  return { ok: true, id: unit.id, code: unit.code };
 }
 
 export async function uploadMediaAsset(

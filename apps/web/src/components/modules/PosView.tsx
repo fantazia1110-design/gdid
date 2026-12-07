@@ -2,15 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Trash2,
-  Plus,
-  Minus,
-} from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { assetUrl } from '@/lib/static-preview';
-import { DeptBadge, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
+import { DeptBadge, FullFrameImage, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
 
 interface PosProduct {
   id: string;
@@ -30,7 +24,7 @@ interface CartLine {
 }
 
 export function PosView() {
-  const { apiFetch, fmtMoney, fmtMoneyText, fmtNum, toast, tenantSwitchCounter, user } = useApp();
+  const { apiFetch, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, toast, tenantSwitchCounter, user } = useApp();
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [dept, setDept] = useState<string>('all');
   const [warehouseId, setWarehouseId] = useState('');
@@ -241,28 +235,28 @@ export function PosView() {
                   className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col relative cursor-pointer"
                   style={inCart > 0 ? { borderColor: 'var(--accent)' } : undefined}
                 >
-                  <div className="relative h-36 bg-black/50 overflow-hidden">
-                    <img
-                      src={assetUrl(p.image_url || '/images/dept-perfumes.png')}
+                  <div className="relative aspect-[11/6] w-full bg-[#06080d] overflow-hidden border-b border-white/10">
+                    <FullFrameImage
+                      src={p.image_url || '/images/dept-perfumes.jpg'}
                       alt={p.name_ar}
-                      className="h-full w-full object-cover bravo-img-zoom"
+                      className="h-full w-full"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
-                    <div className="absolute top-2.5 start-2.5">
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/45 to-transparent" />
+                    <div className="absolute top-2.5 start-2.5 z-20">
                       <DeptBadge department={p.department} />
                     </div>
                     {inCart > 0 && (
                       <motion.span
                         initial={{ scale: 0.5 }}
                         animate={{ scale: 1 }}
-                        className="absolute top-2.5 end-2.5 h-6 min-w-6 px-1.5 rounded-full text-[11px] font-num font-extrabold flex items-center justify-center shadow-lg"
+                        className="absolute top-2.5 end-2.5 z-20 h-6 min-w-6 px-1.5 rounded-full text-[11px] font-num font-extrabold flex items-center justify-center shadow-lg"
                         style={{ background: 'var(--accent)', color: 'var(--accent-contrast)' }}
                       >
                         {inCart}×
                       </motion.span>
                     )}
-                    <div className="absolute bottom-2 end-2.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-2.5 py-0.5 text-[10px] font-num font-bold text-emerald-300">
-                      {fmtNum(p.qty_available, 0)} {p.uom_code}
+                    <div className="absolute bottom-2 end-2.5 z-20 rounded-full bg-black/75 backdrop-blur-md border border-white/15 px-2.5 py-0.5 text-[10px] font-num font-bold text-emerald-300">
+                      {fmtNum(p.qty_available, 0)} {fmtUnit(p.uom_code)}
                     </div>
                   </div>
                   <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
@@ -280,7 +274,7 @@ export function PosView() {
                         className="flex h-6 w-6 items-center justify-center rounded-lg opacity-70 group-hover:opacity-100 transition-opacity"
                         style={{ background: 'var(--surface-pill)' }}
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Icon3D name="plus" size="sm" glow={false} />
                       </span>
                     </div>
                   </div>
@@ -317,7 +311,7 @@ export function PosView() {
 
             {cart.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-center" style={{ color: 'var(--text-muted)' }}>
-                <Icon3D name="cart" className="h-10 w-10 opacity-70" />
+                <Icon3D name="cart" size="2xl" className="opacity-75" />
                 <p className="text-xs font-medium">اضغط على أي منتج أو امسح الباركود</p>
               </div>
             ) : (
@@ -350,7 +344,7 @@ export function PosView() {
                           className="rounded-lg p-1.5 cursor-pointer"
                           style={{ background: 'var(--surface-pill)' }}
                         >
-                          <Minus className="h-3 w-3" />
+                          <Icon3D name="minus" size="xs" glow={false} />
                         </button>
                         <span className="font-num font-extrabold w-6 text-center">{l.qty}</span>
                         <button
@@ -361,14 +355,14 @@ export function PosView() {
                           className="rounded-lg p-1.5 cursor-pointer"
                           style={{ background: 'var(--surface-pill)' }}
                         >
-                          <Plus className="h-3 w-3" />
+                          <Icon3D name="plus" size="xs" glow={false} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setCart((p) => p.filter((x) => x.item.id !== l.item.id))}
                           className="text-rose-400 p-1.5 hover:bg-rose-500/15 rounded-lg cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Icon3D name="trash" size="sm" glow={false} />
                         </button>
                       </div>
                     </motion.div>

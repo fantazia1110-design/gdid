@@ -5,8 +5,9 @@ import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers'
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const department = extractDepartmentScope(req);
+  const qualityTier = req.nextUrl.searchParams.get('qualityTier') ?? undefined;
   const search = req.nextUrl.searchParams.get('search') ?? undefined;
-  return NextResponse.json(await listFormulations(ctx, { department, search }));
+  return NextResponse.json(await listFormulations(ctx, { department, qualityTier, search }));
 });
 
 export const POST = withApi(async (req) => {

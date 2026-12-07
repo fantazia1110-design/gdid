@@ -1,18 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import {
-  Plus,
-  Play,
-  RotateCcw,
-  Eye,
-} from 'lucide-react';
+import { getQualityTierLabel } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, Modal, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
+import { DataTable, DeptBadge, Modal, QualityTierBadge, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
 
 interface MoRow {
   id: string; order_no: string; department: string; formula_code: string; formula_name_ar: string;
+  formula_quality_tier?: string;
   version_no: number; planned_weight_kg: string; planned_units: number; completed_units: number;
   scrap_units: number; status: string; planned_raw_cost: string; planned_pkg_cost: string;
   planned_overhead: string; actual_raw_cost: string; actual_pkg_cost: string; actual_overhead: string;
@@ -23,9 +19,9 @@ const sumStr = (...vals: (string | number | null | undefined)[]) =>
   vals.reduce<number>((a, v) => a + (Number(v) || 0), 0);
 
 export function ManufacturingView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, toast, viewModes, tenantSwitchCounter } = useApp();
+  const { apiFetch, locale, fmtMoney, fmtNum, fmtUnit, containerUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter } = useApp();
   const [orders, setOrders] = useState<MoRow[]>([]);
-  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string }[]>([]);
+  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
   const [fgItems, setFgItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
   const [packItems, setPackItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
@@ -55,7 +51,7 @@ export function ManufacturingView() {
     try {
       const [mRes, fRes, iRes] = await Promise.all([
         apiFetch<{ orders: MoRow[] }>('/api/v1/manufacturing'),
-        apiFetch<{ formulations: { id: string; code: string; name_ar: string }[] }>('/api/v1/formulations'),
+        apiFetch<{ formulations: { id: string; code: string; name_ar: string; quality_tier?: string }[] }>('/api/v1/formulations'),
         apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; item_type: string }[] }>('/api/v1/inventory'),
       ]);
       setOrders(mRes.orders || []);
@@ -165,7 +161,7 @@ export function ManufacturingView() {
           <>
             <ViewToggle sectionCode="manufacturing" />
             <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" /> أمر تصنيع جديد
+              <Icon3D name="plus" size="sm" glow={false} /> أمر تصنيع جديد
             </button>
           </>
         }
@@ -178,9 +174,12 @@ export function ManufacturingView() {
             return (
               <div key={mo.id} className="bravo-card bravo-card-interactive p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="space-y-1">
                     <div className="font-num text-sm font-extrabold">{mo.order_no} {mo.parent_mo_id && <span className="text-[10px] text-amber-400">(إعادة تشغيل)</span>}</div>
-                    <div className="text-xs font-bold mt-0.5">{mo.formula_name_ar}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-bold">{mo.formula_name_ar}</span>
+                      <QualityTierBadge tier={mo.formula_quality_tier} compact size="xs" />
+                    </div>
                   </div>
                   <StatusBadge status={mo.status} />
                 </div>
@@ -206,7 +205,7 @@ export function ManufacturingView() {
           enablePrint
           columns={[
             { key: 'no', header: 'رقم الأمر', sortValue: (r) => r.order_no, render: (r) => <span className="font-num font-extrabold">{r.order_no}</span> },
-            { key: 'fm', header: 'التركيبة', render: (r) => <div><div className="font-bold">{r.formula_name_ar}</div><div className="text-[10px] font-num opacity-60">{r.formula_code} · v{r.version_no}</div></div> },
+            { key: 'fm', header: 'التركيبة', render: (r) => <div className="space-y-0.5"><div className="flex flex-wrap items-center justify-center gap-1.5"><span className="font-bold">{r.formula_name_ar}</span><QualityTierBadge tier={r.formula_quality_tier} compact size="xs" /></div><div className="text-[10px] font-num opacity-60">{r.formula_code} · v{r.version_no}</div></div> },
             { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
             { key: 'wt', header: 'الوزن', align: 'end', render: (r) => <span className="font-num font-bold">{fmtNum(r.planned_weight_kg, 1)} kg</span> },
             { key: 'un', header: 'المنجز / المخطط', align: 'center', render: (r) => <span className="font-num font-bold">{r.completed_units} / {r.planned_units}</span> },
@@ -223,7 +222,7 @@ export function ManufacturingView() {
               key: 'act', header: 'تشغيل', align: 'center',
               render: (r) => (
                 <button type="button" onClick={() => void openDetail(r.id)} className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
-                  <Eye className="h-3.5 w-3.5" /> فتح
+                  <Icon3D name="eye" size="sm" glow={false} /> فتح
                 </button>
               ),
             },
@@ -268,7 +267,7 @@ export function ManufacturingView() {
                 )}
                 {(statusOrder === 'reserved' || statusOrder === 'approved') && (
                   <button type="button" onClick={() => void runAction('issue_materials', {}, 'تم صرف المواد فعليًا من التشغيلات (FEFO/FIFO) وترحيل القيد المحاسبي!')} className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 inline-flex items-center gap-1">
-                    <Play className="h-3.5 w-3.5" /> 2. صرف المواد الفعلي (خصم)
+                    <Icon3D name="play" size="sm" glow={false} /> 2. صرف المواد الفعلي (خصم)
                   </button>
                 )}
                 {['in_progress', 'partial', 'qc_pending'].includes(statusOrder) && (
@@ -278,7 +277,7 @@ export function ManufacturingView() {
                 )}
                 {statusOrder === 'completed' && (
                   <button type="button" onClick={() => void runAction('rework', { reworkWeightKg: 10 }, 'تم فتح أمر إعادة تشغيل (Rework) مرتبط بالأمر الأصلي')} className="bravo-btn rounded-lg border px-3 py-1.5 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <RotateCcw className="h-3.5 w-3.5" /> أمر إعادة تشغيل
+                    <Icon3D name="reset" size="sm" glow={false} /> أمر إعادة تشغيل
                   </button>
                 )}
                 {!['completed', 'cancelled'].includes(statusOrder) && (
@@ -304,7 +303,7 @@ export function ManufacturingView() {
                   <div key={s.item_id} className="flex justify-between border-t border-white/20 pt-1.5 text-white/95">
                     <span><strong>{s.item_code}</strong> — {s.item_name_ar}</span>
                     <span className="font-num text-white">
-                      مطلوب: {fmtNum(s.required_qty, 2)} · متاح: {fmtNum(s.free_stock, 2)} · <strong>عجز: {fmtNum(s.shortage_qty, 2)} {s.uom_code}</strong>
+                      مطلوب: {fmtNum(s.required_qty, 2)} · متاح: {fmtNum(s.free_stock, 2)} · <strong>عجز: {fmtNum(s.shortage_qty, 2)} {fmtUnit(s.uom_code)}</strong>
                     </span>
                   </div>
                 ))}
@@ -401,7 +400,7 @@ export function ManufacturingView() {
                         </td>
                         <td className="text-end whitespace-nowrap">
                           <span className="font-num font-semibold">{fmtNum(m.required_qty, 3)}</span>
-                          <span className="bravo-unit-tag">{m.uom_code}</span>
+                          <span className="bravo-unit-tag">{fmtUnit(m.uom_code)}</span>
                         </td>
                         <td className="text-end font-num text-amber-400 whitespace-nowrap">{fmtNum(m.reserved_qty, 3)}</td>
                         <td className="text-end font-num text-emerald-400 font-extrabold bravo-col-emphasis whitespace-nowrap">
@@ -477,7 +476,7 @@ export function ManufacturingView() {
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="فتح أمر تصنيع جديد" subtitle="يُنشأ كمسودة وفحص فوري للمخزون دون خصم خامات" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} accent="#2563eb">
         <form onSubmit={handleCreate} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">التركيبة المعتمدة</label><BravoSelect value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">{formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar}</option>)}</BravoSelect></div>
+          <div><label className="font-bold block mb-1">التركيبة المعتمدة</label><BravoSelect value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">{formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar} [{getQualityTierLabel(f.quality_tier, 'ar', true)}]</option>)}</BravoSelect></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">المستودع</label><BravoSelect required value={newMo.warehouseId} onChange={(e) => setNewMo({ ...newMo, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
             <div><label className="font-bold block mb-1">المنتج النهائي</label><BravoSelect value={newMo.finishedItemId} onChange={(e) => setNewMo({ ...newMo, finishedItemId: e.target.value })} className="bravo-input w-full px-3 py-2"><option value="">— اختياري —</option>{fgItems.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
@@ -487,6 +486,37 @@ export function ManufacturingView() {
             <div><label className="font-bold block mb-1">وزن الوحدة (g)</label><input type="number" step="1" required value={newMo.unitWeightGrams} onChange={(e) => setNewMo({ ...newMo, unitWeightGrams: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">تكلفة تشغيل مخططة</label><input type="number" value={newMo.plannedOverheadCost} onChange={(e) => setNewMo({ ...newMo, plannedOverheadCost: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
+          {containerUnits.filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0).length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+              <span className="font-bold" style={{ color: 'var(--text-muted)' }}>مقاس عبوة جاهز:</span>
+              {containerUnits
+                .filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0)
+                .slice(0, 8)
+                .map((u) => {
+                  const g = String(Number(u.net_weight_g || u.net_volume_ml));
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => setNewMo({ ...newMo, unitWeightGrams: g })}
+                      className={`rounded-lg border px-2 py-0.5 font-bold cursor-pointer ${
+                        newMo.unitWeightGrams === g ? 'bravo-btn-primary border-transparent' : ''
+                      }`}
+                      style={newMo.unitWeightGrams === g ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      {u.name_ar}
+                    </button>
+                  );
+                })}
+              <button
+                type="button"
+                onClick={() => { setCreateOpen(false); openSettingsTab('units'); }}
+                className="text-amber-400 font-extrabold hover:underline cursor-pointer ms-auto"
+              >
+                + إدارة العبوات
+              </button>
+            </div>
+          )}
           <div className="bravo-table-shell">
             <div className="bravo-table-bar flex justify-between items-center gap-2">
               <span className="font-extrabold text-xs">مواد التعبئة والتغليف (اختياري)</span>

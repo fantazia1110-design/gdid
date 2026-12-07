@@ -2,16 +2,10 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Loader2,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { assetUrl, bravoFetch } from '@/lib/static-preview';
-import { BravoLogo, SpotlightCard } from './ui';
+import { BravoLogo, FullFrameImage, SpotlightCard } from './ui';
 import { Icon3D } from './Icons3D';
 
 const SANDBOX_ACCOUNTS = [
@@ -130,20 +124,20 @@ export function LoginScreen() {
 
   return (
     <div className="min-h-screen bravo-ambient flex flex-col lg:flex-row overflow-hidden">
-      {/* Start: Full-Bleed Luminous Editorial Atelier Panel */}
-      <div className="relative lg:w-[56%] min-h-[290px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-14 border-b lg:border-b-0 lg:border-e border-white/10">
-        {/* Crisp Static Studio Lab Photography (zero sub-pixel shake/jitter) */}
+      {/* Start: Full-Frame Luminous Editorial Atelier Panel */}
+      <div className="relative lg:w-[56%] lg:min-h-screen overflow-hidden flex flex-col justify-between gap-6 p-5 sm:p-8 lg:p-10 xl:p-12 border-b lg:border-b-0 lg:border-e border-white/10 bg-[#06080d]">
+        {/* Soft Ambient Studio Atmosphere (no harsh edges on tall screens) */}
         <img
           src={assetUrl('/images/hero-lab.png')}
-          alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
-          className="absolute inset-0 h-full w-full object-cover object-center select-none pointer-events-none"
+          alt=""
+          aria-hidden="true"
+          className="bravo-img-backdrop opacity-55"
         />
-        {/* Clean Editorial Vignette — keeps the reactors, flasks, and brass highlights vivid! */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(180deg, rgba(6,8,13,0.72) 0%, rgba(6,8,13,0.22) 44%, rgba(6,8,13,0.92) 100%)',
+              'linear-gradient(180deg, rgba(6,8,13,0.72) 0%, rgba(6,8,13,0.52) 48%, rgba(6,8,13,0.92) 100%)',
           }}
         />
         <div
@@ -199,12 +193,28 @@ export function LoginScreen() {
           </div>
         </motion.div>
 
-        {/* Bottom Editorial Showcase Copy + 3 Crisp Division Cards */}
+        {/* Full-Frame Uncropped Hero Lab Showcase (100% visible at every viewport size) */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.985 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.48, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10 w-full max-w-2xl rounded-2xl overflow-hidden border border-amber-200/25 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88)]"
+        >
+          <FullFrameImage
+            src="/images/hero-lab.png"
+            alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
+            loading="eager"
+            zoomable
+            className="aspect-[11/6] w-full"
+          />
+        </motion.div>
+
+        {/* Bottom Editorial Showcase Copy + 3 Crisp Uncropped Division Cards */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 mt-10 lg:mt-0 space-y-6 max-w-2xl"
+          className="relative z-10 space-y-5 max-w-2xl"
         >
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-[11px] font-bold text-amber-200">
@@ -232,27 +242,33 @@ export function LoginScreen() {
             </p>
           </div>
 
-          {/* Luminous 3-Division Mini Gallery */}
-          <div className="hidden sm:grid grid-cols-3 gap-3">
+          {/* Luminous 3-Division Mini Gallery (100% uncropped at every viewport size) */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[
-              { img: assetUrl('/images/dept-detergents.png'), title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
-              { img: assetUrl('/images/dept-cosmetics.png'), title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
-              { img: assetUrl('/images/dept-perfumes.png'), title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
+              { img: '/images/dept-detergents.jpg', title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
+              { img: '/images/dept-cosmetics.jpg', title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
+              { img: '/images/dept-perfumes.jpg', title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
             ].map((d, i) => (
               <motion.div
                 key={d.title}
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.22 + i * 0.08, duration: 0.4 }}
-                className="group relative h-28 rounded-2xl overflow-hidden border border-white/20 shadow-xl"
+                className="group rounded-2xl overflow-hidden border border-white/20 shadow-xl bg-[#090d16] flex flex-col"
               >
-                <img src={d.img} alt={d.title} className="h-full w-full object-cover bravo-img-zoom" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent flex flex-col justify-end p-3">
-                  <span className="text-xs font-extrabold text-white flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full" style={{ background: d.color, boxShadow: `0 0 8px ${d.color}` }} />
-                    {d.title}
+                <FullFrameImage
+                  src={d.img}
+                  alt={d.title}
+                  loading="eager"
+                  zoomable
+                  className="aspect-[11/6] w-full"
+                />
+                <div className="px-2.5 py-2 border-t border-white/10 flex flex-col gap-0.5 bg-black/55">
+                  <span className="text-[11px] sm:text-xs font-extrabold text-white flex items-center gap-1.5 truncate">
+                    <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.color, boxShadow: `0 0 8px ${d.color}` }} />
+                    <span className="truncate">{d.title}</span>
                   </span>
-                  <span className="text-[10px] font-num text-white/65 truncate">{d.sub}</span>
+                  <span className="text-[9.5px] font-num text-white/65 truncate">{d.sub}</span>
                 </div>
               </motion.div>
             ))}
@@ -362,7 +378,7 @@ export function LoginScreen() {
                     className="absolute inset-y-0 end-0 px-3.5 flex items-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <Icon3D name="eye_off" size="sm" glow={false} /> : <Icon3D name="eye" size="sm" glow={false} />}
                   </button>
                 </div>
               </div>

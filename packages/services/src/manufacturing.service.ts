@@ -27,6 +27,7 @@ export async function listManufacturingOrders(
   const dep = department && department !== 'all' ? department : null;
   const orders = await conn.queryRaw(
     `SELECT mo.*, f.code AS formula_code, f.name_ar AS formula_name_ar, f.name_en AS formula_name_en,
+            COALESCE(f.quality_tier, 'medium') AS formula_quality_tier,
             fv.version_no, w.name_ar AS warehouse_name_ar,
             fi.code AS finished_code, fi.name_ar AS finished_name_ar
      FROM public.manufacturing_orders mo
@@ -51,6 +52,7 @@ export async function getManufacturingOrderDetail(
   const conn = await openVerifiedTenant(ctx, manager);
   const rows = await conn.queryRaw<Record<string, unknown>>(
     `SELECT mo.*, f.code AS formula_code, f.name_ar AS formula_name_ar, f.name_en AS formula_name_en,
+            COALESCE(f.quality_tier, 'medium') AS formula_quality_tier,
             f.safety_precautions, f.final_specs, f.equipment_required,
             fv.version_no, w.name_ar AS warehouse_name_ar,
             fi.code AS finished_code, fi.name_ar AS finished_name_ar

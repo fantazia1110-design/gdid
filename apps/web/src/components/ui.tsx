@@ -4,21 +4,18 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  X,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  ZoomIn,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  ArrowUpLeft,
   Check,
-  Search,
-  Sparkles,
-  RotateCcw,
 } from 'lucide-react';
 import { useApp } from './AppContext';
+import { matchesDigitAgnostic } from '@/lib/numeral-engine';
+import { FORMULATION_QUALITY_TIERS, normalizeQualityTier } from '@bravo/core/client';
+import { assetUrl } from '@/lib/static-preview';
 import { Icon3D, type Icon3DName } from './Icons3D';
 import { WORLD_MAP } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
@@ -195,21 +192,17 @@ export function SegmentedTabs<T extends string>({
   const autoId = useId();
   const group = layoutId || layoutGroup || autoId;
   const list = options || tabs || [];
-  const padClass = size === 'sm' ? 'px-2.5 py-1.5 text-[11px]' : 'px-3.5 py-2 text-xs';
+  const padClass = size === 'sm' ? 'min-h-[32px] px-3 py-1 text-[11px]' : 'min-h-[38px] px-3.5 py-1.5 text-xs';
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-1 rounded-2xl p-1 border max-w-full ${className}`}
-      style={{
-        background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className={`bravo-seg-track-3d inline-flex flex-wrap items-center gap-1 rounded-2xl p-1 max-w-full ${className}`}
     >
       {list.map((tab) => {
         const active = tab.id === value;
         const badgeVal = tab.badge ?? tab.count;
         const customBg = tab.color
-          ? `linear-gradient(135deg, ${tab.color}, color-mix(in srgb, ${tab.color} 72%, #000))`
-          : 'linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 55%, var(--accent-deep) 100%)';
+          ? `linear-gradient(155deg, color-mix(in srgb, ${tab.color} 85%, #fff), ${tab.color} 52%, color-mix(in srgb, ${tab.color} 68%, #000))`
+          : 'linear-gradient(155deg, var(--accent-bright) 0%, var(--accent) 52%, var(--accent-deep) 100%)';
         return (
           <button
             key={tab.id}
@@ -224,7 +217,7 @@ export function SegmentedTabs<T extends string>({
               <motion.span
                 layoutId={`seg-${group}`}
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-xl shadow-md"
+                className="bravo-seg-pill-3d absolute inset-0 rounded-xl"
                 style={{ background: customBg }}
               />
             )}
@@ -298,18 +291,18 @@ export function SectionHeader({
       <div className="flex items-start gap-3.5 min-w-0">
         {icon && (
           <div
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-white transition-all duration-300 group-hover:scale-[1.06] group-hover:-rotate-2"
+            className="bravo-icon-tile-3d h-12 w-12 rounded-2xl text-white transition-all duration-300 group-hover:scale-[1.06] group-hover:-rotate-2"
             style={
               useSec
                 ? {
                     background: secTheme.gradient,
-                    borderColor: 'rgba(255,255,255,0.28)',
-                    boxShadow: `0 12px 28px -10px ${secTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.34)`,
+                    borderColor: 'rgba(255,255,255,0.34)',
+                    boxShadow: `0 12px 28px -10px ${secTheme.glow}, inset 0 1.5px 0 rgba(255,255,255,0.44), inset 0 -2.5px 0 rgba(0,0,0,0.28)`,
                   }
                 : {
                     background: solidGradientFor(color).bg,
                     borderColor: solidGradientFor(color).border,
-                    boxShadow: solidGradientFor(color).shadow,
+                    boxShadow: `${solidGradientFor(color).shadow}, inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2.5px 0 rgba(0,0,0,0.28)`,
                   }
             }
           >
@@ -462,8 +455,11 @@ export function KpiCard({
           </div>
           {icon && (
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
-              style={{ background: tone.badgeBg }}
+              className="bravo-icon-tile-3d h-11 w-11 rounded-2xl border-white/30 text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
+              style={{
+                background: tone.badgeBg,
+                boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2px 0 rgba(0,0,0,0.28), 0 8px 18px -8px rgba(0,0,0,0.42)',
+              }}
             >
               {icon}
             </span>
@@ -475,7 +471,12 @@ export function KpiCard({
             {value}
           </div>
           {onClick && (
-            <ArrowUpLeft className="h-4 w-4 shrink-0 text-white/85 transition-transform duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1" />
+            <Icon3D
+              name="arrow_go"
+              size="md"
+              glow={false}
+              className="transition-transform duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1"
+            />
           )}
         </div>
 
@@ -585,6 +586,64 @@ export function DeptBadge({ department }: { department: string }) {
 }
 
 /**
+ * Gleaming 3D badge indicating a formulation's industrial quality tier:
+ * - `vip`     → جودة عالية VIP (Royal Amber Gold)
+ * - `medium`  → جودة متوسطة قياسية (Sapphire Blue)
+ * - `economy` → جودة شعبية تجارية (Emerald Teal)
+ */
+export function QualityTierBadge({
+  tier,
+  compact = false,
+  size = 'sm',
+}: {
+  tier?: string | null;
+  compact?: boolean;
+  size?: 'xs' | 'sm' | 'md';
+}) {
+  const { locale } = useApp();
+  const code = normalizeQualityTier(tier);
+  const meta = FORMULATION_QUALITY_TIERS[code];
+  const label =
+    locale === 'en'
+      ? compact
+        ? meta.shortEn
+        : meta.labelEn
+      : locale === 'fr'
+        ? compact
+          ? meta.shortFr
+          : meta.labelFr
+        : compact
+          ? meta.shortAr
+          : meta.labelAr;
+  const iconName: Icon3DName = code === 'vip' ? 'award' : code === 'medium' ? 'star' : 'layers';
+  const sizeCls =
+    size === 'xs'
+      ? 'px-2 py-0.5 text-[10px] gap-1'
+      : size === 'md'
+        ? 'px-3 py-1 text-[11.5px] gap-1.5'
+        : 'px-2.5 py-0.5 text-[11px] gap-1.5';
+  const iconCls = size === 'xs' ? 'h-3 w-3' : size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
+
+  return (
+    <span
+      title={locale === 'ar' ? `${meta.labelAr} — ${meta.taglineAr}` : `${meta.labelEn} — ${meta.taglineEn}`}
+      className={`bravo-badge-hover inline-flex items-center rounded-full border font-extrabold whitespace-nowrap text-white ${sizeCls}`}
+      style={{
+        background: meta.badgeGradient,
+        borderColor: meta.borderHex,
+        boxShadow:
+          code === 'vip'
+            ? `0 4px 12px -4px ${meta.glowRgba}, inset 0 1px 0 rgba(255,255,255,0.42)`
+            : 'inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 6px -2px rgba(2,6,23,0.45)',
+      }}
+    >
+      <Icon3D name={iconName} className={iconCls} glow={false} />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/**
  * Luxury metallic gleaming currency badge — strictly single-language per active locale.
  * Never renders OS regional-indicator flag emojis (which fall back to Latin "EG/US/SA" on Windows).
  */
@@ -611,6 +670,7 @@ export function CurrencyBadge({
   locale?: 'ar' | 'en' | 'fr';
   className?: string;
 }) {
+  const { effectiveNumeralStyle, numeralFormatOpts } = useApp();
   const upper = (code || 'EGP').toUpperCase();
   const vis = getCurrencyVisual(upper);
   const shortLabel = getCurrencyShortLabel(upper, locale);
@@ -630,7 +690,10 @@ export function CurrencyBadge({
         : shortLabel
       : upper;
   const showDistinctCoin = showCoin && coinLabel !== primaryLabel;
-  const formattedRate = usdRate !== undefined ? formatUsdPegLabel(upper, usdRate, locale) : null;
+  const formattedRate =
+    usdRate !== undefined
+      ? formatUsdPegLabel(upper, usdRate, locale, effectiveNumeralStyle, numeralFormatOpts)
+      : null;
 
   return (
     <span
@@ -665,13 +728,7 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
   const { viewModes, setSectionViewMode, tr } = useApp();
   const mode = viewModes[sectionCode] || 'table';
   return (
-    <div
-      className="inline-flex rounded-xl p-1 border"
-      style={{
-        background: 'color-mix(in srgb, var(--bg-elevated) 82%, transparent)',
-        borderColor: 'var(--border-subtle)',
-      }}
-    >
+    <div className="bravo-seg-track-3d inline-flex rounded-xl p-1">
       {(['table', 'grid'] as const).map((m) => {
         const active = mode === m;
         return (
@@ -679,16 +736,16 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
             key={m}
             type="button"
             onClick={() => setSectionViewMode(sectionCode, m)}
-            className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition-colors"
+            className="relative flex min-h-[30px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors"
             style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
           >
             {active && (
               <motion.span
                 layoutId={`vt-${sectionCode}`}
                 transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                className="absolute inset-0 rounded-lg"
+                className="bravo-seg-pill-3d absolute inset-0 rounded-lg"
                 style={{
-                  background: 'linear-gradient(135deg, var(--accent-bright), var(--accent))',
+                  background: 'linear-gradient(155deg, var(--accent-bright), var(--accent) 55%, var(--accent-deep))',
                 }}
               />
             )}
@@ -787,6 +844,7 @@ export function BravoSelect({
   id,
   name,
   dir,
+  rawNumerals = false,
 }: {
   value?: string | number;
   onChange?: (e: { target: { value: string; name?: string } }) => void;
@@ -807,6 +865,7 @@ export function BravoSelect({
   id?: string;
   name?: string;
   dir?: 'rtl' | 'ltr' | 'auto';
+  rawNumerals?: boolean;
 }) {
   const { locale } = useApp();
   const isAr = locale === 'ar';
@@ -845,13 +904,13 @@ export function BravoSelect({
   const showSearch = searchable !== undefined ? searchable : options.length >= 6;
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return options;
     return options.filter(
       (o) =>
-        o.label.toLowerCase().includes(q) ||
-        o.value.toLowerCase().includes(q) ||
-        (o.hint && o.hint.toLowerCase().includes(q))
+        matchesDigitAgnostic(o.label, q) ||
+        matchesDigitAgnostic(o.value, q) ||
+        (o.hint && matchesDigitAgnostic(o.hint, q))
     );
   }, [options, query]);
 
@@ -1042,6 +1101,7 @@ export function BravoSelect({
     <div
       className={`relative min-w-0 ${cleanExtra.includes('w-full') ? 'w-full block' : 'inline-block max-w-full'}`}
       dir={dir}
+      {...(rawNumerals ? { 'data-numeral-raw': 'true' } : {})}
     >
       {required && (
         <input
@@ -1094,6 +1154,7 @@ export function BravoSelect({
                 data-bravo-select-open="true"
                 role="listbox"
                 dir={dir || (isAr ? 'rtl' : 'ltr')}
+                {...(rawNumerals ? { 'data-numeral-raw': 'true' } : {})}
                 initial={{ opacity: 0, y: pos.openUp ? 6 : -6, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.openUp ? 4 : -4, scale: 0.97 }}
@@ -1115,7 +1176,7 @@ export function BravoSelect({
                       borderColor: 'var(--border-medium)',
                     }}
                   >
-                    <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                    <Icon3D name="search" size="xs" glow={false} />
                     <input
                       ref={searchRef}
                       type="text"
@@ -1140,7 +1201,7 @@ export function BravoSelect({
                         style={{ color: 'var(--text-muted)' }}
                         aria-label="Clear search"
                       >
-                        <X className="h-3 w-3" />
+                        <Icon3D name="close" size="xs" glow={false} />
                       </button>
                     ) : (
                       <span
@@ -1315,13 +1376,13 @@ export function Modal({
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white border border-white/25 shadow-md"
+                  className="bravo-icon-tile-3d h-10 w-10 rounded-xl text-white border-white/30"
                   style={{
                     background: badgeGradient,
-                    boxShadow: '0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,0.28)',
+                    boxShadow: '0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2px 0 rgba(0,0,0,0.28)',
                   }}
                 >
-                  {icon || <Sparkles className="h-4 w-4" />}
+                  {icon || <Icon3D name="sparkles" size="md" glow={false} />}
                 </span>
                 <div className="min-w-0">
                   <h3 className="text-[15px] sm:text-[17px] font-extrabold leading-snug truncate">
@@ -1352,7 +1413,7 @@ export function Modal({
                   aria-label="Close"
                   title="إغلاق (ESC)"
                 >
-                  <X className="h-4 w-4" />
+                  <Icon3D name="close" size="sm" glow={false} />
                 </button>
               </div>
             </div>
@@ -1501,7 +1562,7 @@ export function DataTable<T extends object>({
           className="flex h-12 w-12 items-center justify-center rounded-2xl border"
           style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
         >
-          <Icon3D name="inbox" className="h-8 w-8" />
+          <Icon3D name="inbox" size="2xl" />
         </div>
         <p className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>
           {emptyText}
@@ -1647,7 +1708,7 @@ export function DataTable<T extends object>({
                             className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold cursor-pointer transition hover:brightness-115"
                             style={{ color: 'var(--accent-bright)', background: 'var(--surface-pill)' }}
                           >
-                            <RotateCcw className="h-2.5 w-2.5" />
+                            <Icon3D name="reset" size="xs" glow={false} />
                             الكل
                           </button>
                         )}
@@ -1726,17 +1787,13 @@ export function DataTable<T extends object>({
                     <th
                       key={c.key}
                       data-sorted={isSorted ? 'true' : undefined}
-                      className={
-                        c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                      }
+                      className="text-center"
                     >
                       {c.sortValue ? (
                         <button
                           type="button"
                           onClick={() => toggleSort(c.key)}
-                          className={`inline-flex items-center gap-1.5 cursor-pointer transition-colors hover:text-[var(--text-primary)] ${
-                            c.align === 'end' ? 'flex-row-reverse' : ''
-                          }`}
+                          className="inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors hover:text-[var(--text-primary)]"
                         >
                           <span>{c.header}</span>
                           {isSorted ? (
@@ -1780,9 +1837,7 @@ export function DataTable<T extends object>({
                     {visibleCols.map((c) => (
                       <td
                         key={c.key}
-                        className={
-                          c.align === 'center' ? 'text-center' : c.align === 'end' ? 'text-end' : 'text-start'
-                        }
+                        className="text-center"
                       >
                         {c.render(row)}
                       </td>
@@ -1948,7 +2003,7 @@ export function ToastContainer() {
                 className="relative z-10 rounded-lg p-1.5 text-white/80 hover:text-white hover:bg-black/25 transition-colors cursor-pointer"
                 aria-label="Dismiss"
               >
-                <X className="h-3.5 w-3.5" />
+                <Icon3D name="close" size="xs" glow={false} />
               </button>
               <motion.span
                 aria-hidden="true"
@@ -2023,14 +2078,14 @@ export function ImageLightbox() {
                   className="bravo-modal-close"
                   aria-label="Close preview"
                 >
-                  <X className="h-4 w-4" />
+                  <Icon3D name="close" size="sm" glow={false} />
                 </button>
               </div>
             </div>
             <img
-              src={lightboxImage.src}
+              src={assetUrl(lightboxImage.src)}
               alt={lightboxImage.caption || 'Preview'}
-              className="max-h-[78vh] max-w-full rounded-2xl object-contain border border-white/15 shadow-2xl bg-black/30"
+              className="max-h-[84vh] max-w-[92vw] w-auto h-auto rounded-2xl object-contain border border-white/20 shadow-2xl bg-[#06080d]"
             />
           </motion.div>
         </motion.div>
@@ -2040,28 +2095,116 @@ export function ImageLightbox() {
   );
 }
 
-export function ZoomableThumb({ src, alt, className = 'h-11 w-11' }: { src?: string; alt: string; className?: string }) {
+/**
+ * Full-Frame Zero-Crop Image Stage.
+ * Always displays 100% of the photograph (`object-contain`) at every viewport width & aspect ratio.
+ * For images whose ratio differs from the container, fills side/top edges with a soft blurred
+ * ambient reflection of the same photograph so there are never harsh letterbox bars or cropped edges.
+ */
+export function FullFrameImage({
+  src,
+  alt,
+  className = '',
+  imgClassName = '',
+  backdrop = true,
+  zoomable = false,
+  loading = 'lazy',
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  imgClassName?: string;
+  backdrop?: boolean;
+  zoomable?: boolean;
+  loading?: 'eager' | 'lazy';
+}) {
+  const { setLightboxImage } = useApp();
+  const resolved = assetUrl(src);
+
+  const inner = (
+    <>
+      {backdrop && (
+        <img
+          src={resolved}
+          alt=""
+          aria-hidden="true"
+          loading={loading}
+          className="bravo-img-backdrop"
+        />
+      )}
+      <img
+        src={resolved}
+        alt={alt}
+        loading={loading}
+        className={`bravo-img-full bravo-img-zoom select-none ${imgClassName}`}
+      />
+      {zoomable && (
+        <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-black/55 backdrop-blur-md opacity-0 transition-opacity duration-200 group-hover/img:opacity-100 shadow-lg">
+          <Icon3D name="zoom_in" size="sm" glow={false} />
+        </span>
+      )}
+    </>
+  );
+
+  if (zoomable) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
+          e.stopPropagation();
+          setLightboxImage({ src: resolved, caption: alt });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            setLightboxImage({ src: resolved, caption: alt });
+          }
+        }}
+        title={alt}
+        className={`bravo-img-stage group/img cursor-zoom-in ${className}`}
+      >
+        {inner}
+      </div>
+    );
+  }
+
+  return <div className={`bravo-img-stage ${className}`}>{inner}</div>;
+}
+
+export function ZoomableThumb({
+  src,
+  alt,
+  className = 'h-11 w-[76px]',
+}: {
+  src?: string;
+  alt: string;
+  className?: string;
+}) {
   const { setLightboxImage } = useApp();
   if (!src) {
     return (
       <div
-        className={`${className} rounded-xl flex items-center justify-center text-[10px] font-extrabold border shrink-0`}
+        className={`${className} rounded-xl inline-flex items-center justify-center text-[10px] font-extrabold border shrink-0`}
         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
       >
         {alt.slice(0, 2).toUpperCase()}
       </div>
     );
   }
+  const resolved = assetUrl(src);
   return (
     <button
       type="button"
-      onClick={() => setLightboxImage({ src, caption: alt })}
-      className={`${className} group relative rounded-xl overflow-hidden border shrink-0 cursor-zoom-in shadow-sm`}
+      onClick={() => setLightboxImage({ src: resolved, caption: alt })}
+      className={`${className} bravo-img-stage group relative rounded-xl overflow-hidden border shrink-0 cursor-zoom-in shadow-sm`}
       style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <img src={src} alt={alt} className="h-full w-full object-cover bravo-img-zoom" />
-      <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-        <ZoomIn className="h-3.5 w-3.5 text-white" />
+      <img src={resolved} alt="" aria-hidden="true" className="bravo-img-backdrop" />
+      <img src={resolved} alt={alt} className="bravo-img-full bravo-img-zoom" />
+      <span className="absolute inset-0 z-10 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+        <Icon3D name="zoom_in" size="sm" glow={false} />
       </span>
     </button>
   );

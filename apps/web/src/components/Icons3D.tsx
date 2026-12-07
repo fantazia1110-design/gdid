@@ -70,7 +70,53 @@ export type Icon3DName =
   | 'folder_plus'
   | 'compare'
   | 'thermometer'
-  | 'columns';
+  | 'columns'
+  | 'plus'
+  | 'minus'
+  | 'edit'
+  | 'trash'
+  | 'check'
+  | 'close'
+  | 'refresh'
+  | 'reset'
+  | 'exchange'
+  | 'eye'
+  | 'eye_off'
+  | 'copy'
+  | 'play'
+  | 'pause'
+  | 'power'
+  | 'wrench'
+  | 'gauge'
+  | 'type_font'
+  | 'box'
+  | 'bottle'
+  | 'ruler'
+  | 'sliders'
+  | 'calendar'
+  | 'award'
+  | 'menu'
+  | 'lifebuoy'
+  | 'user_check'
+  | 'trending_up'
+  | 'zoom_in'
+  | 'command'
+  | 'git_commit'
+  | 'coins'
+  | 'sidebar_collapse'
+  | 'sidebar_expand'
+  | 'arrow_go';
+
+export type Icon3DSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+
+const ICON_3D_SIZE_CLASS: Record<Icon3DSize, string> = {
+  xs: 'h-3.5 w-3.5',
+  sm: 'h-4 w-4',
+  md: 'h-5 w-5',
+  lg: 'h-6 w-6',
+  xl: 'h-7 w-7',
+  '2xl': 'h-9 w-9',
+};
 
 /**
  * Studio-grade colorful 3D SVG icons (Fluent / visionOS glass-clay style).
@@ -79,15 +125,20 @@ export type Icon3DName =
  */
 export function Icon3D({
   name,
-  className = 'h-6 w-6',
+  size,
+  className,
   glow = true,
 }: {
   name: Icon3DName;
+  size?: Icon3DSize;
   className?: string;
   glow?: boolean;
 }) {
   const uid = useId().replace(/:/g, '');
   const g = (k: string) => `i3d_${uid}_${k}`;
+  const resolvedSizeClass = size
+    ? `${ICON_3D_SIZE_CLASS[size]}${className ? ` ${className}` : ''}`
+    : className || 'h-5 w-5';
 
   const renderBody = (): { shadow: string; node: React.ReactNode } => {
     switch (name) {
@@ -1576,6 +1627,673 @@ export function Icon3D({
           ),
         };
 
+      case 'plus':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.48)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('plb')} x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#6ee7b7" />
+                  <stop offset="50%" stopColor="#10b981" />
+                  <stop offset="100%" stopColor="#047857" />
+                </linearGradient>
+                <linearGradient id={g('plh')} x1="24" y1="5" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.55" />
+                  <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <rect x="6" y="8" width="36" height="36" rx="11" fill="#064e3b" fillOpacity="0.45" />
+              <rect x="6" y="5" width="36" height="36" rx="11" fill={`url(#${g('plb')})`} />
+              <rect x="8.5" y="7" width="31" height="16" rx="8" fill={`url(#${g('plh')})`} />
+              <rect x="20.5" y="13.5" width="7" height="21" rx="3.5" fill="#064e3b" fillOpacity="0.28" />
+              <rect x="13.5" y="20.5" width="21" height="7" rx="3.5" fill="#064e3b" fillOpacity="0.28" />
+              <rect x="20.5" y="12" width="7" height="21" rx="3.5" fill="#ffffff" />
+              <rect x="13.5" y="19" width="21" height="7" rx="3.5" fill="#ffffff" />
+            </>
+          ),
+        };
+
+      case 'minus':
+        return {
+          shadow: 'rgba(100, 116, 139, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('mnb')} x1="6" y1="5" x2="42" y2="41" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#cbd5e1" />
+                  <stop offset="55%" stopColor="#64748b" />
+                  <stop offset="100%" stopColor="#334155" />
+                </linearGradient>
+              </defs>
+              <rect x="6" y="8" width="36" height="36" rx="11" fill="#0f172a" fillOpacity="0.45" />
+              <rect x="6" y="5" width="36" height="36" rx="11" fill={`url(#${g('mnb')})`} />
+              <rect x="8.5" y="7" width="31" height="14" rx="7" fill="#ffffff" fillOpacity="0.32" />
+              <rect x="13.5" y="20.5" width="21" height="6.5" rx="3.25" fill="#0f172a" fillOpacity="0.28" />
+              <rect x="13.5" y="19.2" width="21" height="6.5" rx="3.25" fill="#ffffff" />
+            </>
+          ),
+        };
+
+      case 'check':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.5)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('ckb')} x1="6" y1="4" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#6ee7b7" />
+                  <stop offset="48%" stopColor="#10b981" />
+                  <stop offset="100%" stopColor="#047857" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="26" r="18" fill="#064e3b" fillOpacity="0.42" />
+              <circle cx="24" cy="23" r="18" fill={`url(#${g('ckb')})`} />
+              <ellipse cx="24" cy="14" rx="12" ry="6" fill="#ffffff" fillOpacity="0.36" />
+              <path d="M15.5 24l5.8 5.8L33 17.8" stroke="#064e3b" strokeOpacity="0.28" strokeWidth="5.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M15.5 22.8l5.8 5.8L33 16.6" stroke="#ffffff" strokeWidth="4.8" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ),
+        };
+
+      case 'close':
+        return {
+          shadow: 'rgba(244, 63, 94, 0.44)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('clb')} x1="6" y1="5" x2="42" y2="41" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fda4af" />
+                  <stop offset="48%" stopColor="#f43f5e" />
+                  <stop offset="100%" stopColor="#9f1239" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="26" r="17.5" fill="#4c0519" fillOpacity="0.4" />
+              <circle cx="24" cy="23" r="17.5" fill={`url(#${g('clb')})`} />
+              <ellipse cx="24" cy="14" rx="11" ry="5.5" fill="#ffffff" fillOpacity="0.38" />
+              <path d="M17.2 16.8l13.6 13.6M30.8 16.8L17.2 30.4" stroke="#4c0519" strokeOpacity="0.26" strokeWidth="4.8" strokeLinecap="round" />
+              <path d="M17.2 15.8l13.6 13.6M30.8 15.8L17.2 29.4" stroke="#ffffff" strokeWidth="4.4" strokeLinecap="round" />
+            </>
+          ),
+        };
+
+      case 'edit':
+        return {
+          shadow: 'rgba(245, 158, 11, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('edb')} x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fde68a" />
+                  <stop offset="50%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </linearGradient>
+                <linearGradient id={g('edc')} x1="28" y1="6" x2="42" y2="20" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fb7185" />
+                  <stop offset="100%" stopColor="#be123c" />
+                </linearGradient>
+              </defs>
+              <path d="M8 41l2.5-10.5L29.5 11.5l9 9L19.5 39.5 8 41Z" fill="#78350f" fillOpacity="0.35" transform="translate(0,2)" />
+              <path d="M29.5 9.5l3.6-3.6a4.2 4.2 0 0 1 6 0l3 3a4.2 4.2 0 0 1 0 6l-3.6 3.6-9-9Z" fill={`url(#${g('edc')})`} />
+              <path d="M10.5 28.5l19-19 9 9-19 19-9-9Z" fill={`url(#${g('edb')})`} />
+              <path d="M13 27l17-17 3 3-17 17-3-3Z" fill="#ffffff" fillOpacity="0.42" />
+              <path d="M26.5 12.5l9 9 3-3-9-9-3 3Z" fill="#e2e8f0" />
+              <path d="M10.5 28.5l9 9-10.5 2.5a1.6 1.6 0 0 1-1.9-1.9l3.4-9.6Z" fill="#fef3c7" />
+              <path d="M7.6 37l4.3 2.7-4.8 1.1a1 1 0 0 1-1.1-1.1L7.6 37Z" fill="#1e293b" />
+            </>
+          ),
+        };
+
+      case 'trash':
+        return {
+          shadow: 'rgba(244, 63, 94, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('trb')} x1="11" y1="14" x2="37" y2="43" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fda4af" />
+                  <stop offset="45%" stopColor="#f43f5e" />
+                  <stop offset="100%" stopColor="#9f1239" />
+                </linearGradient>
+                <linearGradient id={g('trl')} x1="8" y1="9" x2="40" y2="15" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fecdd3" />
+                  <stop offset="100%" stopColor="#e11d48" />
+                </linearGradient>
+              </defs>
+              <path d="M12.5 17h23l-2 24a4 4 0 0 1-4 3.6h-11a4 4 0 0 1-4-3.6l-2-24Z" fill="#4c0519" fillOpacity="0.35" />
+              <path d="M12.5 14.5h23l-2 24a4 4 0 0 1-4 3.6h-11a4 4 0 0 1-4-3.6l-2-24Z" fill={`url(#${g('trb')})`} />
+              <rect x="18" y="6" width="12" height="5" rx="2.5" fill="#be123c" />
+              <rect x="8.5" y="10" width="31" height="5.5" rx="2.75" fill={`url(#${g('trl')})`} />
+              <rect x="11" y="11" width="26" height="1.6" rx="0.8" fill="#ffffff" fillOpacity="0.5" />
+              <rect x="18" y="20" width="3.2" height="16.5" rx="1.6" fill="#ffffff" fillOpacity="0.72" />
+              <rect x="26.8" y="20" width="3.2" height="16.5" rx="1.6" fill="#ffffff" fillOpacity="0.72" />
+            </>
+          ),
+        };
+
+      case 'refresh':
+        return {
+          shadow: 'rgba(14, 165, 233, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('rf1')} x1="8" y1="6" x2="40" y2="26" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#7dd3fc" />
+                  <stop offset="100%" stopColor="#0284c7" />
+                </linearGradient>
+                <linearGradient id={g('rf2')} x1="8" y1="22" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#34d399" />
+                  <stop offset="100%" stopColor="#059669" />
+                </linearGradient>
+              </defs>
+              <path d="M39 20A15.5 15.5 0 0 0 11.5 14" stroke={`url(#${g('rf1')})`} strokeWidth="5.4" strokeLinecap="round" />
+              <path d="M39.5 10.5l.6 10.2-10.2-.6 9.6-9.6Z" fill="#0ea5e9" />
+              <path d="M9 28a15.5 15.5 0 0 0 27.5 6" stroke={`url(#${g('rf2')})`} strokeWidth="5.4" strokeLinecap="round" />
+              <path d="M8.5 37.5l-.6-10.2 10.2.6-9.6 9.6Z" fill="#10b981" />
+              <circle cx="24" cy="24" r="3.6" fill="#e0f2fe" />
+            </>
+          ),
+        };
+
+      case 'reset':
+        return {
+          shadow: 'rgba(245, 158, 11, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('rsb')} x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fde68a" />
+                  <stop offset="50%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#c2410c" />
+                </linearGradient>
+              </defs>
+              <path d="M12 19a14.5 14.5 0 1 1 2 16.5" stroke={`url(#${g('rsb')})`} strokeWidth="5.5" strokeLinecap="round" />
+              <path d="M8 10l1.2 12 11.8-1.5L8 10Z" fill="#fbbf24" />
+              <circle cx="25" cy="24" r="4" fill="#fef3c7" />
+            </>
+          ),
+        };
+
+      case 'exchange':
+        return {
+          shadow: 'rgba(99, 102, 241, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('ex1')} x1="6" y1="10" x2="42" y2="22" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#7dd3fc" />
+                  <stop offset="100%" stopColor="#2563eb" />
+                </linearGradient>
+                <linearGradient id={g('ex2')} x1="6" y1="26" x2="42" y2="38" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#c4b5fd" />
+                  <stop offset="100%" stopColor="#7c3aed" />
+                </linearGradient>
+              </defs>
+              <path d="M8 16.5h26" stroke={`url(#${g('ex1')})`} strokeWidth="5.2" strokeLinecap="round" />
+              <path d="M29 9.5l10.5 7-10.5 7V9.5Z" fill="#38bdf8" />
+              <path d="M40 32.5H14" stroke={`url(#${g('ex2')})`} strokeWidth="5.2" strokeLinecap="round" />
+              <path d="M19 25.5l-10.5 7 10.5 7v-14Z" fill="#a78bfa" />
+            </>
+          ),
+        };
+
+      case 'eye':
+        return {
+          shadow: 'rgba(59, 130, 246, 0.42)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('eyw')} x1="5" y1="13" x2="43" y2="35" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#f8fafc" />
+                  <stop offset="100%" stopColor="#cbd5e1" />
+                </linearGradient>
+                <radialGradient id={g('eyi')} cx="45%" cy="38%" r="58%">
+                  <stop offset="0%" stopColor="#60a5fa" />
+                  <stop offset="65%" stopColor="#2563eb" />
+                  <stop offset="100%" stopColor="#1e3a8a" />
+                </radialGradient>
+              </defs>
+              <path d="M4.5 25.5C9.5 16 16.2 12 24 12s14.5 4 19.5 13.5C38.5 35 31.8 39 24 39S9.5 35 4.5 25.5Z" fill="#0f172a" fillOpacity="0.28" />
+              <path d="M4.5 24C9.5 14.5 16.2 10.5 24 10.5s14.5 4 19.5 13.5c-5 9.5-11.7 13.5-19.5 13.5S9.5 33.5 4.5 24Z" fill={`url(#${g('eyw')})`} />
+              <circle cx="24" cy="24" r="8.2" fill={`url(#${g('eyi')})`} />
+              <circle cx="24" cy="24" r="3.6" fill="#0f172a" />
+              <circle cx="21.5" cy="21" r="2.1" fill="#ffffff" />
+            </>
+          ),
+        };
+
+      case 'eye_off':
+        return {
+          shadow: 'rgba(100, 116, 139, 0.4)',
+          node: (
+            <>
+              <path d="M5 24c4.8-9 11.4-13 19-13s14.2 4 19 13c-4.8 9-11.4 13-19 13S9.8 33 5 24Z" fill="#94a3b8" fillOpacity="0.65" />
+              <circle cx="24" cy="24" r="6.5" fill="#475569" />
+              <path d="M10 38L38 10" stroke="#f43f5e" strokeWidth="5" strokeLinecap="round" />
+              <path d="M10 38L38 10" stroke="#fecdd3" strokeWidth="1.5" strokeLinecap="round" />
+            </>
+          ),
+        };
+
+      case 'copy':
+        return {
+          shadow: 'rgba(14, 165, 233, 0.4)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('cp1')} x1="8" y1="6" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#93c5fd" />
+                  <stop offset="100%" stopColor="#2563eb" />
+                </linearGradient>
+                <linearGradient id={g('cp2')} x1="16" y1="14" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#f8fafc" />
+                  <stop offset="100%" stopColor="#cbd5e1" />
+                </linearGradient>
+              </defs>
+              <rect x="8" y="6" width="24" height="28" rx="5.5" fill={`url(#${g('cp1')})`} />
+              <rect x="16" y="14" width="24" height="28" rx="5.5" fill={`url(#${g('cp2')})`} stroke="#94a3b8" strokeOpacity="0.4" />
+              <rect x="21" y="21" width="14" height="3" rx="1.5" fill="#38bdf8" />
+              <rect x="21" y="27.5" width="10" height="3" rx="1.5" fill="#94a3b8" />
+            </>
+          ),
+        };
+
+      case 'play':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.48)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('pyb')} x1="10" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#6ee7b7" />
+                  <stop offset="50%" stopColor="#10b981" />
+                  <stop offset="100%" stopColor="#047857" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="26" r="18" fill="#064e3b" fillOpacity="0.4" />
+              <circle cx="24" cy="23" r="18" fill={`url(#${g('pyb')})`} />
+              <ellipse cx="24" cy="14" rx="11" ry="5.5" fill="#ffffff" fillOpacity="0.34" />
+              <path d="M19.5 14.8l14 8.2-14 8.2V14.8Z" fill="#ffffff" />
+            </>
+          ),
+        };
+
+      case 'pause':
+        return {
+          shadow: 'rgba(245, 158, 11, 0.46)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('psb')} x1="10" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fde68a" />
+                  <stop offset="50%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="26" r="18" fill="#78350f" fillOpacity="0.4" />
+              <circle cx="24" cy="23" r="18" fill={`url(#${g('psb')})`} />
+              <ellipse cx="24" cy="14" rx="11" ry="5.5" fill="#ffffff" fillOpacity="0.38" />
+              <rect x="17" y="15" width="5.2" height="16" rx="2.6" fill="#ffffff" />
+              <rect x="25.8" y="15" width="5.2" height="16" rx="2.6" fill="#ffffff" />
+            </>
+          ),
+        };
+
+      case 'power':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('pwb')} x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#34d399" />
+                  <stop offset="100%" stopColor="#0284c7" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="25.5" r="17.5" fill="#0f172a" fillOpacity="0.36" />
+              <circle cx="24" cy="23" r="17.5" fill={`url(#${g('pwb')})`} />
+              <path d="M17.2 15.8a10 10 0 1 0 13.6 0" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" />
+              <path d="M24 12v10" stroke="#fef08a" strokeWidth="4.2" strokeLinecap="round" />
+            </>
+          ),
+        };
+
+      case 'wrench':
+        return {
+          shadow: 'rgba(56, 189, 248, 0.4)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('wrb')} x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#e2e8f0" />
+                  <stop offset="50%" stopColor="#64748b" />
+                  <stop offset="100%" stopColor="#1e293b" />
+                </linearGradient>
+              </defs>
+              <path d="M35.5 18.5a10 10 0 0 1-11.9 1.6L12.8 39a4.2 4.2 0 1 1-6-6L25.6 22a10 10 0 0 1 11.4-14l-5.8 5.8 3.6 3.6 5.8-5.8a10 10 0 0 1-5.1 6.9Z" fill={`url(#${g('wrb')})`} />
+              <circle cx="10.2" cy="36" r="2.1" fill="#38bdf8" />
+            </>
+          ),
+        };
+
+      case 'gauge':
+        return {
+          shadow: 'rgba(14, 165, 233, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('ggb')} x1="6" y1="8" x2="42" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#38bdf8" />
+                  <stop offset="50%" stopColor="#10b981" />
+                  <stop offset="100%" stopColor="#f59e0b" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="25.5" r="18" fill="#0f172a" fillOpacity="0.4" />
+              <circle cx="24" cy="24" r="18" fill="#1e293b" stroke={`url(#${g('ggb')})`} strokeWidth="4.5" />
+              <path d="M24 24l9-9" stroke="#fbbf24" strokeWidth="3.8" strokeLinecap="round" />
+              <circle cx="24" cy="24" r="4" fill="#f8fafc" />
+            </>
+          ),
+        };
+
+      case 'type_font':
+        return {
+          shadow: 'rgba(139, 92, 246, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('tfb')} x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#c4b5fd" />
+                  <stop offset="50%" stopColor="#7c3aed" />
+                  <stop offset="100%" stopColor="#4338ca" />
+                </linearGradient>
+              </defs>
+              <rect x="6" y="8" width="36" height="36" rx="10" fill="#1e1b4b" fillOpacity="0.45" />
+              <rect x="6" y="5" width="36" height="36" rx="10" fill={`url(#${g('tfb')})`} />
+              <rect x="8.5" y="7" width="31" height="14" rx="7" fill="#ffffff" fillOpacity="0.3" />
+              <path d="M13 15h22M24 15v17M19 32h10" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" />
+            </>
+          ),
+        };
+
+      case 'box':
+        return {
+          shadow: 'rgba(217, 119, 6, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('bxt')} x1="8" y1="5" x2="40" y2="21" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fef08a" />
+                  <stop offset="100%" stopColor="#f59e0b" />
+                </linearGradient>
+                <linearGradient id={g('bxl')} x1="6" y1="16" x2="24" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fbbf24" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </linearGradient>
+                <linearGradient id={g('bxr')} x1="24" y1="16" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#d97706" />
+                  <stop offset="100%" stopColor="#78350f" />
+                </linearGradient>
+              </defs>
+              <path d="M24 6l17 9.5L24 25 7 15.5 24 6Z" fill={`url(#${g('bxt')})`} />
+              <path d="M7 15.5L24 25v17L7 32.5v-17Z" fill={`url(#${g('bxl')})`} />
+              <path d="M41 15.5L24 25v17l17-9.5v-17Z" fill={`url(#${g('bxr')})`} />
+              <path d="M15.5 10.7l17 9.5-4.5 2.5-17-9.5 4.5-2.5Z" fill="#ffffff" fillOpacity="0.55" />
+            </>
+          ),
+        };
+
+      case 'bottle':
+        return {
+          shadow: 'rgba(124, 58, 237, 0.45)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('btb')} x1="12" y1="14" x2="36" y2="43" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#c4b5fd" />
+                  <stop offset="50%" stopColor="#7c3aed" />
+                  <stop offset="100%" stopColor="#3730a3" />
+                </linearGradient>
+                <linearGradient id={g('btc')} x1="18" y1="5" x2="30" y2="12" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fef08a" />
+                  <stop offset="100%" stopColor="#d97706" />
+                </linearGradient>
+              </defs>
+              <rect x="18" y="5" width="12" height="7" rx="2.5" fill={`url(#${g('btc')})`} />
+              <rect x="19.5" y="11" width="9" height="4" fill="#a78bfa" />
+              <rect x="12" y="14.5" width="24" height="28.5" rx="7" fill={`url(#${g('btb')})`} />
+              <rect x="15" y="18" width="4.5" height="20" rx="2.2" fill="#ffffff" fillOpacity="0.4" />
+              <rect x="15" y="25" width="18" height="10" rx="2.5" fill="#f8fafc" fillOpacity="0.88" />
+              <rect x="18.5" y="28.5" width="11" height="2.8" rx="1.4" fill="#7c3aed" />
+            </>
+          ),
+        };
+
+      case 'ruler':
+        return {
+          shadow: 'rgba(245, 158, 11, 0.42)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('rlb')} x1="6" y1="20" x2="42" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fef08a" />
+                  <stop offset="55%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </linearGradient>
+              </defs>
+              <g transform="rotate(-38 24 24)">
+                <rect x="3" y="17" width="42" height="14" rx="4" fill={`url(#${g('rlb')})`} />
+                <path d="M11 17v6M17 17v4M23 17v6M29 17v4M35 17v6" stroke="#78350f" strokeWidth="2.4" strokeLinecap="round" />
+                <rect x="6" y="26.5" width="36" height="2" rx="1" fill="#ffffff" fillOpacity="0.4" />
+              </g>
+            </>
+          ),
+        };
+
+      case 'sliders':
+        return {
+          shadow: 'rgba(99, 102, 241, 0.44)',
+          node: (
+            <>
+              <rect x="7" y="11" width="34" height="4.5" rx="2.25" fill="#475569" />
+              <rect x="7" y="22" width="34" height="4.5" rx="2.25" fill="#475569" />
+              <rect x="7" y="33" width="34" height="4.5" rx="2.25" fill="#475569" />
+              <circle cx="17" cy="13.2" r="5.5" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="1.5" />
+              <circle cx="31" cy="24.2" r="5.5" fill="#a78bfa" stroke="#ede9fe" strokeWidth="1.5" />
+              <circle cx="21" cy="35.2" r="5.5" fill="#34d399" stroke="#d1fae5" strokeWidth="1.5" />
+            </>
+          ),
+        };
+
+      case 'calendar':
+        return {
+          shadow: 'rgba(244, 63, 94, 0.38)',
+          node: (
+            <>
+              <rect x="6" y="12" width="36" height="31" rx="7" fill="#e2e8f0" />
+              <path d="M6 17a7 7 0 0 1 7-7h22a7 7 0 0 1 7 7v4H6v-4Z" fill="#e11d48" />
+              <rect x="14" y="6" width="4.5" height="9" rx="2.2" fill="#94a3b8" />
+              <rect x="29.5" y="6" width="4.5" height="9" rx="2.2" fill="#94a3b8" />
+              <rect x="13" y="26" width="6" height="5" rx="1.5" fill="#3b82f6" />
+              <rect x="21" y="26" width="6" height="5" rx="1.5" fill="#94a3b8" />
+              <rect x="29" y="26" width="6" height="5" rx="1.5" fill="#94a3b8" />
+              <rect x="13" y="33" width="6" height="5" rx="1.5" fill="#94a3b8" />
+              <rect x="21" y="33" width="6" height="5" rx="1.5" fill="#10b981" />
+            </>
+          ),
+        };
+
+      case 'award':
+        return {
+          shadow: 'rgba(245, 158, 11, 0.5)',
+          node: (
+            <>
+              <defs>
+                <radialGradient id={g('awg')} cx="40%" cy="35%" r="65%">
+                  <stop offset="0%" stopColor="#fef08a" />
+                  <stop offset="55%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </radialGradient>
+              </defs>
+              <path d="M16 28l-3 15 11-5.5L35 43l-3-15H16Z" fill="#2563eb" />
+              <circle cx="24" cy="19" r="13" fill={`url(#${g('awg')})`} />
+              <path d="M24 11.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L24 23.3l-4.6 2.5.9-5.2-3.8-3.6 5.2-.7L24 11.5Z" fill="#ffffff" />
+            </>
+          ),
+        };
+
+      case 'menu':
+        return {
+          shadow: 'rgba(56, 189, 248, 0.42)',
+          node: (
+            <>
+              <rect x="7" y="10" width="34" height="6.2" rx="3.1" fill="#38bdf8" />
+              <rect x="7" y="20.9" width="28" height="6.2" rx="3.1" fill="#818cf8" />
+              <rect x="7" y="31.8" width="34" height="6.2" rx="3.1" fill="#34d399" />
+              <rect x="10" y="11.2" width="16" height="1.6" rx="0.8" fill="#ffffff" fillOpacity="0.6" />
+              <rect x="10" y="22.1" width="13" height="1.6" rx="0.8" fill="#ffffff" fillOpacity="0.6" />
+              <rect x="10" y="33" width="16" height="1.6" rx="0.8" fill="#ffffff" fillOpacity="0.6" />
+            </>
+          ),
+        };
+
+      case 'lifebuoy':
+        return {
+          shadow: 'rgba(244, 63, 94, 0.45)',
+          node: (
+            <>
+              <circle cx="24" cy="24" r="17" fill="none" stroke="#f8fafc" strokeWidth="8" />
+              <circle cx="24" cy="24" r="17" fill="none" stroke="#f43f5e" strokeWidth="8" strokeDasharray="13 13.7" strokeDashoffset="6" />
+              <circle cx="24" cy="24" r="12.8" fill="none" stroke="#0f172a" strokeOpacity="0.2" strokeWidth="1.5" />
+            </>
+          ),
+        };
+
+      case 'user_check':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.45)',
+          node: (
+            <>
+              <circle cx="19" cy="15" r="8" fill="#60a5fa" />
+              <path d="M6 39c0-7.2 5.8-12 13-12s13 4.8 13 12v2H6v-2Z" fill="#2563eb" />
+              <circle cx="35" cy="33" r="9" fill="#10b981" />
+              <path d="M31 33l2.8 2.8 5.2-5.5" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ),
+        };
+
+      case 'trending_up':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.48)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('tub')} x1="6" y1="36" x2="42" y2="10" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#059669" />
+                  <stop offset="100%" stopColor="#6ee7b7" />
+                </linearGradient>
+              </defs>
+              <path d="M7 34l11-11 7 7L39 14" stroke={`url(#${g('tub')})`} strokeWidth="5.4" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M29 13h11v11L29 13Z" fill="#34d399" />
+            </>
+          ),
+        };
+
+      case 'zoom_in':
+        return {
+          shadow: 'rgba(14, 165, 233, 0.45)',
+          node: (
+            <>
+              <path d="M30 30l11 11" stroke="#0369a1" strokeWidth="6.5" strokeLinecap="round" />
+              <circle cx="21" cy="21" r="14" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2.5" />
+              <path d="M15.5 21h11M21 15.5v11" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+            </>
+          ),
+        };
+
+      case 'command':
+        return {
+          shadow: 'rgba(139, 92, 246, 0.45)',
+          node: (
+            <>
+              <rect x="6" y="7" width="36" height="36" rx="10" fill="#4f46e5" />
+              <rect x="6" y="5" width="36" height="36" rx="10" fill="#7c3aed" />
+              <path d="M19 19h10v10H19V19Zm0 0v-3.5a3.5 3.5 0 1 0-3.5 3.5H19Zm10 0h3.5a3.5 3.5 0 1 0-3.5-3.5V19Zm0 10v3.5a3.5 3.5 0 1 0 3.5-3.5H29Zm-10 0h-3.5a3.5 3.5 0 1 0 3.5 3.5V29Z" stroke="#fef08a" strokeWidth="3" strokeLinejoin="round" />
+            </>
+          ),
+        };
+
+      case 'git_commit':
+        return {
+          shadow: 'rgba(16, 185, 129, 0.45)',
+          node: (
+            <>
+              <path d="M5 24h38" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round" />
+              <circle cx="24" cy="24" r="9.5" fill="#10b981" stroke="#d1fae5" strokeWidth="3" />
+            </>
+          ),
+        };
+
+      case 'coins':
+        return {
+          shadow: 'rgba(245, 158, 11, 0.5)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('cnb')} x1="8" y1="8" x2="36" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fef08a" />
+                  <stop offset="50%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#b45309" />
+                </linearGradient>
+              </defs>
+              <circle cx="29" cy="28" r="13" fill="#d97706" />
+              <circle cx="29" cy="26" r="13" fill={`url(#${g('cnb')})`} stroke="#fef9c3" strokeWidth="1.5" />
+              <circle cx="19" cy="21" r="13" fill="#b45309" />
+              <circle cx="19" cy="19" r="13" fill={`url(#${g('cnb')})`} stroke="#fef9c3" strokeWidth="1.8" />
+              <circle cx="19" cy="19" r="8" fill="none" stroke="#92400e" strokeOpacity="0.35" strokeWidth="2" />
+            </>
+          ),
+        };
+
+      case 'sidebar_collapse':
+      case 'sidebar_expand':
+        return {
+          shadow: 'rgba(56, 189, 248, 0.38)',
+          node: (
+            <>
+              <rect x="6" y="9" width="36" height="30" rx="7" fill="#334155" stroke="#64748b" strokeWidth="2" />
+              <rect x="8" y="11" width="12" height="26" rx="5" fill="#38bdf8" />
+              <path
+                d={name === 'sidebar_collapse' ? 'M32 19l-5 5 5 5' : 'M27 19l5 5-5 5'}
+                stroke="#f8fafc"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </>
+          ),
+        };
+
+      case 'arrow_go':
+        return {
+          shadow: 'rgba(56, 189, 248, 0.42)',
+          node: (
+            <>
+              <defs>
+                <linearGradient id={g('agb')} x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#7dd3fc" />
+                  <stop offset="50%" stopColor="#0ea5e9" />
+                  <stop offset="100%" stopColor="#2563eb" />
+                </linearGradient>
+              </defs>
+              <circle cx="24" cy="25.5" r="17" fill="#1e3a8a" fillOpacity="0.35" />
+              <circle cx="24" cy="23.5" r="17" fill={`url(#${g('agb')})`} />
+              <ellipse cx="24" cy="14.5" rx="10" ry="4.5" fill="#ffffff" fillOpacity="0.34" />
+              <path d="M30 30L17.5 17.5M17.5 27V17.5H27" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ),
+        };
+
       case 'inbox':
       default:
         return {
@@ -1602,11 +2320,60 @@ export function Icon3D({
     <svg
       viewBox="0 0 48 48"
       fill="none"
-      className={`bravo-icon-3d shrink-0 inline-block select-none ${className}`}
+      className={`bravo-icon-3d shrink-0 inline-block select-none align-middle ${resolvedSizeClass}`}
       style={glow ? { filter: `drop-shadow(0 3px 6px ${shadow})` } : undefined}
       aria-hidden="true"
     >
       {node}
     </svg>
+  );
+}
+
+const TILE_DIM: Record<'xs' | 'sm' | 'md' | 'lg' | 'xl', { box: string; icon: Icon3DSize }> = {
+  xs: { box: 'h-6 w-6 rounded-lg', icon: 'xs' },
+  sm: { box: 'h-8 w-8 rounded-xl', icon: 'sm' },
+  md: { box: 'h-9 w-9 rounded-xl', icon: 'md' },
+  lg: { box: 'h-11 w-11 rounded-2xl', icon: 'lg' },
+  xl: { box: 'h-12 w-12 rounded-2xl', icon: 'xl' },
+};
+
+/**
+ * Calibrated visionOS-style 3D beveled icon tile ensuring uniform size,
+ * radius harmony, top specular rim, and soft ambient glow across the entire app.
+ */
+export function Icon3DTile({
+  name,
+  size = 'md',
+  accent,
+  solid = false,
+  className = '',
+}: {
+  name: Icon3DName;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  accent?: string;
+  solid?: boolean;
+  className?: string;
+}) {
+  const cfg = TILE_DIM[size];
+  const color = accent || 'var(--accent)';
+  return (
+    <span
+      className={`bravo-icon-tile-3d ${cfg.box} ${className}`}
+      style={
+        solid
+          ? {
+              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 82%, #ffffff), ${color} 55%, color-mix(in srgb, ${color} 68%, #000000))`,
+              borderColor: 'rgba(255,255,255,0.34)',
+              boxShadow: `0 10px 22px -8px color-mix(in srgb, ${color} 72%, transparent), inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2px 0 rgba(0,0,0,0.28)`,
+            }
+          : {
+              background: `linear-gradient(145deg, color-mix(in srgb, ${color} 22%, var(--bg-elevated)), color-mix(in srgb, ${color} 8%, var(--bg-surface)))`,
+              borderColor: `color-mix(in srgb, ${color} 36%, var(--border-medium))`,
+              boxShadow: `0 6px 14px -6px color-mix(in srgb, ${color} 45%, transparent), inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -1.5px 0 rgba(0,0,0,0.22)`,
+            }
+      }
+    >
+      <Icon3D name={name} size={cfg.icon} glow={!solid} />
+    </span>
   );
 }

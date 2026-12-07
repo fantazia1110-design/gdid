@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, RotateCcw, Eye } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
@@ -29,7 +28,7 @@ const INV_TYPE_LABELS: Record<string, string> = {
 };
 
 export function SalesView() {
-  const { apiFetch, user, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, user, fmtMoney, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
   const [typeFilter, setTypeFilter] = useState('all');
   const [rows, setRows] = useState<InvRow[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
@@ -39,7 +38,7 @@ export function SalesView() {
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
     invoiceType: 'sales' as 'sales' | 'quotation' | 'tax_invoice',
-    partnerId: '', warehouseId: '', itemId: '', qty: '2', unitPrice: '95', discount: '0', taxPct: '14',
+    partnerId: '', warehouseId: '', itemId: '', uomCode: 'pcs', qty: '2', unitPrice: '95', discount: '0', taxPct: '14',
     paidAmount: '0', paymentMethod: 'credit' as 'cash' | 'card' | 'transfer' | 'credit', notes: '',
   });
   const [printInv, setPrintInv] = useState<InvRow | null>(null);
@@ -93,7 +92,7 @@ export function SalesView() {
           paymentMethod: form.paymentMethod,
           paidAmount: Number(form.paidAmount),
           notes: form.notes,
-          items: [{ itemId: form.itemId, description: prod?.name_ar || 'منتج', qty: Number(form.qty), uomCode: prod?.uom_code || 'pcs', unitPrice: Number(form.unitPrice) }],
+          items: [{ itemId: form.itemId, description: prod?.name_ar || 'منتج', qty: Number(form.qty), uomCode: form.uomCode || prod?.uom_code || 'pcs', unitPrice: Number(form.unitPrice) }],
         }),
       });
       toast('تم إصدار المستند وترحيل المخزون والقيد المحاسبي تلقائيًا!', 'success');
@@ -158,7 +157,7 @@ export function SalesView() {
         icon={<Icon3D name="sales" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-            <Plus className="h-4 w-4" /> فاتورة / عرض سعر جديد
+            <Icon3D name="plus" size="sm" glow={false} /> فاتورة / عرض سعر جديد
           </button>
         }
       />
@@ -189,7 +188,7 @@ export function SalesView() {
               return (
                 <div className="inline-flex gap-1">
                   <button type="button" onClick={() => setPrintInv(r)} title="معاينة وطباعة" className="bravo-btn rounded-lg border p-1.5 hover:bg-white/10" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <Eye className="h-3.5 w-3.5" />
+                    <Icon3D name="eye" size="sm" glow={false} />
                   </button>
                   {['sales', 'tax_invoice'].includes(r.invoice_type) && rem > 0.01 && r.partner_id && (
                     <button type="button" onClick={() => void collect(r)} title="تحصيل" className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 p-1.5">
@@ -198,7 +197,7 @@ export function SalesView() {
                   )}
                   {['sales', 'tax_invoice', 'pos'].includes(r.invoice_type) && r.status !== 'cancelled' && (
                     <button type="button" onClick={() => void returnInv(r)} title="مرتجع" className="bravo-btn rounded-lg border border-rose-500/40 text-rose-300 p-1.5">
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <Icon3D name="reset" size="sm" glow={false} />
                     </button>
                   )}
                 </div>
@@ -247,7 +246,7 @@ export function SalesView() {
                         <td className="font-bold">{l.description}</td>
                         <td className="text-end whitespace-nowrap">
                           <span className="font-num font-semibold">{fmtNum(l.qty, 2)}</span>
-                          <span className="bravo-unit-tag">{l.uom_code}</span>
+                          <span className="bravo-unit-tag">{fmtUnit(l.uom_code)}</span>
                         </td>
                         <td className="text-end font-num whitespace-nowrap">{fmtMoney(l.unit_price, printInv.currency_code)}</td>
                         <td className="text-end font-num font-extrabold bravo-col-emphasis whitespace-nowrap">
@@ -323,8 +322,14 @@ export function SalesView() {
             </div>
           </div>
           <div><label className="font-bold block mb-1">العميل</label><BravoSelect value={form.partnerId} onChange={(e) => setForm({ ...form, partnerId: e.target.value })} className="bravo-input w-full px-3 py-2">{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</BravoSelect></div>
-          <div><label className="font-bold block mb-1">المنتج</label><BravoSelect value={form.itemId} onChange={(e) => { const p = products.find((x) => x.id === e.target.value); setForm({ ...form, itemId: e.target.value, unitPrice: p ? String(Number(p.sale_price)) : form.unitPrice }); }} className="bravo-input w-full px-3 py-2">{products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar} (متاح: {fmtNum(p.qty_available, 0)})</option>)}</BravoSelect></div>
-          <div className="grid grid-cols-3 gap-2">
+          <div><label className="font-bold block mb-1">المنتج</label><BravoSelect value={form.itemId} onChange={(e) => { const p = products.find((x) => x.id === e.target.value); setForm({ ...form, itemId: e.target.value, uomCode: p?.uom_code || form.uomCode, unitPrice: p ? String(Number(p.sale_price)) : form.unitPrice }); }} className="bravo-input w-full px-3 py-2">{products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar} (متاح: {fmtNum(p.qty_available, 0)} {fmtUnit(p.uom_code)})</option>)}</BravoSelect></div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label className="font-bold block mb-1">الوحدة / الكرتونة</label>
+              <BravoSelect value={form.uomCode} onChange={(e) => setForm({ ...form, uomCode: e.target.value })} className="bravo-input w-full px-2 py-2 text-[11px]" searchable>
+                {activeUnits.map((u) => <option key={u.code} value={u.code}>{u.name_ar} ({u.code})</option>)}
+              </BravoSelect>
+            </div>
             <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
             <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={form.taxPct} onChange={(e) => setForm({ ...form, taxPct: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>

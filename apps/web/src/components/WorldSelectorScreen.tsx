@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { useApp } from './AppContext';
-import { BravoLogo, BravoSelect } from './ui';
+import { BravoLogo, BravoSelect, FullFrameImage } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, type IndustrialWorld } from '@/lib/worlds';
 
@@ -334,22 +334,25 @@ export function WorldSelectorScreen() {
                   style={{ background: `linear-gradient(90deg, transparent, ${w.hexBright}, transparent)` }}
                 />
 
-                {/* Studio Photo Stage */}
-                <div className="relative h-56 overflow-hidden bg-black">
-                  <img
+                {/* Full-Frame Uncropped Studio Photo Stage (exact 11:6 / 1408x768) */}
+                <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
+                  <FullFrameImage
                     src={w.img}
                     alt={title}
-                    className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03] [backface-visibility:hidden] select-none pointer-events-none"
+                    loading="eager"
+                    className="h-full w-full"
+                    imgClassName="pointer-events-none"
                   />
+                  {/* Whisper-light top edge scrim only — keeps 100% of bottles/caps/base unobstructed */}
                   <div
-                    className="absolute inset-0"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
                     style={{
-                      background: 'linear-gradient(180deg, rgba(6,8,13,0.42) 0%, rgba(6,8,13,0.10) 44%, rgba(8,11,18,0.95) 100%)',
+                      background: 'linear-gradient(180deg, rgba(6,8,13,0.48) 0%, rgba(6,8,13,0) 100%)',
                     }}
                   />
 
                   {/* Minimal Top Photo Row — Solid Full-Color Pills */}
-                  <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-2">
+                  <div className="absolute inset-x-3.5 top-3 z-20 flex items-center justify-between gap-2">
                     <span
                       className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3 py-1 text-[11px] font-extrabold text-white shadow-md"
                       style={{ background: w.gradient }}
@@ -369,16 +372,18 @@ export function WorldSelectorScreen() {
                       </span>
                     )}
                   </div>
+                </div>
 
-                  {/* World Icon & Title */}
-                  <div className="absolute inset-x-5 bottom-4 z-10 flex items-center gap-3.5">
+                {/* Calm, Balanced Card Body with World 3D Icon & Title below full photo */}
+                <div className="flex-1 flex flex-col justify-between p-5 gap-4">
+                  <div className="flex items-center gap-3.5">
                     <div
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/30 shadow-xl transition-transform duration-300 group-hover:scale-105"
+                      className="bravo-icon-tile-3d h-12 w-12 rounded-2xl border-white/30 transition-transform duration-300 group-hover:scale-105"
                       style={{
                         background: w.gradient,
                       }}
                     >
-                      <Icon3D name={w.icon} className="h-7 w-7" />
+                      <Icon3D name={w.icon} size="xl" />
                     </div>
                     <div className="min-w-0">
                       <h2 className="text-xl font-extrabold text-white tracking-tight leading-snug">
@@ -389,10 +394,6 @@ export function WorldSelectorScreen() {
                       </p>
                     </div>
                   </div>
-                </div>
-
-                {/* Calm, Balanced Card Body */}
-                <div className="flex-1 flex flex-col justify-between p-5 gap-5">
                   <div className="space-y-4">
                     {/* Fixed 2-line calm description for uniform card alignment */}
                     <p
@@ -533,7 +534,7 @@ export function WorldSelectorScreen() {
                       {isAr ? `الدخول إلى ${w.worldTitleAr}` : `Enter ${w.worldTitleEn}`}
                     </span>
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/15 transition-transform duration-300 group-hover:scale-110">
-                      {rtl ? <ArrowUpLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
+                      {rtl ? <Icon3D name="arrow_go" size="sm" glow={false} /> : <ArrowUpRight className="h-4 w-4" />}
                     </span>
                   </div>
                 </div>

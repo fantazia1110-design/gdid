@@ -6,7 +6,7 @@ import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, KpiCard, SectionHeader, StatusBadge } from '../ui';
 
 export function ReportsView() {
-  const { apiFetch, downloadExport, fmtMoney, fmtNum, tenantSwitchCounter, toast } = useApp();
+  const { apiFetch, downloadExport, fmtMoney, fmtNum, fmtUnit, tenantSwitchCounter, toast } = useApp();
   const [data, setData] = useState<{
     productProfit: { code: string; name_ar: string; department: string; qty_sold: string; total_revenue: string; avg_cost: string; margin_pct: string; total_profit: string }[];
     rawConsumed: { code: string; name_ar: string; uom_code: string; total_qty: string; total_cost: string }[];
@@ -97,7 +97,7 @@ export function ReportsView() {
                 rows={data.rawConsumed || []}
                 columns={[
                   { key: 'n', header: 'المادة', render: (r) => <span className="font-bold">{r.name_ar}</span> },
-                  { key: 'q', header: 'المستهلك', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.total_qty, 2)} {r.uom_code}</span> },
+                  { key: 'q', header: 'المستهلك', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.total_qty, 2)} {fmtUnit(r.uom_code)}</span> },
                   { key: 'c', header: 'التكلفة', align: 'end', render: (r) => <span className="font-num font-bold text-amber-400">{fmtMoney(r.total_cost)}</span> },
                 ]}
               />

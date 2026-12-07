@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
@@ -75,7 +74,7 @@ export function PartnersView() {
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel
             </button>
             <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" /> عميل / مورد جديد
+              <Icon3D name="plus" size="sm" glow={false} /> عميل / مورد جديد
             </button>
           </>
         }
