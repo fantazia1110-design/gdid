@@ -63,6 +63,35 @@ function classifyIpv4(ip: string): 'lan' | 'tailscale' | 'other' {
   return 'other';
 }
 
+function isLinkLocalIpv4(ip: string): boolean {
+  return ip.startsWith('169.254.') || ip === '0.0.0.0';
+}
+
+function isPublicOriginUrl(raw?: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '0.0.0.0' ||
+      h === '::1' ||
+      h === '[::1]' ||
+      h.startsWith('169.254.') ||
+      h.startsWith('192.168.') ||
+      h.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
+    ) {
+      return false;
+    }
+    return u.protocol === 'https:' || h.includes('.');
+  } catch {
+    return false;
+  }
+}
+
 export function detectLocalNetworkAddresses(port: number): LanAddressEntry[] {
   const ifaces = os.networkInterfaces();
   const list: LanAddressEntry[] = [];
@@ -72,6 +101,8 @@ export function detectLocalNetworkAddresses(port: number): LanAddressEntry[] {
     if (!entries) continue;
     for (const info of entries) {
       if (info.family !== 'IPv4' || info.internal) continue;
+      // Skip non-routable APIPA / container link-local addresses (169.254.x.x) — phones can NEVER open them
+      if (isLinkLocalIpv4(info.address)) continue;
       if (seen.has(info.address)) continue;
       seen.add(info.address);
       const kind = classifyIpv4(info.address);
@@ -206,9 +237,17 @@ export async function getNetworkHubInfo(
     updatedBy: saved?.updatedBy ?? null,
   };
 
+  const publicOrigin = isPublicOriginUrl(reqInfo?.origin) ? reqInfo!.origin! : null;
+  const routableLanUrl =
+    lanAddresses.find((e) => e.kind === 'lan' || e.kind === 'tailscale')?.url ??
+    lanAddresses[0]?.url ??
+    null;
+
+  // Priority: 1) Saved remote tunnel (Cloudflare/Tailscale) → 2) Public HTTPS origin (cloud/preview/domain) → 3) Real LAN/Wi-Fi/VPN IP → 4) Request origin → 5) localhost
   const primaryUrl =
     config.remoteTunnelUrl ||
-    lanAddresses[0]?.url ||
+    publicOrigin ||
+    routableLanUrl ||
     reqInfo?.origin ||
     `http://localhost:${port}`;
 
@@ -217,7 +256,7 @@ export async function getNetworkHubInfo(
     `BRAVO_DB_DRIVER=postgres`,
     `BRAVO_CENTRAL_DATABASE_URL="postgresql://USER:PASSWORD@${config.byoDbHostHint || 'HOST.neon.tech:5432/bravo_central'}?sslmode=require"`,
     `BRAVO_TENANT_DATABASE_URL_TEMPLATE="postgresql://USER:PASSWORD@${config.byoDbHostHint ? config.byoDbHostHint.split('/')[0] : 'HOST.neon.tech:5432'}/{slug}?sslmode=require"`,
-    `BRAVO_PGBOUNCER_MODE=1`,
+    `BRAVO_PGBOUNCER_MODE=transaction`,
     `PORT=${port}`,
     `UV_THREADPOOL_SIZE=16`,
   ].join('\n');

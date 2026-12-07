@@ -172,18 +172,19 @@ interface OfflineLicenseStatusData {
   } | null;
 }
 
-function OfflineQrBox({ value, title, size = 152 }: { value: string; title: string; size?: number }) {
+function OfflineQrBox({ value, title, size = 160 }: { value: string; title: string; size?: number }) {
   const { pathD, matrixSize } = useMemo(() => {
     const m = generateQrMatrix(value || 'http://localhost:3000');
     return { pathD: buildQrSvgPath(m), matrixSize: m.size };
   }, [value]);
 
-  const quiet = 3;
+  // ISO/IEC 18004 mandates a minimum 4-module white quiet zone for reliable phone camera scanning
+  const quiet = 4;
   const vb = matrixSize + quiet * 2;
 
   return (
     <div
-      className="rounded-2xl border p-2.5 flex flex-col items-center gap-1.5 shrink-0"
+      className="rounded-2xl border-2 p-3 flex flex-col items-center gap-2 shrink-0"
       style={{ background: '#ffffff', borderColor: '#cbd5e1' }}
     >
       <svg
@@ -196,14 +197,80 @@ function OfflineQrBox({ value, title, size = 152 }: { value: string; title: stri
       >
         <rect x="0" y="0" width={vb} height={vb} fill="#ffffff" />
         <g transform={`translate(${quiet},${quiet})`}>
-          <path d={pathD} fill="#0f172a" />
+          <path d={pathD} fill="#000000" />
         </g>
       </svg>
-      <span className="text-[10px] font-black text-center" style={{ color: '#0f172a' }}>
+      <span className="text-[11px] font-black text-center" style={{ color: '#0f172a' }}>
         {title}
       </span>
     </div>
   );
+}
+
+function classifyQrReachability(rawUrl: string): {
+  kind: 'public' | 'lan' | 'vpn' | 'internal';
+  badge: string;
+  hint: string;
+  bg: string;
+  border: string;
+} {
+  try {
+    const u = new URL(rawUrl);
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '0.0.0.0' ||
+      h === '::1' ||
+      h === '[::1]' ||
+      h.startsWith('169.254.')
+    ) {
+      return {
+        kind: 'internal',
+        badge: 'عنوان داخلي — لا يفتح من الهاتف',
+        hint: 'اختر رابط HTTPS أو عنوان Wi-Fi (192.168.x.x)، أو شغّل Cloudflare Tunnel بالأسفل.',
+        bg: '#b45309',
+        border: '#92400e',
+      };
+    }
+    if (h.endsWith('.ts.net') || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) {
+      return {
+        kind: 'vpn',
+        badge: 'جاهز لهواتف نفس شبكة Tailscale VPN',
+        hint: 'تأكد من تشغيل تطبيق Tailscale على الهاتف بنفس حساب الشركة.',
+        bg: '#0d9488',
+        border: '#0f766e',
+      };
+    }
+    if (
+      h.startsWith('192.168.') ||
+      h.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
+    ) {
+      return {
+        kind: 'lan',
+        badge: 'جاهز لهواتف نفس شبكة Wi-Fi فقط',
+        hint: 'وصّل الهاتف بنفس راوتر Wi-Fi الكمبيوتر (وأغلق بيانات الهاتف 4G/5G أثناء المسح).',
+        bg: '#0284c7',
+        border: '#0369a1',
+      };
+    }
+    return {
+      kind: 'public',
+      badge: 'جاهز للمسح من أي هاتف عبر الإنترنت (HTTPS)',
+      hint: 'افتح كاميرا الهاتف وامسح الكود مباشرة — يعمل على Wi-Fi أو 4G/5G.',
+      bg: '#059669',
+      border: '#047857',
+    };
+  } catch {
+    return {
+      kind: 'internal',
+      badge: 'رابط غير صالح للمسح',
+      hint: 'أدخل رابطًا صحيحًا يبدأ بـ https:// أو http://',
+      bg: '#b91c1c',
+      border: '#991b1b',
+    };
+  }
 }
 
 export function NetworkHubPanel() {
@@ -234,6 +301,7 @@ export function NetworkHubPanel() {
   const [loading, setLoading] = useState(false);
 
   const [selectedQrUrl, setSelectedQrUrl] = useState('');
+  const [qrZoomOpen, setQrZoomOpen] = useState(false);
   const [remoteTab, setRemoteTab] = useState<'cloudflare' | 'tailscale' | 'byo_db' | 'bundle'>('cloudflare');
   const [cfgForm, setCfgForm] = useState({
     mode: 'lan_only' as RemoteAccessMode,
@@ -353,7 +421,19 @@ export function NetworkHubPanel() {
           byoDbHostHint: netRes.config.byoDbHostHint,
           autoRealtimeRefresh: netRes.config.autoRealtimeRefresh,
         });
-        setSelectedQrUrl((prev) => prev || netRes.primaryUrl);
+        setSelectedQrUrl((prev) => {
+          if (prev && classifyQrReachability(prev).kind !== 'internal') return prev;
+          const winUrl =
+            typeof window !== 'undefined'
+              ? `${window.location.origin}${window.location.pathname && window.location.pathname !== '/' ? window.location.pathname : ''}`
+              : '';
+          if (netRes.config.remoteTunnelUrl) return netRes.config.remoteTunnelUrl;
+          if (winUrl && classifyQrReachability(winUrl).kind === 'public') return winUrl;
+          if (netRes.primaryUrl && classifyQrReachability(netRes.primaryUrl).kind !== 'internal') {
+            return netRes.primaryUrl;
+          }
+          return winUrl || netRes.primaryUrl || 'http://localhost:3000';
+        });
         if (netRes.automation?.folderSync) {
           const fsCfg = netRes.automation.folderSync;
           setFsForm((prev) => ({
@@ -876,34 +956,74 @@ export function NetworkHubPanel() {
 
   const urlChoices = useMemo(() => {
     const out: Array<{ id: string; label: string; url: string; badge: string }> = [];
+    const pushUnique = (item: { id: string; label: string; url: string; badge: string }) => {
+      const cleaned = item.url.trim();
+      if (!cleaned || out.some((x) => x.url === cleaned)) return;
+      out.push({ ...item, url: cleaned });
+    };
+
     if (hub?.config.remoteTunnelUrl) {
-      out.push({
+      pushUnique({
         id: 'tunnel',
         label: 'رابط النفق الخارجي (أونلاين من أي مكان)',
         url: hub.config.remoteTunnelUrl,
         badge: 'ONLINE',
       });
     }
+
+    const browserUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname && window.location.pathname !== '/' ? window.location.pathname : ''}`
+        : '';
+
+    // When opened over a real public HTTPS domain (live preview, GitHub Pages, Railway/Render, custom domain), prioritize it first!
+    if (browserUrl && classifyQrReachability(browserUrl).kind === 'public') {
+      pushUnique({
+        id: 'browser-public',
+        label: 'الرابط العام المباشر (يعمل من أي هاتف عبر الإنترنت)',
+        url: browserUrl,
+        badge: 'HTTPS',
+      });
+    } else if (hub?.requestOrigin && classifyQrReachability(hub.requestOrigin).kind === 'public') {
+      pushUnique({
+        id: 'origin-public',
+        label: 'الرابط العام المباشر (يعمل من أي هاتف عبر الإنترنت)',
+        url: hub.requestOrigin,
+        badge: 'HTTPS',
+      });
+    }
+
     for (const entry of hub?.lanAddresses ?? []) {
-      out.push({
+      if (entry.address.startsWith('169.254.')) continue;
+      pushUnique({
         id: `lan-${entry.address}`,
         label: locale === 'ar' ? entry.labelAr : entry.labelEn,
         url: entry.url,
         badge: entry.kind === 'tailscale' ? 'VPN' : 'LAN',
       });
     }
-    if (hub?.requestOrigin && !out.some((x) => x.url === hub.requestOrigin)) {
-      out.push({
-        id: 'origin',
+
+    if (browserUrl) {
+      pushUnique({
+        id: 'browser-current',
         label: 'الرابط المفتوح حاليًا في المتصفح',
-        url: hub.requestOrigin,
+        url: browserUrl,
         badge: 'CURRENT',
+      });
+    }
+    if (hub?.requestOrigin) {
+      pushUnique({
+        id: 'origin',
+        label: 'عنوان الخادم المستقبِل للطلب',
+        url: hub.requestOrigin,
+        badge: 'SERVER',
       });
     }
     return out;
   }, [hub, locale]);
 
   const activeQrUrl = selectedQrUrl || urlChoices[0]?.url || 'http://localhost:3000';
+  const qrReach = useMemo(() => classifyQrReachability(activeQrUrl), [activeQrUrl]);
   const pendingCount = offlineQueue.filter((q) => q.status === 'pending' || q.status === 'failed').length;
   const effectiveSw = storageStats?.swStatus ?? swStatus;
   const effectiveBackend = storageStats?.backend ?? offlineBackend;
@@ -998,8 +1118,17 @@ export function NetworkHubPanel() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* QR + active URL */}
           <div className="lg:col-span-4 flex flex-col items-center gap-3 rounded-2xl border p-4" style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}>
-            <OfflineQrBox value={activeQrUrl} title="امسح الكود لفتح البرنامج" size={160} />
+            <OfflineQrBox value={activeQrUrl} title="امسح الكود بكاميرا الهاتف" size={196} />
             <div className="w-full text-center space-y-2">
+              <div
+                className="rounded-xl px-2.5 py-1.5 text-[10.5px] font-black border"
+                style={{ background: qrReach.bg, borderColor: qrReach.border, color: '#ffffff' }}
+              >
+                {qrReach.badge}
+              </div>
+              <p className="text-[10.5px] font-bold leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {qrReach.hint}
+              </p>
               <div
                 className="font-mono text-[11px] font-bold px-3 py-2 rounded-xl border break-all select-all"
                 style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
@@ -1007,16 +1136,74 @@ export function NetworkHubPanel() {
               >
                 {activeQrUrl}
               </div>
-              <button
-                type="button"
-                onClick={() => void copyText(activeQrUrl, 'رابط الاتصال')}
-                className="bravo-btn bravo-btn-primary w-full rounded-xl py-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Icon3D name="globe" size="xs" glow={false} />
-                <span>نسخ رابط الدخول للموظفين</span>
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copyText(activeQrUrl, 'رابط الاتصال')}
+                  className="bravo-btn bravo-btn-primary w-full rounded-xl py-2 px-2.5 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Icon3D name="globe" size="xs" glow={false} />
+                  <span>نسخ الرابط</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQrZoomOpen(true)}
+                  className="bravo-btn w-full rounded-xl py-2 px-2.5 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{ background: '#0f172a', borderColor: '#334155', color: '#ffffff' }}
+                >
+                  <Icon3D name="eye" size="xs" glow={false} />
+                  <span>تكبير QR للمسح</span>
+                </button>
+              </div>
             </div>
           </div>
+
+          {qrZoomOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              style={{ background: '#0f172a' }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="تكبير كود QR لمسح الهاتف"
+            >
+              <div
+                className="max-w-md w-full rounded-3xl border-2 p-6 flex flex-col items-center gap-4 text-center"
+                style={{ background: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a' }}
+              >
+                <div className="text-base font-black" style={{ color: '#0f172a' }}>
+                  وجّه كاميرا الهاتف نحو الكود
+                </div>
+                <OfflineQrBox value={activeQrUrl} title={qrReach.badge} size={276} />
+                <div
+                  className="w-full font-mono text-xs font-bold px-3 py-2 rounded-xl border break-all select-all"
+                  style={{ background: '#f1f5f9', borderColor: '#cbd5e1', color: '#0f172a' }}
+                  dir="ltr"
+                >
+                  {activeQrUrl}
+                </div>
+                <p className="text-xs font-bold leading-relaxed" style={{ color: '#334155' }}>
+                  {qrReach.hint}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+                  <button
+                    type="button"
+                    onClick={() => void copyText(activeQrUrl, 'رابط الاتصال')}
+                    className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer"
+                  >
+                    نسخ رابط الدخول
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrZoomOpen(false)}
+                    className="bravo-btn rounded-xl px-5 py-2 text-xs font-extrabold cursor-pointer"
+                    style={{ background: '#dc2626', borderColor: '#b91c1c', color: '#ffffff' }}
+                  >
+                    إغلاق
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Detected LAN URLs + Active Live Peers */}
           <div className="lg:col-span-8 space-y-4">
@@ -1055,6 +1242,23 @@ export function NetworkHubPanel() {
                     </button>
                   );
                 })}
+              </div>
+              <div
+                className="rounded-xl border p-3 text-[11px] font-bold leading-relaxed space-y-1"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+              >
+                <div className="font-black" style={{ color: 'var(--text-primary)' }}>
+                  كيف تربط الهاتف بالبرنامج في 30 ثانية؟
+                </div>
+                <div>
+                  <strong style={{ color: 'var(--text-primary)' }}>1)</strong> افتح <strong>كاميرا الهاتف</strong> (أو Google Lens) وامسح كود QR الأخضر (HTTPS) أو الأزرق (Wi-Fi) — اضغط «تكبير QR للمسح» لو الشاشة صغيرة.
+                </div>
+                <div>
+                  <strong style={{ color: 'var(--text-primary)' }}>2)</strong> عند تشغيل البرنامج على <strong>كمبيوتر الشركة</strong>: داخل نفس الراوتر اختر عنوان <span className="font-mono" dir="ltr">192.168.x.x:3000</span> واسمح بالمنفذ <span className="font-mono">3000</span> في جدار حماية ويندوز؛ ومن <strong>خارج الشركة (4G/5G)</strong> شغّل <strong>Cloudflare Tunnel</strong> أو <strong>Tailscale</strong> من القسم (3) بالأسفل ليتحدّث كود QR تلقائيًا.
+                </div>
+                <div>
+                  <strong style={{ color: 'var(--text-primary)' }}>3)</strong> بعد الفتح على الهاتف: سجّل الدخول بحساب الموظف، واضغط من القائمة <strong>«إضافة إلى الشاشة الرئيسية»</strong> ليعمل كتطبيق مستقل (PWA) أونلاين وأوفلاين.
+                </div>
               </div>
             </div>
 

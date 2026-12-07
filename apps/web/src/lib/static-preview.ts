@@ -1006,7 +1006,10 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     });
   }
   if (path === '/api/v1/network' && method === 'GET') {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    const origin =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname && window.location.pathname !== '/' ? window.location.pathname : ''}`
+        : 'http://localhost:3000';
     return jsonResp({
       tenantSlug,
       hostname: 'static-preview',
@@ -1015,7 +1018,7 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
       dbDriver: 'pglite',
       requestOrigin: origin,
       primaryUrl: origin,
-      lanAddresses: [{ iface: 'LAN', address: '192.168.1.10', url: 'http://192.168.1.10:3000', kind: 'lan', labelAr: 'مثال شبكة محلية (عند التشغيل على الجهاز)', labelEn: 'Sample Local LAN' }],
+      lanAddresses: [],
       config: {
         mode: 'lan_only',
         branchCode: 'MAIN',
