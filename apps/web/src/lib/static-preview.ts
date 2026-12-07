@@ -975,6 +975,27 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     return jsonResp(tenant.worlds[world]?.dashboard || tenant.all.dashboard);
   }
 
+  // Media & Audit Log endpoint in static preview
+  if (path === '/api/v1/media' && method === 'GET') {
+    const kind = u.searchParams.get('kind');
+    if (kind === 'audit') {
+      const cp = (tenant.global['control-plane'] || {}) as Record<string, unknown>;
+      const logs = Array.isArray(cp.auditLogs) ? cp.auditLogs : [];
+      return jsonResp({
+        logs: logs.slice(0, 60).map((l: Record<string, unknown>) => ({
+          id: l.id,
+          user_email: l.actor || 'owner@bravo-erp.com',
+          action: l.action || 'AUDIT_EVENT',
+          module: l.module || 'settings',
+          entity_type: l.target_type || 'record',
+          entity_id: l.target_id || '',
+          created_at: l.created_at || new Date().toISOString(),
+        })),
+      });
+    }
+    return jsonResp({ assets: [] });
+  }
+
   // Scoped GET modules
   const epMatch = path.match(/^\/api\/v1\/([a-z-]+)$/);
   if (epMatch && method === 'GET') {
@@ -983,8 +1004,48 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     const wKey = world || 'detergents';
     const payload = tenant.worlds[wKey]?.[ep];
     if (payload !== undefined) {
-      const search = (u.searchParams.get('search') || '').trim().toLowerCase();
+      const search = (u.searchParams.get('q') || u.searchParams.get('search') || '').trim().toLowerCase();
       const itemType = u.searchParams.get('itemType') || 'all';
+      if (ep === 'partners') {
+        const allPartners = (payload.partners as Array<Record<string, unknown>>) || [];
+        const statementFor = u.searchParams.get('statementFor');
+        if (statementFor) {
+          const partner = allPartners.find((p) => String(p.id) === statementFor);
+          if (!partner) return jsonResp({ error: { code: 'NOT_FOUND', message: 'Partner not found' } }, 404);
+          const salesPayload = (tenant.worlds[wKey]?.sales || {}) as Record<string, unknown>;
+          const invs = ((salesPayload.invoices as Array<Record<string, unknown>>) || []).filter(
+            (i) => String(i.partner_id) === statementFor
+          );
+          const pays = ((salesPayload.payments as Array<Record<string, unknown>>) || []).filter(
+            (p) => String(p.partner_id) === statementFor
+          );
+          return jsonResp({ partner, invoices: invs, payments: pays, statement: [] });
+        }
+        const pType = (u.searchParams.get('type') || 'all').toLowerCase();
+        const filtered = allPartners.filter((p) => {
+          const pt = String(p.partner_type || '');
+          const okType = pType === 'all' || pt === pType || pt === 'both';
+          const okSearch =
+            !search ||
+            `${p.code || ''} ${p.name || ''} ${p.phone || ''} ${p.email || ''}`.toLowerCase().includes(search);
+          return okType && okSearch;
+        });
+        const page = Math.max(1, Number.parseInt(u.searchParams.get('page') || '1', 10) || 1);
+        const limit = Math.min(500, Math.max(1, Number.parseInt(u.searchParams.get('limit') || '50', 10) || 50));
+        const sliced = filtered.slice((page - 1) * limit, page * limit);
+        const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+        return jsonResp({
+          partners: sliced,
+          total: filtered.length,
+          pagination: { page, limit, total: filtered.length, totalPages, hasMore: page < totalPages, hasPrev: page > 1 },
+          counts: {
+            all: allPartners.length,
+            customer: allPartners.filter((p) => p.partner_type === 'customer' || p.partner_type === 'both').length,
+            supplier: allPartners.filter((p) => p.partner_type === 'supplier' || p.partner_type === 'both').length,
+            both: allPartners.filter((p) => p.partner_type === 'both').length,
+          },
+        });
+      }
       if (ep === 'formulations') {
         const qualityTier = (u.searchParams.get('qualityTier') || 'all').toLowerCase();
         const allList: Array<Record<string, string>> = ((payload.formulations as Array<Record<string, string>>) || []).map((f) => ({

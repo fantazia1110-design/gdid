@@ -11,15 +11,18 @@ import {
   updateAccount,
   updateJournalEntry,
 } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  const modeParam = req.nextUrl.searchParams.get('mode');
+  const sp = req.nextUrl.searchParams;
+  const modeParam = sp.get('mode');
   const mode = modeParam === 'simplified' || modeParam === 'full' ? modeParam : undefined;
-  const accountCode = req.nextUrl.searchParams.get('accountCode') ?? undefined;
+  const accountCode = sp.get('accountCode') ?? undefined;
   const department = extractDepartmentScope(req);
-  return NextResponse.json(await getAccountingOverview(ctx, { mode, accountCode, department }));
+  const pg = extractPaginationParams(req);
+  const ledgerLimit = sp.get('ledgerLimit');
+  return NextResponse.json(await getAccountingOverview(ctx, { mode, accountCode, department, ledgerLimit, ...pg }));
 });
 
 export const POST = withApi(async (req) => {

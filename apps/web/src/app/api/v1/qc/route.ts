@@ -3,15 +3,16 @@ import {
   createQcInspection,
   decideQcInspection,
   deleteQcInspection,
-  listQcInspections,
+  listQcInspectionsPaged,
   updateQcInspection,
 } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const department = extractDepartmentScope(req);
-  return NextResponse.json({ inspections: await listQcInspections(ctx, undefined, department) });
+  const pg = extractPaginationParams(req);
+  return NextResponse.json(await listQcInspectionsPaged(ctx, { department, ...pg }));
 });
 
 export const POST = withApi(async (req) => {

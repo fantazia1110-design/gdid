@@ -625,8 +625,8 @@ export async function seedAll(customManager?: MultiTenantDbManager): Promise<voi
         titleAr: 'تفعيل محرك الأرقام التلقائي الشامل (عربي ١٢٣ / إنجليزي 123) لكل الحالي والجديد',
         summary: 'محرك موحّد (auto / arabic_indic / western) يحوّل تلقائيًا جميع الأرقام في الجداول والبطاقات والرسوم البيانية والتواريخ والنوافذ وأي عنصر يُنشأ مستقبلًا مع حماية الأكواد والروابط والإيميلات وبصمات SHA-256، وتطبيع إدخال ولصق الأرقام العربية والفارسية في الحقول وDecimal.js وZod ونتائج البحث',
         after: {
-          numeralStyleDefault: 'auto',
-          modes: ['auto', 'arabic_indic', 'western'],
+          numeralStyleDefault: 'western',
+          modes: ['western', 'auto', 'arabic_indic'],
           autoDomSync: true,
           arabicKeyboardInputNormalize: true,
           decimalJsLocalizedParse: true,

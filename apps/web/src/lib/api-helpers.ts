@@ -3,7 +3,20 @@ import { ZodError } from 'zod';
 import { AccountingValidationError, AuthorizationError, UnitConversionError } from '@bravo/core';
 import { TenantIsolationError } from '@bravo/db';
 import { seedAll } from '@bravo/db/seed';
-import { DomainError, verifySession, type AuthContext } from '@bravo/services';
+import {
+  DomainError,
+  invalidateTenantDashboardCache,
+  verifySession,
+  type AuthContext,
+  type PaginationInput,
+} from '@bravo/services';
+import {
+  applyRateLimitHeaders,
+  checkIpCeiling,
+  checkLoginRateLimit,
+  checkUserRateLimit,
+  type RateLimitResult,
+} from './rate-limit';
 
 export const SESSION_COOKIE_NAME = 'bravo_session';
 export const SESSION_HEADER_NAME = 'x-bravo-session';
@@ -11,6 +24,16 @@ export const WORLD_HEADER_NAME = 'x-bravo-world';
 
 export type IndustrialWorldCode = 'detergents' | 'cosmetics' | 'perfumes';
 const VALID_WORLDS = new Set<string>(['detergents', 'cosmetics', 'perfumes']);
+
+const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+const reqMetaMap = new WeakMap<NextRequest, { tenantSlug?: string; rl?: RateLimitResult }>();
+
+function setReqMeta(req: NextRequest, patch: { tenantSlug?: string; rl?: RateLimitResult }) {
+  const prev = reqMetaMap.get(req) ?? {};
+  reqMetaMap.set(req, { ...prev, ...patch });
+}
+
+export { checkLoginRateLimit, applyRateLimitHeaders };
 
 /**
  * Resolves active industrial world scope (`detergents` | `cosmetics` | `perfumes`).
@@ -27,24 +50,26 @@ export function extractDepartmentScope(req: NextRequest): IndustrialWorldCode | 
   return undefined;
 }
 
-// Simple in-memory sliding-window Rate Limiter per IP + route bucket
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+/**
+ * Extracts standard pagination & search query parameters (`page`, `limit`, `q`/`search`, `cursor`).
+ */
+export function extractPaginationParams(req: NextRequest): PaginationInput {
+  const sp = req.nextUrl.searchParams;
+  return {
+    page: sp.get('page'),
+    limit: sp.get('limit'),
+    search: sp.get('q') ?? sp.get('search'),
+    cursor: sp.get('cursor'),
+  };
+}
 
-export function checkRateLimit(req: NextRequest, maxPerMin = 300): boolean {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'local';
-  const key = `${ip}:${Math.floor(Date.now() / 60000)}`;
-  const now = Date.now();
-  const entry = rateBuckets.get(key);
-  if (!entry || entry.resetAt < now) {
-    if (rateBuckets.size > 5000) rateBuckets.clear();
-    rateBuckets.set(key, { count: 1, resetAt: now + 60000 });
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= maxPerMin;
+/**
+ * Backward-compatible IP rate check helper using the bounded LRU/Redis store.
+ */
+export async function checkRateLimit(req: NextRequest, maxPerMin = 3000): Promise<boolean> {
+  const res = await checkIpCeiling(req, maxPerMin);
+  setReqMeta(req, { rl: res });
+  return res.allowed;
 }
 
 const g = globalThis as unknown as { __bravoBootstrapped?: Promise<void> };
@@ -79,9 +104,16 @@ export async function requireAuth(req: NextRequest): Promise<
   AuthContext & { companyName: string; baseCurrency: string; language: string; numeralStyle: string; rawToken: string }
 > {
   await ensureBootstrapped();
-  if (!checkRateLimit(req)) {
-    throw new DomainError('RATE_LIMITED', 'Too many requests. Please slow down and try again shortly.', 429);
+
+  // 1. Generous per-IP anti-DDoS ceiling (supports 100+ staff sharing one factory NAT IP)
+  const ipRl = await checkIpCeiling(req);
+  setReqMeta(req, { rl: ipRl });
+  if (!ipRl.allowed) {
+    throw new DomainError('RATE_LIMITED', 'Too many requests from this network. Please retry shortly.', 429, {
+      retryAfterSec: ipRl.retryAfterSec,
+    });
   }
+
   const token = extractToken(req);
   if (!token) {
     if (req.nextUrl.pathname !== '/api/v1/auth') {
@@ -100,12 +132,23 @@ export async function requireAuth(req: NextRequest): Promise<
     });
     throw new DomainError('UNAUTHORIZED', 'Session expired or revoked. Please sign in again.', 401);
   }
+
+  // 2. Fair per-user rate limit (`tenantSlug:userId`)
+  const userRl = await checkUserRateLimit(session.tenantSlug, session.userId);
+  setReqMeta(req, { tenantSlug: session.tenantSlug, rl: userRl });
+  if (!userRl.allowed) {
+    throw new DomainError('RATE_LIMITED', 'Too many requests. Please slow down and try again shortly.', 429, {
+      retryAfterSec: userRl.retryAfterSec,
+    });
+  }
+
   return { ...session, rawToken: token };
 }
 
-export function handleApiError(err: unknown): NextResponse {
+export function handleApiError(err: unknown, rl?: RateLimitResult): NextResponse {
+  let res: NextResponse;
   if (err instanceof ZodError) {
-    return NextResponse.json(
+    res = NextResponse.json(
       {
         error: {
           code: 'VALIDATION_ERROR',
@@ -115,28 +158,28 @@ export function handleApiError(err: unknown): NextResponse {
       },
       { status: 400 }
     );
-  }
-  if (err instanceof DomainError) {
-    return NextResponse.json(
+  } else if (err instanceof DomainError) {
+    res = NextResponse.json(
       { error: { code: err.code, message: err.message, details: err.details } },
       { status: err.statusCode }
     );
-  }
-  if (err instanceof AuthorizationError || err instanceof TenantIsolationError) {
-    return NextResponse.json(
+  } else if (err instanceof AuthorizationError || err instanceof TenantIsolationError) {
+    res = NextResponse.json(
       { error: { code: err.code, message: err.message } },
       { status: 403 }
     );
-  }
-  if (err instanceof AccountingValidationError || err instanceof UnitConversionError) {
-    return NextResponse.json(
+  } else if (err instanceof AccountingValidationError || err instanceof UnitConversionError) {
+    res = NextResponse.json(
       { error: { code: err.code, message: err.message } },
       { status: 400 }
     );
+  } else {
+    const msg = err instanceof Error ? err.message : 'Unexpected server error';
+    console.error('[BRAVO API Error]', err);
+    res = NextResponse.json({ error: { code: 'INTERNAL_ERROR', message: msg } }, { status: 500 });
   }
-  const msg = err instanceof Error ? err.message : 'Unexpected server error';
-  console.error('[BRAVO API Error]', err);
-  return NextResponse.json({ error: { code: 'INTERNAL_ERROR', message: msg } }, { status: 500 });
+  applyRateLimitHeaders(res, rl);
+  return res;
 }
 
 export function withApi(
@@ -144,9 +187,23 @@ export function withApi(
 ) {
   return async (req: NextRequest, context: { params: Promise<Record<string, string>> }) => {
     try {
-      return await handler(req, context);
+      const res = await handler(req, context);
+      const meta = reqMetaMap.get(req);
+      if (meta?.rl) {
+        applyRateLimitHeaders(res, meta.rl);
+      }
+      // Keep dashboard cache immediately fresh after any successful tenant mutation
+      if (
+        meta?.tenantSlug &&
+        res.status < 400 &&
+        MUTATING_METHODS.has(req.method.toUpperCase()) &&
+        req.nextUrl.pathname !== '/api/v1/auth'
+      ) {
+        invalidateTenantDashboardCache(meta.tenantSlug);
+      }
+      return res;
     } catch (err) {
-      return handleApiError(err);
+      return handleApiError(err, reqMetaMap.get(req)?.rl);
     }
   };
 }

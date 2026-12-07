@@ -3,7 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import {
+  BravoSelect,
+  ConfirmDeleteModal,
+  DataTable,
+  Modal,
+  QuickEditModal,
+  RowActionButtons,
+  SectionHeader,
+  SegmentedTabs,
+  ServerPaginationBar,
+  StatusBadge,
+  type ServerPaginationMeta,
+} from '../ui';
 
 interface InvLine {
   id: string; item_id: string | null; description: string; qty: string; uom_code: string; unit_price: string; line_total: string;
@@ -30,6 +42,11 @@ const INV_TYPE_LABELS: Record<string, string> = {
 export function SalesView() {
   const { apiFetch, user, fmtMoney, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
   const [typeFilter, setTypeFilter] = useState('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const [invPagination, setInvPagination] = useState<ServerPaginationMeta | null>(null);
   const [rows, setRows] = useState<InvRow[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
@@ -45,15 +62,26 @@ export function SalesView() {
   const [editInv, setEditInv] = useState<InvRow | null>(null);
   const [delInv, setDelInv] = useState<InvRow | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 220);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const load = async () => {
     try {
-      const qs = typeFilter === 'all' ? '' : `?invoiceType=${typeFilter}`;
+      const sp = new URLSearchParams({ page: String(page), limit: String(limit) });
+      if (typeFilter !== 'all') sp.set('invoiceType', typeFilter);
+      if (debouncedSearch) sp.set('q', debouncedSearch);
       const [sRes, cRes, iRes] = await Promise.all([
-        apiFetch<{ invoices: InvRow[] }>(`/api/v1/sales${qs}`),
-        apiFetch<{ partners: { id: string; name: string }[] }>('/api/v1/partners?type=customer'),
-        apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; sale_price: string; item_type: string; qty_available: string; uom_code: string }[] }>('/api/v1/inventory'),
+        apiFetch<{ invoices: InvRow[]; pagination?: { invoices?: ServerPaginationMeta } }>(`/api/v1/sales?${sp.toString()}`),
+        apiFetch<{ partners: { id: string; name: string }[] }>('/api/v1/partners?type=customer&limit=200'),
+        apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; sale_price: string; item_type: string; qty_available: string; uom_code: string }[] }>('/api/v1/inventory?limit=200'),
       ]);
       setRows(sRes.invoices || []);
+      setInvPagination(sRes.pagination?.invoices ?? null);
       setCustomers(cRes.partners || []);
       setWarehouses(iRes.warehouses || []);
       const sellable = (iRes.items || []).filter((i) => Number(i.sale_price) > 0 || i.item_type === 'finished_good');
@@ -75,7 +103,7 @@ export function SalesView() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typeFilter, tenantSwitchCounter]);
+  }, [typeFilter, page, limit, debouncedSearch, tenantSwitchCounter]);
 
   const createInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,13 +192,34 @@ export function SalesView() {
         }
       />
 
-      <SegmentedTabs
-        layoutId="sales-type-tabs"
-        size="sm"
-        value={typeFilter}
-        onChange={setTypeFilter}
-        options={Object.entries(INV_TYPE_LABELS).map(([k, label]) => ({ id: k, label }))}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedTabs
+          layoutId="sales-type-tabs"
+          size="sm"
+          value={typeFilter}
+          onChange={(v) => { setTypeFilter(v); setPage(1); }}
+          options={Object.entries(INV_TYPE_LABELS).map(([k, label]) => ({ id: k, label }))}
+        />
+        <div className="flex items-center gap-2 min-w-[210px] max-w-xs flex-1">
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="بحث برقم الفاتورة أو العميل..."
+            className="bravo-input w-full px-3 py-1.5 text-xs"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              className="bravo-btn rounded-xl border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap"
+              style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            >
+              مسح
+            </button>
+          )}
+        </div>
+      </div>
 
       <DataTable
         rows={rows}
@@ -232,6 +281,14 @@ export function SalesView() {
             },
           },
         ]}
+      />
+
+      <ServerPaginationBar
+        meta={invPagination}
+        labelAr="فاتورة / مستند"
+        labelEn="invoices"
+        onPageChange={setPage}
+        onLimitChange={(n) => { setLimit(n); setPage(1); }}
       />
 
       <Modal open={Boolean(printInv)} onClose={() => setPrintInv(null)} title={printInv ? `معاينة ${INV_TYPE_LABELS[printInv.invoice_type] || ''} — ${printInv.invoice_no}` : ''} subtitle="نسخة جاهزة للطباعة أو الحفظ بصيغة PDF" icon={<Icon3D name="sales" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-2xl">

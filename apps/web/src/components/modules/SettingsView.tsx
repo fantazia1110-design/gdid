@@ -106,7 +106,6 @@ export function SettingsView() {
   const [editUser, setEditUser] = useState<{ id: string; full_name: string; email: string; role_code: string; is_active: boolean } | null>(null);
   const [delSettingTarget, setDelSettingTarget] = useState<{ kind: 'user' | 'backup'; id: string; name: string } | null>(null);
   const [uForm, setUForm] = useState({ fullName: '', email: '', password: '', roleCode: 'accountant' });
-  const [fxForm, setFxForm] = useState({ code: 'USD', rateToBase: '49.85' });
   const [usdEdits, setUsdEdits] = useState<Record<string, string>>({});
   const [fxHistory, setFxHistory] = useState<{ currency_code: string; rate_to_base: string; source: string; recorded_by: string; recorded_at: string }[]>([]);
   const [convAmt, setConvAmt] = useState('100');
@@ -331,20 +330,6 @@ export function SettingsView() {
       void loadOthers();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Verify failed', 'error');
-    }
-  };
-
-  const updateFx = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiFetch('/api/v1/settings', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'update_fx', code: fxForm.code, rateToBase: fxForm.rateToBase }),
-      });
-      toast('تم تحديث سعر الصرف وحفظ السجل التاريخي', 'success');
-      void loadSettings();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Error', 'error');
     }
   };
 
@@ -1946,7 +1931,6 @@ export function SettingsView() {
             <div className="bravo-card p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-extrabold">سجل تحديثات أسعار الصرف ({fxHistory.length})</h4>
-                <form onSubmit={updateFx} className="hidden" aria-hidden="true" />
               </div>
               {fxHistory.length === 0 ? (
                 <div className="py-10 text-center text-[11.5px]" style={{ color: 'var(--text-muted)' }}>

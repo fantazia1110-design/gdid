@@ -1,0 +1,143 @@
+# BRAVO ERP 2027 — High-Scale Horizontal SaaS Stack
+# Designed for: 1,000–5,000+ isolated tenant databases, 2,000–10,000+ concurrent users,
+# and millions of CRM customers, invoices, stock movements & journal lines.
+#
+# Quick start:
+#   export POSTGRES_PASSWORD="CHANGE_ME_STRONG_SECRET"
+#   export REDIS_PASSWORD="CHANGE_ME_REDIS_SECRET"
+#   export BRAVO_SESSION_SECRET="$(openssl rand -hex 32)"
+#   export BRAVO_BACKUP_MASTER_KEY="$(openssl rand -hex 32)"
+#   docker compose -f deploy/docker-compose.scale.yml up -d --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bravo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: bravo_central
+    command:
+      - postgres
+      - -c
+      - max_connections=500
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - wal_compression=on
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - checkpoint_completion_target=0.9
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bravo -d bravo_central"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://bravo:${POSTGRES_PASSWORD}@postgres:5432/bravo_central
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 10000
+      DEFAULT_POOL_SIZE: 25
+      MIN_POOL_SIZE: 2
+      RESERVE_POOL_SIZE: 10
+      MAX_DB_CONNECTIONS: 80
+      SERVER_IDLE_TIMEOUT: 120
+      QUERY_WAIT_TIMEOUT: 30
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options,application_name
+    volumes:
+      - ./pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    deploy:
+      replicas: 4
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      UV_THREADPOOL_SIZE: 16
+      BRAVO_DB_DRIVER: postgres
+      CENTRAL_DATABASE_URL: postgres://bravo:${POSTGRES_PASSWORD}@pgbouncer:6432/bravo_central
+      TENANT_DATABASE_URL_TEMPLATE: postgres://bravo:${POSTGRES_PASSWORD}@pgbouncer:6432/bravo_tenant_{slug}
+      BRAVO_PGBOUNCER_MODE: transaction
+      BRAVO_MAX_OPEN_TENANTS: 128
+      BRAVO_TENANT_IDLE_TTL_MS: 300000
+      BRAVO_PG_CENTRAL_POOL_MAX: 20
+      BRAVO_PG_TENANT_POOL_MAX: 4
+      BRAVO_PG_IDLE_TIMEOUT_MS: 20000
+      BRAVO_PG_STATEMENT_TIMEOUT_MS: 30000
+      BRAVO_DASHBOARD_CACHE_TTL_MS: 20000
+      BRAVO_SESSION_CACHE_TTL_MS: 5000
+      BRAVO_LICENSE_CACHE_TTL_MS: 15000
+      BRAVO_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      BRAVO_TRUST_PROXY: 1
+      BRAVO_RL_IP_PER_MIN: 3000
+      BRAVO_RL_USER_PER_MIN: 360
+      BRAVO_RL_LOGIN_IP_PER_MIN: 300
+      BRAVO_RL_LOGIN_ACCOUNT_PER_MIN: 25
+      BRAVO_SESSION_SECRET: ${BRAVO_SESSION_SECRET:?Set BRAVO_SESSION_SECRET}
+      BRAVO_BACKUP_MASTER_KEY: ${BRAVO_BACKUP_MASTER_KEY:?Set BRAVO_BACKUP_MASTER_KEY}
+    volumes:
+      - bravo_backups:/app/data/backups
+      - bravo_keys:/app/data/keys
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  pg_data:
+  redis_data:
+  bravo_backups:
+  bravo_keys:

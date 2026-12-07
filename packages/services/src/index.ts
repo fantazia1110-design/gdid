@@ -1,4 +1,6 @@
 export * from './context';
+export * from './cache';
+export * from './pagination';
 export * from './auth.service';
 export * from './control-plane.service';
 export * from './inventory.service';

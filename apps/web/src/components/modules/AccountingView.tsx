@@ -4,7 +4,20 @@ import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
-import { ConfirmDeleteModal, DataTable, KpiCard, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import {
+  BravoSelect,
+  ConfirmDeleteModal,
+  DataTable,
+  KpiCard,
+  Modal,
+  QuickEditModal,
+  RowActionButtons,
+  SectionHeader,
+  SegmentedTabs,
+  ServerPaginationBar,
+  StatusBadge,
+  type ServerPaginationMeta,
+} from '../ui';
 
 interface AcctBalance {
   code: string; name_ar: string; name_en: string; account_type: string;
@@ -16,10 +29,15 @@ export function AccountingView() {
   const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const [tab, setTab] = useState<'journals' | 'coa' | 'trial' | 'pnl' | 'bs' | 'cf' | 'periods'>('journals');
   const [mode, setMode] = useState<'full' | 'simplified'>('full');
+  const [jPage, setJPage] = useState(1);
+  const [jLimit, setJLimit] = useState(50);
+  const [jSearchInput, setJSearchInput] = useState('');
+  const [jDebouncedSearch, setJDebouncedSearch] = useState('');
   const [data, setData] = useState<{
     accounts: { id: string; code: string; name_ar: string; account_type: string; parent_code: string | null; is_group: boolean; sum_debit: string; sum_credit: string }[];
     allAccounts: { id: string; code: string; name_ar: string; account_type: string; parent_code: string | null; is_group: boolean }[];
     journals: { id: string; entry_no: string; entry_date: string; description: string; doc_type: string; status: string; total_debit: string; total_credit: string; created_by: string; lines: { account_code: string; account_name_ar: string; debit: string; credit: string }[] }[];
+    pagination?: { journals?: ServerPaginationMeta };
     trialBalance: { lines: AcctBalance[]; totalDebit: string; totalCredit: string; isBalanced: boolean };
     incomeStatement: { revenues: AcctBalance[]; expenses: AcctBalance[]; totalRevenue: string; totalExpenses: string; netIncome: string };
     balanceSheet: { assets: AcctBalance[]; liabilities: AcctBalance[]; equity: AcctBalance[]; currentNetIncome: string; totalAssets: string; totalLiabilities: string; totalEquity: string; totalLiabilitiesAndEquity: string; isBalanced: boolean };
@@ -42,9 +60,19 @@ export function AccountingView() {
   const [editTarget, setEditTarget] = useState<{ entity: 'account' | 'journal'; row: Record<string, unknown> } | null>(null);
   const [delTarget, setDelTarget] = useState<{ entity: 'account' | 'journal'; id: string; name: string } | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setJDebouncedSearch(jSearchInput.trim());
+      setJPage(1);
+    }, 220);
+    return () => clearTimeout(t);
+  }, [jSearchInput]);
+
   const load = async () => {
     try {
-      const res = await apiFetch<typeof data>(`/api/v1/accounting?mode=${mode}`);
+      const sp = new URLSearchParams({ mode, page: String(jPage), limit: String(jLimit) });
+      if (jDebouncedSearch) sp.set('q', jDebouncedSearch);
+      const res = await apiFetch<typeof data>(`/api/v1/accounting?${sp.toString()}`);
       setData(res);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error', 'error');
@@ -54,7 +82,7 @@ export function AccountingView() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantSwitchCounter, mode]);
+  }, [tenantSwitchCounter, mode, jPage, jLimit, jDebouncedSearch]);
 
   const totalDr = jForm.lines.reduce((a, l) => a + (Number(l.debit) || 0), 0);
   const totalCr = jForm.lines.reduce((a, l) => a + (Number(l.credit) || 0), 0);
@@ -192,6 +220,27 @@ export function AccountingView() {
 
       {data && tab === 'journals' && (
         <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-[220px] max-w-sm flex-1">
+              <input
+                type="search"
+                value={jSearchInput}
+                onChange={(e) => setJSearchInput(e.target.value)}
+                placeholder="بحث برقم القيد أو البيان أو نوع المستند..."
+                className="bravo-input w-full px-3 py-2 text-xs"
+              />
+              {jSearchInput && (
+                <button
+                  type="button"
+                  onClick={() => setJSearchInput('')}
+                  className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
+                  style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                >
+                  مسح
+                </button>
+              )}
+            </div>
+          </div>
           {(data.journals || []).map((j) => (
             <div key={j.id} className="bravo-card p-4 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -229,6 +278,15 @@ export function AccountingView() {
               </div>
             </div>
           ))}
+          {data.pagination?.journals && (
+            <ServerPaginationBar
+              meta={data.pagination.journals}
+              labelAr="قيد محاسبي"
+              labelEn="journal entries"
+              onPageChange={setJPage}
+              onLimitChange={(n) => { setJLimit(n); setJPage(1); }}
+            />
+          )}
         </div>
       )}
 

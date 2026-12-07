@@ -18,8 +18,10 @@ import {
   RowActionButtons,
   SectionHeader,
   SegmentedTabs,
+  ServerPaginationBar,
   SpotlightCard,
   StatusBadge,
+  type ServerPaginationMeta,
 } from '../ui';
 
 interface TenantItem {
@@ -107,6 +109,10 @@ interface ControlPlaneData {
     openTickets?: number;
   };
   tenants: TenantItem[];
+  pagination?: {
+    tenants?: ServerPaginationMeta;
+    auditLogs?: ServerPaginationMeta;
+  };
   expiryAlerts: {
     tenantId: string;
     slug: string;
@@ -402,10 +408,30 @@ export function ControlPlaneView() {
     notes: '',
   });
 
+  const [tenantPage, setTenantPage] = useState(1);
+  const [tenantLimit, setTenantLimit] = useState(50);
+  const [tenantSearchInput, setTenantSearchInput] = useState('');
+  const [tenantSearch, setTenantSearch] = useState('');
+  const [tenantStatusFilter, setTenantStatusFilter] = useState('all');
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setTenantSearch(tenantSearchInput.trim());
+      setTenantPage(1);
+    }, 220);
+    return () => clearTimeout(t);
+  }, [tenantSearchInput]);
+
   const load = async (silent = false) => {
     if (!silent) setRefreshing(true);
     try {
-      const res = await apiFetch<ControlPlaneData>('/api/v1/control-plane');
+      const sp = new URLSearchParams({
+        page: String(tenantPage),
+        limit: String(tenantLimit),
+      });
+      if (tenantSearch) sp.set('q', tenantSearch);
+      if (tenantStatusFilter !== 'all') sp.set('status', tenantStatusFilter);
+      const res = await apiFetch<ControlPlaneData>(`/api/v1/control-plane?${sp.toString()}`);
       setData(res);
       if (res?.tenants?.[0] && !ticketForm.tenantId) {
         setTicketForm((prev) => ({ ...prev, tenantId: res.tenants[0].id }));
@@ -420,7 +446,7 @@ export function ControlPlaneView() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tenantPage, tenantLimit, tenantSearch, tenantStatusFilter]);
 
   const act = async (body: Record<string, unknown>, msg: string) => {
     try {
@@ -763,6 +789,41 @@ export function ControlPlaneView() {
                   </div>
                 )}
 
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 min-w-[230px] max-w-md flex-1">
+                    <input
+                      type="search"
+                      value={tenantSearchInput}
+                      onChange={(e) => setTenantSearchInput(e.target.value)}
+                      placeholder="بحث في الشركات بالاسم أو الكود (slug) أو البريد..."
+                      className="bravo-input w-full px-3 py-2 text-xs"
+                    />
+                    {tenantSearchInput && (
+                      <button
+                        type="button"
+                        onClick={() => setTenantSearchInput('')}
+                        className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
+                        style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                      >
+                        مسح
+                      </button>
+                    )}
+                  </div>
+                  <div className="w-[170px]">
+                    <BravoSelect
+                      value={tenantStatusFilter}
+                      onValueChange={(v) => { setTenantStatusFilter(v); setTenantPage(1); }}
+                      className="w-full py-2 text-xs"
+                      options={[
+                        { value: 'all', label: 'كل الحالات' },
+                        { value: 'active', label: 'نشط' },
+                        { value: 'suspended', label: 'معلّق' },
+                        { value: 'trial', label: 'تجريبي' },
+                      ]}
+                    />
+                  </div>
+                </div>
+
                 <DataTable
                   rows={data.tenants || []}
                   enablePrint
@@ -918,6 +979,17 @@ export function ControlPlaneView() {
                     },
                   ]}
                 />
+
+                {data.pagination?.tenants && (
+                  <ServerPaginationBar
+                    meta={data.pagination.tenants}
+                    loading={refreshing}
+                    labelAr="شركة / مصنع"
+                    labelEn="tenants"
+                    onPageChange={setTenantPage}
+                    onLimitChange={(n) => { setTenantLimit(n); setTenantPage(1); }}
+                  />
+                )}
 
                 {/* Live Recent Central Changes Strip + Payments + Devices (3 Executive Spotlight Cards) */}
                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 text-xs">

@@ -12,88 +12,188 @@ import {
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager, type TenantConnection } from '@bravo/db';
 import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
 
 export async function listInventory(
   ctx: AuthContext,
-  filters?: { department?: string; itemType?: string; warehouseId?: string; search?: string },
+  filters?: {
+    department?: string;
+    itemType?: string;
+    warehouseId?: string;
+    search?: string;
+    movPage?: number | string | null;
+    movLimit?: number | string | null;
+    batchPage?: number | string | null;
+    batchLimit?: number | string | null;
+  } & PaginationInput,
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'inventory', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
 
   const dep = normalizeDepartment(filters?.department);
-  const warehouses = await conn.queryRaw(
-    `SELECT * FROM public.warehouses ${dep ? 'WHERE department = $1' : ''} ORDER BY code ASC`,
-    dep ? [dep] : []
+  const itemPg = normalizePagination(filters, { limit: 100, maxLimit: 500 });
+  const movPg = normalizePagination(
+    { page: filters?.movPage, limit: filters?.movLimit },
+    { limit: 100, maxLimit: 500 }
   );
-  const rawItems = await conn.queryRaw<{
-    id: string; code: string; barcode: string; name_ar: string; name_en: string;
-    item_type: string; department: string; category_code: string; uom_code: string;
-    density_g_ml: string | null; allocation_policy: string; purchase_price: string;
-    avg_cost: string; sale_price: string; min_stock: string; max_stock: string;
-    default_warehouse_id: string | null; rack_location: string; image_url: string;
-    images_json: string; last_movement_at: string | null; version: number;
-    qty_on_hand: string; qty_reserved: string; qty_quarantined: string; nearest_expiry: string | null;
-  }>(`
-    SELECT i.*,
-      COALESCE((SELECT SUM(b.qty_on_hand) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0)::text AS qty_on_hand,
-      COALESCE((SELECT SUM(b.qty_reserved) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0)::text AS qty_reserved,
-      COALESCE((SELECT SUM(b.qty_on_hand) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'quarantined'), 0)::text AS qty_quarantined,
-      (SELECT MIN(b.expiry_date) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL)::text AS nearest_expiry
-    FROM public.items i
-    WHERE i.is_active = TRUE
-    ORDER BY i.code ASC
-  `);
-
-  const q = filters?.search?.trim().toLowerCase() ?? '';
-  const items = rawItems
-    .map((it) => {
-      const available = sub(it.qty_on_hand, it.qty_reserved);
-      const isLow = available.lt(toDec(it.min_stock));
-      const valuation = mul(it.qty_on_hand, it.avg_cost);
-      return {
-        ...it,
-        qty_available: roundQty(available, 4),
-        is_low_stock: isLow,
-        valuation: roundMoney(valuation, 4),
-      };
-    })
-    .filter((it) => {
-      if (filters?.department && filters.department !== 'all' && it.department !== filters.department) return false;
-      if (filters?.itemType && filters.itemType !== 'all' && it.item_type !== filters.itemType) return false;
-      if (q && !`${it.code} ${it.barcode} ${it.name_ar} ${it.name_en}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-
-  const batches = await conn.queryRaw(
-    `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy, i.department,
-            w.code AS warehouse_code, w.name_ar AS warehouse_name_ar
-     FROM public.stock_batches b
-     JOIN public.items i ON i.id = b.item_id
-     JOIN public.warehouses w ON w.id = b.warehouse_id
-     ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}
-     ORDER BY b.status ASC, b.expiry_date ASC NULLS LAST, b.received_date ASC`,
-    dep ? [dep] : []
+  const batchPg = normalizePagination(
+    { page: filters?.batchPage, limit: filters?.batchLimit },
+    { limit: 200, maxLimit: 500 }
   );
 
-  const movements = await conn.queryRaw(
-    `SELECT m.*, i.code AS item_code, i.name_ar AS item_name_ar, i.uom_code, i.department, w.name_ar AS warehouse_name_ar, b.lot_number
-     FROM public.stock_movements m
-     JOIN public.items i ON i.id = m.item_id
-     JOIN public.warehouses w ON w.id = m.warehouse_id
-     LEFT JOIN public.stock_batches b ON b.id = m.batch_id
-     ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}
-     ORDER BY m.created_at DESC LIMIT 120`,
-    dep ? [dep] : []
-  );
+  const itemClauses = ['i.is_active = TRUE'];
+  const itemParams: unknown[] = [];
+  if (dep) {
+    itemParams.push(dep);
+    itemClauses.push(`i.department = $${itemParams.length}`);
+  }
+  if (filters?.itemType && filters.itemType !== 'all') {
+    itemParams.push(filters.itemType);
+    itemClauses.push(`i.item_type = $${itemParams.length}`);
+  }
+  if (filters?.warehouseId && filters.warehouseId !== 'all') {
+    itemParams.push(filters.warehouseId);
+    itemClauses.push(`i.default_warehouse_id = $${itemParams.length}`);
+  }
+  if (itemPg.search) {
+    itemParams.push(toSafeLikePattern(itemPg.search));
+    const idx = itemParams.length;
+    itemClauses.push(
+      `(i.code ILIKE $${idx} ESCAPE '\\' OR COALESCE(i.barcode,'') ILIKE $${idx} ESCAPE '\\' OR i.name_ar ILIKE $${idx} ESCAPE '\\' OR i.name_en ILIKE $${idx} ESCAPE '\\')`
+    );
+  }
+  const itemWhere = itemClauses.join(' AND ');
+  const depParams = dep ? [dep] : [];
 
-  const nowMs = Date.now();
-  const soonMs = nowMs + 45 * 86400000;
+  const batchAggCte = `
+    WITH batch_agg AS (
+      SELECT b.item_id,
+             COALESCE(SUM(b.qty_on_hand) FILTER (WHERE b.status = 'available'), 0) AS qty_on_hand,
+             COALESCE(SUM(b.qty_reserved) FILTER (WHERE b.status = 'available'), 0) AS qty_reserved,
+             COALESCE(SUM(b.qty_on_hand) FILTER (WHERE b.status = 'quarantined'), 0) AS qty_quarantined,
+             MIN(b.expiry_date) FILTER (WHERE b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL) AS nearest_expiry
+      FROM public.stock_batches b
+      GROUP BY b.item_id
+    )
+  `;
+
+  const [
+    warehouses,
+    summaryRows,
+    rawItems,
+    batchMetaRows,
+    batches,
+    movCountRows,
+    movements,
+    expiryAlerts,
+  ] = await Promise.all([
+    conn.queryRaw(
+      `SELECT * FROM public.warehouses ${dep ? 'WHERE department = $1' : ''} ORDER BY code ASC`,
+      depParams
+    ),
+    conn.queryRaw<{ total_items: string; low_stock_count: string; total_val: string }>(
+      `${batchAggCte}
+       SELECT COUNT(*)::text AS total_items,
+              COUNT(*) FILTER (WHERE (COALESCE(ba.qty_on_hand, 0) - COALESCE(ba.qty_reserved, 0)) < i.min_stock)::text AS low_stock_count,
+              COALESCE(SUM(COALESCE(ba.qty_on_hand, 0) * i.avg_cost), 0)::text AS total_val
+       FROM public.items i
+       LEFT JOIN batch_agg ba ON ba.item_id = i.id
+       WHERE ${itemWhere}`,
+      itemParams
+    ),
+    conn.queryRaw<{
+      id: string; code: string; barcode: string; name_ar: string; name_en: string;
+      item_type: string; department: string; category_code: string; uom_code: string;
+      density_g_ml: string | null; allocation_policy: string; purchase_price: string;
+      avg_cost: string; sale_price: string; min_stock: string; max_stock: string;
+      default_warehouse_id: string | null; rack_location: string; image_url: string;
+      images_json: string; last_movement_at: string | null; version: number;
+      qty_on_hand: string; qty_reserved: string; qty_quarantined: string; nearest_expiry: string | null;
+    }>(
+      `${batchAggCte}
+       SELECT i.*,
+              COALESCE(ba.qty_on_hand, 0)::text AS qty_on_hand,
+              COALESCE(ba.qty_reserved, 0)::text AS qty_reserved,
+              COALESCE(ba.qty_quarantined, 0)::text AS qty_quarantined,
+              ba.nearest_expiry::text AS nearest_expiry
+       FROM public.items i
+       LEFT JOIN batch_agg ba ON ba.item_id = i.id
+       WHERE ${itemWhere}
+       ORDER BY i.code ASC
+       LIMIT $${itemParams.length + 1} OFFSET $${itemParams.length + 2}`,
+      [...itemParams, itemPg.limit, itemPg.offset]
+    ),
+    conn.queryRaw<{ total_batches: string; quarantined: string; exp_count: string }>(
+      `SELECT COUNT(*)::text AS total_batches,
+              COUNT(*) FILTER (WHERE b.status = 'quarantined')::text AS quarantined,
+              COUNT(*) FILTER (WHERE b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL AND b.expiry_date <= NOW() + INTERVAL '45 days')::text AS exp_count
+       FROM public.stock_batches b
+       JOIN public.items i ON i.id = b.item_id
+       JOIN public.warehouses w ON w.id = b.warehouse_id
+       ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}`,
+      depParams
+    ),
+    conn.queryRaw(
+      `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy, i.department,
+              w.code AS warehouse_code, w.name_ar AS warehouse_name_ar
+       FROM public.stock_batches b
+       JOIN public.items i ON i.id = b.item_id
+       JOIN public.warehouses w ON w.id = b.warehouse_id
+       ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}
+       ORDER BY b.status ASC, b.expiry_date ASC NULLS LAST, b.received_date ASC
+       LIMIT $${dep ? 2 : 1} OFFSET $${dep ? 3 : 2}`,
+      dep ? [dep, batchPg.limit, batchPg.offset] : [batchPg.limit, batchPg.offset]
+    ),
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c
+       FROM public.stock_movements m
+       JOIN public.items i ON i.id = m.item_id
+       JOIN public.warehouses w ON w.id = m.warehouse_id
+       ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}`,
+      depParams
+    ),
+    conn.queryRaw(
+      `SELECT m.*, i.code AS item_code, i.name_ar AS item_name_ar, i.uom_code, i.department, w.name_ar AS warehouse_name_ar, b.lot_number
+       FROM public.stock_movements m
+       JOIN public.items i ON i.id = m.item_id
+       JOIN public.warehouses w ON w.id = m.warehouse_id
+       LEFT JOIN public.stock_batches b ON b.id = m.batch_id
+       ${dep ? 'WHERE i.department = $1 AND w.department = $1' : ''}
+       ORDER BY m.created_at DESC
+       LIMIT $${dep ? 2 : 1} OFFSET $${dep ? 3 : 2}`,
+      dep ? [dep, movPg.limit, movPg.offset] : [movPg.limit, movPg.offset]
+    ),
+    conn.queryRaw(
+      `SELECT b.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en, i.uom_code, i.allocation_policy, i.department,
+              w.code AS warehouse_code, w.name_ar AS warehouse_name_ar
+       FROM public.stock_batches b
+       JOIN public.items i ON i.id = b.item_id
+       JOIN public.warehouses w ON w.id = b.warehouse_id
+       WHERE b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL
+         AND b.expiry_date <= NOW() + INTERVAL '45 days'
+         ${dep ? 'AND i.department = $1 AND w.department = $1' : ''}
+       ORDER BY b.expiry_date ASC LIMIT 100`,
+      depParams
+    ),
+  ]);
+
+  const items = rawItems.map((it) => {
+    const available = sub(it.qty_on_hand, it.qty_reserved);
+    const isLow = available.lt(toDec(it.min_stock));
+    const valuation = mul(it.qty_on_hand, it.avg_cost);
+    return {
+      ...it,
+      qty_available: roundQty(available, 4),
+      is_low_stock: isLow,
+      valuation: roundMoney(valuation, 4),
+    };
+  });
+
   const lowStockAlerts = items.filter((i) => i.is_low_stock);
-  const expiryAlerts = (batches as { status: string; qty_on_hand: string; expiry_date: string | null }[]).filter(
-    (b) => b.status === 'available' && Number(b.qty_on_hand) > 0 && b.expiry_date && Date.parse(b.expiry_date) <= soonMs
-  );
-  const totalValuation = add(...items.map((i) => i.valuation));
+  const totalItems = Number(summaryRows[0]?.total_items ?? items.length);
+  const totalBatches = Number(batchMetaRows[0]?.total_batches ?? batches.length);
+  const totalMovements = Number(movCountRows[0]?.c ?? movements.length);
 
   return {
     warehouses,
@@ -103,11 +203,16 @@ export async function listInventory(
     lowStockAlerts,
     expiryAlerts,
     summary: {
-      totalItems: items.length,
-      lowStockCount: lowStockAlerts.length,
-      expiryAlertCount: expiryAlerts.length,
-      quarantinedBatches: (batches as { status: string }[]).filter((b) => b.status === 'quarantined').length,
-      totalValuation: roundMoney(totalValuation, 4),
+      totalItems,
+      lowStockCount: Number(summaryRows[0]?.low_stock_count ?? lowStockAlerts.length),
+      expiryAlertCount: Number(batchMetaRows[0]?.exp_count ?? expiryAlerts.length),
+      quarantinedBatches: Number(batchMetaRows[0]?.quarantined ?? 0),
+      totalValuation: roundMoney(summaryRows[0]?.total_val ?? 0, 4),
+    },
+    pagination: {
+      items: buildPaginationMeta(totalItems, itemPg.page, itemPg.limit),
+      batches: buildPaginationMeta(totalBatches, batchPg.page, batchPg.limit),
+      movements: buildPaginationMeta(totalMovements, movPg.page, movPg.limit),
     },
   };
 }

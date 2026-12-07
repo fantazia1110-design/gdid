@@ -1,16 +1,26 @@
 import { NextResponse } from 'next/server';
-import { createPartner, deletePartner, getPartnerStatement, listPartners, updatePartner } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { createPartner, deletePartner, getPartnerStatement, listPartnersPaged, updatePartner } from '@bravo/services';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const department = extractDepartmentScope(req);
-  const statementFor = req.nextUrl.searchParams.get('statementFor');
+  const sp = req.nextUrl.searchParams;
+  const statementFor = sp.get('statementFor');
   if (statementFor) {
     return NextResponse.json(await getPartnerStatement(ctx, statementFor, undefined, department));
   }
-  const type = req.nextUrl.searchParams.get('type') ?? undefined;
-  return NextResponse.json({ partners: await listPartners(ctx, type, undefined, department) });
+  const type = sp.get('type') ?? undefined;
+  const pg = extractPaginationParams(req);
+  const afterCode = sp.get('afterCode') ?? pg.cursor;
+  return NextResponse.json(
+    await listPartnersPaged(ctx, {
+      partnerType: type,
+      department,
+      ...pg,
+      afterCode,
+    })
+  );
 });
 
 export const POST = withApi(async (req) => {

@@ -226,6 +226,19 @@ CREATE TABLE IF NOT EXISTS public.central_audit_logs (
   details_json TEXT NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- High-scale Central SaaS Control Plane indexes (thousands of tenants / seats / devices)
+CREATE INDEX IF NOT EXISTS idx_central_sessions_admin ON public.central_sessions(admin_id);
+CREATE INDEX IF NOT EXISTS idx_central_sessions_expires ON public.central_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_tenants_status_created ON public.tenants(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_seats_email_status ON public.licensed_seats(LOWER(user_email), status);
+CREATE INDEX IF NOT EXISTS idx_licenses_tenant_issued ON public.licenses(tenant_id, issued_at DESC);
+CREATE INDEX IF NOT EXISTS idx_billing_inv_tenant ON public.billing_invoices(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_billing_pay_tenant_date ON public.billing_payments(tenant_id, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_tickets_tenant_status ON public.support_tickets(tenant_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_central_audit_created ON public.central_audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_central_audit_action ON public.central_audit_logs(action, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_releases_created ON public.releases(created_at DESC);
 `;
 
 export const TENANT_DDL_SQL = `
@@ -999,6 +1012,100 @@ CREATE INDEX IF NOT EXISTS idx_invoices_dept ON public.invoices(department);
 CREATE INDEX IF NOT EXISTS idx_payments_dept ON public.payments(department);
 CREATE INDEX IF NOT EXISTS idx_qc_dept ON public.qc_inspections(department);
 CREATE INDEX IF NOT EXISTS idx_costing_dept ON public.costing_scenarios(department);
+
+-- High-scale composite & foreign-key indexes (millions of CRM partners, invoices, journal lines, batches)
+CREATE INDEX IF NOT EXISTS idx_user_sessions_expires ON public.user_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_users_role_active ON public.users(role_code, is_active);
+CREATE INDEX IF NOT EXISTS idx_categories_dept_code ON public.categories(department, code);
+CREATE INDEX IF NOT EXISTS idx_items_dept_active_code ON public.items(department, is_active, code);
+CREATE INDEX IF NOT EXISTS idx_items_barcode ON public.items(barcode);
+CREATE INDEX IF NOT EXISTS idx_batches_status_expiry ON public.stock_batches(status, expiry_date);
+CREATE INDEX IF NOT EXISTS idx_movements_created_desc ON public.stock_movements(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_movements_wh_date ON public.stock_movements(warehouse_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_formulations_dept ON public.formulations(department);
+CREATE INDEX IF NOT EXISTS idx_formulations_dept_subcat ON public.formulations(department, subcategory);
+CREATE INDEX IF NOT EXISTS idx_formulations_dept_code ON public.formulations(department, code);
+CREATE INDEX IF NOT EXISTS idx_fi_version ON public.formulation_ingredients(version_id);
+CREATE INDEX IF NOT EXISTS idx_mo_dept_status_created ON public.manufacturing_orders(department, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_mo_materials_mo ON public.mo_materials(mo_id);
+CREATE INDEX IF NOT EXISTS idx_mo_stages_mo ON public.mo_stages(mo_id);
+CREATE INDEX IF NOT EXISTS idx_qc_dept_status_created ON public.qc_inspections(department, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_partners_dept_type_code ON public.partners(department, is_active, partner_type, code);
+CREATE INDEX IF NOT EXISTS idx_partners_phone ON public.partners(phone);
+CREATE INDEX IF NOT EXISTS idx_partners_email ON public.partners(email);
+CREATE INDEX IF NOT EXISTS idx_partners_name_lower ON public.partners(LOWER(name));
+CREATE INDEX IF NOT EXISTS idx_pr_dept_created ON public.purchase_requests(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sq_dept_created ON public.supplier_quotes(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_po_dept_created ON public.purchase_orders(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_po_supplier ON public.purchase_orders(supplier_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_po_items_po ON public.po_items(po_id);
+CREATE INDEX IF NOT EXISTS idx_so_dept_created ON public.sales_orders(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_so_customer ON public.sales_orders(customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_je_dept_date_desc ON public.journal_entries(department, entry_date DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_jl_entry ON public.journal_lines(entry_id);
+CREATE INDEX IF NOT EXISTS idx_jl_account_cc ON public.journal_lines(account_code, cost_center_code);
+CREATE INDEX IF NOT EXISTS idx_jl_partner ON public.journal_lines(partner_id);
+CREATE INDEX IF NOT EXISTS idx_shifts_dept_opened ON public.pos_shifts(department, opened_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_dept_issued ON public.invoices(department, issued_at DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_partner_issued ON public.invoices(partner_id, issued_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoice_items_inv ON public.invoice_items(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoice_items_item ON public.invoice_items(item_id);
+CREATE INDEX IF NOT EXISTS idx_payments_dept_paid ON public.payments(department, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_partner_paid ON public.payments(partner_id, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_invoice ON public.payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_costing_dept_created ON public.costing_scenarios(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_courses_category_pub ON public.courses(category, is_published);
+CREATE INDEX IF NOT EXISTS idx_course_enr_course ON public.course_enrollments(course_id, enrolled_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_entity ON public.audit_logs(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_sync_conflicts_status ON public.sync_conflicts(resolution_status);
+`;
+
+export const SCALE_INDEXES_MIGRATION_V3_SQL = `
+ALTER TABLE public.users ALTER COLUMN numeral_style SET DEFAULT 'western';
+CREATE INDEX IF NOT EXISTS idx_user_sessions_expires ON public.user_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_users_role_active ON public.users(role_code, is_active);
+CREATE INDEX IF NOT EXISTS idx_categories_dept_code ON public.categories(department, code);
+CREATE INDEX IF NOT EXISTS idx_items_dept_active_code ON public.items(department, is_active, code);
+CREATE INDEX IF NOT EXISTS idx_items_barcode ON public.items(barcode);
+CREATE INDEX IF NOT EXISTS idx_batches_status_expiry ON public.stock_batches(status, expiry_date);
+CREATE INDEX IF NOT EXISTS idx_movements_created_desc ON public.stock_movements(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_movements_wh_date ON public.stock_movements(warehouse_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_formulations_dept ON public.formulations(department);
+CREATE INDEX IF NOT EXISTS idx_formulations_dept_subcat ON public.formulations(department, subcategory);
+CREATE INDEX IF NOT EXISTS idx_formulations_dept_code ON public.formulations(department, code);
+CREATE INDEX IF NOT EXISTS idx_fi_version ON public.formulation_ingredients(version_id);
+CREATE INDEX IF NOT EXISTS idx_mo_dept_status_created ON public.manufacturing_orders(department, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_mo_materials_mo ON public.mo_materials(mo_id);
+CREATE INDEX IF NOT EXISTS idx_mo_stages_mo ON public.mo_stages(mo_id);
+CREATE INDEX IF NOT EXISTS idx_qc_dept_status_created ON public.qc_inspections(department, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_partners_dept_type_code ON public.partners(department, is_active, partner_type, code);
+CREATE INDEX IF NOT EXISTS idx_partners_phone ON public.partners(phone);
+CREATE INDEX IF NOT EXISTS idx_partners_email ON public.partners(email);
+CREATE INDEX IF NOT EXISTS idx_partners_name_lower ON public.partners(LOWER(name));
+CREATE INDEX IF NOT EXISTS idx_pr_dept_created ON public.purchase_requests(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sq_dept_created ON public.supplier_quotes(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_po_dept_created ON public.purchase_orders(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_po_supplier ON public.purchase_orders(supplier_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_po_items_po ON public.po_items(po_id);
+CREATE INDEX IF NOT EXISTS idx_so_dept_created ON public.sales_orders(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_so_customer ON public.sales_orders(customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_je_dept_date_desc ON public.journal_entries(department, entry_date DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_jl_entry ON public.journal_lines(entry_id);
+CREATE INDEX IF NOT EXISTS idx_jl_account_cc ON public.journal_lines(account_code, cost_center_code);
+CREATE INDEX IF NOT EXISTS idx_jl_partner ON public.journal_lines(partner_id);
+CREATE INDEX IF NOT EXISTS idx_shifts_dept_opened ON public.pos_shifts(department, opened_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_dept_issued ON public.invoices(department, issued_at DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_partner_issued ON public.invoices(partner_id, issued_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoice_items_inv ON public.invoice_items(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoice_items_item ON public.invoice_items(item_id);
+CREATE INDEX IF NOT EXISTS idx_payments_dept_paid ON public.payments(department, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_partner_paid ON public.payments(partner_id, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_invoice ON public.payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_costing_dept_created ON public.costing_scenarios(department, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_courses_category_pub ON public.courses(category, is_published);
+CREATE INDEX IF NOT EXISTS idx_course_enr_course ON public.course_enrollments(course_id, enrolled_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_entity ON public.audit_logs(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_sync_conflicts_status ON public.sync_conflicts(resolution_status);
 `;
 
 export interface TenantMigrationStep {
@@ -1017,5 +1124,10 @@ export const TENANT_MIGRATIONS: TenantMigrationStep[] = [
     version: 2,
     name: '0002_add_batch_qc_certificate_ref',
     sql: `ALTER TABLE public.stock_batches ADD COLUMN IF NOT EXISTS qc_certificate_ref TEXT NOT NULL DEFAULT '';`,
+  },
+  {
+    version: 3,
+    name: '0003_scale_indexes_and_western_numerals',
+    sql: SCALE_INDEXES_MIGRATION_V3_SQL,
   },
 ];

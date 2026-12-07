@@ -6,14 +6,22 @@ import {
   listFormulations,
   updateCustomCategory,
 } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const department = extractDepartmentScope(req);
   const qualityTier = req.nextUrl.searchParams.get('qualityTier') ?? undefined;
-  const search = req.nextUrl.searchParams.get('search') ?? undefined;
-  return NextResponse.json(await listFormulations(ctx, { department, qualityTier, search }));
+  const pg = extractPaginationParams(req);
+  return NextResponse.json(
+    await listFormulations(ctx, {
+      department,
+      qualityTier,
+      search: pg.search ?? undefined,
+      page: pg.page,
+      limit: pg.limit,
+    })
+  );
 });
 
 export const POST = withApi(async (req) => {

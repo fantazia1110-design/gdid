@@ -14,13 +14,26 @@ import {
   updatePayment,
   updateSalesOrder,
 } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  const invoiceType = req.nextUrl.searchParams.get('invoiceType') ?? undefined;
+  const sp = req.nextUrl.searchParams;
+  const invoiceType = sp.get('invoiceType') ?? undefined;
   const department = extractDepartmentScope(req);
-  return NextResponse.json(await listSalesAndInvoices(ctx, { invoiceType, department }));
+  const pg = extractPaginationParams(req);
+  return NextResponse.json(
+    await listSalesAndInvoices(ctx, {
+      invoiceType,
+      department,
+      ...pg,
+      orderPage: sp.get('orderPage'),
+      orderLimit: sp.get('orderLimit'),
+      payPage: sp.get('payPage'),
+      payLimit: sp.get('payLimit'),
+      shiftLimit: sp.get('shiftLimit'),
+    })
+  );
 });
 
 export const POST = withApi(async (req) => {

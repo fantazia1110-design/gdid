@@ -3,7 +3,23 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { ConfirmDeleteModal, DataTable, DeptBadge, KpiCard, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
+import {
+  BravoSelect,
+  ConfirmDeleteModal,
+  DataTable,
+  DeptBadge,
+  KpiCard,
+  Modal,
+  QuickEditModal,
+  RowActionButtons,
+  SectionHeader,
+  SegmentedTabs,
+  ServerPaginationBar,
+  StatusBadge,
+  ViewToggle,
+  ZoomableThumb,
+  type ServerPaginationMeta,
+} from '../ui';
 
 interface InvItem {
   id: string; code: string; barcode: string; name_ar: string; name_en: string;
@@ -19,12 +35,18 @@ export function InventoryView() {
   const [tab, setTab] = useState<'items' | 'batches' | 'movements' | 'converter'>('items');
   const [deptFilter, setDeptFilter] = useState(activeWorld || 'all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [itemPage, setItemPage] = useState(1);
+  const [itemLimit, setItemLimit] = useState(50);
+  const [batchPage, setBatchPage] = useState(1);
+  const [movPage, setMovPage] = useState(1);
+  const [movLimit, setMovLimit] = useState(50);
   const [data, setData] = useState<{
-    warehouses: { id: string; code: string; name_ar: string; location: string; manager_name: string }[];
+    warehouses: { id: string; code: string; name_ar: string; name_en?: string; location: string; manager_name: string }[];
     items: InvItem[];
     batches: { id: string; lot_number: string; item_code: string; item_name_ar: string; warehouse_name_ar: string; qty_on_hand: string; qty_reserved: string; unit_cost: string; expiry_date: string | null; status: string; allocation_policy: string }[];
     movements: { id: string; movement_type: string; item_code: string; item_name_ar: string; warehouse_name_ar: string; lot_number: string | null; qty: string; unit_cost: string; total_cost: string; doc_type: string; doc_id: string; notes: string; created_by: string; created_at: string }[];
     summary: { totalItems: number; lowStockCount: number; expiryAlertCount: number; quarantinedBatches: number; totalValuation: string };
+    pagination?: { items: ServerPaginationMeta; batches: ServerPaginationMeta; movements: ServerPaginationMeta };
   } | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
@@ -54,9 +76,18 @@ export function InventoryView() {
 
   const load = async () => {
     try {
-      const res = await apiFetch<typeof data>(
-        `/api/v1/inventory?department=${deptFilter}&itemType=${typeFilter}&search=${encodeURIComponent(globalSearch)}`
-      );
+      const sp = new URLSearchParams({
+        department: deptFilter,
+        itemType: typeFilter,
+        search: globalSearch,
+        page: String(itemPage),
+        limit: String(itemLimit),
+        batchPage: String(batchPage),
+        batchLimit: '100',
+        movPage: String(movPage),
+        movLimit: String(movLimit),
+      });
+      const res = await apiFetch<typeof data>(`/api/v1/inventory?${sp.toString()}`);
       setData(res);
       if (res?.items[0] && !trfForm.itemId) {
         setTrfForm((p) => ({
@@ -73,9 +104,15 @@ export function InventoryView() {
   };
 
   useEffect(() => {
+    setItemPage(1);
+    setBatchPage(1);
+    setMovPage(1);
+  }, [deptFilter, typeFilter, globalSearch, tenantSwitchCounter]);
+
+  useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deptFilter, typeFilter, tenantSwitchCounter, globalSearch]);
+  }, [deptFilter, typeFilter, tenantSwitchCounter, globalSearch, itemPage, itemLimit, batchPage, movPage, movLimit]);
 
   const submitItem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,46 +374,77 @@ export function InventoryView() {
         )
       )}
 
-      {tab === 'batches' && data && (
-        <DataTable
-          rows={data.batches}
-          columns={[
-            { key: 'lot', header: 'رقم التشغيلة', sortValue: (r) => r.lot_number, render: (r) => <span className="font-num font-bold">{r.lot_number}</span> },
-            { key: 'item', header: 'الصنف', render: (r) => <div><div className="font-bold">{r.item_name_ar}</div><div className="font-num text-[10px] opacity-60">{r.item_code}</div></div> },
-            { key: 'wh', header: 'المستودع', render: (r) => r.warehouse_name_ar },
-            { key: 'qty', header: 'الرصيد', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)}</span> },
-            { key: 'res', header: 'المحجوز', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
-            { key: 'cost', header: 'تكلفة الوحدة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.unit_cost)}</span> },
-            { key: 'exp', header: 'الصلاحية', render: (r) => <span className="font-num">{r.expiry_date ? String(r.expiry_date).slice(0, 10) : 'غير محدد'}</span> },
-            { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
-            {
-              key: 'act', header: 'إجراءات', align: 'center',
-              render: (r) => (
-                <RowActionButtons
-                  size="xs"
-                  onEdit={() => setEditBatchRow(r)}
-                  onDelete={() => setDelTarget({ entity: 'batch', id: r.id, name: `${r.lot_number} — ${r.item_name_ar}` })}
-                />
-              ),
-            },
-          ]}
+      {tab === 'items' && data?.pagination?.items && (
+        <ServerPaginationBar
+          meta={data.pagination.items}
+          labelAr="صنف"
+          labelEn="items"
+          onPageChange={setItemPage}
+          onLimitChange={(n) => { setItemLimit(n); setItemPage(1); }}
         />
       )}
 
+      {tab === 'batches' && data && (
+        <>
+          <DataTable
+            rows={data.batches}
+            columns={[
+              { key: 'lot', header: 'رقم التشغيلة', sortValue: (r) => r.lot_number, render: (r) => <span className="font-num font-bold">{r.lot_number}</span> },
+              { key: 'item', header: 'الصنف', render: (r) => <div><div className="font-bold">{r.item_name_ar}</div><div className="font-num text-[10px] opacity-60">{r.item_code}</div></div> },
+              { key: 'wh', header: 'المستودع', render: (r) => r.warehouse_name_ar },
+              { key: 'qty', header: 'الرصيد', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)}</span> },
+              { key: 'res', header: 'المحجوز', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
+              { key: 'cost', header: 'تكلفة الوحدة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.unit_cost)}</span> },
+              { key: 'exp', header: 'الصلاحية', render: (r) => <span className="font-num">{r.expiry_date ? String(r.expiry_date).slice(0, 10) : 'غير محدد'}</span> },
+              { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+              {
+                key: 'act', header: 'إجراءات', align: 'center',
+                render: (r) => (
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => setEditBatchRow(r)}
+                    onDelete={() => setDelTarget({ entity: 'batch', id: r.id, name: `${r.lot_number} — ${r.item_name_ar}` })}
+                  />
+                ),
+              },
+            ]}
+          />
+          {data.pagination?.batches && (
+            <ServerPaginationBar
+              meta={data.pagination.batches}
+              labelAr="تشغيلة"
+              labelEn="batches"
+              onPageChange={setBatchPage}
+            />
+          )}
+        </>
+      )}
+
       {tab === 'movements' && data && (
-        <DataTable
-          rows={data.movements}
-          columns={[
-            { key: 'dt', header: 'التاريخ', render: (r) => <span className="font-num text-[11px]">{String(r.created_at).slice(0, 16).replace('T', ' ')}</span> },
-            { key: 'type', header: 'النوع', render: (r) => <StatusBadge status={r.movement_type === 'in' || r.movement_type === 'mo_receipt' ? 'approved' : r.movement_type === 'reserve' ? 'pending' : 'posted'} label={r.movement_type} /> },
-            { key: 'item', header: 'الصنف', render: (r) => <span className="font-bold">{r.item_name_ar}</span> },
-            { key: 'wh', header: 'المستودع / اللوت', render: (r) => <span className="text-[11px]">{r.warehouse_name_ar} · {r.lot_number || '—'}</span> },
-            { key: 'qty', header: 'الكمية', align: 'end', render: (r) => <span className={`font-num font-bold ${Number(r.qty) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{Number(r.qty) >= 0 ? '+' : ''}{fmtNum(r.qty, 2)}</span> },
-            { key: 'tot', header: 'إجمالي التكلفة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.total_cost)}</span> },
-            { key: 'doc', header: 'المستند', render: (r) => <span className="font-num text-[11px]">{r.doc_type}: {r.doc_id}</span> },
-            { key: 'usr', header: 'المستخدم', render: (r) => r.created_by },
-          ]}
-        />
+        <>
+          <DataTable
+            rows={data.movements}
+            columns={[
+              { key: 'dt', header: 'التاريخ', render: (r) => <span className="font-num text-[11px]">{String(r.created_at).slice(0, 16).replace('T', ' ')}</span> },
+              { key: 'type', header: 'النوع', render: (r) => <StatusBadge status={r.movement_type === 'in' || r.movement_type === 'mo_receipt' ? 'approved' : r.movement_type === 'reserve' ? 'pending' : 'posted'} label={r.movement_type} /> },
+              { key: 'item', header: 'الصنف', render: (r) => <span className="font-bold">{r.item_name_ar}</span> },
+              { key: 'wh', header: 'المستودع / اللوت', render: (r) => <span className="text-[11px]">{r.warehouse_name_ar} · {r.lot_number || '—'}</span> },
+              { key: 'qty', header: 'الكمية', align: 'end', render: (r) => <span className={`font-num font-bold ${Number(r.qty) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{Number(r.qty) >= 0 ? '+' : ''}{fmtNum(r.qty, 2)}</span> },
+              { key: 'tot', header: 'إجمالي التكلفة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.total_cost)}</span> },
+              { key: 'doc', header: 'المستند', render: (r) => <span className="font-num text-[11px]">{r.doc_type}: {r.doc_id}</span> },
+              { key: 'usr', header: 'المستخدم', render: (r) => r.created_by },
+            ]}
+          />
+          {data.pagination?.movements && (
+            <ServerPaginationBar
+              meta={data.pagination.movements}
+              labelAr="حركة مخزنية"
+              labelEn="movements"
+              onPageChange={setMovPage}
+              onLimitChange={(n) => { setMovLimit(n); setMovPage(1); }}
+            />
+          )}
+        </>
       )}
 
       {tab === 'converter' && (
@@ -587,7 +655,7 @@ export function InventoryView() {
                     size="xs"
                     onEdit={() => {
                       setEditWhId(w.id);
-                      setWhForm({ code: w.code, nameAr: w.name_ar, nameEn: '', location: w.location || '', managerName: w.manager_name || '' });
+                      setWhForm({ code: w.code, nameAr: w.name_ar, nameEn: w.name_en || '', location: w.location || '', managerName: w.manager_name || '' });
                     }}
                     onDelete={() => setDelTarget({ entity: 'warehouse', id: w.id, name: `${w.code} — ${w.name_ar}` })}
                   />

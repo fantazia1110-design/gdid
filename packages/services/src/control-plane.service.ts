@@ -15,7 +15,9 @@ import {
   validateTenantSlug,
   type MultiTenantDbManager,
 } from '@bravo/db';
+import { invalidateAllTenantCaches } from './cache';
 import { DomainError, makeDocNumber, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
 
 function assertSuperAdmin(ctx: AuthContext): void {
   if (!ctx.isSuperAdmin) {
@@ -23,80 +25,194 @@ function assertSuperAdmin(ctx: AuthContext): void {
   }
 }
 
-export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTenantDbManager = getDbManager()) {
+export async function getControlPlaneOverview(
+  ctx: AuthContext,
+  manager: MultiTenantDbManager = getDbManager(),
+  options?: PaginationInput & {
+    status?: string;
+    auditPage?: number | string | null;
+    auditLimit?: number | string | null;
+  }
+) {
   assertSuperAdmin(ctx);
   const central = await manager.getCentral();
 
-  const plans = await central.queryRaw('SELECT * FROM public.plans ORDER BY base_price ASC');
-  const tenants = await central.queryRaw<{
-    id: string; slug: string; company_name: string; country_code: string; base_currency: string;
-    db_name: string; db_version: number; status: string; is_beta_canary: boolean;
-    contact_email: string; phone: string; tax_id: string; created_at: string;
-    sub_id: string; sale_type: string; sub_status: string; seat_limit: number;
-    price_amount: string; sub_currency: string; starts_at: string; ends_at: string | null;
-    cloud_support_ends_at: string | null; plan_code: string; plan_name_ar: string;
-    used_seats: string; device_count: string; license_key: string; pending_conflicts: number; total_synced_ops: number;
-  }>(`
-    SELECT t.*,
-      s.id AS sub_id, s.sale_type, s.status AS sub_status, s.seat_limit,
-      s.price_amount, s.currency AS sub_currency, s.starts_at, s.ends_at, s.cloud_support_ends_at,
-      p.code AS plan_code, p.name_ar AS plan_name_ar,
-      (SELECT COUNT(*)::text FROM public.licensed_seats ls WHERE ls.tenant_id = t.id AND ls.status = 'active') AS used_seats,
-      (SELECT COUNT(*)::text FROM public.devices d WHERE d.tenant_id = t.id) AS device_count,
-      (SELECT l.license_key FROM public.licenses l WHERE l.tenant_id = t.id AND l.revoked_at IS NULL ORDER BY l.issued_at DESC LIMIT 1) AS license_key,
-      COALESCE(cs.pending_conflicts, 0) AS pending_conflicts,
-      COALESCE(cs.total_synced_ops, 0) AS total_synced_ops
-    FROM public.tenants t
-    LEFT JOIN LATERAL (
-      SELECT * FROM public.subscriptions s2 WHERE s2.tenant_id = t.id ORDER BY s2.created_at DESC LIMIT 1
-    ) s ON TRUE
-    LEFT JOIN public.plans p ON p.id = s.plan_id
-    LEFT JOIN public.central_sync_status cs ON cs.tenant_id = t.id
-    ORDER BY t.created_at ASC
-  `);
-
-  const licenses = await central.queryRaw(
-    `SELECT l.*, t.slug AS tenant_slug, t.company_name
-     FROM public.licenses l JOIN public.tenants t ON t.id = l.tenant_id
-     ORDER BY l.issued_at DESC LIMIT 50`
-  );
-  const seats = await central.queryRaw(
-    `SELECT ls.*, t.slug AS tenant_slug, t.company_name
-     FROM public.licensed_seats ls JOIN public.tenants t ON t.id = ls.tenant_id
-     ORDER BY ls.assigned_at DESC`
-  );
-  const devices = await central.queryRaw(
-    `SELECT d.*, t.slug AS tenant_slug, t.company_name
-     FROM public.devices d JOIN public.tenants t ON t.id = d.tenant_id
-     ORDER BY d.last_seen_at DESC`
-  );
-  const payments = await central.queryRaw(
-    `SELECT bp.*, bi.invoice_no, bi.description, t.company_name, t.slug AS tenant_slug
-     FROM public.billing_payments bp
-     JOIN public.billing_invoices bi ON bi.id = bp.invoice_id
-     JOIN public.tenants t ON t.id = bp.tenant_id
-     ORDER BY bp.paid_at DESC LIMIT 50`
-  );
-  const tickets = await central.queryRaw(
-    `SELECT st.*, t.company_name, t.slug AS tenant_slug
-     FROM public.support_tickets st JOIN public.tenants t ON t.id = st.tenant_id
-     ORDER BY st.created_at DESC`
+  const tPg = normalizePagination(options, { limit: 50, maxLimit: 200 });
+  const aPg = normalizePagination(
+    { page: options?.auditPage, limit: options?.auditLimit },
+    { limit: 200, maxLimit: 500 }
   );
 
-  const rawAuditLogs = await central.queryRaw<{
-    id: string;
-    actor: string;
-    action: string;
-    target_type: string;
-    target_id: string;
-    details_json: string;
-    created_at: string;
-  }>(
-    `SELECT id, actor, action, target_type, target_id, details_json, created_at
-     FROM public.central_audit_logs
-     ORDER BY created_at DESC
-     LIMIT 200`
-  );
+  const tClauses: string[] = [];
+  const tParams: unknown[] = [];
+  if (options?.status && options.status !== 'all') {
+    tParams.push(options.status.trim().toLowerCase());
+    tClauses.push(`t.status = $${tParams.length}`);
+  }
+  if (tPg.search) {
+    tParams.push(toSafeLikePattern(tPg.search));
+    const idx = tParams.length;
+    tClauses.push(
+      `(t.slug ILIKE $${idx} ESCAPE '\\' OR t.company_name ILIKE $${idx} ESCAPE '\\' OR COALESCE(t.contact_email,'') ILIKE $${idx} ESCAPE '\\' OR COALESCE(t.phone,'') ILIKE $${idx} ESCAPE '\\')`
+    );
+  }
+  const tWhere = tClauses.length > 0 ? `WHERE ${tClauses.join(' AND ')}` : '';
+
+  const [
+    plans,
+    tFilteredCountRows,
+    globalTenantKpis,
+    globalPaySum,
+    globalDeviceCount,
+    globalTicketCounts,
+    globalAuditCount,
+    globalLicCount,
+    globalSeatCount,
+    tenants,
+    licenses,
+    seats,
+    devices,
+    payments,
+    tickets,
+    rawAuditLogs,
+    rawReleases,
+    expiringRows,
+  ] = await Promise.all([
+    central.queryRaw('SELECT * FROM public.plans ORDER BY base_price ASC'),
+    central.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.tenants t ${tWhere}`, tParams),
+    central.queryRaw<{ total_tenants: string; active_tenants: string; seat_limit_sum: string; used_seats_sum: string }>(
+      `WITH latest_sub AS (
+         SELECT DISTINCT ON (tenant_id) tenant_id, seat_limit
+         FROM public.subscriptions
+         ORDER BY tenant_id, created_at DESC
+       )
+       SELECT COUNT(*)::text AS total_tenants,
+              COUNT(*) FILTER (WHERE t.status = 'active')::text AS active_tenants,
+              COALESCE(SUM(ls.seat_limit), 0)::text AS seat_limit_sum,
+              (SELECT COUNT(*)::text FROM public.licensed_seats WHERE status = 'active') AS used_seats_sum
+       FROM public.tenants t
+       LEFT JOIN latest_sub ls ON ls.tenant_id = t.id`
+    ),
+    central.queryRaw<{ total_rev: string; total_cnt: string }>(
+      `SELECT COALESCE(SUM(amount), 0)::text AS total_rev, COUNT(*)::text AS total_cnt FROM public.billing_payments`
+    ),
+    central.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.devices`),
+    central.queryRaw<{ total_cnt: string; open_cnt: string }>(
+      `SELECT COUNT(*)::text AS total_cnt, COUNT(*) FILTER (WHERE status IN ('open','in_progress'))::text AS open_cnt FROM public.support_tickets`
+    ),
+    central.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.central_audit_logs`),
+    central.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.licenses`),
+    central.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.licensed_seats`),
+    central.queryRaw<{
+      id: string; slug: string; company_name: string; country_code: string; base_currency: string;
+      db_name: string; db_version: number; status: string; is_beta_canary: boolean;
+      contact_email: string; phone: string; tax_id: string; created_at: string;
+      sub_id: string; sale_type: string; sub_status: string; seat_limit: number;
+      price_amount: string; sub_currency: string; starts_at: string; ends_at: string | null;
+      cloud_support_ends_at: string | null; plan_code: string; plan_name_ar: string;
+      used_seats: string; device_count: string; license_key: string; pending_conflicts: number; total_synced_ops: number;
+    }>(
+      `WITH page_tenants AS (
+         SELECT t.* FROM public.tenants t ${tWhere}
+         ORDER BY t.created_at ASC
+         LIMIT $${tParams.length + 1} OFFSET $${tParams.length + 2}
+       ),
+       seat_agg AS (
+         SELECT tenant_id, COUNT(*)::text AS used_seats
+         FROM public.licensed_seats
+         WHERE status = 'active' AND tenant_id IN (SELECT id FROM page_tenants)
+         GROUP BY tenant_id
+       ),
+       dev_agg AS (
+         SELECT tenant_id, COUNT(*)::text AS device_count
+         FROM public.devices
+         WHERE tenant_id IN (SELECT id FROM page_tenants)
+         GROUP BY tenant_id
+       )
+       SELECT t.*,
+         s.id AS sub_id, s.sale_type, s.status AS sub_status, s.seat_limit,
+         s.price_amount, s.currency AS sub_currency, s.starts_at, s.ends_at, s.cloud_support_ends_at,
+         p.code AS plan_code, p.name_ar AS plan_name_ar,
+         COALESCE(sa.used_seats, '0') AS used_seats,
+         COALESCE(da.device_count, '0') AS device_count,
+         lic.license_key,
+         COALESCE(cs.pending_conflicts, 0) AS pending_conflicts,
+         COALESCE(cs.total_synced_ops, 0) AS total_synced_ops
+       FROM page_tenants t
+       LEFT JOIN LATERAL (
+         SELECT * FROM public.subscriptions s2 WHERE s2.tenant_id = t.id ORDER BY s2.created_at DESC LIMIT 1
+       ) s ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT l.license_key FROM public.licenses l WHERE l.tenant_id = t.id AND l.revoked_at IS NULL ORDER BY l.issued_at DESC LIMIT 1
+       ) lic ON TRUE
+       LEFT JOIN seat_agg sa ON sa.tenant_id = t.id
+       LEFT JOIN dev_agg da ON da.tenant_id = t.id
+       LEFT JOIN public.plans p ON p.id = s.plan_id
+       LEFT JOIN public.central_sync_status cs ON cs.tenant_id = t.id
+       ORDER BY t.created_at ASC`,
+      [...tParams, tPg.limit, tPg.offset]
+    ),
+    central.queryRaw(
+      `SELECT l.*, t.slug AS tenant_slug, t.company_name
+       FROM public.licenses l JOIN public.tenants t ON t.id = l.tenant_id
+       ORDER BY l.issued_at DESC LIMIT 100`
+    ),
+    central.queryRaw(
+      `SELECT ls.*, t.slug AS tenant_slug, t.company_name
+       FROM public.licensed_seats ls JOIN public.tenants t ON t.id = ls.tenant_id
+       ORDER BY ls.assigned_at DESC LIMIT 150`
+    ),
+    central.queryRaw(
+      `SELECT d.*, t.slug AS tenant_slug, t.company_name
+       FROM public.devices d JOIN public.tenants t ON t.id = d.tenant_id
+       ORDER BY d.last_seen_at DESC LIMIT 150`
+    ),
+    central.queryRaw(
+      `SELECT bp.*, bi.invoice_no, bi.description, t.company_name, t.slug AS tenant_slug
+       FROM public.billing_payments bp
+       JOIN public.billing_invoices bi ON bi.id = bp.invoice_id
+       JOIN public.tenants t ON t.id = bp.tenant_id
+       ORDER BY bp.paid_at DESC LIMIT 100`
+    ),
+    central.queryRaw(
+      `SELECT st.*, t.company_name, t.slug AS tenant_slug
+       FROM public.support_tickets st JOIN public.tenants t ON t.id = st.tenant_id
+       ORDER BY st.created_at DESC LIMIT 100`
+    ),
+    central.queryRaw<{
+      id: string; actor: string; action: string; target_type: string; target_id: string; details_json: string; created_at: string;
+    }>(
+      `SELECT id, actor, action, target_type, target_id, details_json, created_at
+       FROM public.central_audit_logs
+       ORDER BY created_at DESC
+       LIMIT $1 OFFSET $2`,
+      [aPg.limit, aPg.offset]
+    ),
+    central.queryRaw<{
+      id: string; version: string; channel: string; platforms_json: string; update_types_json: string;
+      changelog_ar: string; changelog_en: string; artifact_sha256: string; db_migration_version: number;
+      status: string; created_by: string; created_at: string;
+    }>(
+      `SELECT id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_sha256, db_migration_version, status, created_by, created_at
+       FROM public.releases
+       ORDER BY created_at DESC
+       LIMIT 30`
+    ),
+    central.queryRaw<{ id: string; slug: string; company_name: string; sale_type: string; ends_at: string }>(
+      `WITH latest_sub AS (
+         SELECT DISTINCT ON (tenant_id) tenant_id, sale_type, ends_at
+         FROM public.subscriptions
+         ORDER BY tenant_id, created_at DESC
+       )
+       SELECT t.id, t.slug, t.company_name, ls.sale_type, ls.ends_at::text AS ends_at
+       FROM public.tenants t
+       JOIN latest_sub ls ON ls.tenant_id = t.id
+       WHERE ls.ends_at IS NOT NULL AND ls.sale_type <> 'lifetime'
+         AND ls.ends_at <= NOW() + INTERVAL '15 days'
+       ORDER BY ls.ends_at ASC
+       LIMIT 100`
+    ),
+  ]);
 
   const auditLogs = rawAuditLogs.map((row) => {
     let details: Record<string, unknown> = {};
@@ -141,44 +257,26 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
     };
   });
 
-  const rawReleases = await central.queryRaw<{
-    id: string;
-    version: string;
-    channel: string;
-    platforms_json: string;
-    update_types_json: string;
-    changelog_ar: string;
-    changelog_en: string;
-    artifact_sha256: string;
-    db_migration_version: number;
-    status: string;
-    created_by: string;
-    created_at: string;
-  }>(
-    `SELECT id, version, channel, platforms_json, update_types_json, changelog_ar, changelog_en, artifact_sha256, db_migration_version, status, created_by, created_at
-     FROM public.releases
-     ORDER BY created_at DESC
-     LIMIT 30`
-  );
-
   const releases = rawReleases.map((r) => ({
     ...r,
     platforms: (() => { try { return JSON.parse(r.platforms_json || '[]') as string[]; } catch { return []; } })(),
     updateTypes: (() => { try { return JSON.parse(r.update_types_json || '[]') as string[]; } catch { return []; } })(),
   }));
 
-  // Near-expiry alerts (<= 15 days remaining for monthly/annual subscriptions)
   const nowMs = Date.now();
   const dayAgoMs = nowMs - 86400000;
-  const alerts = tenants
-    .filter((t) => t.ends_at && t.sale_type !== 'lifetime')
-    .map((t) => {
-      const daysLeft = Math.ceil((Date.parse(t.ends_at!) - nowMs) / 86400000);
-      return { tenantId: t.id, slug: t.slug, companyName: t.company_name, saleType: t.sale_type, endsAt: t.ends_at, daysLeft };
-    })
-    .filter((a) => a.daysLeft <= 15);
+  const alerts = expiringRows.map((t) => ({
+    tenantId: t.id,
+    slug: t.slug,
+    companyName: t.company_name,
+    saleType: t.sale_type,
+    endsAt: t.ends_at,
+    daysLeft: Math.ceil((Date.parse(t.ends_at) - nowMs) / 86400000),
+  }));
 
-  const totalRevenueUsd = payments.reduce((acc, p) => acc + Number((p as { amount: string }).amount || 0), 0);
+  const totalRevenueUsd = Number(globalPaySum[0]?.total_rev ?? 0);
+  const totalAuditCount = Number(globalAuditCount[0]?.c ?? auditLogs.length);
+  const filteredTenantTotal = Number(tFilteredCountRows[0]?.c ?? tenants.length);
 
   const byModule: Record<string, number> = {};
   const actorSet = new Set<string>();
@@ -208,8 +306,17 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
     auditLogs,
     releases,
     expiryAlerts: alerts,
+    pagination: {
+      tenants: buildPaginationMeta(filteredTenantTotal, tPg.page, tPg.limit),
+      auditLogs: buildPaginationMeta(totalAuditCount, aPg.page, aPg.limit),
+      licenses: buildPaginationMeta(Number(globalLicCount[0]?.c ?? licenses.length), 1, 100),
+      seats: buildPaginationMeta(Number(globalSeatCount[0]?.c ?? seats.length), 1, 150),
+      devices: buildPaginationMeta(Number(globalDeviceCount[0]?.c ?? devices.length), 1, 150),
+      payments: buildPaginationMeta(Number(globalPaySum[0]?.total_cnt ?? payments.length), 1, 100),
+      tickets: buildPaginationMeta(Number(globalTicketCounts[0]?.total_cnt ?? tickets.length), 1, 100),
+    },
     changeStats: {
-      totalChanges: auditLogs.length,
+      totalChanges: totalAuditCount,
       last24hChanges,
       centralChanges,
       tenantChanges,
@@ -220,15 +327,15 @@ export async function getControlPlaneOverview(ctx: AuthContext, manager: MultiTe
       byModule,
     },
     kpis: {
-      totalTenants: tenants.length,
-      activeTenants: tenants.filter((t) => t.status === 'active').length,
-      totalLicensedSeats: tenants.reduce((a, t) => a + Number(t.seat_limit || 0), 0),
-      usedSeats: tenants.reduce((a, t) => a + Number(t.used_seats || 0), 0),
-      totalDevices: devices.length,
+      totalTenants: Number(globalTenantKpis[0]?.total_tenants ?? tenants.length),
+      activeTenants: Number(globalTenantKpis[0]?.active_tenants ?? 0),
+      totalLicensedSeats: Number(globalTenantKpis[0]?.seat_limit_sum ?? 0),
+      usedSeats: Number(globalTenantKpis[0]?.used_seats_sum ?? 0),
+      totalDevices: Number(globalDeviceCount[0]?.c ?? devices.length),
       totalRevenueUsd: roundMoney(totalRevenueUsd, 2),
       expiringSoon: alerts.length,
-      totalChanges: auditLogs.length,
-      openTickets: tickets.filter((tk) => ['open', 'in_progress'].includes(String((tk as { status?: string }).status))).length,
+      totalChanges: totalAuditCount,
+      openTickets: Number(globalTicketCounts[0]?.open_cnt ?? 0),
     },
   };
 }
@@ -583,6 +690,7 @@ export async function manageSubscription(
     ]
   );
 
+  invalidateAllTenantCaches(tenant.slug, manager.getBaseDataDir());
   return { tenantId: tenant.id, status: newStatus, saleType: newSaleType, seatLimit: newSeatLimit, endsAt: newEndsAt, cloudSupportEndsAt: newCloudEnds, newLicense };
 }
 
@@ -657,6 +765,7 @@ export async function updateTenantDetails(
     ]
   );
 
+  invalidateAllTenantCaches(prev.slug, manager.getBaseDataDir());
   return { tenantId: prev.id, slug: prev.slug, ...next };
 }
 

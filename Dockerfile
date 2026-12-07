@@ -6,6 +6,7 @@ ENV HOSTNAME=0.0.0.0 \
     PORT=3000 \
     BRAVO_DB_DRIVER=pglite \
     BRAVO_DATA_DIR=/app/data \
+    UV_THREADPOOL_SIZE=16 \
     NEXT_TELEMETRY_DISABLED=1
 
 COPY package.json package-lock.json tsconfig.base.json ./

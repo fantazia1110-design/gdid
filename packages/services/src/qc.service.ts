@@ -1,6 +1,7 @@
 import { generateUuid } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, type PaginationInput } from './pagination';
 
 export interface QcParameter {
   name: string;
@@ -9,37 +10,66 @@ export interface QcParameter {
   passed: boolean;
 }
 
+export async function listQcInspectionsPaged(
+  ctx: AuthContext,
+  options?: { department?: string } & PaginationInput,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'qc', 'view');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const dep = options?.department && options.department !== 'all' ? options.department : null;
+  const pg = normalizePagination(options, { limit: 100, maxLimit: 500 });
+  const depParams = dep ? [dep] : [];
+
+  const [countRows, rows] = await Promise.all([
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c
+       FROM public.qc_inspections q
+       LEFT JOIN public.items i ON i.id = q.item_id
+       LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
+       LEFT JOIN public.formulations f ON f.id = q.formulation_id
+       ${dep ? 'WHERE COALESCE(q.department, i.department, mo.department, f.department) = $1' : ''}`,
+      depParams
+    ),
+    conn.queryRaw<{
+      id: string; inspection_no: string; inspection_type: string; mo_id: string | null; batch_id: string | null;
+      item_id: string | null; formulation_id: string | null; lot_number: string; status: string;
+      parameters_json: string; inspector_name: string; approved_by: string | null; decided_at: string | null;
+      quarantined_batch: boolean; notes: string; created_at: string;
+      item_code: string | null; item_name_ar: string | null; mo_no: string | null; formula_name_ar: string | null; batch_status: string | null;
+      department: string | null;
+    }>(
+      `SELECT q.*,
+         i.code AS item_code, i.name_ar AS item_name_ar,
+         mo.order_no AS mo_no,
+         f.name_ar AS formula_name_ar,
+         b.status AS batch_status,
+         COALESCE(q.department, i.department, mo.department, f.department) AS department
+       FROM public.qc_inspections q
+       LEFT JOIN public.items i ON i.id = q.item_id
+       LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
+       LEFT JOIN public.formulations f ON f.id = q.formulation_id
+       LEFT JOIN public.stock_batches b ON b.id = q.batch_id
+       ${dep ? 'WHERE COALESCE(q.department, i.department, mo.department, f.department) = $1' : ''}
+       ORDER BY q.created_at DESC
+       LIMIT $${dep ? 2 : 1} OFFSET $${dep ? 3 : 2}`,
+      dep ? [dep, pg.limit, pg.offset] : [pg.limit, pg.offset]
+    ),
+  ]);
+
+  return {
+    inspections: rows.map((r) => ({ ...r, parameters: JSON.parse(r.parameters_json || '[]') as QcParameter[] })),
+    pagination: buildPaginationMeta(Number(countRows[0]?.c ?? 0), pg.page, pg.limit),
+  };
+}
+
 export async function listQcInspections(
   ctx: AuthContext,
   manager: MultiTenantDbManager = getDbManager(),
   department?: string
 ) {
-  requirePerm(ctx, 'qc', 'view');
-  const conn = await openVerifiedTenant(ctx, manager);
-  const dep = department && department !== 'all' ? department : null;
-  const rows = await conn.queryRaw<{
-    id: string; inspection_no: string; inspection_type: string; mo_id: string | null; batch_id: string | null;
-    item_id: string | null; formulation_id: string | null; lot_number: string; status: string;
-    parameters_json: string; inspector_name: string; approved_by: string | null; decided_at: string | null;
-    quarantined_batch: boolean; notes: string; created_at: string;
-    item_code: string | null; item_name_ar: string | null; mo_no: string | null; formula_name_ar: string | null; batch_status: string | null;
-    department: string | null;
-  }>(`
-    SELECT q.*,
-      i.code AS item_code, i.name_ar AS item_name_ar,
-      mo.order_no AS mo_no,
-      f.name_ar AS formula_name_ar,
-      b.status AS batch_status,
-      COALESCE(q.department, i.department, mo.department, f.department) AS department
-    FROM public.qc_inspections q
-    LEFT JOIN public.items i ON i.id = q.item_id
-    LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
-    LEFT JOIN public.formulations f ON f.id = q.formulation_id
-    LEFT JOIN public.stock_batches b ON b.id = q.batch_id
-    ${dep ? 'WHERE COALESCE(q.department, i.department, mo.department, f.department) = $1' : ''}
-    ORDER BY q.created_at DESC
-  `, dep ? [dep] : []);
-  return rows.map((r) => ({ ...r, parameters: JSON.parse(r.parameters_json || '[]') as QcParameter[] }));
+  const res = await listQcInspectionsPaged(ctx, { department, page: 1, limit: 500 }, manager);
+  return res.inspections;
 }
 
 export async function createQcInspection(

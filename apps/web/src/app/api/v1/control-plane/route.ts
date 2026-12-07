@@ -12,11 +12,20 @@ import {
   updateTenantDetails,
   verifyLicenseOfflineEndpoint,
 } from '@bravo/services';
-import { requireAuth, withApi } from '@/lib/api-helpers';
+import { extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
-  return NextResponse.json(await getControlPlaneOverview(ctx));
+  const sp = req.nextUrl.searchParams;
+  const pg = extractPaginationParams(req);
+  return NextResponse.json(
+    await getControlPlaneOverview(ctx, undefined, {
+      ...pg,
+      status: sp.get('status') ?? undefined,
+      auditPage: sp.get('auditPage'),
+      auditLimit: sp.get('auditLimit'),
+    })
+  );
 });
 
 export const POST = withApi(async (req) => {

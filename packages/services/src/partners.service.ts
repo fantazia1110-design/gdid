@@ -1,24 +1,141 @@
 import { add, generateUuid, roundMoney, sub, toDec } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput, type PaginationMeta } from './pagination';
 
+export interface PartnerListOptions extends PaginationInput {
+  partnerType?: string;
+  department?: string;
+  /** Optional keyset cursor (`code`) for O(1) deep paging across millions of partners. */
+  afterCode?: string | null;
+}
+
+export interface PartnerListResult<T = Record<string, unknown>> {
+  partners: T[];
+  total: number;
+  pagination: PaginationMeta;
+  counts: { all: number; customer: number; supplier: number; both: number };
+}
+
+/**
+ * High-scale CRM partners query (customers & suppliers).
+ * Supports SQL-level department isolation, type filtering, safe indexed `ILIKE` search,
+ * offset pagination (`page`/`limit`), AND O(1) keyset cursor pagination (`cursor` / `afterCode`).
+ */
+export async function listPartnersPaged(
+  ctx: AuthContext,
+  options?: PartnerListOptions,
+  manager: MultiTenantDbManager = getDbManager()
+): Promise<PartnerListResult<Record<string, unknown> & { id: string; code: string; partner_type: string; department: string }>> {
+  requirePerm(ctx, 'partners', 'view');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const dep = normalizeDepartment(options?.department);
+  const pg = normalizePagination(options, { limit: 100, maxLimit: 500 });
+  const afterCode = (options?.afterCode ?? pg.cursor ?? '').trim() || null;
+
+  const baseClauses = ['is_active = TRUE'];
+  const baseParams: unknown[] = [];
+  if (dep) {
+    baseParams.push(dep);
+    baseClauses.push(`department = $${baseParams.length}`);
+  }
+  const baseWhere = baseClauses.join(' AND ');
+
+  const clauses = [...baseClauses];
+  const params = [...baseParams];
+  const pType = options?.partnerType && options.partnerType !== 'all' ? options.partnerType.trim().toLowerCase() : null;
+  if (pType === 'customer' || pType === 'supplier') {
+    params.push(pType);
+    clauses.push(`(partner_type = $${params.length} OR partner_type = 'both')`);
+  } else if (pType === 'both') {
+    clauses.push(`partner_type = 'both'`);
+  }
+
+  if (pg.search) {
+    params.push(toSafeLikePattern(pg.search));
+    const idx = params.length;
+    clauses.push(
+      `(code ILIKE $${idx} ESCAPE '\\' OR name ILIKE $${idx} ESCAPE '\\' OR phone ILIKE $${idx} ESCAPE '\\' OR email ILIKE $${idx} ESCAPE '\\' OR tax_id ILIKE $${idx} ESCAPE '\\')`
+    );
+  }
+  const whereSql = clauses.join(' AND ');
+
+  const rowParams = [...params];
+  let rowQuery: string;
+  if (afterCode) {
+    rowParams.push(afterCode);
+    const curIdx = rowParams.length;
+    rowParams.push(pg.limit + 1);
+    const limIdx = rowParams.length;
+    rowQuery = `SELECT * FROM public.partners WHERE ${whereSql} AND code > $${curIdx} ORDER BY code ASC LIMIT $${limIdx}`;
+  } else {
+    rowParams.push(pg.limit + 1, pg.offset);
+    rowQuery = `SELECT * FROM public.partners WHERE ${whereSql} ORDER BY code ASC LIMIT $${rowParams.length - 1} OFFSET $${rowParams.length}`;
+  }
+
+  const [countRows, summaryRows, rawRows] = await Promise.all([
+    conn.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.partners WHERE ${whereSql}`, params),
+    conn.queryRaw<{ partner_type: string; c: string }>(
+      `SELECT partner_type, COUNT(*)::text AS c FROM public.partners WHERE ${baseWhere} GROUP BY partner_type`,
+      baseParams
+    ),
+    conn.queryRaw<Record<string, unknown> & { id: string; code: string; partner_type: string; department: string }>(
+      rowQuery,
+      rowParams
+    ),
+  ]);
+
+  const total = Number(countRows[0]?.c ?? 0);
+  const hasExtra = rawRows.length > pg.limit;
+  const partners = hasExtra ? rawRows.slice(0, pg.limit) : rawRows;
+  const nextCursor = hasExtra && partners.length > 0 ? partners[partners.length - 1].code : null;
+
+  let cntCust = 0;
+  let cntSupp = 0;
+  let cntBoth = 0;
+  for (const r of summaryRows) {
+    const n = Number(r.c ?? 0);
+    if (r.partner_type === 'customer') cntCust += n;
+    else if (r.partner_type === 'supplier') cntSupp += n;
+    else if (r.partner_type === 'both') cntBoth += n;
+  }
+
+  return {
+    partners,
+    total,
+    pagination: buildPaginationMeta(total, afterCode ? 1 : pg.page, pg.limit, nextCursor),
+    counts: {
+      all: cntCust + cntSupp + cntBoth,
+      customer: cntCust + cntBoth,
+      supplier: cntSupp + cntBoth,
+      both: cntBoth,
+    },
+  };
+}
+
+/**
+ * Backward-compatible array wrapper returning up to `maxRows` (default 500) matching partners.
+ * Prefer `listPartnersPaged` for large tables / API routes.
+ */
 export async function listPartners(
   ctx: AuthContext,
   partnerType?: string,
   manager: MultiTenantDbManager = getDbManager(),
-  department?: string
+  department?: string,
+  options?: { limit?: number; search?: string }
 ) {
-  requirePerm(ctx, 'partners', 'view');
-  const conn = await openVerifiedTenant(ctx, manager);
-  const dep = normalizeDepartment(department);
-  let rows = await conn.queryRaw<{ id: string; partner_type: string; department: string }>(
-    `SELECT * FROM public.partners WHERE is_active = TRUE ${dep ? 'AND department = $1' : ''} ORDER BY code ASC`,
-    dep ? [dep] : []
+  const res = await listPartnersPaged(
+    ctx,
+    {
+      partnerType,
+      department,
+      limit: options?.limit ?? 500,
+      page: 1,
+      search: options?.search,
+    },
+    manager
   );
-  if (partnerType && partnerType !== 'all') {
-    rows = rows.filter((r) => r.partner_type === partnerType || r.partner_type === 'both');
-  }
-  return rows;
+  return res.partners;
 }
 
 export async function createPartner(
@@ -63,16 +180,21 @@ export async function getPartnerStatement(
   const dep = normalizeDepartment(departmentScope);
   assertSameDepartment(String(partner.department ?? ''), dep, 'العميل / المورد');
 
-  const invs = await conn.queryRaw<{ invoice_no: string; invoice_type: string; total_base: string; currency_code: string; status: string; issued_at: string }>(
-    `SELECT invoice_no, invoice_type, total_base::text, currency_code, status, issued_at::text
-     FROM public.invoices WHERE partner_id = $1 ${dep ? 'AND department = $2' : ''} ORDER BY issued_at ASC`,
-    dep ? [partnerId, dep] : [partnerId]
-  );
-  const pays = await conn.queryRaw<{ payment_no: string; direction: string; amount: string; method: string; paid_at: string }>(
-    `SELECT payment_no, direction, amount::text, method, paid_at::text
-     FROM public.payments WHERE partner_id = $1 ${dep ? 'AND department = $2' : ''} ORDER BY paid_at ASC`,
-    dep ? [partnerId, dep] : [partnerId]
-  );
+  const stmtLimit = 500;
+  const [invs, pays] = await Promise.all([
+    conn.queryRaw<{ invoice_no: string; invoice_type: string; total_base: string; currency_code: string; status: string; issued_at: string }>(
+      `SELECT invoice_no, invoice_type, total_base::text, currency_code, status, issued_at::text
+       FROM public.invoices WHERE partner_id = $1 ${dep ? 'AND department = $2' : ''} ORDER BY issued_at DESC LIMIT ${stmtLimit}`,
+      dep ? [partnerId, dep] : [partnerId]
+    ),
+    conn.queryRaw<{ payment_no: string; direction: string; amount: string; method: string; paid_at: string }>(
+      `SELECT payment_no, direction, amount::text, method, paid_at::text
+       FROM public.payments WHERE partner_id = $1 ${dep ? 'AND department = $2' : ''} ORDER BY paid_at DESC LIMIT ${stmtLimit}`,
+      dep ? [partnerId, dep] : [partnerId]
+    ),
+  ]);
+  invs.reverse();
+  pays.reverse();
 
   const events = [
     ...invs.map((i) => ({

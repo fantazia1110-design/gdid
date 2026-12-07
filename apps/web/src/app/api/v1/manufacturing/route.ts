@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createManufacturingOrder, listManufacturingOrders } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { createManufacturingOrder, listManufacturingOrdersPaged } from '@bravo/services';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const department = extractDepartmentScope(req);
-  return NextResponse.json({ orders: await listManufacturingOrders(ctx, undefined, department) });
+  const pg = extractPaginationParams(req);
+  return NextResponse.json(await listManufacturingOrdersPaged(ctx, { department, ...pg }));
 });
 
 export const POST = withApi(async (req) => {

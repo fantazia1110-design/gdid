@@ -1341,11 +1341,11 @@ export function DashboardView() {
                                         ? item.subNote
                                         : mixMetric === 'revenue'
                                           ? isAr
-                                            ? `ربح ${fmtNum(item.profit, 0)}`
-                                            : `Profit ${fmtNum(item.profit, 0)}`
+                                            ? `ربح ${fmtCompactMoney(item.profit)}`
+                                            : `Profit ${fmtCompactMoney(item.profit)}`
                                           : isAr
-                                            ? `مبيعات ${fmtNum(item.revenue, 0)}`
-                                            : `Sales ${fmtNum(item.revenue, 0)}`}
+                                            ? `مبيعات ${fmtCompactMoney(item.revenue)}`
+                                            : `Sales ${fmtCompactMoney(item.revenue)}`}
                                     </span>
                                   </>
                                 )}

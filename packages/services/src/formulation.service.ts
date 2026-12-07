@@ -13,70 +13,92 @@ import {
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, type PaginationInput } from './pagination';
 
 export async function listFormulations(
   ctx: AuthContext,
-  filters?: { department?: string; qualityTier?: string; search?: string },
+  filters?: { department?: string; qualityTier?: string; search?: string } & PaginationInput,
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'formulations', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
 
   const dep = filters?.department && filters.department !== 'all' ? filters.department : null;
-  const categories = await conn.queryRaw(
-    `SELECT * FROM public.categories ${dep ? 'WHERE department = $1' : ''} ORDER BY department, is_custom, code`,
-    dep ? [dep] : []
-  );
-  const rows = await conn.queryRaw<{
-    id: string; code: string; name_ar: string; name_en: string; department: string;
-    subcategory: string; quality_tier: string; description: string; image_url: string; base_batch_size_kg: string;
-    density_g_ml: string | null; current_version: number; status: string;
-    safety_precautions: string; equipment_required: string; final_specs: string;
-    notes: string; finished_item_id: string | null; updated_at: string;
-    cost_per_kg: string; cost_per_liter: string | null; version_id: string; ingredient_count: string;
-  }>(`
-    SELECT f.*,
-      COALESCE(f.quality_tier, 'medium') AS quality_tier,
-      fv.id AS version_id,
-      COALESCE(fv.cost_per_kg, 0)::text AS cost_per_kg,
-      fv.cost_per_liter::text AS cost_per_liter,
-      (SELECT COUNT(*)::text FROM public.formulation_ingredients fi WHERE fi.version_id = fv.id) AS ingredient_count
-    FROM public.formulations f
-    LEFT JOIN public.formulation_versions fv
-      ON fv.formulation_id = f.id AND fv.version_no = f.current_version
-    ORDER BY f.department ASC, f.code ASC
-  `);
+  const depParams = dep ? [dep] : [];
+  const pg = normalizePagination(filters, { limit: 200, maxLimit: 500 });
 
-  const deptScoped = rows
-    .filter((r) => !(filters?.department && filters.department !== 'all' && r.department !== filters.department))
-    .map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
+  const [categories, tierRows, rows] = await Promise.all([
+    conn.queryRaw(
+      `SELECT * FROM public.categories ${dep ? 'WHERE department = $1' : ''} ORDER BY department, is_custom, code`,
+      depParams
+    ),
+    conn.queryRaw<{ qt: string; c: string }>(
+      `SELECT COALESCE(quality_tier, 'medium') AS qt, COUNT(*)::text AS c
+       FROM public.formulations ${dep ? 'WHERE department = $1' : ''}
+       GROUP BY COALESCE(quality_tier, 'medium')`,
+      depParams
+    ),
+    conn.queryRaw<{
+      id: string; code: string; name_ar: string; name_en: string; department: string;
+      subcategory: string; quality_tier: string; description: string; image_url: string; base_batch_size_kg: string;
+      density_g_ml: string | null; current_version: number; status: string;
+      safety_precautions: string; equipment_required: string; final_specs: string;
+      notes: string; finished_item_id: string | null; updated_at: string;
+      cost_per_kg: string; cost_per_liter: string | null; version_id: string; ingredient_count: string;
+    }>(
+      `WITH ing_counts AS (
+         SELECT version_id, COUNT(*)::text AS cnt
+         FROM public.formulation_ingredients
+         GROUP BY version_id
+       )
+       SELECT f.*,
+         COALESCE(f.quality_tier, 'medium') AS quality_tier,
+         fv.id AS version_id,
+         COALESCE(fv.cost_per_kg, 0)::text AS cost_per_kg,
+         fv.cost_per_liter::text AS cost_per_liter,
+         COALESCE(ic.cnt, '0') AS ingredient_count
+       FROM public.formulations f
+       LEFT JOIN public.formulation_versions fv
+         ON fv.formulation_id = f.id AND fv.version_no = f.current_version
+       LEFT JOIN ing_counts ic ON ic.version_id = fv.id
+       ${dep ? 'WHERE f.department = $1' : ''}
+       ORDER BY f.department ASC, f.code ASC`,
+      depParams
+    ),
+  ]);
 
-  const tierCounts = {
-    all: deptScoped.length,
-    vip: deptScoped.filter((r) => r.quality_tier === 'vip').length,
-    medium: deptScoped.filter((r) => r.quality_tier === 'medium').length,
-    economy: deptScoped.filter((r) => r.quality_tier === 'economy').length,
-  };
+  const tierCounts = { all: 0, vip: 0, medium: 0, economy: 0 };
+  for (const tr of tierRows) {
+    const k = normalizeQualityTier(tr.qt);
+    const n = Number(tr.c ?? 0);
+    tierCounts[k] += n;
+    tierCounts.all += n;
+  }
 
   const tierFilter =
     filters?.qualityTier && filters.qualityTier !== 'all' ? normalizeQualityTier(filters.qualityTier) : null;
-  const q = filters?.search?.trim().toLowerCase() ?? '';
-  const filtered = deptScoped.filter((r) => {
-    if (tierFilter && r.quality_tier !== tierFilter) return false;
-    if (q) {
-      const tMeta = FORMULATION_QUALITY_TIERS[r.quality_tier];
-      const hay = `${r.code} ${r.name_ar} ${r.name_en} ${r.subcategory} ${r.quality_tier} ${tMeta.labelAr} ${tMeta.labelEn} ${tMeta.labelFr}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+  const q = pg.search.toLowerCase();
+  const filtered = rows
+    .map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }))
+    .filter((r) => {
+      if (tierFilter && r.quality_tier !== tierFilter) return false;
+      if (q) {
+        const tMeta = FORMULATION_QUALITY_TIERS[r.quality_tier];
+        const hay = `${r.code} ${r.name_ar} ${r.name_en} ${r.subcategory} ${r.quality_tier} ${tMeta.labelAr} ${tMeta.labelEn} ${tMeta.labelFr}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+  const paged = filtered.slice(pg.offset, pg.offset + pg.limit);
 
   return {
     departments: INDUSTRIAL_DEPARTMENTS,
     qualityTiers: FORMULATION_QUALITY_TIERS,
     tierCounts,
     categories,
-    formulations: filtered,
+    formulations: paged,
+    pagination: buildPaginationMeta(filtered.length, pg.page, pg.limit),
   };
 }
 

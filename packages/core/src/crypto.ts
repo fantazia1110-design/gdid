@@ -1,11 +1,51 @@
 import crypto from 'node:crypto';
 
 const SCRYPT_KEYLEN = 64;
-const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const MAX_SCRYPT_N = 131072;
+const MAX_SCRYPT_R = 16;
+const MAX_SCRYPT_P = 8;
+
+function parseScryptHash(storedHash: string): {
+  N: number;
+  r: number;
+  p: number;
+  salt: string;
+  expected: Buffer;
+} | null {
+  if (!storedHash) return null;
+  const parts = storedHash.split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return null;
+  const N = Number(parts[1]);
+  const r = Number(parts[2]);
+  const p = Number(parts[3]);
+  const salt = parts[4];
+  const expectedHex = parts[5];
+  if (
+    !salt ||
+    !expectedHex ||
+    !Number.isInteger(N) ||
+    !Number.isInteger(r) ||
+    !Number.isInteger(p) ||
+    N < 1024 ||
+    N > MAX_SCRYPT_N ||
+    (N & (N - 1)) !== 0 ||
+    r < 1 ||
+    r > MAX_SCRYPT_R ||
+    p < 1 ||
+    p > MAX_SCRYPT_P ||
+    expectedHex.length % 2 !== 0
+  ) {
+    return null;
+  }
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (expected.length !== SCRYPT_KEYLEN) return null;
+  return { N, r, p, salt, expected };
+}
 
 /**
- * Hash a password using scrypt + random 16-byte salt.
- * Never store plaintext passwords anywhere.
+ * Hash a password synchronously using scrypt + random 16-byte salt.
+ * Prefer `hashPasswordAsync` on live HTTP request paths to avoid blocking the event loop.
  */
 export function hashPassword(password: string): string {
   if (!password || password.length < 6) {
@@ -16,22 +56,65 @@ export function hashPassword(password: string): string {
   return `scrypt$16384$8$1$${salt}$${derived}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  if (!password || !storedHash) return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
-  const N = Number(parts[1]);
-  const r = Number(parts[2]);
-  const p = Number(parts[3]);
-  const salt = parts[4];
-  const expectedHex = parts[5];
-  if (!salt || !expectedHex || !Number.isFinite(N)) return false;
+/**
+ * Non-blocking password hashing executed on the libuv worker thread pool.
+ * Prevents CPU stalls during concurrent user signups / password updates.
+ */
+export async function hashPasswordAsync(password: string): Promise<string> {
+  if (!password || password.length < 6) {
+    throw new Error('PASSWORD_TOO_SHORT: Password must be at least 6 characters');
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    crypto.scrypt(password, salt, SCRYPT_KEYLEN, SCRYPT_PARAMS, (err, key) => {
+      if (err) reject(err);
+      else resolve(key);
+    });
+  });
+  return `scrypt$16384$8$1$${salt}$${derived.toString('hex')}`;
+}
 
+export function verifyPassword(password: string, storedHash: string): boolean {
+  if (!password) return false;
+  const parsed = parseScryptHash(storedHash);
+  if (!parsed) return false;
   try {
-    const derived = crypto.scryptSync(password, salt, SCRYPT_KEYLEN, { N, r, p });
-    const expected = Buffer.from(expectedHex, 'hex');
-    if (derived.length !== expected.length) return false;
-    return crypto.timingSafeEqual(derived, expected);
+    const derived = crypto.scryptSync(password, parsed.salt, SCRYPT_KEYLEN, {
+      N: parsed.N,
+      r: parsed.r,
+      p: parsed.p,
+      maxmem: 128 * 1024 * 1024,
+    });
+    if (derived.length !== parsed.expected.length) return false;
+    return crypto.timingSafeEqual(derived, parsed.expected);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Non-blocking password verification executed on the libuv worker thread pool.
+ * Keeps the Node.js event loop responsive even during massive login storms.
+ */
+export async function verifyPasswordAsync(password: string, storedHash: string): Promise<boolean> {
+  if (!password) return false;
+  const parsed = parseScryptHash(storedHash);
+  if (!parsed) return false;
+  try {
+    const derived = await new Promise<Buffer>((resolve, reject) => {
+      crypto.scrypt(
+        password,
+        parsed.salt,
+        SCRYPT_KEYLEN,
+        { N: parsed.N, r: parsed.r, p: parsed.p, maxmem: 128 * 1024 * 1024 },
+        (err, key) => {
+          if (err) reject(err);
+          else resolve(key);
+        }
+      );
+    });
+    if (derived.length !== parsed.expected.length) return false;
+    return crypto.timingSafeEqual(derived, parsed.expected);
   } catch {
     return false;
   }

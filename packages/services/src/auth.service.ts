@@ -1,16 +1,23 @@
 import {
   generateUuid,
-  hashPassword,
+  hashPasswordAsync,
   randomToken,
   sha256Hex,
   signHmacToken,
   verifyHmacToken,
-  verifyPassword,
+  verifyPasswordAsync,
   verifySignedLicense,
   type PermissionMatrix,
   type SignedLicenseToken,
 } from '@bravo/core';
 import { getDbManager, getPlatformKeyring, type MultiTenantDbManager } from '@bravo/db';
+import {
+  getLicenseCache,
+  getSessionCache,
+  invalidateLicenseCache,
+  invalidateSessionByTokenHash,
+  invalidateTenantSessionCache,
+} from './cache';
 import { DomainError, type AuthContext, recordAudit, requirePerm, openVerifiedTenant } from './context';
 
 export interface LoginInput {
@@ -43,7 +50,7 @@ export async function login(input: LoginInput, manager: MultiTenantDbManager = g
   if (admins.length > 0 && !input.tenantSlug) {
     const admin = admins[0];
     if (!admin.is_active) throw new DomainError('ACCOUNT_DISABLED', 'Account is disabled', 403);
-    if (!verifyPassword(input.password, admin.password_hash)) {
+    if (!(await verifyPasswordAsync(input.password, admin.password_hash))) {
       throw new DomainError('INVALID_CREDENTIALS', 'Invalid email or password', 401);
     }
 
@@ -118,7 +125,7 @@ export async function login(input: LoginInput, manager: MultiTenantDbManager = g
   }
 
   // Super admin switching directly into a tenant on login
-  if (admins.length > 0 && verifyPassword(input.password, admins[0].password_hash)) {
+  if (admins.length > 0 && (await verifyPasswordAsync(input.password, admins[0].password_hash))) {
     const admin = admins[0];
     const sessionId = generateUuid();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -157,7 +164,7 @@ export async function login(input: LoginInput, manager: MultiTenantDbManager = g
     is_active: boolean; seat_active: boolean; language: string; numeral_style: string;
   }>('SELECT * FROM public.users WHERE email = $1', [email]);
   const user = userRows[0];
-  if (!user || !verifyPassword(input.password, user.password_hash)) {
+  if (!user || !(await verifyPasswordAsync(input.password, user.password_hash))) {
     throw new DomainError('INVALID_CREDENTIALS', 'Invalid email or password', 401);
   }
   if (!user.is_active || !user.seat_active) {
@@ -174,6 +181,7 @@ export async function login(input: LoginInput, manager: MultiTenantDbManager = g
       `UPDATE public.user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`,
       [user.id]
     );
+    invalidateTenantSessionCache(tenant.slug);
   }
 
   const fingerprint = input.deviceFingerprint || `web-${sha256Hex(email).slice(0, 10)}`;
@@ -240,11 +248,19 @@ export async function verifySession(
   manager: MultiTenantDbManager = getDbManager()
 ): Promise<(AuthContext & { companyName: string; baseCurrency: string; language: string; numeralStyle: string }) | null> {
   if (!token) return null;
-  const keyring = getPlatformKeyring(manager.getBaseDataDir());
+  const dataDir = manager.getBaseDataDir();
+  const keyring = getPlatformKeyring(dataDir);
   const payload = verifyHmacToken<SessionTokenPayload>(token, keyring.sessionSecret);
   if (!payload || payload.exp < Date.now()) return null;
 
   const tokenHash = sha256Hex(token);
+  const cacheKey = `${dataDir}:${tokenHash}`;
+  const sessionCache = getSessionCache();
+  const cached = sessionCache.get(cacheKey) as
+    | (AuthContext & { companyName: string; baseCurrency: string; language: string; numeralStyle: string })
+    | undefined;
+  if (cached) return cached;
+
   const central = await manager.getCentral();
 
   if (payload.kind === 'central') {
@@ -265,7 +281,7 @@ export async function verifySession(
       [slug]
     );
     const tenant = tRows[0];
-    return {
+    const resolved = {
       userId: row.admin_id,
       email: row.email,
       fullName: row.full_name,
@@ -279,6 +295,12 @@ export async function verifySession(
       numeralStyle: 'western',
       deviceId: 'central-admin',
     };
+    const remainingMs = Math.max(0, payload.exp - Date.now());
+    const cfgTtl = sessionCache.stats().defaultTtlMs;
+    if (cfgTtl > 0) {
+      sessionCache.set(cacheKey, resolved, Math.min(cfgTtl, remainingMs), `tenant:${resolved.tenantSlug}`);
+    }
+    return resolved;
   }
 
   const tRows = await central.queryRaw<{ id: string; slug: string; company_name: string; base_currency: string; status: string }>(
@@ -304,7 +326,7 @@ export async function verifySession(
   const u = rows[0];
   if (!u || !u.is_active || !u.seat_active) return null;
 
-  return {
+  const resolved = {
     userId: u.user_id,
     email: u.email,
     fullName: u.full_name,
@@ -319,6 +341,12 @@ export async function verifySession(
     deviceId: u.device_fingerprint,
     customPermissions: u.permissions_json ? (JSON.parse(u.permissions_json) as PermissionMatrix) : null,
   };
+  const remainingMs = Math.max(0, payload.exp - Date.now());
+  const cfgTtl = sessionCache.stats().defaultTtlMs;
+  if (cfgTtl > 0) {
+    sessionCache.set(cacheKey, resolved, Math.min(cfgTtl, remainingMs), `tenant:${tenant.slug}`);
+  }
+  return resolved;
 }
 
 export async function switchSuperAdminTenant(
@@ -326,7 +354,8 @@ export async function switchSuperAdminTenant(
   targetSlug: string,
   manager: MultiTenantDbManager = getDbManager()
 ) {
-  const keyring = getPlatformKeyring(manager.getBaseDataDir());
+  const dataDir = manager.getBaseDataDir();
+  const keyring = getPlatformKeyring(dataDir);
   const payload = verifyHmacToken<SessionTokenPayload>(token, keyring.sessionSecret);
   if (!payload || payload.kind !== 'central') {
     throw new DomainError('FORBIDDEN', 'Only Platform Super Admin can switch between tenant databases.', 403);
@@ -341,6 +370,7 @@ export async function switchSuperAdminTenant(
     'UPDATE public.central_sessions SET active_tenant_slug = $1 WHERE id = $2',
     [rows[0].slug, payload.sid]
   );
+  invalidateSessionByTokenHash(sha256Hex(token), dataDir);
   return {
     tenant: rows[0],
     license: await getTenantActiveLicenseStatus(rows[0].slug, manager),
@@ -348,8 +378,10 @@ export async function switchSuperAdminTenant(
 }
 
 export async function logout(token: string, manager: MultiTenantDbManager = getDbManager()): Promise<void> {
-  const keyring = getPlatformKeyring(manager.getBaseDataDir());
+  const dataDir = manager.getBaseDataDir();
+  const keyring = getPlatformKeyring(dataDir);
   const payload = verifyHmacToken<SessionTokenPayload>(token, keyring.sessionSecret);
+  invalidateSessionByTokenHash(sha256Hex(token), dataDir);
   if (!payload) return;
   if (payload.kind === 'central') {
     const central = await manager.getCentral();
@@ -364,42 +396,59 @@ export async function getTenantActiveLicenseStatus(
   tenantSlug: string,
   manager: MultiTenantDbManager = getDbManager()
 ) {
-  const central = await manager.getCentral();
-  const keyring = getPlatformKeyring(manager.getBaseDataDir());
-  const rows = await central.queryRaw<{
-    license_key: string; payload_json: string; signature_b64: string; revoked_at: string | null; sale_type: string; seat_limit: number;
-  }>(
-    `SELECT l.license_key, l.payload_json, l.signature_b64, l.revoked_at, l.sale_type, l.seat_limit
-     FROM public.licenses l
-     JOIN public.tenants t ON t.id = l.tenant_id
-     WHERE t.slug = $1 AND l.revoked_at IS NULL
-     ORDER BY l.issued_at DESC LIMIT 1`,
-    [tenantSlug]
-  );
-  if (!rows[0]) return null;
-  const token: SignedLicenseToken = {
-    payload: JSON.parse(rows[0].payload_json),
-    signatureB64: rows[0].signature_b64,
-  };
-  const verification = verifySignedLicense(token, {
-    publicKeyPem: keyring.licensePublicKeyPem,
-    isOnline: true,
-    isRevoked: Boolean(rows[0].revoked_at),
-  });
-  const activeSeats = await central.queryRaw<{ count: string }>(
-    `SELECT COUNT(*)::text AS count FROM public.licensed_seats s
-     JOIN public.tenants t ON t.id = s.tenant_id
-     WHERE t.slug = $1 AND s.status = 'active'`,
-    [tenantSlug]
-  );
-  return {
-    licenseKey: rows[0].license_key,
-    saleType: rows[0].sale_type,
-    seatLimit: rows[0].seat_limit,
-    usedSeats: Number(activeSeats[0]?.count ?? 0),
-    token,
-    verification,
-  };
+  const dataDir = manager.getBaseDataDir();
+  const cacheKey = `${dataDir}:${tenantSlug}`;
+  return getLicenseCache().getOrSet(
+    cacheKey,
+    async () => {
+      const central = await manager.getCentral();
+      const keyring = getPlatformKeyring(dataDir);
+      const [rows, activeSeats] = await Promise.all([
+        central.queryRaw<{
+          license_key: string; payload_json: string; signature_b64: string; revoked_at: string | null; sale_type: string; seat_limit: number;
+        }>(
+          `SELECT l.license_key, l.payload_json, l.signature_b64, l.revoked_at, l.sale_type, l.seat_limit
+           FROM public.licenses l
+           JOIN public.tenants t ON t.id = l.tenant_id
+           WHERE t.slug = $1 AND l.revoked_at IS NULL
+           ORDER BY l.issued_at DESC LIMIT 1`,
+          [tenantSlug]
+        ),
+        central.queryRaw<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM public.licensed_seats s
+           JOIN public.tenants t ON t.id = s.tenant_id
+           WHERE t.slug = $1 AND s.status = 'active'`,
+          [tenantSlug]
+        ),
+      ]);
+      if (!rows[0]) return null;
+      const token: SignedLicenseToken = {
+        payload: JSON.parse(rows[0].payload_json),
+        signatureB64: rows[0].signature_b64,
+      };
+      const verification = verifySignedLicense(token, {
+        publicKeyPem: keyring.licensePublicKeyPem,
+        isOnline: true,
+        isRevoked: Boolean(rows[0].revoked_at),
+      });
+      return {
+        licenseKey: rows[0].license_key,
+        saleType: rows[0].sale_type,
+        seatLimit: rows[0].seat_limit,
+        usedSeats: Number(activeSeats[0]?.count ?? 0),
+        token,
+        verification,
+      };
+    },
+    { tag: `tenant:${tenantSlug}` }
+  ) as Promise<{
+    licenseKey: string;
+    saleType: string;
+    seatLimit: number;
+    usedSeats: number;
+    token: SignedLicenseToken;
+    verification: ReturnType<typeof verifySignedLicense>;
+  } | null>;
 }
 
 /**
@@ -464,10 +513,11 @@ export async function createTenantUserWithSeatCheck(
   }
 
   const userId = generateUuid();
+  const pwHash = await hashPasswordAsync(input.password);
   await conn.queryRaw(
     `INSERT INTO public.users (id, email, password_hash, full_name, role_code, phone, is_active, seat_active)
      VALUES ($1,$2,$3,$4,$5,$6,TRUE,TRUE)`,
-    [userId, email, hashPassword(input.password), input.fullName.trim(), input.roleCode, input.phone ?? '']
+    [userId, email, pwHash, input.fullName.trim(), input.roleCode, input.phone ?? '']
   );
 
   await central.queryRaw(
@@ -475,6 +525,7 @@ export async function createTenantUserWithSeatCheck(
      VALUES ($1,$2,$3,$4,$5,'active')`,
     [generateUuid(), sub.tenant_id, email, input.fullName.trim(), input.roleCode]
   );
+  invalidateLicenseCache(ctx.tenantSlug, manager.getBaseDataDir());
 
   await recordAudit(conn, ctx, {
     action: 'USER_CREATED_SEAT_ASSIGNED', module: 'users', entityType: 'user', entityId: userId,
@@ -534,6 +585,8 @@ export async function toggleTenantUserSeat(
   }
 
   await conn.queryRaw('UPDATE public.users SET is_active = $1, seat_active = $1 WHERE id = $2', [activate, userId]);
+  invalidateTenantSessionCache(ctx.tenantSlug);
+  invalidateLicenseCache(ctx.tenantSlug, manager.getBaseDataDir());
   await recordAudit(conn, ctx, {
     action: activate ? 'SEAT_ACTIVATED' : 'SEAT_RELEASED',
     module: 'users', entityType: 'user', entityId: userId, after: { email: user.email, seatActive: activate },
@@ -574,7 +627,10 @@ export async function updateTenantUser(
     const dup = await conn.queryRaw('SELECT id FROM public.users WHERE lower(email) = $1 AND id <> $2', [nextEmail, userId]);
     if (dup.length > 0) throw new DomainError('DUPLICATE_EMAIL', 'البريد الإلكتروني مستخدم بالفعل.', 409);
   }
-  const nextPwHash = input.password && input.password.trim().length >= 6 ? hashPassword(input.password.trim()) : ex.password_hash;
+  const nextPwHash =
+    input.password && input.password.trim().length >= 6
+      ? await hashPasswordAsync(input.password.trim())
+      : ex.password_hash;
 
   await conn.queryRaw(
     `UPDATE public.users
@@ -590,6 +646,7 @@ export async function updateTenantUser(
       userId,
     ]
   );
+  invalidateTenantSessionCache(ctx.tenantSlug);
   await recordAudit(conn, ctx, { action: 'USER_UPDATED', module: 'users', entityType: 'user', entityId: userId, after: { email: nextEmail, roleCode: input.roleCode ?? ex.role_code } });
   return { id: userId, email: nextEmail, full_name: input.fullName?.trim() || ex.full_name, role_code: input.roleCode?.trim() || ex.role_code };
 }
@@ -608,6 +665,8 @@ export async function deleteTenantUser(
   if (!rows[0]) throw new DomainError('NOT_FOUND', 'User not found', 404);
 
   await conn.queryRaw('DELETE FROM public.users WHERE id = $1', [userId]);
+  invalidateTenantSessionCache(ctx.tenantSlug);
+  invalidateLicenseCache(ctx.tenantSlug, manager.getBaseDataDir());
   await recordAudit(conn, ctx, { action: 'USER_DELETED', module: 'users', entityType: 'user', entityId: userId, before: { email: rows[0].email, fullName: rows[0].full_name } });
   return { deleted: true, id: userId };
 }
@@ -632,6 +691,7 @@ export async function updateCustomRole(
       roleId,
     ]
   );
+  invalidateTenantSessionCache(ctx.tenantSlug);
   await recordAudit(conn, ctx, { action: 'ROLE_UPDATED', module: 'users', entityType: 'role', entityId: roleId });
   return (await conn.queryRaw('SELECT * FROM public.roles WHERE id = $1', [roleId]))[0];
 }

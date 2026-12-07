@@ -1399,7 +1399,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))' }}
               />
               <div
-                className="h-16 flex items-center justify-between px-4 border-b"
+                className="h-14 flex items-center justify-between px-4 border-b"
                 style={{
                   borderColor: 'var(--border-medium)',
                   background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',

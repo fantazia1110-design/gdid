@@ -1,6 +1,7 @@
 import { calculateCosting, generateUuid, type CostingEngineInput } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
 
 export async function runCostingCalculation(
   ctx: AuthContext,
@@ -54,26 +55,51 @@ export async function runCostingCalculation(
   return { scenarioId, input: normalizedInput, result };
 }
 
-export async function listCostingScenarios(
+export async function listCostingScenariosPaged(
   ctx: AuthContext,
-  manager: MultiTenantDbManager = getDbManager(),
-  department?: string
+  options?: { department?: string } & PaginationInput,
+  manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'costing', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
-  const dep = normalizeDepartment(department);
-  const rows = await conn.queryRaw<{
-    id: string; name: string; department: string; formulation_id: string | null; input_json: string; result_json: string;
-    created_by: string; created_at: string; formula_department: string | null;
-  }>(`
-    SELECT cs.*, f.department AS formula_department
-    FROM public.costing_scenarios cs
-    LEFT JOIN public.formulations f ON f.id = cs.formulation_id
-    ${dep ? 'WHERE COALESCE(f.department, cs.department) = $1' : ''}
-    ORDER BY cs.created_at DESC LIMIT 50
-  `, dep ? [dep] : []);
+  const dep = normalizeDepartment(options?.department);
+  const pg = normalizePagination(options, { limit: 50, maxLimit: 500 });
 
-  return rows.map((r) => {
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (dep) {
+    params.push(dep);
+    clauses.push(`COALESCE(f.department, cs.department) = $${params.length}`);
+  }
+  if (pg.search) {
+    params.push(toSafeLikePattern(pg.search));
+    clauses.push(`cs.name ILIKE $${params.length} ESCAPE '\\'`);
+  }
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+
+  const [countRows, rows] = await Promise.all([
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c
+       FROM public.costing_scenarios cs
+       LEFT JOIN public.formulations f ON f.id = cs.formulation_id
+       ${where}`,
+      params
+    ),
+    conn.queryRaw<{
+      id: string; name: string; department: string; formulation_id: string | null; input_json: string; result_json: string;
+      created_by: string; created_at: string; formula_department: string | null;
+    }>(
+      `SELECT cs.*, f.department AS formula_department
+       FROM public.costing_scenarios cs
+       LEFT JOIN public.formulations f ON f.id = cs.formulation_id
+       ${where}
+       ORDER BY cs.created_at DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, pg.limit, pg.offset]
+    ),
+  ]);
+
+  const scenarios = rows.map((r) => {
     const input = JSON.parse(r.input_json);
     return {
       id: r.id,
@@ -86,6 +112,20 @@ export async function listCostingScenarios(
       createdAt: r.created_at,
     };
   });
+
+  return {
+    scenarios,
+    pagination: buildPaginationMeta(Number(countRows[0]?.c ?? 0), pg.page, pg.limit),
+  };
+}
+
+export async function listCostingScenarios(
+  ctx: AuthContext,
+  manager: MultiTenantDbManager = getDbManager(),
+  department?: string
+) {
+  const res = await listCostingScenariosPaged(ctx, { department, page: 1, limit: 200 }, manager);
+  return res.scenarios;
 }
 
 export async function deleteCostingScenario(

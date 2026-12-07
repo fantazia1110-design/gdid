@@ -1,5 +1,6 @@
 import { add, comparePlannedVsActual, hasPermission, mul, roundMoney, sub, toDec } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
+import { getDashboardCache } from './cache';
 import { openVerifiedTenant, requirePerm, type AuthContext } from './context';
 import { getAccountingOverview } from './accounting.service';
 import { getTenantActiveLicenseStatus } from './auth.service';
@@ -7,293 +8,338 @@ import { getTenantActiveLicenseStatus } from './auth.service';
 export async function getExecutiveDashboard(
   ctx: AuthContext,
   manager: MultiTenantDbManager = getDbManager(),
-  options?: { department?: string }
+  options?: { department?: string; bypassCache?: boolean }
 ) {
   requirePerm(ctx, 'dashboard', 'view');
-  const conn = await openVerifiedTenant(ctx, manager);
   const dep = options?.department && options.department !== 'all' ? options.department : null;
-
   const canViewAccounting = ctx.isSuperAdmin || hasPermission(ctx.roleCode, 'accounting', 'view', ctx.customPermissions);
-  const [acct, license] = await Promise.all([
-    canViewAccounting
-      ? getAccountingOverview(ctx, { mode: 'full', department: dep ?? undefined }, manager)
-      : Promise.resolve({
-          incomeStatement: { totalRevenue: '0.00', totalExpenses: '0.00', netIncome: '0.00' },
-          cashFlow: { netCashBalance: '0.00' },
-          trialBalance: { isBalanced: true },
-          balanceSheet: { isBalanced: true },
-        }),
-    getTenantActiveLicenseStatus(ctx.tenantSlug, manager),
-  ]);
+  const cacheKey = `${manager.getBaseDataDir()}:${ctx.tenantSlug}:${dep ?? 'all'}:${canViewAccounting ? 'full' : 'lite'}`;
 
-  const invValRows = await conn.queryRaw<{ val: string; items_count: string; low_count: string }>(`
-    WITH stock_sum AS (
-      SELECT i.id, i.avg_cost, i.min_stock,
-        COALESCE((SELECT SUM(b.qty_on_hand) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0) AS on_hand,
-        COALESCE((SELECT SUM(b.qty_reserved) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0) AS reserved
-      FROM public.items i WHERE i.is_active = TRUE ${dep ? 'AND i.department = $1' : ''}
-    )
-    SELECT COALESCE(SUM(on_hand * avg_cost), 0)::text AS val,
-           COUNT(*)::text AS items_count,
-           COUNT(*) FILTER (WHERE (on_hand - reserved) < min_stock)::text AS low_count
-    FROM stock_sum
-  `, dep ? [dep] : []);
+  return getDashboardCache().getOrSet(
+    cacheKey,
+    async () => {
+      const conn = await openVerifiedTenant(ctx, manager);
+      const depParams = dep ? [dep] : [];
 
-  const moSummary = await conn.queryRaw<{ status: string; c: string }>(
-    `SELECT status, COUNT(*)::text AS c FROM public.manufacturing_orders ${dep ? 'WHERE department = $1' : ''} GROUP BY status`,
-    dep ? [dep] : []
-  );
-  const formulaByDept = await conn.queryRaw<{ department: string; c: string }>(
-    `SELECT department, COUNT(*)::text AS c FROM public.formulations ${dep ? 'WHERE department = $1' : ''} GROUP BY department`,
-    dep ? [dep] : []
-  );
-  const pendingQc = await conn.queryRaw<{ c: string }>(
-    `SELECT COUNT(*)::text AS c FROM public.qc_inspections q
-     LEFT JOIN public.items i ON i.id = q.item_id
-     LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
-     LEFT JOIN public.formulations f ON f.id = q.formulation_id
-     WHERE q.status = 'pending' ${dep ? 'AND COALESCE(i.department, mo.department, f.department) = $1' : ''}`,
-    dep ? [dep] : []
-  );
-  const pendingConflicts = await conn.queryRaw<{ c: string }>(
-    `SELECT COUNT(*)::text AS c FROM public.sync_conflicts WHERE resolution_status = 'pending'`
-  );
+      const [
+        acct,
+        license,
+        invValRows,
+        moSummary,
+        formulaByDept,
+        pendingQc,
+        pendingConflicts,
+        salesByDept,
+        salesByProduct,
+        recentInvoices,
+        activeOrders,
+        lowStockItems,
+        expiryAlerts,
+        trendRows,
+        worldAgg,
+      ] = await Promise.all([
+        canViewAccounting
+          ? getAccountingOverview(ctx, { mode: 'full', department: dep ?? undefined, summaryOnly: true }, manager)
+          : Promise.resolve({
+              incomeStatement: { totalRevenue: '0.00', totalExpenses: '0.00', netIncome: '0.00' },
+              cashFlow: { netCashBalance: '0.00' },
+              trialBalance: { isBalanced: true },
+              balanceSheet: { isBalanced: true },
+            }),
+        getTenantActiveLicenseStatus(ctx.tenantSlug, manager),
+        conn.queryRaw<{ val: string; items_count: string; low_count: string }>(
+          `WITH batch_agg AS (
+             SELECT item_id,
+                    COALESCE(SUM(qty_on_hand), 0) AS on_hand,
+                    COALESCE(SUM(qty_reserved), 0) AS reserved
+             FROM public.stock_batches
+             WHERE status = 'available'
+             GROUP BY item_id
+           )
+           SELECT COALESCE(SUM(COALESCE(ba.on_hand, 0) * i.avg_cost), 0)::text AS val,
+                  COUNT(*)::text AS items_count,
+                  COUNT(*) FILTER (WHERE (COALESCE(ba.on_hand, 0) - COALESCE(ba.reserved, 0)) < i.min_stock)::text AS low_count
+           FROM public.items i
+           LEFT JOIN batch_agg ba ON ba.item_id = i.id
+           WHERE i.is_active = TRUE ${dep ? 'AND i.department = $1' : ''}`,
+          depParams
+        ),
+        conn.queryRaw<{ status: string; c: string }>(
+          `SELECT status, COUNT(*)::text AS c FROM public.manufacturing_orders ${dep ? 'WHERE department = $1' : ''} GROUP BY status`,
+          depParams
+        ),
+        conn.queryRaw<{ department: string; c: string }>(
+          `SELECT department, COUNT(*)::text AS c FROM public.formulations ${dep ? 'WHERE department = $1' : ''} GROUP BY department`,
+          depParams
+        ),
+        conn.queryRaw<{ c: string }>(
+          `SELECT COUNT(*)::text AS c FROM public.qc_inspections q
+           LEFT JOIN public.items i ON i.id = q.item_id
+           LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
+           LEFT JOIN public.formulations f ON f.id = q.formulation_id
+           WHERE q.status = 'pending' ${dep ? 'AND COALESCE(q.department, i.department, mo.department, f.department) = $1' : ''}`,
+          depParams
+        ),
+        conn.queryRaw<{ c: string }>(
+          `SELECT COUNT(*)::text AS c FROM public.sync_conflicts WHERE resolution_status = 'pending'`
+        ),
+        conn.queryRaw<{ department: string; revenue: string; cost: string }>(
+          `SELECT COALESCE(i.department, 'general') AS department,
+                  COALESCE(SUM(ii.line_total * inv.exchange_rate), 0)::text AS revenue,
+                  COALESCE(SUM(ii.qty * ii.unit_cost), 0)::text AS cost
+           FROM public.invoice_items ii
+           JOIN public.invoices inv ON inv.id = ii.invoice_id
+           LEFT JOIN public.items i ON i.id = ii.item_id
+           WHERE inv.invoice_type = 'sales' ${dep ? 'AND i.department = $1' : ''}
+           GROUP BY COALESCE(i.department, 'general')`,
+          depParams
+        ),
+        conn.queryRaw<{ code: string; name_ar: string; qty: string; revenue: string; cost: string }>(
+          `SELECT COALESCE(i.code, 'ITEM') AS code,
+                  COALESCE(i.name_ar, ii.description) AS name_ar,
+                  COALESCE(SUM(ii.qty), 0)::text AS qty,
+                  COALESCE(SUM(ii.line_total * inv.exchange_rate), 0)::text AS revenue,
+                  COALESCE(SUM(ii.qty * ii.unit_cost), 0)::text AS cost
+           FROM public.invoice_items ii
+           JOIN public.invoices inv ON inv.id = ii.invoice_id
+           LEFT JOIN public.items i ON i.id = ii.item_id
+           WHERE inv.invoice_type = 'sales' ${dep ? 'AND i.department = $1' : ''}
+           GROUP BY COALESCE(i.code, 'ITEM'), COALESCE(i.name_ar, ii.description)
+           ORDER BY SUM(ii.line_total * inv.exchange_rate) DESC
+           LIMIT 6`,
+          depParams
+        ),
+        conn.queryRaw(
+          dep
+            ? `SELECT inv.id, inv.invoice_no, inv.invoice_type, inv.partner_name,
+                      inv.total, inv.currency_code, inv.status, inv.issued_at
+               FROM public.invoices inv
+               WHERE EXISTS (
+                 SELECT 1 FROM public.invoice_items ii
+                 JOIN public.items i ON i.id = ii.item_id
+                 WHERE ii.invoice_id = inv.id AND i.department = $1
+               )
+               ORDER BY inv.issued_at DESC LIMIT 6`
+            : `SELECT id, invoice_no, invoice_type, partner_name, total, currency_code, status, issued_at
+               FROM public.invoices ORDER BY issued_at DESC LIMIT 6`,
+          depParams
+        ),
+        conn.queryRaw(
+          `SELECT mo.id, mo.order_no, mo.department, mo.planned_weight_kg, mo.planned_units, mo.completed_units, mo.status, f.name_ar AS formula_name_ar
+           FROM public.manufacturing_orders mo
+           JOIN public.formulations f ON f.id = mo.formulation_id
+           ${dep ? 'WHERE mo.department = $1' : ''}
+           ORDER BY mo.created_at DESC LIMIT 6`,
+          depParams
+        ),
+        conn.queryRaw(
+          `WITH batch_agg AS (
+             SELECT item_id, COALESCE(SUM(qty_on_hand - qty_reserved), 0) AS avail
+             FROM public.stock_batches
+             WHERE status = 'available'
+             GROUP BY item_id
+           )
+           SELECT i.id, i.code, i.name_ar, i.uom_code, i.min_stock::text, i.department,
+                  COALESCE(ba.avail, 0)::text AS available
+           FROM public.items i
+           LEFT JOIN batch_agg ba ON ba.item_id = i.id
+           WHERE i.is_active = TRUE ${dep ? 'AND i.department = $1' : ''}
+             AND COALESCE(ba.avail, 0) < i.min_stock
+           LIMIT 8`,
+          depParams
+        ),
+        conn.queryRaw(
+          `SELECT b.id, b.lot_number, b.expiry_date, b.qty_on_hand::text, i.code, i.name_ar, i.uom_code, i.department
+           FROM public.stock_batches b JOIN public.items i ON i.id = b.item_id
+           WHERE b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL
+             ${dep ? 'AND i.department = $1' : ''}
+             AND b.expiry_date <= NOW() + INTERVAL '45 days'
+           ORDER BY b.expiry_date ASC LIMIT 8`,
+          depParams
+        ),
+        conn.queryRaw<{ day: string; revenue: string; cogs: string }>(
+          dep
+            ? `SELECT TO_CHAR(inv.issued_at, 'YYYY-MM-DD') AS day,
+                      COALESCE(SUM(ii.line_total * inv.exchange_rate), 0)::text AS revenue,
+                      COALESCE(SUM(ii.qty * ii.unit_cost), 0)::text AS cogs
+               FROM public.invoice_items ii
+               JOIN public.invoices inv ON inv.id = ii.invoice_id
+               JOIN public.items i ON i.id = ii.item_id
+               WHERE inv.invoice_type = 'sales' AND i.department = $1
+               GROUP BY TO_CHAR(inv.issued_at, 'YYYY-MM-DD')
+               ORDER BY day ASC LIMIT 14`
+            : `WITH line_cogs AS (
+                 SELECT invoice_id, SUM(qty * unit_cost) AS cogs
+                 FROM public.invoice_items
+                 GROUP BY invoice_id
+               )
+               SELECT TO_CHAR(inv.issued_at, 'YYYY-MM-DD') AS day,
+                      SUM(inv.subtotal * inv.exchange_rate)::text AS revenue,
+                      COALESCE(SUM(lc.cogs), 0)::text AS cogs
+               FROM public.invoices inv
+               LEFT JOIN line_cogs lc ON lc.invoice_id = inv.id
+               WHERE inv.invoice_type = 'sales'
+               GROUP BY TO_CHAR(inv.issued_at, 'YYYY-MM-DD')
+               ORDER BY day ASC LIMIT 14`,
+          depParams
+        ),
+        dep
+          ? Promise.resolve(null)
+          : Promise.all([
+              conn.queryRaw<{ department: string; c: string; low_c: string }>(
+                `WITH batch_agg AS (
+                   SELECT item_id, COALESCE(SUM(qty_on_hand - qty_reserved), 0) AS avail
+                   FROM public.stock_batches WHERE status = 'available'
+                   GROUP BY item_id
+                 )
+                 SELECT i.department,
+                        COUNT(*)::text AS c,
+                        COUNT(*) FILTER (WHERE COALESCE(ba.avail, 0) < i.min_stock)::text AS low_c
+                 FROM public.items i
+                 LEFT JOIN batch_agg ba ON ba.item_id = i.id
+                 WHERE i.is_active = TRUE
+                 GROUP BY i.department`
+              ),
+              conn.queryRaw<{ department: string; c: string; active_c: string }>(
+                `SELECT department, COUNT(*)::text AS c,
+                        COUNT(*) FILTER (WHERE status NOT IN ('completed','cancelled'))::text AS active_c
+                 FROM public.manufacturing_orders GROUP BY department`
+              ),
+              conn.queryRaw<{ department: string; c: string }>(
+                `SELECT COALESCE(q.department, i.department, mo.department, f.department) AS department, COUNT(*)::text AS c
+                 FROM public.qc_inspections q
+                 LEFT JOIN public.items i ON i.id = q.item_id
+                 LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
+                 LEFT JOIN public.formulations f ON f.id = q.formulation_id
+                 WHERE q.status = 'pending'
+                 GROUP BY COALESCE(q.department, i.department, mo.department, f.department)`
+              ),
+              conn.queryRaw<{ department: string; c: string }>(
+                `SELECT i.department, COUNT(DISTINCT inv.id)::text AS c
+                 FROM public.invoices inv
+                 JOIN public.invoice_items ii ON ii.invoice_id = inv.id
+                 JOIN public.items i ON i.id = ii.item_id
+                 WHERE inv.invoice_type = 'sales'
+                 GROUP BY i.department`
+              ),
+            ]),
+      ]);
 
-  // Sales by department chart (always scoped when dep is active)
-  const salesByDept = await conn.queryRaw<{ department: string; revenue: string; cost: string }>(`
-    SELECT COALESCE(i.department, 'general') AS department,
-           COALESCE(SUM(ii.line_total * inv.exchange_rate), 0)::text AS revenue,
-           COALESCE(SUM(ii.qty * ii.unit_cost), 0)::text AS cost
-    FROM public.invoice_items ii
-    JOIN public.invoices inv ON inv.id = ii.invoice_id
-    LEFT JOIN public.items i ON i.id = ii.item_id
-    WHERE inv.invoice_type = 'sales' ${dep ? 'AND i.department = $1' : ''}
-    GROUP BY COALESCE(i.department, 'general')
-  `, dep ? [dep] : []);
+      // Per-world live summaries for the 3-World post-login gateway screen
+      let worldStats:
+        | Record<
+            string,
+            {
+              revenue: number;
+              cost: number;
+              profit: number;
+              margin: number;
+              formulaCount: number;
+              itemCount: number;
+              moCount: number;
+              activeMoCount: number;
+              lowStockCount: number;
+              pendingQcCount: number;
+              invoiceCount: number;
+            }
+          >
+        | undefined;
 
-  // Top product mix within this world
-  const salesByProduct = await conn.queryRaw<{
-    code: string; name_ar: string; qty: string; revenue: string; cost: string;
-  }>(`
-    SELECT COALESCE(i.code, 'ITEM') AS code,
-           COALESCE(i.name_ar, ii.description) AS name_ar,
-           COALESCE(SUM(ii.qty), 0)::text AS qty,
-           COALESCE(SUM(ii.line_total * inv.exchange_rate), 0)::text AS revenue,
-           COALESCE(SUM(ii.qty * ii.unit_cost), 0)::text AS cost
-    FROM public.invoice_items ii
-    JOIN public.invoices inv ON inv.id = ii.invoice_id
-    LEFT JOIN public.items i ON i.id = ii.item_id
-    WHERE inv.invoice_type = 'sales' ${dep ? 'AND i.department = $1' : ''}
-    GROUP BY COALESCE(i.code, 'ITEM'), COALESCE(i.name_ar, ii.description)
-    ORDER BY SUM(ii.line_total * inv.exchange_rate) DESC
-    LIMIT 6
-  `, dep ? [dep] : []);
+      if (!dep && worldAgg) {
+        const [itemsByDept, moByDept, qcByDept, invByDept] = worldAgg;
+        worldStats = {};
+        for (const w of ['detergents', 'cosmetics', 'perfumes']) {
+          const sRow = salesByDept.find((x) => x.department === w);
+          const rev = Number(roundMoney(sRow?.revenue ?? 0, 2));
+          const cost = Number(roundMoney(sRow?.cost ?? 0, 2));
+          const prof = Number(roundMoney(sub(rev, cost), 2));
+          const fRow = formulaByDept.find((x) => x.department === w);
+          const iRow = itemsByDept.find((x) => x.department === w);
+          const mRow = moByDept.find((x) => x.department === w);
+          const qRow = qcByDept.find((x) => x.department === w);
+          const invRow = invByDept.find((x) => x.department === w);
+          worldStats[w] = {
+            revenue: rev,
+            cost,
+            profit: prof,
+            margin: rev > 0 ? Math.round((prof / rev) * 100) : 0,
+            formulaCount: Number(fRow?.c ?? 0),
+            itemCount: Number(iRow?.c ?? 0),
+            lowStockCount: Number(iRow?.low_c ?? 0),
+            moCount: Number(mRow?.c ?? 0),
+            activeMoCount: Number(mRow?.active_c ?? 0),
+            pendingQcCount: Number(qRow?.c ?? 0),
+            invoiceCount: Number(invRow?.c ?? 0),
+          };
+        }
+      }
 
-  const recentInvoices = await conn.queryRaw(
-    dep
-      ? `SELECT inv.id, inv.invoice_no, inv.invoice_type, inv.partner_name,
-                inv.total, inv.currency_code, inv.status, inv.issued_at
-         FROM public.invoices inv
-         WHERE EXISTS (
-           SELECT 1 FROM public.invoice_items ii
-           JOIN public.items i ON i.id = ii.item_id
-           WHERE ii.invoice_id = inv.id AND i.department = $1
-         )
-         ORDER BY inv.issued_at DESC LIMIT 6`
-      : `SELECT id, invoice_no, invoice_type, partner_name, total, currency_code, status, issued_at
-         FROM public.invoices ORDER BY issued_at DESC LIMIT 6`,
-    dep ? [dep] : []
-  );
-  const activeOrders = await conn.queryRaw(
-    `SELECT mo.id, mo.order_no, mo.department, mo.planned_weight_kg, mo.planned_units, mo.completed_units, mo.status, f.name_ar AS formula_name_ar
-     FROM public.manufacturing_orders mo
-     JOIN public.formulations f ON f.id = mo.formulation_id
-     ${dep ? 'WHERE mo.department = $1' : ''}
-     ORDER BY mo.created_at DESC LIMIT 6`,
-    dep ? [dep] : []
-  );
-  const lowStockItems = await conn.queryRaw(`
-    SELECT i.id, i.code, i.name_ar, i.uom_code, i.min_stock::text, i.department,
-           COALESCE((SELECT SUM(b.qty_on_hand - b.qty_reserved) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0)::text AS available
-    FROM public.items i
-    WHERE i.is_active = TRUE ${dep ? 'AND i.department = $1' : ''}
-      AND COALESCE((SELECT SUM(b.qty_on_hand - b.qty_reserved) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0) < i.min_stock
-    LIMIT 8
-  `, dep ? [dep] : []);
-  const expiryAlerts = await conn.queryRaw(`
-    SELECT b.id, b.lot_number, b.expiry_date, b.qty_on_hand::text, i.code, i.name_ar, i.uom_code, i.department
-    FROM public.stock_batches b JOIN public.items i ON i.id = b.item_id
-    WHERE b.status = 'available' AND b.qty_on_hand > 0 AND b.expiry_date IS NOT NULL
-      ${dep ? 'AND i.department = $1' : ''}
-      AND b.expiry_date <= NOW() + INTERVAL '45 days'
-    ORDER BY b.expiry_date ASC LIMIT 8
-  `, dep ? [dep] : []);
+      // When inside a single world, prefer sales/cost figures if user lacks accounting:view
+      const deptSaleRow = dep ? salesByDept.find((s) => s.department === dep) : null;
+      const scopedRevenue =
+        dep && !canViewAccounting
+          ? roundMoney(deptSaleRow?.revenue ?? 0, 2)
+          : dep && toDec(acct.incomeStatement.totalRevenue).eq(0) && deptSaleRow
+            ? roundMoney(deptSaleRow.revenue, 2)
+            : acct.incomeStatement.totalRevenue;
+      const scopedExpenses =
+        dep && !canViewAccounting
+          ? roundMoney(deptSaleRow?.cost ?? 0, 2)
+          : dep && toDec(acct.incomeStatement.totalExpenses).eq(0) && deptSaleRow
+            ? roundMoney(deptSaleRow.cost, 2)
+            : acct.incomeStatement.totalExpenses;
+      const scopedProfit =
+        dep && (!canViewAccounting || (toDec(acct.incomeStatement.totalRevenue).eq(0) && deptSaleRow))
+          ? roundMoney(sub(scopedRevenue, scopedExpenses), 2)
+          : acct.incomeStatement.netIncome;
 
-  // Revenue vs Cost trend by invoice dates
-  const trendRows = await conn.queryRaw<{ day: string; revenue: string; cogs: string }>(
-    dep
-      ? `SELECT TO_CHAR(inv.issued_at, 'YYYY-MM-DD') AS day,
-                COALESCE(SUM(ii.line_total * inv.exchange_rate), 0)::text AS revenue,
-                COALESCE(SUM(ii.qty * ii.unit_cost), 0)::text AS cogs
-         FROM public.invoice_items ii
-         JOIN public.invoices inv ON inv.id = ii.invoice_id
-         JOIN public.items i ON i.id = ii.item_id
-         WHERE inv.invoice_type = 'sales' AND i.department = $1
-         GROUP BY TO_CHAR(inv.issued_at, 'YYYY-MM-DD')
-         ORDER BY day ASC LIMIT 14`
-      : `SELECT TO_CHAR(inv.issued_at, 'YYYY-MM-DD') AS day,
-                SUM(inv.subtotal * inv.exchange_rate)::text AS revenue,
-                COALESCE(SUM((SELECT SUM(ii.qty * ii.unit_cost) FROM public.invoice_items ii WHERE ii.invoice_id = inv.id)), 0)::text AS cogs
-         FROM public.invoices inv
-         WHERE inv.invoice_type = 'sales'
-         GROUP BY TO_CHAR(inv.issued_at, 'YYYY-MM-DD')
-         ORDER BY day ASC LIMIT 14`,
-    dep ? [dep] : []
-  );
-
-  // Per-world live summaries for the 3-World post-login gateway screen
-  let worldStats: Record<
-    string,
-    {
-      revenue: number;
-      cost: number;
-      profit: number;
-      margin: number;
-      formulaCount: number;
-      itemCount: number;
-      moCount: number;
-      activeMoCount: number;
-      lowStockCount: number;
-      pendingQcCount: number;
-      invoiceCount: number;
-    }
-  > | undefined;
-
-  if (!dep) {
-    const [itemsByDept, moByDept, qcByDept, invByDept] = await Promise.all([
-      conn.queryRaw<{ department: string; c: string; low_c: string }>(`
-        WITH s AS (
-          SELECT i.department, i.min_stock,
-            COALESCE((SELECT SUM(b.qty_on_hand - b.qty_reserved) FROM public.stock_batches b WHERE b.item_id = i.id AND b.status = 'available'), 0) AS avail
-          FROM public.items i WHERE i.is_active = TRUE
-        )
-        SELECT department, COUNT(*)::text AS c, COUNT(*) FILTER (WHERE avail < min_stock)::text AS low_c
-        FROM s GROUP BY department
-      `),
-      conn.queryRaw<{ department: string; c: string; active_c: string }>(`
-        SELECT department, COUNT(*)::text AS c,
-               COUNT(*) FILTER (WHERE status NOT IN ('completed','cancelled'))::text AS active_c
-        FROM public.manufacturing_orders GROUP BY department
-      `),
-      conn.queryRaw<{ department: string; c: string }>(`
-        SELECT COALESCE(i.department, mo.department, f.department) AS department, COUNT(*)::text AS c
-        FROM public.qc_inspections q
-        LEFT JOIN public.items i ON i.id = q.item_id
-        LEFT JOIN public.manufacturing_orders mo ON mo.id = q.mo_id
-        LEFT JOIN public.formulations f ON f.id = q.formulation_id
-        WHERE q.status = 'pending'
-        GROUP BY COALESCE(i.department, mo.department, f.department)
-      `),
-      conn.queryRaw<{ department: string; c: string }>(`
-        SELECT i.department, COUNT(DISTINCT inv.id)::text AS c
-        FROM public.invoices inv
-        JOIN public.invoice_items ii ON ii.invoice_id = inv.id
-        JOIN public.items i ON i.id = ii.item_id
-        WHERE inv.invoice_type = 'sales'
-        GROUP BY i.department
-      `),
-    ]);
-
-    worldStats = {};
-    for (const w of ['detergents', 'cosmetics', 'perfumes']) {
-      const sRow = salesByDept.find((x) => x.department === w);
-      const rev = Number(roundMoney(sRow?.revenue ?? 0, 2));
-      const cost = Number(roundMoney(sRow?.cost ?? 0, 2));
-      const prof = Number(roundMoney(sub(rev, cost), 2));
-      const fRow = formulaByDept.find((x) => x.department === w);
-      const iRow = itemsByDept.find((x) => x.department === w);
-      const mRow = moByDept.find((x) => x.department === w);
-      const qRow = qcByDept.find((x) => x.department === w);
-      const invRow = invByDept.find((x) => x.department === w);
-      worldStats[w] = {
-        revenue: rev,
-        cost,
-        profit: prof,
-        margin: rev > 0 ? Math.round((prof / rev) * 100) : 0,
-        formulaCount: Number(fRow?.c ?? 0),
-        itemCount: Number(iRow?.c ?? 0),
-        lowStockCount: Number(iRow?.low_c ?? 0),
-        moCount: Number(mRow?.c ?? 0),
-        activeMoCount: Number(mRow?.active_c ?? 0),
-        pendingQcCount: Number(qRow?.c ?? 0),
-        invoiceCount: Number(invRow?.c ?? 0),
+      return {
+        department: dep,
+        kpis: {
+          totalRevenue: scopedRevenue,
+          totalExpenses: scopedExpenses,
+          netProfit: scopedProfit,
+          cashBalance: acct.cashFlow.netCashBalance,
+          inventoryValuation: roundMoney(invValRows[0]?.val ?? 0, 2),
+          totalItems: Number(invValRows[0]?.items_count ?? 0),
+          lowStockCount: Number(invValRows[0]?.low_count ?? 0),
+          pendingQcCount: Number(pendingQc[0]?.c ?? 0),
+          pendingSyncConflicts: Number(pendingConflicts[0]?.c ?? 0),
+          trialBalanceOk: acct.trialBalance.isBalanced,
+          balanceSheetOk: acct.balanceSheet.isBalanced,
+        },
+        moSummary,
+        formulaByDept,
+        salesByDept: salesByDept.map((s) => ({
+          department: s.department,
+          revenue: Number(roundMoney(s.revenue, 2)),
+          cost: Number(roundMoney(s.cost, 2)),
+          profit: Number(roundMoney(sub(s.revenue, s.cost), 2)),
+        })),
+        salesByProduct: salesByProduct.map((p) => ({
+          code: p.code,
+          name_ar: p.name_ar,
+          qty: Number(roundMoney(p.qty, 2)),
+          revenue: Number(roundMoney(p.revenue, 2)),
+          cost: Number(roundMoney(p.cost, 2)),
+          profit: Number(roundMoney(sub(p.revenue, p.cost), 2)),
+        })),
+        worldStats,
+        trend: trendRows.map((r) => ({
+          day: r.day,
+          revenue: Number(roundMoney(r.revenue, 2)),
+          cogs: Number(roundMoney(r.cogs, 2)),
+          profit: Number(roundMoney(sub(r.revenue, r.cogs), 2)),
+        })),
+        recentInvoices,
+        activeOrders,
+        lowStockItems,
+        expiryAlerts,
+        license,
       };
-    }
-  }
-
-  // When inside a single world, prefer sales/cost figures if user lacks accounting:view
-  const deptSaleRow = dep ? salesByDept.find((s) => s.department === dep) : null;
-  const scopedRevenue =
-    dep && !canViewAccounting
-      ? roundMoney(deptSaleRow?.revenue ?? 0, 2)
-      : dep && toDec(acct.incomeStatement.totalRevenue).eq(0) && deptSaleRow
-        ? roundMoney(deptSaleRow.revenue, 2)
-        : acct.incomeStatement.totalRevenue;
-  const scopedExpenses =
-    dep && !canViewAccounting
-      ? roundMoney(deptSaleRow?.cost ?? 0, 2)
-      : dep && toDec(acct.incomeStatement.totalExpenses).eq(0) && deptSaleRow
-        ? roundMoney(deptSaleRow.cost, 2)
-        : acct.incomeStatement.totalExpenses;
-  const scopedProfit =
-    dep && (!canViewAccounting || (toDec(acct.incomeStatement.totalRevenue).eq(0) && deptSaleRow))
-      ? roundMoney(sub(scopedRevenue, scopedExpenses), 2)
-      : acct.incomeStatement.netIncome;
-
-  return {
-    department: dep,
-    kpis: {
-      totalRevenue: scopedRevenue,
-      totalExpenses: scopedExpenses,
-      netProfit: scopedProfit,
-      cashBalance: acct.cashFlow.netCashBalance,
-      inventoryValuation: roundMoney(invValRows[0]?.val ?? 0, 2),
-      totalItems: Number(invValRows[0]?.items_count ?? 0),
-      lowStockCount: Number(invValRows[0]?.low_count ?? 0),
-      pendingQcCount: Number(pendingQc[0]?.c ?? 0),
-      pendingSyncConflicts: Number(pendingConflicts[0]?.c ?? 0),
-      trialBalanceOk: acct.trialBalance.isBalanced,
-      balanceSheetOk: acct.balanceSheet.isBalanced,
     },
-    moSummary,
-    formulaByDept,
-    salesByDept: salesByDept.map((s) => ({
-      department: s.department,
-      revenue: Number(roundMoney(s.revenue, 2)),
-      cost: Number(roundMoney(s.cost, 2)),
-      profit: Number(roundMoney(sub(s.revenue, s.cost), 2)),
-    })),
-    salesByProduct: salesByProduct.map((p) => ({
-      code: p.code,
-      name_ar: p.name_ar,
-      qty: Number(roundMoney(p.qty, 2)),
-      revenue: Number(roundMoney(p.revenue, 2)),
-      cost: Number(roundMoney(p.cost, 2)),
-      profit: Number(roundMoney(sub(p.revenue, p.cost), 2)),
-    })),
-    worldStats,
-    trend: trendRows.map((r) => ({
-      day: r.day,
-      revenue: Number(roundMoney(r.revenue, 2)),
-      cogs: Number(roundMoney(r.cogs, 2)),
-      profit: Number(roundMoney(sub(r.revenue, r.cogs), 2)),
-    })),
-    recentInvoices,
-    activeOrders,
-    lowStockItems,
-    expiryAlerts,
-    license,
-  };
+    { tag: `tenant:${ctx.tenantSlug}`, bypassCache: options?.bypassCache }
+  );
 }
 
 export async function getFullReportsSuite(

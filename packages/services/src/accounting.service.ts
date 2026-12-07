@@ -10,6 +10,7 @@ import {
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager, type TenantConnection } from '@bravo/db';
 import { assertSameDepartment, deptToCostCenter, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
 
 const DEPT_EXCLUSIVE_REV_ACCOUNTS: Record<string, string> = {
   '4110': 'detergents',
@@ -260,7 +261,14 @@ const DEPT_COST_CENTER: Record<string, string> = {
 
 export async function getAccountingOverview(
   ctx: AuthContext,
-  options?: { mode?: 'simplified' | 'full'; accountCode?: string; department?: string },
+  options?: {
+    mode?: 'simplified' | 'full';
+    accountCode?: string;
+    department?: string;
+    /** When true (e.g. Executive Dashboard KPIs), skips loading journals, ledger, cost centers & periods. */
+    summaryOnly?: boolean;
+    ledgerLimit?: number | string | null;
+  } & PaginationInput,
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'accounting', 'view');
@@ -268,23 +276,44 @@ export async function getAccountingOverview(
   const dep = normalizeDepartment(options?.department);
   const cc = dep ? DEPT_COST_CENTER[dep] ?? null : null;
 
-  const modeSetting = await conn.queryRaw<{ value_json: string }>(
-    `SELECT value_json FROM public.settings WHERE engine = 'permissions_workflow' AND key = 'accountingMode' AND section_scope = 'global'`
-  );
-  const activeMode = options?.mode ?? (modeSetting[0] ? JSON.parse(modeSetting[0].value_json) : 'full');
+  const [modeSetting, rawAccounts, cashRows] = await Promise.all([
+    options?.mode
+      ? Promise.resolve([] as { value_json: string }[])
+      : conn.queryRaw<{ value_json: string }>(
+          `SELECT value_json FROM public.settings WHERE engine = 'permissions_workflow' AND key = 'accountingMode' AND section_scope = 'global'`
+        ),
+    // Single grouped LEFT JOIN instead of 2 correlated subqueries per account (O(N) vs O(N²))
+    conn.queryRaw<{
+      id: string; code: string; parent_code: string | null; name_ar: string; name_en: string;
+      account_type: string; normal_balance: string; level: number; is_group: boolean;
+      is_active: boolean; is_simplified_visible: boolean;
+      sum_debit: string; sum_credit: string;
+    }>(
+      `WITH jl_agg AS (
+         SELECT jl.account_code,
+                COALESCE(SUM(jl.debit), 0) AS sum_debit,
+                COALESCE(SUM(jl.credit), 0) AS sum_credit
+         FROM public.journal_lines jl
+         JOIN public.journal_entries je ON je.id = jl.entry_id
+         ${cc ? 'WHERE jl.cost_center_code = $1' : ''}
+         GROUP BY jl.account_code
+       )
+       SELECT a.*,
+              COALESCE(ja.sum_debit, 0)::text AS sum_debit,
+              COALESCE(ja.sum_credit, 0)::text AS sum_credit
+       FROM public.accounts a
+       LEFT JOIN jl_agg ja ON ja.account_code = a.code
+       ORDER BY a.code ASC`,
+      cc ? [cc] : []
+    ),
+    conn.queryRaw<{ inflow: string; outflow: string }>(
+      `SELECT COALESCE(SUM(debit),0)::text AS inflow, COALESCE(SUM(credit),0)::text AS outflow
+       FROM public.journal_lines WHERE account_code IN ('1110','1111','1120') ${cc ? 'AND cost_center_code = $1' : ''}`,
+      cc ? [cc] : []
+    ),
+  ]);
 
-  const rawAccounts = await conn.queryRaw<{
-    id: string; code: string; parent_code: string | null; name_ar: string; name_en: string;
-    account_type: string; normal_balance: string; level: number; is_group: boolean;
-    is_active: boolean; is_simplified_visible: boolean;
-    sum_debit: string; sum_credit: string;
-  }>(`
-    SELECT a.*,
-      COALESCE((SELECT SUM(jl.debit) FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id WHERE jl.account_code = a.code ${cc ? 'AND jl.cost_center_code = $1' : ''}), 0)::text AS sum_debit,
-      COALESCE((SELECT SUM(jl.credit) FROM public.journal_lines jl JOIN public.journal_entries je ON je.id = jl.entry_id WHERE jl.account_code = a.code ${cc ? 'AND jl.cost_center_code = $1' : ''}), 0)::text AS sum_credit
-    FROM public.accounts a
-    ORDER BY a.code ASC
-  `, cc ? [cc] : []);
+  const activeMode = options?.mode ?? (modeSetting[0] ? JSON.parse(modeSetting[0].value_json) : 'full');
 
   // Hide sibling departments' dedicated revenue accounts (4110/4120/4130) when scoped to one department
   const accounts = dep
@@ -329,59 +358,154 @@ export async function getAccountingOverview(
   const totalEquity = add(...equityAccounts.map((eq) => toDec(eq.ending_balance)), netIncome);
 
   // Cash Flow summary (accounts 1110, 1111, 1120)
-  const cashRows = await conn.queryRaw<{ inflow: string; outflow: string }>(
-    `SELECT COALESCE(SUM(debit),0)::text AS inflow, COALESCE(SUM(credit),0)::text AS outflow
-     FROM public.journal_lines WHERE account_code IN ('1110','1111','1120') ${cc ? 'AND cost_center_code = $1' : ''}`,
-    cc ? [cc] : []
-  );
   const cashIn = toDec(cashRows[0]?.inflow ?? 0);
   const cashOut = toDec(cashRows[0]?.outflow ?? 0);
 
-  const journals = await conn.queryRaw<{ id: string }>(
-    `SELECT * FROM public.journal_entries ORDER BY entry_date DESC, created_at DESC LIMIT 80`
-  );
-  const journalLinesAll = await conn.queryRaw<{ entry_id: string; debit: string; credit: string }>(
-    `SELECT jl.*, a.name_ar AS account_name_ar, a.name_en AS account_name_en
-     FROM public.journal_lines jl
-     LEFT JOIN public.accounts a ON a.code = jl.account_code
-     ${cc ? 'WHERE jl.cost_center_code = $1' : ''}
-     ORDER BY jl.id ASC`,
-    cc ? [cc] : []
-  );
+  const ledgerAccount = options?.accountCode || '1110';
+
+  if (options?.summaryOnly) {
+    return {
+      mode: activeMode,
+      accounts: activeMode === 'simplified' ? accounts.filter((a) => a.is_simplified_visible) : accounts,
+      allAccounts: accounts,
+      costCenters: [],
+      fiscalPeriods: [],
+      journals: [],
+      ledgerAccount,
+      ledger: [],
+      pagination: {
+        journals: buildPaginationMeta(0, 1, 80),
+        ledger: { total: 0, limit: 0, truncated: false, openingBalance: '0.0000' },
+      },
+      trialBalance: {
+        lines: trialBalance,
+        totalDebit: tbTotalDebit,
+        totalCredit: tbTotalCredit,
+        isBalanced: tbTotalDebit === tbTotalCredit,
+      },
+      incomeStatement: {
+        revenues: revenueAccounts,
+        expenses: expenseAccounts,
+        totalRevenue: roundMoney(totalRevenue, 4),
+        totalExpenses: roundMoney(totalExpenses, 4),
+        netIncome: roundMoney(netIncome, 4),
+      },
+      balanceSheet: {
+        assets: assetAccounts,
+        liabilities: liabilityAccounts,
+        equity: equityAccounts,
+        currentNetIncome: roundMoney(netIncome, 4),
+        totalAssets: roundMoney(totalAssets, 4),
+        totalLiabilities: roundMoney(totalLiabilities, 4),
+        totalEquity: roundMoney(totalEquity, 4),
+        totalLiabilitiesAndEquity: roundMoney(add(totalLiabilities, totalEquity), 4),
+        isBalanced: roundMoney(totalAssets, 2) === roundMoney(add(totalLiabilities, totalEquity), 2),
+      },
+      cashFlow: {
+        totalInflow: roundMoney(cashIn, 4),
+        totalOutflow: roundMoney(cashOut, 4),
+        netCashBalance: roundMoney(sub(cashIn, cashOut), 4),
+      },
+    };
+  }
+
+  // Paginated journals with scoped cost-center EXISTS filter (prevents empty pages & full-table scans)
+  const jPg = normalizePagination(options, { limit: 80, maxLimit: 500 });
+  const jClauses: string[] = [];
+  const jParams: unknown[] = [];
+  if (cc) {
+    jParams.push(cc);
+    jClauses.push(`EXISTS (SELECT 1 FROM public.journal_lines jlf WHERE jlf.entry_id = je.id AND jlf.cost_center_code = $${jParams.length})`);
+  }
+  if (jPg.search) {
+    jParams.push(toSafeLikePattern(jPg.search));
+    const idx = jParams.length;
+    jClauses.push(`(je.entry_no ILIKE $${idx} ESCAPE '\\' OR je.description ILIKE $${idx} ESCAPE '\\' OR COALESCE(je.doc_type, '') ILIKE $${idx} ESCAPE '\\')`);
+  }
+  const jWhere = jClauses.length > 0 ? `WHERE ${jClauses.join(' AND ')}` : '';
+
+  const rawLedgerLim = options?.ledgerLimit !== undefined && options?.ledgerLimit !== null
+    ? Number.parseInt(String(options.ledgerLimit), 10)
+    : 250;
+  const ledgerLimit = Number.isFinite(rawLedgerLim) && rawLedgerLim >= 1 ? Math.min(rawLedgerLim, 1000) : 250;
+
+  const [jCountRows, journals, ledgerCountRows, ledgerLinesDesc, costCenters, fiscalPeriods] = await Promise.all([
+    conn.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.journal_entries je ${jWhere}`, jParams),
+    conn.queryRaw<{ id: string }>(
+      `SELECT je.* FROM public.journal_entries je ${jWhere}
+       ORDER BY je.entry_date DESC, je.created_at DESC
+       LIMIT $${jParams.length + 1} OFFSET $${jParams.length + 2}`,
+      [...jParams, jPg.limit, jPg.offset]
+    ),
+    conn.queryRaw<{ c: string; total_d: string; total_c: string }>(
+      `SELECT COUNT(*)::text AS c, COALESCE(SUM(jl.debit), 0)::text AS total_d, COALESCE(SUM(jl.credit), 0)::text AS total_c
+       FROM public.journal_lines jl
+       WHERE jl.account_code = $1 ${cc ? 'AND jl.cost_center_code = $2' : ''}`,
+      cc ? [ledgerAccount, cc] : [ledgerAccount]
+    ),
+    conn.queryRaw<{
+      entry_no: string; entry_date: string; description: string; debit: string; credit: string; cost_center_code: string | null; status: string;
+    }>(
+      `SELECT je.entry_no, je.entry_date::text, jl.description, jl.debit::text, jl.credit::text, jl.cost_center_code, je.status
+       FROM public.journal_lines jl
+       JOIN public.journal_entries je ON je.id = jl.entry_id
+       WHERE jl.account_code = $1 ${cc ? 'AND jl.cost_center_code = $2' : ''}
+       ORDER BY je.entry_date DESC, je.created_at DESC, jl.id DESC
+       LIMIT $${cc ? 3 : 2}`,
+      cc ? [ledgerAccount, cc, ledgerLimit] : [ledgerAccount, ledgerLimit]
+    ),
+    conn.queryRaw(
+      `SELECT * FROM public.cost_centers ${cc ? 'WHERE code = $1' : ''} ORDER BY code ASC`,
+      cc ? [cc] : []
+    ),
+    conn.queryRaw('SELECT * FROM public.fiscal_periods ORDER BY start_date DESC'),
+  ]);
+
+  // Fetch journal lines ONLY for the current page of journal entries (eliminates full-DB OOM)
+  const journalIds = journals.map((j) => j.id);
+  const journalLinesPage =
+    journalIds.length === 0
+      ? []
+      : await conn.queryRaw<{ entry_id: string; debit: string; credit: string }>(
+          `SELECT jl.*, a.name_ar AS account_name_ar, a.name_en AS account_name_en
+           FROM public.journal_lines jl
+           LEFT JOIN public.accounts a ON a.code = jl.account_code
+           WHERE jl.entry_id = ANY($1::text[]) ${cc ? 'AND jl.cost_center_code = $2' : ''}
+           ORDER BY jl.id ASC`,
+          cc ? [journalIds, cc] : [journalIds]
+        );
+
   const linesByEntry = new Map<string, { entry_id: string; debit: string; credit: string }[]>();
-  for (const l of journalLinesAll) {
+  for (const l of journalLinesPage) {
     const arr = linesByEntry.get(l.entry_id) ?? [];
     arr.push(l);
     linesByEntry.set(l.entry_id, arr);
   }
-  const enrichedJournals = journals
-    .map((j) => {
-      const lines = linesByEntry.get(j.id) ?? [];
-      if (!cc) return { ...j, lines };
-      return {
-        ...j,
-        total_debit: roundMoney(add(...lines.map((l) => l.debit)), 4),
-        total_credit: roundMoney(add(...lines.map((l) => l.credit)), 4),
-        lines,
-      };
-    })
-    .filter((j) => (!cc ? true : j.lines.length > 0));
+  const enrichedJournals = journals.map((j) => {
+    const lines = linesByEntry.get(j.id) ?? [];
+    if (!cc) return { ...j, lines };
+    return {
+      ...j,
+      total_debit: roundMoney(add(...lines.map((l) => l.debit)), 4),
+      total_credit: roundMoney(add(...lines.map((l) => l.credit)), 4),
+      lines,
+    };
+  });
 
-  // General Ledger for selected account
-  const ledgerAccount = options?.accountCode || '1110';
-  const ledgerLines = await conn.queryRaw<{
-    entry_no: string; entry_date: string; description: string; debit: string; credit: string; cost_center_code: string | null; status: string;
-  }>(
-    `SELECT je.entry_no, je.entry_date::text, jl.description, jl.debit::text, jl.credit::text, jl.cost_center_code, je.status
-     FROM public.journal_lines jl
-     JOIN public.journal_entries je ON je.id = jl.entry_id
-     WHERE jl.account_code = $1 ${cc ? 'AND jl.cost_center_code = $2' : ''}
-     ORDER BY je.entry_date ASC, je.created_at ASC`,
-    cc ? [ledgerAccount, cc] : [ledgerAccount]
-  );
-
+  // General Ledger: reverse latest window to chronological ASC & compute exact opening balance for truncated history
   const accInfo = accounts.find((a) => a.code === ledgerAccount);
-  let running = toDec(0);
+  const ledgerLines = [...ledgerLinesDesc].reverse();
+  const ledgerTotal = Number(ledgerCountRows[0]?.c ?? 0);
+  const ledgerTruncated = ledgerTotal > ledgerLines.length;
+  const windowDebit = add(...ledgerLines.map((l) => l.debit));
+  const windowCredit = add(...ledgerLines.map((l) => l.credit));
+  const priorDebit = sub(ledgerCountRows[0]?.total_d ?? 0, windowDebit);
+  const priorCredit = sub(ledgerCountRows[0]?.total_c ?? 0, windowCredit);
+  const openingBalDec = accInfo?.normal_balance === 'credit'
+    ? sub(priorCredit, priorDebit)
+    : sub(priorDebit, priorCredit);
+
+  let running = ledgerTruncated ? openingBalDec : toDec(0);
   const ledger = ledgerLines.map((l) => {
     running = accInfo?.normal_balance === 'credit'
       ? add(running, sub(l.credit, l.debit))
@@ -389,11 +513,7 @@ export async function getAccountingOverview(
     return { ...l, running_balance: roundMoney(running, 4) };
   });
 
-  const costCenters = await conn.queryRaw(
-    `SELECT * FROM public.cost_centers ${cc ? 'WHERE code = $1' : ''} ORDER BY code ASC`,
-    cc ? [cc] : []
-  );
-  const fiscalPeriods = await conn.queryRaw('SELECT * FROM public.fiscal_periods ORDER BY start_date DESC');
+  const journalTotal = Number(jCountRows[0]?.c ?? 0);
 
   return {
     mode: activeMode,
@@ -404,6 +524,15 @@ export async function getAccountingOverview(
     journals: enrichedJournals,
     ledgerAccount,
     ledger,
+    pagination: {
+      journals: buildPaginationMeta(journalTotal, jPg.page, jPg.limit),
+      ledger: {
+        total: ledgerTotal,
+        limit: ledgerLimit,
+        truncated: ledgerTruncated,
+        openingBalance: roundMoney(openingBalDec, 4),
+      },
+    },
     trialBalance: {
       lines: trialBalance,
       totalDebit: tbTotalDebit,

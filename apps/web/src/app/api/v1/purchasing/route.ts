@@ -12,12 +12,13 @@ import {
   updatePurchaseRequest,
   updateSupplierQuote,
 } from '@bravo/services';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const department = extractDepartmentScope(req);
-  return NextResponse.json(await listPurchasing(ctx, undefined, department));
+  const pg = extractPaginationParams(req);
+  return NextResponse.json(await listPurchasing(ctx, undefined, department, pg));
 });
 
 export const POST = withApi(async (req) => {

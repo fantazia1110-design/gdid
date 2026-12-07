@@ -16,30 +16,69 @@ import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, makeDocNumber, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { issueStockByPolicyInternal, receiveBatchInternal, selectBatchesByPolicy } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
+
+export async function listManufacturingOrdersPaged(
+  ctx: AuthContext,
+  options?: { department?: string } & PaginationInput,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'manufacturing', 'view');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const dep = options?.department && options.department !== 'all' ? options.department : null;
+  const pg = normalizePagination(options, { limit: 100, maxLimit: 500 });
+
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (dep) {
+    params.push(dep);
+    clauses.push(`mo.department = $${params.length}`);
+  }
+  if (pg.search) {
+    params.push(toSafeLikePattern(pg.search));
+    const idx = params.length;
+    clauses.push(`(mo.order_no ILIKE $${idx} ESCAPE '\\' OR f.code ILIKE $${idx} ESCAPE '\\' OR f.name_ar ILIKE $${idx} ESCAPE '\\')`);
+  }
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+
+  const [countRows, orders] = await Promise.all([
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c
+       FROM public.manufacturing_orders mo
+       JOIN public.formulations f ON f.id = mo.formulation_id
+       ${where}`,
+      params
+    ),
+    conn.queryRaw(
+      `SELECT mo.*, f.code AS formula_code, f.name_ar AS formula_name_ar, f.name_en AS formula_name_en,
+              COALESCE(f.quality_tier, 'medium') AS formula_quality_tier,
+              fv.version_no, w.name_ar AS warehouse_name_ar,
+              fi.code AS finished_code, fi.name_ar AS finished_name_ar
+       FROM public.manufacturing_orders mo
+       JOIN public.formulations f ON f.id = mo.formulation_id
+       JOIN public.formulation_versions fv ON fv.id = mo.version_id
+       JOIN public.warehouses w ON w.id = mo.warehouse_id
+       LEFT JOIN public.items fi ON fi.id = mo.finished_item_id
+       ${where}
+       ORDER BY mo.created_at DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, pg.limit, pg.offset]
+    ),
+  ]);
+
+  return {
+    orders,
+    pagination: buildPaginationMeta(Number(countRows[0]?.c ?? 0), pg.page, pg.limit),
+  };
+}
 
 export async function listManufacturingOrders(
   ctx: AuthContext,
   manager: MultiTenantDbManager = getDbManager(),
   department?: string
 ) {
-  requirePerm(ctx, 'manufacturing', 'view');
-  const conn = await openVerifiedTenant(ctx, manager);
-  const dep = department && department !== 'all' ? department : null;
-  const orders = await conn.queryRaw(
-    `SELECT mo.*, f.code AS formula_code, f.name_ar AS formula_name_ar, f.name_en AS formula_name_en,
-            COALESCE(f.quality_tier, 'medium') AS formula_quality_tier,
-            fv.version_no, w.name_ar AS warehouse_name_ar,
-            fi.code AS finished_code, fi.name_ar AS finished_name_ar
-     FROM public.manufacturing_orders mo
-     JOIN public.formulations f ON f.id = mo.formulation_id
-     JOIN public.formulation_versions fv ON fv.id = mo.version_id
-     JOIN public.warehouses w ON w.id = mo.warehouse_id
-     LEFT JOIN public.items fi ON fi.id = mo.finished_item_id
-     ${dep ? 'WHERE mo.department = $1' : ''}
-     ORDER BY mo.created_at DESC`,
-    dep ? [dep] : []
-  );
-  return orders;
+  const res = await listManufacturingOrdersPaged(ctx, { department, page: 1, limit: 500 }, manager);
+  return res.orders;
 }
 
 export async function getManufacturingOrderDetail(

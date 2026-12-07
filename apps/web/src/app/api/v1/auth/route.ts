@@ -4,22 +4,40 @@ import { login, logout, switchSuperAdminTenant, getTenantActiveLicenseStatus } f
 import { getDbManager } from '@bravo/db';
 import {
   SESSION_COOKIE_NAME,
-  checkRateLimit,
+  applyRateLimitHeaders,
+  checkLoginRateLimit,
   ensureBootstrapped,
   extractToken,
   requireAuth,
   withApi,
 } from '@/lib/api-helpers';
 
+async function loadSuperAdminTenantOptions(activeSlug: string) {
+  const central = await getDbManager().getCentral();
+  const [countRows, rows] = await Promise.all([
+    central.queryRaw<{ c: string }>('SELECT COUNT(*)::text AS c FROM public.tenants'),
+    central.queryRaw<{ id: string; slug: string; company_name: string; status: string }>(
+      `SELECT id, slug, company_name, status FROM public.tenants
+       ORDER BY (CASE WHEN slug = $1 THEN 0 ELSE 1 END), created_at ASC
+       LIMIT 100`,
+      [activeSlug]
+    ),
+  ]);
+  return {
+    availableTenants: rows,
+    totalTenants: Number(countRows[0]?.c ?? rows.length),
+  };
+}
+
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const license = await getTenantActiveLicenseStatus(ctx.tenantSlug);
   let availableTenants: { id: string; slug: string; company_name: string; status: string }[] = [];
+  let totalTenants = 1;
   if (ctx.isSuperAdmin) {
-    const central = await getDbManager().getCentral();
-    availableTenants = await central.queryRaw(
-      'SELECT id, slug, company_name, status FROM public.tenants ORDER BY created_at ASC'
-    );
+    const tInfo = await loadSuperAdminTenantOptions(ctx.tenantSlug);
+    availableTenants = tInfo.availableTenants;
+    totalTenants = tInfo.totalTenants;
   }
   return NextResponse.json({
     user: {
@@ -37,14 +55,12 @@ export const GET = withApi(async (req) => {
     },
     license,
     availableTenants,
+    totalTenants,
   });
 });
 
 export const POST = withApi(async (req) => {
   await ensureBootstrapped();
-  if (!checkRateLimit(req, 60)) {
-    return NextResponse.json({ error: { code: 'RATE_LIMITED', message: 'Too many login attempts.' } }, { status: 429 });
-  }
   const body = await req.json();
 
   const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || '';
@@ -74,16 +90,29 @@ export const POST = withApi(async (req) => {
     return NextResponse.json(switched);
   }
 
+  // Dual-bucket rate limit: generous per-IP (300/min for factory NAT shift-starts) + strict per-account+IP (25/min)
+  const rawEmail = typeof body?.email === 'string' ? body.email : undefined;
+  const loginRl = await checkLoginRateLimit(req, rawEmail);
+  if (!loginRl.allowed) {
+    const denied = NextResponse.json(
+      { error: { code: 'RATE_LIMITED', message: 'Too many login attempts. Please wait a moment and try again.' } },
+      { status: 429 }
+    );
+    applyRateLimitHeaders(denied, loginRl);
+    return denied;
+  }
+
   const parsed = loginSchema.parse(body);
   const result = await login(parsed);
   let availableTenants: { id: string; slug: string; company_name: string; status: string }[] = [];
+  let totalTenants = 1;
   if (result.user.isSuperAdmin) {
-    const central = await getDbManager().getCentral();
-    availableTenants = await central.queryRaw(
-      'SELECT id, slug, company_name, status FROM public.tenants ORDER BY created_at ASC'
-    );
+    const tInfo = await loadSuperAdminTenantOptions(result.user.tenantSlug);
+    availableTenants = tInfo.availableTenants;
+    totalTenants = tInfo.totalTenants;
   }
-  const res = NextResponse.json({ ...result, availableTenants });
+  const res = NextResponse.json({ ...result, availableTenants, totalTenants });
+  applyRateLimitHeaders(res, loginRl);
   res.cookies.set(SESSION_COOKIE_NAME, result.token, {
     httpOnly: true,
     sameSite: isHttps ? 'none' : 'lax',

@@ -14,17 +14,24 @@ import {
   updateWarehouse,
 } from '@bravo/services';
 import { convertUnit, type UnitDefinition } from '@bravo/core';
-import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
+import { extractDepartmentScope, extractPaginationParams, requireAuth, withApi } from '@/lib/api-helpers';
 
 export const GET = withApi(async (req) => {
   const ctx = await requireAuth(req);
   const sp = req.nextUrl.searchParams;
+  const pg = extractPaginationParams(req);
   return NextResponse.json(
     await listInventory(ctx, {
       department: extractDepartmentScope(req),
       itemType: sp.get('itemType') ?? undefined,
       warehouseId: sp.get('warehouseId') ?? undefined,
-      search: sp.get('search') ?? undefined,
+      search: pg.search ?? undefined,
+      page: pg.page,
+      limit: pg.limit,
+      movPage: sp.get('movPage'),
+      movLimit: sp.get('movLimit'),
+      batchPage: sp.get('batchPage'),
+      batchLimit: sp.get('batchLimit'),
     })
   );
 });

@@ -3,15 +3,35 @@ import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, deptToCostCenter, deptToRevenueAccount, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { issueStockByPolicyInternal, receiveBatchInternal } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
+import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
 
 export async function listSalesAndInvoices(
   ctx: AuthContext,
-  filters?: { invoiceType?: string; department?: string },
+  filters?: {
+    invoiceType?: string;
+    department?: string;
+    orderPage?: number | string | null;
+    orderLimit?: number | string | null;
+    payPage?: number | string | null;
+    payLimit?: number | string | null;
+    shiftLimit?: number | string | null;
+  } & PaginationInput,
   manager: MultiTenantDbManager = getDbManager()
 ) {
   requirePerm(ctx, 'sales', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
   const dep = normalizeDepartment(filters?.department);
+
+  const invPg = normalizePagination(filters, { limit: 100, maxLimit: 500 });
+  const ordPg = normalizePagination(
+    { page: filters?.orderPage, limit: filters?.orderLimit, search: filters?.search },
+    { limit: 60, maxLimit: 500 }
+  );
+  const payPg = normalizePagination(
+    { page: filters?.payPage, limit: filters?.payLimit, search: filters?.search },
+    { limit: 80, maxLimit: 500 }
+  );
+  const shiftPg = normalizePagination({ limit: filters?.shiftLimit }, { limit: 30, maxLimit: 200 });
 
   const params: unknown[] = [];
   const clauses: string[] = [];
@@ -24,19 +44,71 @@ export async function listSalesAndInvoices(
     params.push(dep);
     clauses.push(`department = $${params.length}`);
   }
+  if (invPg.search) {
+    params.push(toSafeLikePattern(invPg.search));
+    const idx = params.length;
+    clauses.push(`(invoice_no ILIKE $${idx} ESCAPE '\\' OR COALESCE(partner_name,'') ILIKE $${idx} ESCAPE '\\')`);
+  }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const depParams = dep ? [dep] : [];
 
-  const invoices = await conn.queryRaw<{ id: string }>(
-    `SELECT * FROM public.invoices ${where} ORDER BY issued_at DESC, created_at DESC LIMIT 120`,
-    params
-  );
-  const invItems = await conn.queryRaw<{ invoice_id: string; item_department: string | null }>(
-    `SELECT ii.*, i.department AS item_department
-     FROM public.invoice_items ii
-     LEFT JOIN public.items i ON i.id = ii.item_id
-     ${dep ? 'WHERE (i.department = $1 OR i.id IS NULL)' : ''}`,
-    dep ? [dep] : []
-  );
+  const [invCountRows, invoices, ordCountRows, rawOrders, payCountRows, payments, shiftCountRows, shifts] = await Promise.all([
+    conn.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.invoices ${where}`, params),
+    conn.queryRaw<{ id: string }>(
+      `SELECT * FROM public.invoices ${where}
+       ORDER BY issued_at DESC, created_at DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, invPg.limit, invPg.offset]
+    ),
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c FROM public.sales_orders so ${dep ? 'WHERE so.department = $1' : ''}`,
+      depParams
+    ),
+    conn.queryRaw<{ items_json: string }>(
+      `SELECT so.*, p.name AS customer_name FROM public.sales_orders so
+       LEFT JOIN public.partners p ON p.id = so.customer_id
+       ${dep ? 'WHERE so.department = $1' : ''}
+       ORDER BY so.created_at DESC
+       LIMIT $${dep ? 2 : 1} OFFSET $${dep ? 3 : 2}`,
+      dep ? [dep, ordPg.limit, ordPg.offset] : [ordPg.limit, ordPg.offset]
+    ),
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c FROM public.payments pay ${dep ? 'WHERE pay.department = $1' : ''}`,
+      depParams
+    ),
+    conn.queryRaw<{ invoice_id: string | null }>(
+      `SELECT pay.*, p.name AS partner_name, i.invoice_no
+       FROM public.payments pay
+       LEFT JOIN public.partners p ON p.id = pay.partner_id
+       LEFT JOIN public.invoices i ON i.id = pay.invoice_id
+       ${dep ? 'WHERE pay.department = $1' : ''}
+       ORDER BY pay.paid_at DESC
+       LIMIT $${dep ? 2 : 1} OFFSET $${dep ? 3 : 2}`,
+      dep ? [dep, payPg.limit, payPg.offset] : [payPg.limit, payPg.offset]
+    ),
+    conn.queryRaw<{ c: string }>(
+      `SELECT COUNT(*)::text AS c FROM public.pos_shifts ${dep ? 'WHERE department = $1' : ''}`,
+      depParams
+    ),
+    conn.queryRaw(
+      `SELECT * FROM public.pos_shifts ${dep ? 'WHERE department = $1' : ''}
+       ORDER BY opened_at DESC LIMIT $${dep ? 2 : 1}`,
+      dep ? [dep, shiftPg.limit] : [shiftPg.limit]
+    ),
+  ]);
+
+  // Fetch invoice_items ONLY for the current page of invoices (eliminates full-DB OOM)
+  const invoiceIds = invoices.map((i) => i.id);
+  const invItems =
+    invoiceIds.length === 0
+      ? []
+      : await conn.queryRaw<{ invoice_id: string; item_department: string | null }>(
+          `SELECT ii.*, i.department AS item_department
+           FROM public.invoice_items ii
+           LEFT JOIN public.items i ON i.id = ii.item_id
+           WHERE ii.invoice_id = ANY($1::text[]) ${dep ? 'AND (i.department = $2 OR i.id IS NULL)' : ''}`,
+          dep ? [invoiceIds, dep] : [invoiceIds]
+        );
   const byInv = new Map<string, unknown[]>();
   for (const l of invItems) {
     const arr = byInv.get(l.invoice_id) ?? [];
@@ -44,35 +116,19 @@ export async function listSalesAndInvoices(
     byInv.set(l.invoice_id, arr);
   }
   const scopedInvoices = invoices.map((i) => ({ ...i, items: byInv.get(i.id) ?? [] }));
-
-  const rawOrders = await conn.queryRaw<{ items_json: string }>(
-    `SELECT so.*, p.name AS customer_name FROM public.sales_orders so
-     LEFT JOIN public.partners p ON p.id = so.customer_id
-     ${dep ? 'WHERE so.department = $1' : ''}
-     ORDER BY so.created_at DESC LIMIT 60`,
-    dep ? [dep] : []
-  );
   const orders = rawOrders.map((o) => ({ ...o, items: JSON.parse(o.items_json || '[]') as { itemId?: string; item_id?: string }[] }));
-
-  const payments = await conn.queryRaw<{ invoice_id: string | null }>(
-    `SELECT pay.*, p.name AS partner_name, i.invoice_no
-     FROM public.payments pay
-     LEFT JOIN public.partners p ON p.id = pay.partner_id
-     LEFT JOIN public.invoices i ON i.id = pay.invoice_id
-     ${dep ? 'WHERE pay.department = $1' : ''}
-     ORDER BY pay.paid_at DESC LIMIT 80`,
-    dep ? [dep] : []
-  );
-  const shifts = await conn.queryRaw(
-    `SELECT * FROM public.pos_shifts ${dep ? 'WHERE department = $1' : ''} ORDER BY opened_at DESC LIMIT 30`,
-    dep ? [dep] : []
-  );
 
   return {
     invoices: scopedInvoices,
     orders,
     payments,
     shifts,
+    pagination: {
+      invoices: buildPaginationMeta(Number(invCountRows[0]?.c ?? 0), invPg.page, invPg.limit),
+      orders: buildPaginationMeta(Number(ordCountRows[0]?.c ?? 0), ordPg.page, ordPg.limit),
+      payments: buildPaginationMeta(Number(payCountRows[0]?.c ?? 0), payPg.page, payPg.limit),
+      shifts: buildPaginationMeta(Number(shiftCountRows[0]?.c ?? 0), 1, shiftPg.limit),
+    },
   };
 }
 

@@ -3,7 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import {
+  BravoSelect,
+  ConfirmDeleteModal,
+  DataTable,
+  Modal,
+  QuickEditModal,
+  RowActionButtons,
+  SectionHeader,
+  SegmentedTabs,
+  ServerPaginationBar,
+  StatusBadge,
+  type ServerPaginationMeta,
+} from '../ui';
 
 interface PartnerRow {
   id: string; code: string; partner_type: 'customer' | 'supplier' | 'both'; name: string;
@@ -12,8 +24,15 @@ interface PartnerRow {
 }
 
 export function PartnersView() {
-  const { apiFetch, downloadExport, fmtMoney, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
   const [kind, setKind] = useState('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(50);
+  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState<ServerPaginationMeta | null>(null);
+  const [counts, setCounts] = useState<{ all: number; customer: number; supplier: number; both: number } | null>(null);
   const [rows, setRows] = useState<PartnerRow[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [editPartner, setEditPartner] = useState<PartnerRow | null>(null);
@@ -25,20 +44,41 @@ export function PartnersView() {
     payments: { payment_no: string; direction: string; amount: string; method: string; paid_at: string }[];
   } | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 220);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const load = async () => {
+    setLoading(true);
     try {
-      const qs = kind === 'all' ? '' : `?type=${kind}`;
-      const res = await apiFetch<{ partners: PartnerRow[] }>(`/api/v1/partners${qs}`);
+      const sp = new URLSearchParams();
+      if (kind !== 'all') sp.set('type', kind);
+      sp.set('page', String(page));
+      sp.set('limit', String(limit));
+      if (debouncedSearch) sp.set('q', debouncedSearch);
+      const res = await apiFetch<{
+        partners: PartnerRow[];
+        pagination?: ServerPaginationMeta;
+        counts?: { all: number; customer: number; supplier: number; both: number };
+      }>(`/api/v1/partners?${sp.toString()}`);
       setRows(res.partners || []);
+      setPagination(res.pagination ?? null);
+      if (res.counts) setCounts(res.counts);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, tenantSwitchCounter]);
+  }, [kind, page, limit, debouncedSearch, tenantSwitchCounter]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,16 +122,37 @@ export function PartnersView() {
         }
       />
 
-      <SegmentedTabs
-        layoutId="partners-kind-tabs"
-        value={kind}
-        onChange={setKind}
-        options={[
-          { id: 'all', label: 'الكل' },
-          { id: 'customer', label: 'العملاء' },
-          { id: 'supplier', label: 'الموردون' },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedTabs
+          layoutId="partners-kind-tabs"
+          value={kind}
+          onChange={(v) => { setKind(v); setPage(1); }}
+          options={[
+            { id: 'all', label: counts ? `الكل (${fmtNum(counts.all, 0)})` : 'الكل' },
+            { id: 'customer', label: counts ? `العملاء (${fmtNum(counts.customer, 0)})` : 'العملاء' },
+            { id: 'supplier', label: counts ? `الموردون (${fmtNum(counts.supplier, 0)})` : 'الموردون' },
+          ]}
+        />
+        <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-sm">
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="بحث فوري بالاسم أو الكود أو الهاتف أو البريد..."
+            className="bravo-input w-full px-3 py-2 text-xs"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
+              style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            >
+              مسح
+            </button>
+          )}
+        </div>
+      </div>
 
       <DataTable
         rows={rows}
@@ -119,6 +180,15 @@ export function PartnersView() {
             ),
           },
         ]}
+      />
+
+      <ServerPaginationBar
+        meta={pagination}
+        loading={loading}
+        labelAr="عميل / مورد"
+        labelEn="partners"
+        onPageChange={setPage}
+        onLimitChange={(nextLim) => { setLimit(nextLim); setPage(1); }}
       />
 
       <Modal

@@ -3201,3 +3201,140 @@ export function QuickEditModal({
     </Modal>
   );
 }
+
+export interface ServerPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+  hasPrev: boolean;
+  nextCursor?: string | null;
+}
+
+/**
+ * Solid, high-contrast server-side pagination toolbar for high-volume ERP tables
+ * (supports navigating millions of rows without pulling full tables into memory).
+ */
+export function ServerPaginationBar({
+  meta,
+  onPageChange,
+  onLimitChange,
+  loading = false,
+  labelAr = 'سجل',
+  labelEn = 'records',
+  pageSizes = [25, 50, 100, 200],
+}: {
+  meta?: ServerPaginationMeta | null;
+  onPageChange: (nextPage: number) => void;
+  onLimitChange?: (nextLimit: number) => void;
+  loading?: boolean;
+  labelAr?: string;
+  labelEn?: string;
+  pageSizes?: number[];
+}) {
+  const { locale, fmtNum } = useApp();
+  const isAr = locale === 'ar';
+  if (!meta) return null;
+
+  const { page, limit, total, totalPages, hasPrev, hasMore } = meta;
+  const from = total === 0 ? 0 : (page - 1) * limit + 1;
+  const to = Math.min(total, page * limit);
+
+  const navBtnStyle = (disabled: boolean): React.CSSProperties =>
+    disabled
+      ? {
+          background: 'var(--bg-elevated)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-muted)',
+          cursor: 'not-allowed',
+        }
+      : {
+          background: 'var(--bg-card)',
+          borderColor: 'var(--border-strong)',
+          color: 'var(--text-primary)',
+        };
+
+  return (
+    <div
+      className="bravo-card flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-xs no-print"
+      style={{ borderColor: 'var(--border-subtle)' }}
+    >
+      <div className="flex flex-wrap items-center gap-2 font-num">
+        <span className="font-bold" style={{ color: 'var(--text-primary)' }}>
+          {isAr
+            ? `عرض ${fmtNum(from, 0)}–${fmtNum(to, 0)} من ${fmtNum(total, 0)} ${labelAr}`
+            : `Showing ${fmtNum(from, 0)}–${fmtNum(to, 0)} of ${fmtNum(total, 0)} ${labelEn}`}
+        </span>
+        <span
+          className="rounded-lg border px-2 py-0.5 text-[10.5px] font-extrabold text-white"
+          style={{
+            background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+            borderColor: 'var(--accent-deep)',
+          }}
+        >
+          {isAr
+            ? `صفحة ${fmtNum(page, 0)} / ${fmtNum(totalPages, 0)}`
+            : `Page ${fmtNum(page, 0)} / ${fmtNum(totalPages, 0)}`}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {onLimitChange && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+              {isAr ? 'لكل صفحة:' : 'Per page:'}
+            </span>
+            <div className="w-[86px]">
+              <BravoSelect
+                value={String(limit)}
+                onValueChange={(v) => onLimitChange(Number(v) || 50)}
+                className="w-full py-1.5 text-xs"
+                options={pageSizes.map((s) => ({ value: String(s), label: fmtNum(s, 0) }))}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={loading || !hasPrev}
+            onClick={() => onPageChange(1)}
+            className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap"
+            style={navBtnStyle(loading || !hasPrev)}
+          >
+            {isAr ? 'الأولى' : 'First'}
+          </button>
+          <button
+            type="button"
+            disabled={loading || !hasPrev}
+            onClick={() => onPageChange(Math.max(1, page - 1))}
+            className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap"
+            style={navBtnStyle(loading || !hasPrev)}
+          >
+            {isAr ? 'السابق' : 'Prev'}
+          </button>
+          <button
+            type="button"
+            disabled={loading || !hasMore}
+            onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+            className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap"
+            style={navBtnStyle(loading || !hasMore)}
+          >
+            {isAr ? 'التالي' : 'Next'}
+          </button>
+          <button
+            type="button"
+            disabled={loading || !hasMore}
+            onClick={() => onPageChange(totalPages)}
+            className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap"
+            style={navBtnStyle(loading || !hasMore)}
+          >
+            {isAr ? 'الأخيرة' : 'Last'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

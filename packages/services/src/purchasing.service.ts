@@ -3,51 +3,76 @@ import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, deptToCostCenter, DomainError, makeDocNumber, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { receiveBatchInternal } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
+import { buildPaginationMeta, normalizePagination, type PaginationInput } from './pagination';
 
 export async function listPurchasing(
   ctx: AuthContext,
   manager: MultiTenantDbManager = getDbManager(),
-  department?: string
+  department?: string,
+  options?: PaginationInput
 ) {
   requirePerm(ctx, 'purchasing', 'view');
   const conn = await openVerifiedTenant(ctx, manager);
   const dep = normalizeDepartment(department);
+  const pg = normalizePagination(options, { limit: 80, maxLimit: 500 });
+  const depParams = dep ? [dep] : [];
+  const pagedParams = dep ? [dep, pg.limit, pg.offset] : [pg.limit, pg.offset];
+  const limIdx = dep ? '$2' : '$1';
+  const offIdx = dep ? '$3' : '$2';
 
-  const requests = await conn.queryRaw<{
-    id: string; source_mo_id: string | null; source_mo_dept: string | null; items_json: string; department: string;
-  }>(
-    `SELECT pr.*, mo.order_no AS source_mo_no, mo.department AS source_mo_dept FROM public.purchase_requests pr
-     LEFT JOIN public.manufacturing_orders mo ON mo.id = pr.source_mo_id
-     ${dep ? 'WHERE pr.department = $1' : ''}
-     ORDER BY pr.created_at DESC`,
-    dep ? [dep] : []
-  );
+  const [reqCount, requests, qCount, quotes, ordCount, orders, priceHistory] = await Promise.all([
+    conn.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.purchase_requests ${dep ? 'WHERE department = $1' : ''}`, depParams),
+    conn.queryRaw<{
+      id: string; source_mo_id: string | null; source_mo_dept: string | null; items_json: string; department: string;
+    }>(
+      `SELECT pr.*, mo.order_no AS source_mo_no, mo.department AS source_mo_dept FROM public.purchase_requests pr
+       LEFT JOIN public.manufacturing_orders mo ON mo.id = pr.source_mo_id
+       ${dep ? 'WHERE pr.department = $1' : ''}
+       ORDER BY pr.created_at DESC LIMIT ${limIdx} OFFSET ${offIdx}`,
+      pagedParams
+    ),
+    conn.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.supplier_quotes ${dep ? 'WHERE department = $1' : ''}`, depParams),
+    conn.queryRaw<{ id: string; request_id: string | null; department: string }>(
+      `SELECT sq.*, p.name AS supplier_name, p.rating AS supplier_rating, pr.request_no
+       FROM public.supplier_quotes sq
+       JOIN public.partners p ON p.id = sq.supplier_id
+       LEFT JOIN public.purchase_requests pr ON pr.id = sq.request_id
+       ${dep ? 'WHERE sq.department = $1' : ''}
+       ORDER BY sq.created_at DESC LIMIT ${limIdx} OFFSET ${offIdx}`,
+      pagedParams
+    ),
+    conn.queryRaw<{ c: string }>(`SELECT COUNT(*)::text AS c FROM public.purchase_orders ${dep ? 'WHERE department = $1' : ''}`, depParams),
+    conn.queryRaw<{ id: string; department: string }>(
+      `SELECT po.*, p.name AS supplier_name, w.name_ar AS warehouse_name_ar
+       FROM public.purchase_orders po
+       JOIN public.partners p ON p.id = po.supplier_id
+       JOIN public.warehouses w ON w.id = po.warehouse_id
+       ${dep ? 'WHERE po.department = $1' : ''}
+       ORDER BY po.created_at DESC LIMIT ${limIdx} OFFSET ${offIdx}`,
+      pagedParams
+    ),
+    conn.queryRaw(
+      `SELECT sph.*, p.name AS supplier_name, i.code AS item_code, i.name_ar AS item_name_ar, i.department
+       FROM public.supplier_price_history sph
+       JOIN public.partners p ON p.id = sph.supplier_id
+       JOIN public.items i ON i.id = sph.item_id
+       ${dep ? 'WHERE i.department = $1 AND p.department = $1' : ''}
+       ORDER BY sph.recorded_at DESC LIMIT 80`,
+      depParams
+    ),
+  ]);
 
-  const quotes = await conn.queryRaw<{ id: string; request_id: string | null; department: string }>(
-    `SELECT sq.*, p.name AS supplier_name, p.rating AS supplier_rating, pr.request_no
-     FROM public.supplier_quotes sq
-     JOIN public.partners p ON p.id = sq.supplier_id
-     LEFT JOIN public.purchase_requests pr ON pr.id = sq.request_id
-     ${dep ? 'WHERE sq.department = $1' : ''}
-     ORDER BY sq.created_at DESC`,
-    dep ? [dep] : []
-  );
-
-  const orders = await conn.queryRaw<{ id: string; department: string }>(
-    `SELECT po.*, p.name AS supplier_name, w.name_ar AS warehouse_name_ar
-     FROM public.purchase_orders po
-     JOIN public.partners p ON p.id = po.supplier_id
-     JOIN public.warehouses w ON w.id = po.warehouse_id
-     ${dep ? 'WHERE po.department = $1' : ''}
-     ORDER BY po.created_at DESC`,
-    dep ? [dep] : []
-  );
-  const poLines = await conn.queryRaw<{ po_id: string; department: string }>(
-    `SELECT pi.*, i.code AS item_code, i.name_ar AS item_name_ar, i.department
-     FROM public.po_items pi JOIN public.items i ON i.id = pi.item_id
-     ${dep ? 'WHERE i.department = $1' : ''}`,
-    dep ? [dep] : []
-  );
+  // Fetch po_items ONLY for the current page of purchase orders (eliminates full-DB OOM)
+  const poIds = orders.map((o) => o.id);
+  const poLines =
+    poIds.length === 0
+      ? []
+      : await conn.queryRaw<{ po_id: string; department: string }>(
+          `SELECT pi.*, i.code AS item_code, i.name_ar AS item_name_ar, i.department
+           FROM public.po_items pi JOIN public.items i ON i.id = pi.item_id
+           WHERE pi.po_id = ANY($1::text[]) ${dep ? 'AND i.department = $2' : ''}`,
+          dep ? [poIds, dep] : [poIds]
+        );
   const byPo = new Map<string, unknown[]>();
   for (const l of poLines) {
     const arr = byPo.get(l.po_id) ?? [];
@@ -56,21 +81,16 @@ export async function listPurchasing(
   }
   const enrichedOrders = orders.map((o) => ({ ...o, items: byPo.get(o.id) ?? [] }));
 
-  const priceHistory = await conn.queryRaw(
-    `SELECT sph.*, p.name AS supplier_name, i.code AS item_code, i.name_ar AS item_name_ar, i.department
-     FROM public.supplier_price_history sph
-     JOIN public.partners p ON p.id = sph.supplier_id
-     JOIN public.items i ON i.id = sph.item_id
-     ${dep ? 'WHERE i.department = $1 AND p.department = $1' : ''}
-     ORDER BY sph.recorded_at DESC LIMIT 80`,
-    dep ? [dep] : []
-  );
-
   return {
     requests: requests.map((r) => ({ ...r, items: JSON.parse(r.items_json || '[]') })),
     quotes,
     orders: enrichedOrders,
     priceHistory,
+    pagination: {
+      requests: buildPaginationMeta(Number(reqCount[0]?.c ?? 0), pg.page, pg.limit),
+      quotes: buildPaginationMeta(Number(qCount[0]?.c ?? 0), pg.page, pg.limit),
+      orders: buildPaginationMeta(Number(ordCount[0]?.c ?? 0), pg.page, pg.limit),
+    },
   };
 }
 
