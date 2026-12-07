@@ -53,6 +53,7 @@ import {
   QuickEditModal,
   RowActionButtons,
   SectionHeader,
+  SegmentedTabs,
 } from '../ui';
 
 // ==================== TYPES ====================
@@ -717,8 +718,6 @@ export function CostingView() {
   const step3Done = hasOperatingEntered;
   const step4Done = step4Valid;
 
-  const completedCount = [step1Done, step2Done, step3Done, step4Done, isAllReady].filter(Boolean).length;
-
   const goToNextTab = (stepNo: 1 | 2 | 3 | 4) => {
     const nextMap: Record<1 | 2 | 3 | 4, TabId> = {
       1: 'ingredients',
@@ -1257,104 +1256,25 @@ export function CostingView() {
     ).id;
   }, [scenarios]);
 
-  // ==================== TABS META (ALL TABS OPEN) ====================
-  const tabsMeta: {
-    id: TabId;
-    stepNo?: number;
-    label: string;
-    shortSub: string;
-    done: boolean;
-    icon: React.ReactNode;
-    badge?: string;
-    isOutcomeTab?: boolean;
-  }[] = [
-    {
-      id: 'formula',
-      stepNo: 1,
-      label: 'التركيبة والبيانات',
-      shortSub: 'الاسم والصورة والجودة',
-      done: step1Done,
-      icon: <FlaskConical className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'ingredients',
-      stepNo: 2,
-      label: 'المكونات والخامات',
-      shortSub: 'النسب والأسعار والتكلفة',
-      done: step2Done,
-      icon: <Layers className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'operating',
-      stepNo: 3,
-      label: 'تكاليف التشغيل',
-      shortSub: 'مرافق وعبوات والهادر',
-      done: step3Done,
-      icon: <Wrench className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'pricing',
-      stepNo: 4,
-      label: 'الطلبية والتسعير',
-      shortSub: 'الحجم والقطع والربح',
-      done: step4Done,
-      icon: <Tag className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'summary',
-      stepNo: 5,
-      label: 'الملخص والنتيجة',
-      shortSub: hasCalculatedOutcome ? summaryTheme.badgeLabel : 'الربح أو الخسارة',
-      done: hasCalculatedOutcome,
-      icon: outcome === 'loss' ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />,
-      isOutcomeTab: true,
-    },
-    {
-      id: 'analytics',
-      label: 'الإحصائيات والرسوم',
-      shortSub: 'رسوم بيانية تفاعلية',
-      done: false,
-      icon: <BarChart3 className="h-3.5 w-3.5" />,
-    },
-    {
-      id: 'scenarios',
-      label: 'السيناريوهات',
-      shortSub: 'مقارنة المحفوظة',
-      done: false,
-      icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
-      badge: fmtNum(scenarios.length, 0),
-    },
-  ];
-
-  // Shared solid step navigation footer (always unlocked)
+  // Shared compact tab navigation footer
   const renderStepFooter = (
     stepNo: 1 | 2 | 3 | 4,
     nextLabel: string,
-    valid: boolean,
+    _valid: boolean,
     done: boolean,
     checks: { label: string; ok: boolean }[],
     prevTab?: TabId
   ) => (
     <div
-      className="rounded-2xl border-2 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print"
-      style={{
-        background: 'var(--bg-elevated)',
-        borderColor: done ? SOLID_GREEN_DEEP : valid ? ACCENT : 'var(--border-subtle)',
-      }}
+      className="pt-3 border-t flex flex-wrap items-center justify-between gap-3 no-print"
+      style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
-          حالة التاب:
-        </span>
+      <div className="flex flex-wrap items-center gap-1.5">
         {checks.map((c, i) => (
           <span
             key={i}
-            className="font-num inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-extrabold text-white shadow-xs"
-            style={
-              c.ok
-                ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP }
-                : { background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }
-            }
+            className="font-num inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white"
+            style={{ background: c.ok ? SOLID_GREEN : SOLID_AMBER }}
           >
             {c.ok ? (
               <Check className="h-3 w-3 stroke-[3] text-white" />
@@ -1372,7 +1292,7 @@ export function CostingView() {
             type="button"
             onClick={() => setActiveTab(prevTab)}
             className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
           >
             <ArrowRight className="h-3.5 w-3.5" />
             <span>السابق</span>
@@ -1381,7 +1301,7 @@ export function CostingView() {
         <button
           type="button"
           onClick={() => goToNextTab(stepNo)}
-          className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-2 text-white shadow-md hover:brightness-110 cursor-pointer transition-all"
+          className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 text-white hover:brightness-110 cursor-pointer transition-all"
           style={{
             background: done ? SOLID_GREEN : ACCENT_GRAD,
             borderColor: done ? SOLID_GREEN_DEEP : ACCENT_DEEP,
@@ -1445,19 +1365,6 @@ export function CostingView() {
         icon={<Icon3D name="costing" size="md" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 no-print">
-            <span
-              className="font-num inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold text-white shadow-xs"
-              style={
-                hasCalculatedOutcome
-                  ? { background: summaryTheme.grad, borderColor: summaryTheme.deep }
-                  : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP }
-              }
-            >
-              {isAllReady && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-              <span>
-                {fmtNum(completedCount, 0)} / {fmtNum(5, 0)} مكتملة
-              </span>
-            </span>
             <button
               type="button"
               onClick={resetAll}
@@ -1469,128 +1376,87 @@ export function CostingView() {
             </button>
             <button
               type="button"
+              onClick={() => window.print()}
+              className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>طباعة PDF</span>
+            </button>
+            <button
+              type="button"
               disabled={saving}
               onClick={() => void saveScenario()}
               className="bravo-btn rounded-xl border px-3.5 py-1.5 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
               style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{saving ? 'جاري الحفظ...' : 'حفظ كسيناريو'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>PDF</span>
+              <span>{saving ? 'جاري الحفظ...' : 'حفظ السيناريو'}</span>
             </button>
           </div>
         }
       />
 
-      {/* ==================== UNIFIED OPEN TABS BAR (SINGLE SOURCE) ==================== */}
-      <div
-        className="bravo-card p-3 sm:p-4 space-y-3 no-print"
-        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-      >
-        {/* Thin Solid Progress Bar */}
-        <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${(completedCount / 5) * 100}%`,
-              background: hasCalculatedOutcome ? summaryTheme.grad : ACCENT_GRAD,
-            }}
-          />
-        </div>
-
-        {/* 7 Clean Solid Open Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
-          {tabsMeta.map((t) => {
-            const isActive = activeTab === t.id;
-            const isOutcomeColored = Boolean(t.isOutcomeTab && hasCalculatedOutcome);
-            const activeBg = isOutcomeColored ? summaryTheme.grad : ACCENT_GRAD;
-            const activeBorder = isOutcomeColored ? summaryTheme.deep : ACCENT_DEEP;
-
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                title={t.label}
-                className="rounded-xl border-2 px-2.5 py-2.5 text-start transition-all flex items-start gap-2 cursor-pointer hover:brightness-105"
-                style={
-                  isActive
-                    ? { background: activeBg, borderColor: activeBorder, color: '#ffffff' }
-                    : isOutcomeColored
-                      ? { background: 'var(--bg-surface)', borderColor: summaryTheme.border, color: 'var(--text-primary)' }
-                      : t.done
-                        ? { background: 'var(--bg-surface)', borderColor: SOLID_GREEN_DEEP, color: 'var(--text-primary)' }
-                        : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
-                }
-              >
-                <span
-                  className="font-num h-6 w-6 shrink-0 rounded-lg inline-flex items-center justify-center text-[11px] font-black border mt-0.5"
-                  style={
-                    isActive
-                      ? { background: '#0f172a', borderColor: '#ffffff', color: '#ffffff' }
-                      : isOutcomeColored
-                        ? { background: summaryTheme.grad, borderColor: summaryTheme.deep, color: '#ffffff' }
-                        : t.done
-                          ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP, color: '#ffffff' }
-                          : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
-                  }
-                >
-                  {t.done && !t.isOutcomeTab ? (
-                    <Check className="h-3.5 w-3.5 stroke-[3]" />
-                  ) : t.stepNo ? (
-                    fmtNum(t.stepNo, 0)
-                  ) : (
-                    t.icon
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-1">
-                    <span
-                      className="block text-[11px] font-extrabold leading-tight truncate"
-                      style={{ color: isActive ? '#ffffff' : 'var(--text-primary)' }}
-                    >
-                      {t.label}
-                    </span>
-                    {t.badge !== undefined && (
-                      <span
-                        className="font-num rounded-md px-1.5 py-0.5 text-[9.5px] font-black shrink-0"
-                        style={
-                          isActive
-                            ? { background: '#0f172a', color: '#ffffff' }
-                            : { background: ACCENT_GRAD, color: '#ffffff' }
-                        }
-                      >
-                        {t.badge}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className="block text-[9.5px] leading-snug mt-0.5 truncate font-semibold"
-                    style={{
-                      color: isActive
-                        ? '#f8fafc'
-                        : isOutcomeColored
-                          ? summaryTheme.text
-                          : t.done
-                            ? '#10b981'
-                            : 'var(--text-muted)',
-                    }}
-                  >
-                    {t.shortSub}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      {/* ==================== UNIFIED SEGMENTED TABS (SAME LAYOUT AS ALL MODULES) ==================== */}
+      <div className="no-print overflow-x-auto">
+        <SegmentedTabs
+          layoutId="costing-main-tabs"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            {
+              id: 'formula',
+              label: 'التركيبة والبيانات',
+              icon: <FlaskConical className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'ingredients',
+              label: 'المكونات والخامات',
+              icon: <Layers className="h-3.5 w-3.5" />,
+              badge: fmtNum(ingCalc.rows.length, 0),
+            },
+            {
+              id: 'operating',
+              label: 'التشغيل والهادر',
+              icon: <Wrench className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'pricing',
+              label: 'الطلبية والتسعير',
+              icon: <Tag className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'summary',
+              label: 'الملخص والنتيجة',
+              icon: outcome === 'loss' ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />,
+              badge: hasCalculatedOutcome
+                ? outcome === 'profit'
+                  ? 'ربح'
+                  : outcome === 'loss'
+                    ? 'خسارة'
+                    : 'تعادل'
+                : undefined,
+              color: hasCalculatedOutcome
+                ? outcome === 'profit'
+                  ? '#059669'
+                  : outcome === 'loss'
+                    ? '#dc2626'
+                    : '#334155'
+                : undefined,
+            },
+            {
+              id: 'analytics',
+              label: 'الإحصائيات والرسوم',
+              icon: <BarChart3 className="h-3.5 w-3.5" />,
+            },
+            {
+              id: 'scenarios',
+              label: 'السيناريوهات المحفوظة',
+              icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+              badge: fmtNum(scenarios.length, 0),
+            },
+          ]}
+        />
       </div>
 
       {/* ==================== TAB 1: التركيبة والبيانات ==================== */}
@@ -1930,7 +1796,7 @@ export function CostingView() {
                 المكونات والمواد الخام — {name || 'تركيبة جديدة'}
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                أدخل أسماء الخامات ونسبها (المجموع {fmtNum(100, 0)}%) وسعر كل {unitAr(orderUnit)} — يتم تحديد حجم الطلبية الفعلي في التاب ٤
+                أدخل أسماء الخامات ونسبها (المجموع {fmtNum(100, 0)}%) وسعر كل {unitAr(orderUnit)} — يتم تحديد حجم الطلبية الفعلي في تاب «الطلبية والتسعير»
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2146,7 +2012,7 @@ export function CostingView() {
               <div className="text-[11px] font-bold text-white">
                 {previewBatchSize > 0
                   ? `تكلفة خامات (${fmtNum(previewBatchSize, 0)} ${unitAr(orderUnit)})`
-                  : 'حجم الطلبية يُحدّد بالتاب ٤'}
+                  : 'حجم الطلبية يُحدّد في التسعير'}
               </div>
               <div className="font-num text-base font-black mt-1 text-white">
                 {previewBatchSize > 0 ? fmtMoney(ingCalc.totalRawCost) : fmtMoney(ingCalc.rawCostPerKg * 100) + ` / ${fmtNum(100, 0)}`}
@@ -2182,7 +2048,7 @@ export function CostingView() {
               <div className="text-[10.5px] text-white mt-0.5">
                 {netUnits > 0
                   ? `محسوب على ${fmtNum(netUnits, 0)} قطعة`
-                  : 'تكلفة القطعة تتحدّث بالتاب ٤'}
+                  : 'تكلفة القطعة تتحدّث في التسعير'}
               </div>
             </div>
             <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
@@ -2516,7 +2382,7 @@ export function CostingView() {
                 label:
                   opCalc.factoryTotal + opCalc.packPerUnit + opCalc.customTotal + wastePct > 0
                     ? `تم إدخال تكاليف التشغيل (${fmtMoneyText(opCalc.factoryTotal + opCalc.customTotal)} + ${fmtMoneyText(opCalc.packPerUnit)}/ق)`
-                    : 'جاهز (يمكن المتابعة حتى لو المصاريف ٠)',
+                    : `جاهز (يمكن المتابعة حتى لو المصاريف ${fmtNum(0, 0)})`,
                 ok: true,
               },
             ],
@@ -2538,7 +2404,7 @@ export function CostingView() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                ١. حجم الطلبية ووزن القطعة وعدد القطع
+                1. حجم الطلبية ووزن القطعة وعدد القطع
               </h3>
               <span
                 className="font-num rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
@@ -2715,7 +2581,7 @@ export function CostingView() {
             style={{ background: 'var(--bg-elevated)', borderColor: safeSellingPrice > 0 ? SOLID_GREEN_DEEP : 'var(--border-subtle)' }}
           >
             <h3 className="text-xs sm:text-sm font-extrabold pb-2 border-b" style={{ color: 'var(--text-primary)', borderColor: 'var(--border-subtle)' }}>
-              ٢. تحديد سعر البيع أو هدف الربح التلقائي (بالنسبة % أو بالمبلغ)
+              2. تحديد سعر البيع أو هدف الربح التلقائي (بالنسبة % أو بالمبلغ)
             </h3>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
@@ -2973,7 +2839,7 @@ export function CostingView() {
                   onClick={() => setActiveTab('formula')}
                   className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
                 >
-                  ١. اسم التركيبة
+                  اسم التركيبة
                 </button>
               )}
               {!step2Valid && (
@@ -2982,7 +2848,7 @@ export function CostingView() {
                   onClick={() => setActiveTab('ingredients')}
                   className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
                 >
-                  ٢. الخامات (100%)
+                  الخامات (100%)
                 </button>
               )}
               {!step4Valid && (
@@ -2991,7 +2857,7 @@ export function CostingView() {
                   onClick={() => setActiveTab('pricing')}
                   className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
                 >
-                  ٤. الطلبية وسعر البيع
+                  الطلبية وسعر البيع
                 </button>
               )}
               <button
