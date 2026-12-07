@@ -1038,7 +1038,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { id: 'measure', label: 'وحدة قياس', sub: 'وزن · حجم · طول · مساحة', icon: 'scale' },
+                { id: 'measure', label: 'وحدة قياس', sub: 'وزن · حجم · عدد', icon: 'scale' },
                 { id: 'container', label: 'عبوة / جركن / برميل', sub: 'زجاجة · برطمان · شيكارة', icon: 'bottle' },
                 { id: 'carton', label: 'كرتونة / شرنك / باليتة', sub: 'تجميع قطع أو عبوات', icon: 'box' },
               ] as const

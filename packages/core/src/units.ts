@@ -66,14 +66,6 @@ export const BUILTIN_UNITS: UnitDefinition[] = [
   { code: 'shrink', nameAr: 'شرنك (6)', nameEn: 'Shrink (6)', nameFr: 'Pack filmé (6)', dimension: 'count', category: 'carton', factorToBase: '6', unitsPerPack: 6 },
   { code: 'carton', nameAr: 'كرتونة (12)', nameEn: 'Carton (12)', nameFr: 'Carton (12)', dimension: 'count', category: 'carton', factorToBase: '12', unitsPerPack: 12 },
   { code: 'pallet', nameAr: 'باليتة (40 كرتونة)', nameEn: 'Pallet (40 cartons)', nameFr: 'Palette (40 cartons)', dimension: 'count', category: 'carton', factorToBase: '480', unitsPerPack: 40 },
-  // Length (base: m)
-  { code: 'mm', nameAr: 'ملليمتر', nameEn: 'Millimeter', nameFr: 'Millimètre', dimension: 'length', category: 'measure', factorToBase: '0.001' },
-  { code: 'cm', nameAr: 'سنتيمتر', nameEn: 'Centimeter', nameFr: 'Centimètre', dimension: 'length', category: 'measure', factorToBase: '0.01' },
-  { code: 'm', nameAr: 'متر', nameEn: 'Meter', nameFr: 'Mètre', dimension: 'length', category: 'measure', factorToBase: '1' },
-  { code: 'roll', nameAr: 'رول / لفة', nameEn: 'Roll', nameFr: 'Rouleau', dimension: 'count', category: 'measure', factorToBase: '1' },
-  // Area (base: m2)
-  { code: 'cm2', nameAr: 'سم مربع', nameEn: 'Square cm', nameFr: 'Centimètre carré', dimension: 'area', category: 'measure', factorToBase: '0.0001' },
-  { code: 'm2', nameAr: 'متر مربع', nameEn: 'Square Meter', nameFr: 'Mètre carré', dimension: 'area', category: 'measure', factorToBase: '1' },
 ];
 
 /** Ready-to-add industrial packaging templates for 1-click setup inside Central Settings. */
@@ -136,12 +128,6 @@ const COMPACT_AR_MAP: Record<string, string> = {
   shrink: 'شرنك',
   carton: 'كرتونة',
   pallet: 'باليتة',
-  mm: 'مم',
-  cm: 'سم',
-  m: 'م',
-  roll: 'رول',
-  cm2: 'سم²',
-  m2: 'م²',
 };
 
 /** Format any unit code into a clean localized label according to the global display setting. */

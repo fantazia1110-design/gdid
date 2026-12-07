@@ -237,20 +237,45 @@ const SHORT_UNIT_LABELS: Record<string, string> = {
   shrink: 'شرنك',
   carton: 'كرتونة',
   pallet: 'باليتة',
-  mm: 'مم',
-  cm: 'سم',
-  m: 'م',
-  roll: 'رول',
-  cm2: 'سم²',
-  m2: 'م²',
+};
+
+const NON_WEIGHT_UNIT_CODES = new Set(['mm', 'cm', 'm', 'km', 'in', 'ft', 'yd', 'roll', 'cm2', 'm2', 'mm2', 'sqft']);
+
+const UNIT_PRIORITY_ORDER: Record<string, number> = {
+  kg: 1,
+  g: 2,
+  ton: 3,
+  mg: 4,
+  l: 5,
+  ml: 6,
+  oz: 7,
+  lb: 8,
+  fl_oz: 9,
+  gal: 10,
+  cm3: 11,
+  m3: 12,
+  pcs: 13,
+  pack: 14,
+  bottle: 15,
+  jar: 16,
+  tube: 17,
+  ampoule: 18,
+  jerrycan: 19,
+  bag: 20,
+  sack: 21,
+  box: 22,
+  drum: 23,
+  ibc: 24,
+  dozen: 25,
+  shrink: 26,
+  carton: 27,
+  pallet: 28,
 };
 
 const DIM_GROUP_AR: Record<string, string> = {
   mass: 'وزن',
   volume: 'حجم',
-  count: 'عدد / تعبئة',
-  length: 'طول',
-  area: 'مساحة',
+  count: 'تعبئة / عدد',
 };
 
 function normalizeUnitCode(code: string | null | undefined, fallback = 'kg'): string {
@@ -480,6 +505,7 @@ export function CostingView() {
     const add = (u: CatalogUnit) => {
       const k = normalizeUnitCode(u.code);
       if (!k || map.has(k)) return;
+      if (u.dimension === 'length' || u.dimension === 'area' || NON_WEIGHT_UNIT_CODES.has(k)) return;
       map.set(k, { ...u, code: k });
     };
     // 1. Live tenant active units first (custom costs / capacities override defaults)
@@ -499,7 +525,7 @@ export function CostingView() {
         isCustom: Boolean(u.is_custom),
       });
     }
-    // 2. Full built-in industrial units (mass, volume, count, containers, cartons, length, area)
+    // 2. Full built-in industrial units (mass, volume, containers & packaging — no length/area)
     for (const u of BUILTIN_UNITS) {
       const k = normalizeUnitCode(u.code);
       add({
@@ -531,7 +557,11 @@ export function CostingView() {
         defaultCost: u.defaultCost != null && Number(u.defaultCost) > 0 ? Number(u.defaultCost) : null,
       });
     }
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => {
+      const pa = UNIT_PRIORITY_ORDER[a.code] ?? (a.category === 'measure' ? 50 : a.category === 'container' ? 70 : 90);
+      const pb = UNIT_PRIORITY_ORDER[b.code] ?? (b.category === 'measure' ? 50 : b.category === 'container' ? 70 : 90);
+      return pa - pb;
+    });
   }, [activeUnits]);
 
   const unitByCode = useMemo(() => {
@@ -579,7 +609,7 @@ export function CostingView() {
   const itemMeasureUnitOptions = useMemo<BravoSelectOption[]>(
     () =>
       unitCatalog
-        .filter((u) => u.category === 'measure' && (u.dimension === 'mass' || u.dimension === 'volume' || u.dimension === 'length' || u.dimension === 'area'))
+        .filter((u) => u.category === 'measure' && (u.dimension === 'mass' || u.dimension === 'volume'))
         .map((u) => ({
           value: u.code,
           label: u.nameAr,
