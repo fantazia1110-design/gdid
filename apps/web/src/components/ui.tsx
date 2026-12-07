@@ -1863,8 +1863,8 @@ export function BravoSelect({
                           <span className="truncate flex-1 leading-snug">{opt.label}</span>
                           {opt.hint && (
                             <span
-                              className="text-[10px] font-num shrink-0"
-                              style={{ color: isSel ? 'rgba(255,255,255,0.82)' : 'var(--text-muted)' }}
+                              className="text-[11px] font-num font-semibold shrink-0"
+                              style={{ color: isSel ? 'rgba(255,255,255,0.92)' : 'var(--text-muted)' }}
                             >
                               {opt.hint}
                             </span>

@@ -23,10 +23,12 @@ import '@fontsource/almarai/latin-400.css';
 import '@fontsource/almarai/latin-700.css';
 
 import '@fontsource/cairo/arabic-400.css';
+import '@fontsource/cairo/arabic-500.css';
 import '@fontsource/cairo/arabic-600.css';
 import '@fontsource/cairo/arabic-700.css';
 import '@fontsource/cairo/arabic-800.css';
 import '@fontsource/cairo/latin-400.css';
+import '@fontsource/cairo/latin-500.css';
 import '@fontsource/cairo/latin-700.css';
 
 import '@fontsource/rubik/arabic-400.css';
@@ -37,6 +39,7 @@ import '@fontsource/rubik/latin-600.css';
 import '@fontsource/rubik/latin-700.css';
 
 import '@fontsource/noto-kufi-arabic/arabic-400.css';
+import '@fontsource/noto-kufi-arabic/arabic-500.css';
 import '@fontsource/noto-kufi-arabic/arabic-600.css';
 import '@fontsource/noto-kufi-arabic/arabic-700.css';
 import '@fontsource/noto-kufi-arabic/latin-400.css';
@@ -59,6 +62,7 @@ import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
 
 import '@fontsource/plus-jakarta-sans/latin-400.css';
+import '@fontsource/plus-jakarta-sans/latin-500.css';
 import '@fontsource/plus-jakarta-sans/latin-600.css';
 import '@fontsource/plus-jakarta-sans/latin-700.css';
 
@@ -84,7 +88,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" data-theme="dark_luxury">
-      <body className="min-h-screen antialiased selection:bg-amber-500/30">
+      <body className="min-h-screen antialiased">
         {children}
       </body>
     </html>

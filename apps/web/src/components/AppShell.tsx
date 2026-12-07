@@ -13,6 +13,7 @@ import { BravoLogo, BravoSelect, CurrencyBadge } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
+import { UI_FONT_PRESETS } from '@/lib/typography';
 import {
   formatUsdPegLabel,
   getCurrencyCoinLabel,
@@ -88,6 +89,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sectionTheming,
     visual,
     setTheme,
+    uiFont,
+    setUiFont,
     tr,
     isOnline,
     simulatedOffline,
@@ -209,12 +212,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setOpenGroups((prev) => ({ ...prev, [grp.key]: !prev[grp.key] }))}
-                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[10.5px] font-extrabold tracking-[0.06em] transition-colors hover:bg-white/5 cursor-pointer"
-                style={{ color: hasActive ? 'var(--text-secondary)' : 'color-mix(in srgb, var(--text-muted) 78%, transparent)' }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors hover:bg-white/5 cursor-pointer"
+                style={{ color: hasActive ? 'var(--text-primary)' : 'var(--text-muted)' }}
               >
                 <span className="truncate">{grp.label}</span>
                 <span className="inline-flex items-center gap-1 shrink-0">
-                  <span className="font-num text-[9.5px] opacity-65">{items.length}</span>
+                  <span className="font-num text-[10px] font-bold">{items.length}</span>
                   <ChevronDown
                     className={`h-3 w-3 transition-transform duration-200 ${isOpen ? 'rotate-0' : '-rotate-90 rtl:rotate-90'}`}
                   />
@@ -427,7 +430,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header
           className="bravo-shell-topbar sticky top-0 z-40 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 border-b backdrop-blur-xl no-print"
           style={{
-            background: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
+            background: 'var(--bg-glass-strong)',
             borderColor: 'var(--border-subtle)',
           }}
         >
@@ -1026,21 +1029,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               key={th.id}
                               type="button"
                               onClick={() => setTheme(th.id)}
-                              className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-all cursor-pointer"
+                              className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-extrabold transition-all cursor-pointer"
                               style={{
-                                background: active ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))' : 'var(--bg-elevated)',
-                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
-                                color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                                background: active
+                                  ? 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)'
+                                  : 'var(--bg-elevated)',
+                                borderColor: active ? 'var(--accent-deep)' : 'var(--border-medium)',
+                                color: active ? '#ffffff' : 'var(--text-primary)',
                               }}
                             >
                               <span
-                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
-                                style={{ background: `linear-gradient(135deg, ${th.accent}, ${th.bgBase})` }}
+                                className="h-3.5 w-3.5 shrink-0 rounded-full border"
+                                style={{
+                                  background:
+                                    th.id === 'light_professional'
+                                      ? 'linear-gradient(135deg, #ffffff 45%, #1d4ed8 100%)'
+                                      : `linear-gradient(135deg, ${th.accent}, ${th.bgBase})`,
+                                  borderColor: active ? 'rgba(255,255,255,0.65)' : 'var(--border-medium)',
+                                }}
                               />
                               <span className="truncate flex-1 text-start">
                                 {locale === 'ar' ? th.nameAr : th.nameEn}
                               </span>
-                              {active && <Check className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
+                              {active && <Check className="h-3 w-3 shrink-0 text-white stroke-[3]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Quick UI Font Family Switcher */}
+                    <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar' ? 'خط الواجهة' : 'Interface Font'}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        {UI_FONT_PRESETS.map((fp) => {
+                          const active = uiFont === fp.id;
+                          return (
+                            <button
+                              key={fp.id}
+                              type="button"
+                              onClick={() => setUiFont(fp.id)}
+                              className="rounded-lg border px-2 py-1 text-[10.5px] font-bold truncate text-start transition-colors cursor-pointer"
+                              style={{
+                                fontFamily: fp.cssFamily,
+                                background: active
+                                  ? 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)'
+                                  : 'var(--bg-elevated)',
+                                borderColor: active ? 'var(--accent-deep)' : 'var(--border-subtle)',
+                                color: active ? '#ffffff' : 'var(--text-primary)',
+                              }}
+                            >
+                              {locale === 'ar' ? fp.nameAr : fp.nameEn}
                             </button>
                           );
                         })}
@@ -1049,20 +1090,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     {/* Quick Font Scale & Clarity */}
                     <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <div className="inline-flex items-center gap-1 rounded-xl border p-0.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="inline-flex items-center gap-1 rounded-xl border p-0.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}>
                         <button
                           type="button"
                           onClick={() => setFontScale(Math.max(85, fontScale - 5))}
                           className="h-6 w-6 rounded-lg text-xs font-extrabold hover:bg-white/10 cursor-pointer"
+                          style={{ color: 'var(--text-primary)' }}
                           title={locale === 'ar' ? 'تصغير الخط' : 'Smaller text'}
                         >
                           -
                         </button>
-                        <span className="font-num px-1.5 text-[10.5px] font-extrabold">{fmtNum(fontScale, 0)}%</span>
+                        <span className="font-num px-1.5 text-[11px] font-extrabold" style={{ color: 'var(--text-primary)' }}>{fmtNum(fontScale, 0)}%</span>
                         <button
                           type="button"
                           onClick={() => setFontScale(Math.min(135, fontScale + 5))}
                           className="h-6 w-6 rounded-lg text-xs font-extrabold hover:bg-white/10 cursor-pointer"
+                          style={{ color: 'var(--text-primary)' }}
                           title={locale === 'ar' ? 'تكبير الخط' : 'Larger text'}
                         >
                           +
@@ -1071,11 +1114,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         onClick={() => setTextClarity(textClarity === 'high' ? 'standard' : 'high')}
-                        className="rounded-xl border px-2.5 py-1 text-[10.5px] font-bold cursor-pointer"
+                        className="rounded-xl border px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                         style={{
-                          background: textClarity === 'high' ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))' : 'var(--bg-elevated)',
-                          borderColor: textClarity === 'high' ? 'var(--accent)' : 'var(--border-subtle)',
-                          color: textClarity === 'high' ? 'var(--accent-bright)' : 'var(--text-secondary)',
+                          background:
+                            textClarity === 'high'
+                              ? 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)'
+                              : 'var(--bg-elevated)',
+                          borderColor: textClarity === 'high' ? 'var(--accent-deep)' : 'var(--border-medium)',
+                          color: textClarity === 'high' ? '#ffffff' : 'var(--text-primary)',
                         }}
                       >
                         {locale === 'ar' ? (textClarity === 'high' ? 'وضوح عالٍ ✓' : 'وضوح عادي') : textClarity === 'high' ? 'High Clarity ✓' : 'Standard'}

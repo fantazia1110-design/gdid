@@ -2731,19 +2731,19 @@ export function CostingView() {
               </div>
             </div>
             <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-slate-300">تشغيل ومرافق</div>
+              <div className="text-[10px] font-bold text-white/90">تشغيل ومرافق</div>
               <div className="font-num text-sm font-black text-white mt-0.5">{fmtMoney(opCalc.factoryTotal + opCalc.customTotal)}</div>
             </div>
             <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-slate-300">تغليف / قطعة</div>
+              <div className="text-[10px] font-bold text-white/90">تغليف / {productUnitLabel}</div>
               <div className="font-num text-sm font-black text-white mt-0.5">{fmtMoney(opCalc.packPerUnit)}</div>
             </div>
             <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-slate-300">نسبة الهادر</div>
+              <div className="text-[10px] font-bold text-white/90">نسبة الهادر</div>
               <div className="font-num text-sm font-black text-white mt-0.5">{fmtNum(wastePct, 1)}%</div>
             </div>
             <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
-              <div className="text-[10px] font-bold text-slate-300">الضريبة</div>
+              <div className="text-[10px] font-bold text-white/90">الضريبة</div>
               <div className="font-num text-sm font-black text-white mt-0.5">{fmtNum(taxPct, 1)}%</div>
             </div>
           </div>
