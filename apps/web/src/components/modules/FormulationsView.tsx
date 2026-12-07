@@ -2503,7 +2503,10 @@ export function FormulationsView() {
                           className="flex items-center justify-between gap-2 pt-2 border-t text-xs"
                           style={{ borderColor: 'var(--border-subtle)' }}
                         >
-                          <span className="text-[11px] font-semibold" style={{ color: isMajorCost ? '#fbbf24' : 'var(--text-muted)' }}>
+                          <span
+                            className={`text-[11px] font-semibold ${isMajorCost ? 'text-amber-400' : ''}`}
+                            style={isMajorCost ? undefined : { color: 'var(--text-muted)' }}
+                          >
                             <span className="font-num font-bold">{costShareLabel}</span> {isAr ? 'من التكلفة' : 'of cost'}
                           </span>
                           <span className="font-num font-extrabold text-[13px]">{fmtMoney(ing.lineCost)}</span>
@@ -2749,7 +2752,10 @@ export function FormulationsView() {
                                 {fmtMoney(ing.lineCost)}
                               </div>
                               <div className="mt-1 flex items-center justify-center gap-1.5 text-[10.5px]">
-                                <span style={{ color: isMajorCost ? '#fbbf24' : 'var(--text-muted)' }}>
+                                <span
+                                  className={isMajorCost ? 'text-amber-400 font-semibold' : undefined}
+                                  style={isMajorCost ? undefined : { color: 'var(--text-muted)' }}
+                                >
                                   <span className="font-num font-bold">{costShareLabel}</span>{' '}
                                   <span>{isAr ? 'من التكلفة' : 'of cost'}</span>
                                 </span>
@@ -4109,11 +4115,13 @@ export function FormulationsView() {
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold ${
+                    Math.abs(totalPct - 100) <= 0.01 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
                   style={
                     Math.abs(totalPct - 100) <= 0.01
-                      ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)', color: '#10b981' }
-                      : { background: 'rgba(244,63,94,0.12)', borderColor: 'rgba(244,63,94,0.38)', color: '#fb7185' }
+                      ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)' }
+                      : { background: 'rgba(244,63,94,0.12)', borderColor: 'rgba(244,63,94,0.38)' }
                   }
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${Math.abs(totalPct - 100) <= 0.01 ? 'bg-emerald-400' : 'bg-rose-400'}`} />
@@ -4457,11 +4465,15 @@ export function FormulationsView() {
             <div className="bravo-table-bar flex items-center justify-between gap-2">
               <span className="font-extrabold text-xs">جدول نسب الإصدار الجديد</span>
               <span
-                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold ${
+                  Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
+                    ? 'text-emerald-400'
+                    : 'text-amber-400'
+                }`}
                 style={
                   Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
-                    ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)', color: '#10b981' }
-                    : { background: 'rgba(245,158,11,0.12)', borderColor: 'rgba(245,158,11,0.38)', color: '#fbbf24' }
+                    ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)' }
+                    : { background: 'rgba(245,158,11,0.12)', borderColor: 'rgba(245,158,11,0.38)' }
                 }
               >
                 المجموع: {verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0).toFixed(2)}%

@@ -515,6 +515,13 @@ export function CostingView() {
         fontSize: 12,
         fontWeight: 700,
       };
+  const chartTooltipTextStyle: React.CSSProperties = {
+    color: isLightTheme ? '#020617' : '#f8fafc',
+    fontWeight: 700,
+  };
+  const chartGridStroke = isLightTheme ? '#cbd5e1' : '#334155';
+  const chartAxisPrimaryFill = isLightTheme ? '#0f172a' : '#cbd5e1';
+  const chartAxisMutedFill = isLightTheme ? '#334155' : '#94a3b8';
   const currSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
   const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg';
@@ -1188,7 +1195,7 @@ export function CostingView() {
           deep: SOLID_GREEN_DEEP,
           card: SOLID_GREEN_CARD,
           border: '#059669',
-          text: '#10b981',
+          text: isLightTheme ? '#047857' : '#34d399',
           subText: '#d1fae5',
           badgeLabel: 'الطلبية رابحة',
           headline: 'صافي الربح المتوقع على الطلبية',
@@ -1200,7 +1207,7 @@ export function CostingView() {
             deep: SOLID_RED_DEEP,
             card: SOLID_RED_CARD,
             border: '#dc2626',
-            text: '#f87171',
+            text: isLightTheme ? '#b91c1c' : '#f87171',
             subText: '#fee2e2',
             badgeLabel: 'تنبيه: الطلبية خاسرة',
             headline: 'صافي الخسارة المتوقعة على الطلبية',
@@ -1211,7 +1218,7 @@ export function CostingView() {
             deep: SOLID_SLATE_DEEP,
             card: '#0f172a',
             border: '#475569',
-            text: '#cbd5e1',
+            text: isLightTheme ? '#334155' : '#cbd5e1',
             subText: '#e2e8f0',
             badgeLabel: 'نقطة تعادل',
             headline: 'لا ربح ولا خسارة على الطلبية',
@@ -2130,7 +2137,7 @@ export function CostingView() {
                         : isOutcomeColored
                           ? summaryTheme.text
                           : t.done
-                            ? '#10b981'
+                            ? (isLightTheme ? '#047857' : '#34d399')
                             : 'var(--text-muted)',
                     }}
                   >
@@ -2645,7 +2652,11 @@ export function CostingView() {
                     <td colSpan={2} className="font-extrabold text-xs">الإجمالي</td>
                     <td
                       className="font-num font-black text-xs"
-                      style={{ color: isPctBalanced ? '#10b981' : '#f87171' }}
+                      style={{
+                        color: isPctBalanced
+                          ? (isLightTheme ? '#047857' : '#34d399')
+                          : (isLightTheme ? '#be123c' : '#f87171'),
+                      }}
                     >
                       {fmtNum(ingCalc.totalPct, 2)}%
                     </td>
@@ -4025,6 +4036,8 @@ export function CostingView() {
                     <Tooltip
                       formatter={(val: number) => fmtMoneyText(val)}
                       contentStyle={chartTooltipStyle}
+                      itemStyle={chartTooltipTextStyle}
+                      labelStyle={chartTooltipTextStyle}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -4062,15 +4075,17 @@ export function CostingView() {
               <div className="h-72 w-full" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={comparisonChartData} margin={{ top: 16, right: 16, left: 10, bottom: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="name" tick={{ fill: '#cbd5e1', fontSize: 11, fontWeight: 700 }} />
-                    <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+                    <XAxis dataKey="name" tick={{ fill: chartAxisPrimaryFill, fontSize: 11, fontWeight: 700 }} />
+                    <YAxis tick={{ fill: chartAxisMutedFill, fontSize: 11 }} />
                     <Tooltip
                       formatter={(val: number, _name, item) => {
                         const raw = (item?.payload as { raw?: number } | undefined)?.raw;
                         return fmtMoneyText(raw !== undefined ? raw : val);
                       }}
                       contentStyle={chartTooltipStyle}
+                      itemStyle={chartTooltipTextStyle}
+                      labelStyle={chartTooltipTextStyle}
                     />
                     <Bar dataKey="value" radius={[10, 10, 0, 0]} maxBarSize={72}>
                       {comparisonChartData.map((entry) => (
@@ -4106,9 +4121,9 @@ export function CostingView() {
               <div className="h-72 w-full" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={breakEvenChartData} margin={{ top: 14, right: 16, left: 10, bottom: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis dataKey="units" tick={{ fill: '#cbd5e1', fontSize: 11 }} />
-                    <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+                    <XAxis dataKey="units" tick={{ fill: chartAxisPrimaryFill, fontSize: 11 }} />
+                    <YAxis tick={{ fill: chartAxisMutedFill, fontSize: 11 }} />
                     <Tooltip
                       formatter={(val: number, key: string) => [
                         fmtMoneyText(val),
@@ -4116,6 +4131,8 @@ export function CostingView() {
                       ]}
                       labelFormatter={(u) => `${u} قطعة`}
                       contentStyle={chartTooltipStyle}
+                      itemStyle={chartTooltipTextStyle}
+                      labelStyle={chartTooltipTextStyle}
                     />
                     <Area type="monotone" dataKey="cost" stroke="#ea580c" strokeWidth={2.5} fill="#ea580c" fillOpacity={0.22} />
                     <Area type="monotone" dataKey="revenue" stroke="#059669" strokeWidth={2.5} fill="#059669" fillOpacity={0.22} />
@@ -4145,12 +4162,14 @@ export function CostingView() {
               <div className="h-72 w-full" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={topIngredientsChart} layout="vertical" margin={{ top: 8, right: 20, left: 10, bottom: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                    <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 11 }} />
-                    <YAxis type="category" dataKey="name" width={120} tick={{ fill: '#cbd5e1', fontSize: 10.5, fontWeight: 700 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+                    <XAxis type="number" tick={{ fill: chartAxisMutedFill, fontSize: 11 }} />
+                    <YAxis type="category" dataKey="name" width={120} tick={{ fill: chartAxisPrimaryFill, fontSize: 10.5, fontWeight: 700 }} />
                     <Tooltip
                       formatter={(val: number) => [fmtMoneyText(val), 'التكلفة']}
                       contentStyle={chartTooltipStyle}
+                      itemStyle={chartTooltipTextStyle}
+                      labelStyle={chartTooltipTextStyle}
                     />
                     <Bar dataKey="cost" fill="#0284c7" radius={[0, 8, 8, 0]} maxBarSize={26} />
                   </BarChart>
@@ -4182,15 +4201,17 @@ export function CostingView() {
             <div className="h-64 w-full" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={marginSensitivityData} margin={{ top: 12, right: 16, left: 10, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                  <XAxis dataKey="margin" tick={{ fill: '#cbd5e1', fontSize: 11, fontWeight: 700 }} />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} />
+                  <XAxis dataKey="margin" tick={{ fill: chartAxisPrimaryFill, fontSize: 11, fontWeight: 700 }} />
+                  <YAxis tick={{ fill: chartAxisMutedFill, fontSize: 11 }} />
                   <Tooltip
                     formatter={(val: number, _k, item) => {
                       const p = (item?.payload as { price?: number } | undefined)?.price ?? 0;
                       return [`${fmtMoneyText(val)} (سعر القطعة: ${fmtMoneyText(p)})`, 'صافي ربح الطلبية'];
                     }}
                     contentStyle={chartTooltipStyle}
+                    itemStyle={chartTooltipTextStyle}
+                    labelStyle={chartTooltipTextStyle}
                   />
                   <Bar dataKey="profit" radius={[8, 8, 0, 0]} maxBarSize={52}>
                     {marginSensitivityData.map((d) => (
@@ -4278,7 +4299,14 @@ export function CostingView() {
                         <td className="font-num text-xs">{fmtNum(Number(s.result?.expectedUnitsAfterWaste || 0), 0)}</td>
                         <td className="font-num text-xs">{fmtMoney(s.result?.unitCost || 0)}</td>
                         <td className="font-num text-xs font-bold">{fmtMoney(s.result?.effectiveSellingPrice || s.result?.suggestedSellingPrice || 0)}</td>
-                        <td className="font-num text-xs font-extrabold" style={{ color: isLoss ? '#f87171' : '#10b981' }}>
+                        <td
+                          className="font-num text-xs font-extrabold"
+                          style={{
+                            color: isLoss
+                              ? (isLightTheme ? '#be123c' : '#f87171')
+                              : (isLightTheme ? '#047857' : '#34d399'),
+                          }}
+                        >
                           {fmtMoney(s.result?.unitProfit || 0)}
                         </td>
                         <td className="font-num text-xs">{fmtNum(Number(s.result?.breakEvenUnits || 0), 0)}</td>
@@ -4290,7 +4318,14 @@ export function CostingView() {
                             {fmtNum(Number(s.result?.profitMarginPct || 0), 1)}%
                           </span>
                         </td>
-                        <td className="font-num text-xs font-black" style={{ color: isLoss ? '#f87171' : '#10b981' }}>
+                        <td
+                          className="font-num text-xs font-black"
+                          style={{
+                            color: isLoss
+                              ? (isLightTheme ? '#be123c' : '#f87171')
+                              : (isLightTheme ? '#047857' : '#34d399'),
+                          }}
+                        >
                           {fmtMoney(ordProfit)}
                         </td>
                         <td>

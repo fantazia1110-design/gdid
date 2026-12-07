@@ -996,7 +996,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 <span className="flex items-center gap-1.5 text-xs font-extrabold truncate">
                                   <span className="truncate">{getCurrencyName(c.code, currencyDisplayLocale)}</span>
                                   {c.code === 'USD' && (
-                                    <span className="rounded-full bg-emerald-500/25 border border-emerald-300/50 px-1.5 py-[1px] text-[9px] font-black text-emerald-100">
+                                    <span
+                                      className="rounded-full border px-1.5 py-[1px] text-[9px] font-black text-white"
+                                      style={{
+                                        background: isCur ? 'rgba(0,0,0,0.32)' : '#047857',
+                                        borderColor: isCur ? 'rgba(255,255,255,0.45)' : '#065f46',
+                                      }}
+                                    >
                                       {locale === 'ar' ? 'المرجع' : locale === 'fr' ? 'Référence' : 'Anchor'}
                                     </span>
                                   )}

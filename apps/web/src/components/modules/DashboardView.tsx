@@ -859,10 +859,12 @@ export function DashboardView() {
                           <stop offset="95%" stopColor={activeWorld === 'detergents' ? '#a855f7' : '#38bdf8'} stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="rgba(148,163,184,0.12)" />
-                      <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#8b95ad', fontSize: 11 }} />
-                      <YAxis axisLine={false} tickLine={false} tick={{ fill: '#8b95ad', fontSize: 11 }} />
+                      <CartesianGrid strokeDasharray="3 6" vertical={false} stroke={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.12)'} />
+                      <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: isLight ? '#334155' : '#94a3b8', fontSize: 11, fontWeight: 600 }} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fill: isLight ? '#334155' : '#94a3b8', fontSize: 11, fontWeight: 600 }} />
                       <Tooltip
+                        labelStyle={{ color: isLight ? '#020617' : '#f8fafc', fontWeight: 800 }}
+                        itemStyle={{ color: isLight ? '#0f172a' : '#f8fafc', fontWeight: 700 }}
                         contentStyle={
                           isLight
                             ? {

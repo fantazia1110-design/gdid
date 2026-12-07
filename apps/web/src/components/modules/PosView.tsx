@@ -414,7 +414,7 @@ export function PosView() {
               {discountAmt > 0 && (
                 <div className="flex justify-between">
                   <span style={{ color: 'var(--text-muted)' }}>الخصم ({fmtNum(discountPct, 0)}%)</span>
-                  <span className="font-num font-bold" style={{ color: '#f43f5e' }}>-{fmtMoney(discountAmt)}</span>
+                  <span className="font-num font-bold text-rose-400">-{fmtMoney(discountAmt)}</span>
                 </div>
               )}
               <div className="flex justify-between">

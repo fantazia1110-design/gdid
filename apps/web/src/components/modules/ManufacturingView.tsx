@@ -435,7 +435,10 @@ export function ManufacturingView() {
                         <td className="text-end font-num text-emerald-400 font-extrabold bravo-col-emphasis whitespace-nowrap">
                           {fmtNum(m.issued_qty, 3)}
                         </td>
-                        <td className="text-end font-num whitespace-nowrap" style={{ color: Number(m.shortage_qty) > 0 ? '#fb7185' : 'var(--text-muted)' }}>
+                        <td
+                          className={`text-end font-num whitespace-nowrap ${Number(m.shortage_qty) > 0 ? 'text-rose-400 font-extrabold' : ''}`}
+                          style={Number(m.shortage_qty) > 0 ? undefined : { color: 'var(--text-muted)' }}
+                        >
                           {Number(m.shortage_qty) > 0 ? fmtNum(m.shortage_qty, 2) : '—'}
                         </td>
                         <td className="text-end font-num font-bold whitespace-nowrap">

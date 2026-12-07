@@ -1402,11 +1402,11 @@ export function SettingsView() {
                   locale={currencyDisplayLocale}
                 />
                 <span
-                  className="rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
+                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${fxMeta.isLive ? 'text-emerald-400' : ''}`}
                   style={{
-                    background: fxMeta.isLive ? 'rgba(16,185,129,0.18)' : 'var(--surface-pill)',
-                    borderColor: fxMeta.isLive ? 'rgba(52,211,153,0.45)' : 'var(--border-subtle)',
-                    color: fxMeta.isLive ? '#6ee7b7' : 'var(--text-secondary)',
+                    background: fxMeta.isLive ? 'rgba(16,185,129,0.16)' : 'var(--surface-pill)',
+                    borderColor: fxMeta.isLive ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)',
+                    ...(fxMeta.isLive ? {} : { color: 'var(--text-secondary)' }),
                   }}
                 >
                   {fxMeta.isLive

@@ -1553,7 +1553,13 @@ export function ControlPlaneView() {
                         />
                       </div>
                       <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                        التحديث من الدولار: <strong style={{ color: fxMeta.autoSync ? '#34d399' : 'var(--text-secondary)' }}>{fxMeta.autoSync ? 'تلقائي مفعّل' : 'يدوي'}</strong>
+                        التحديث من الدولار:{' '}
+                        <strong
+                          className={fxMeta.autoSync ? 'text-emerald-400' : undefined}
+                          style={fxMeta.autoSync ? undefined : { color: 'var(--text-secondary)' }}
+                        >
+                          {fxMeta.autoSync ? 'تلقائي مفعّل' : 'يدوي'}
+                        </strong>
                       </div>
                       <button
                         type="button"
