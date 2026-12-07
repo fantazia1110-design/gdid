@@ -44,7 +44,7 @@ export const users = pgTable('users', {
   isActive: boolean('is_active').notNull().default(true),
   seatActive: boolean('seat_active').notNull().default(true),
   language: text('language').notNull().default('ar'),
-  numeralStyle: text('numeral_style').notNull().default('auto'),
+  numeralStyle: text('numeral_style').notNull().default('western'),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

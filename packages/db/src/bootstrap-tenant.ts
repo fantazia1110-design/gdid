@@ -211,7 +211,7 @@ export async function bootstrapTenantDatabase(
   const adminId = generateUuid();
   await conn.queryRaw(
     `INSERT INTO public.users (id, email, password_hash, full_name, role_code, is_active, seat_active, language, numeral_style)
-     VALUES ($1, $2, $3, $4, 'company_admin', TRUE, TRUE, 'ar', 'auto')
+     VALUES ($1, $2, $3, $4, 'company_admin', TRUE, TRUE, 'ar', 'western')
      ON CONFLICT (email) DO NOTHING`,
     [adminId, options.adminEmail.toLowerCase().trim(), hashPassword(options.adminPassword), options.adminName]
   );

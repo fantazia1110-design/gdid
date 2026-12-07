@@ -698,6 +698,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const savedNum = readSafeStorage('local', 'bravo_numerals');
     if (isValidNumeralStyle(savedNum)) loadedPol.style = savedNum;
+    // One-time migration when default numeral script changed from 'auto' to 'western' (123)
+    const migratedWestern = readSafeStorage('local', 'bravo_numeral_default_western_v1');
+    if (!migratedWestern) {
+      if (loadedPol.style === 'auto') {
+        loadedPol.style = 'western';
+        writeSafeStorage('local', 'bravo_numerals', 'western');
+        writeSafeStorage('local', 'bravo_numeral_policy_v1', JSON.stringify(loadedPol));
+      }
+      writeSafeStorage('local', 'bravo_numeral_default_western_v1', '1');
+    }
     numeralPolicyRef.current = loadedPol;
     setNumeralPolicyState(loadedPol);
     const savedUnitDisplay = readSafeStorage('local', 'bravo_unit_label_display_v1');
@@ -1284,7 +1294,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (values['localization.numeralStyle']) {
       const srvNum = String(values['localization.numeralStyle'].value);
       if (isValidNumeralStyle(srvNum)) {
-        numPatch.style = values['localization.numeralStyle'].enabled ? srvNum : 'auto';
+        numPatch.style = values['localization.numeralStyle'].enabled ? srvNum : 'western';
       }
     }
     if (values['localization.arabicDecimalSep']) {

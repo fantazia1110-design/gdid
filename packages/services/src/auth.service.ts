@@ -83,7 +83,7 @@ export async function login(input: LoginInput, manager: MultiTenantDbManager = g
         companyName: defaultTenant[0]?.company_name ?? 'BRAVO Platform',
         baseCurrency: defaultTenant[0]?.base_currency ?? 'EGP',
         language: 'ar',
-        numeralStyle: 'auto',
+        numeralStyle: 'western',
       },
       license: licenseInfo,
     };
@@ -145,7 +145,7 @@ export async function login(input: LoginInput, manager: MultiTenantDbManager = g
         companyName: tenant.company_name,
         baseCurrency: tenant.base_currency,
         language: 'ar',
-        numeralStyle: 'auto',
+        numeralStyle: 'western',
       },
       license: await getTenantActiveLicenseStatus(tenant.slug, manager),
     };
@@ -276,7 +276,7 @@ export async function verifySession(
       companyName: tenant?.company_name ?? 'BRAVO Platform',
       baseCurrency: tenant?.base_currency ?? 'EGP',
       language: 'ar',
-      numeralStyle: 'auto',
+      numeralStyle: 'western',
       deviceId: 'central-admin',
     };
   }

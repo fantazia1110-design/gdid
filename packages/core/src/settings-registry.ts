@@ -257,7 +257,7 @@ export const DEFAULT_SETTINGS_SPECS: SettingItemSpec[] = [
     labelAr: 'نظام الأرقام التلقائي (عربي / إنجليزي)',
     labelEn: 'Automatic numeral system (Arabic / English)',
     type: 'select',
-    defaultValue: 'auto',
+    defaultValue: 'western',
     defaultEnabled: true,
     options: [
       { value: 'auto', labelAr: 'تلقائي حسب لغة البرنامج (عربي ١٢٣ / إنجليزي 123)', labelEn: 'Auto by UI language (AR ١٢٣ / EN-FR 123)', labelFr: 'Automatique (AR ١٢٣ / EN-FR 123)' },

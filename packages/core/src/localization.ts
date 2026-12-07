@@ -25,7 +25,7 @@ export interface NumeralFormatPolicy {
 }
 
 export const DEFAULT_NUMERAL_POLICY: NumeralFormatPolicy = {
-  style: 'auto',
+  style: 'western',
   arabicDecimalSep: 'momayyez',
   thousandsSep: 'auto',
   arabicPercentSign: 'standard',

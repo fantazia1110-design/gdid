@@ -299,7 +299,7 @@ export function formatUsdPegLabel(
   code: string,
   rate: number,
   locale: 'ar' | 'en' | 'fr' = 'ar',
-  numeralStyle: NumeralStyle = 'auto',
+  numeralStyle: NumeralStyle = 'western',
   fmtOpts?: NumeralFormatOptions
 ): string {
   const upper = (code || 'EGP').toUpperCase();

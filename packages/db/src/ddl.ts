@@ -260,7 +260,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   seat_active BOOLEAN NOT NULL DEFAULT TRUE,
   language TEXT NOT NULL DEFAULT 'ar',
-  numeral_style TEXT NOT NULL DEFAULT 'auto',
+  numeral_style TEXT NOT NULL DEFAULT 'western',
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
