@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   poweredByHeader: false,
   compress: true,
+  experimental: {
+    optimizePackageImports: ['framer-motion', 'recharts'],
+  },
   images: {
     unoptimized: true,
   },

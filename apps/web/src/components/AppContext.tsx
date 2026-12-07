@@ -199,7 +199,7 @@ const DEFAULT_VISUAL: VisualConfig = {
   glowEffects: true,
   zoomPreview: true,
   skeletonShimmer: true,
-  durationMs: 220,
+  durationMs: 150,
   glassmorphism: true,
   elevationShadows: true,
   ambientGradients: true,
@@ -666,42 +666,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Universal 60fps pointer-tracking radial spotlight across ALL 17 pages
+  // Universal 120fps pointer-tracking radial spotlight (WeakMap rect cache + auto-paused during active scrolling)
   useEffect(() => {
-    if (!visual.glowEffects && !visual.hoverEffects) return;
+    if (!visual.glowEffects) return;
     let rafId = 0;
+    let scrollTimer = 0;
+    let isScrolling = false;
     let pendingEvent: PointerEvent | null = null;
+    let rectCache = new WeakMap<HTMLElement, { left: number; top: number; ts: number }>();
     const selector = '.bravo-card, .bravo-kpi-card, .bravo-tile-interactive, .bravo-table-shell';
+
+    const invalidateRects = () => {
+      rectCache = new WeakMap();
+    };
+
+    const onScroll = () => {
+      isScrolling = true;
+      invalidateRects();
+      if (scrollTimer) window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        isScrolling = false;
+        scrollTimer = 0;
+      }, 120);
+    };
 
     const flush = () => {
       rafId = 0;
+      if (isScrolling) {
+        pendingEvent = null;
+        return;
+      }
       const e = pendingEvent;
       pendingEvent = null;
       if (!e || !(e.target instanceof Element)) return;
-      let node: Element | null = e.target.closest(selector);
-      let depth = 0;
-      while (node && depth < 2) {
-        const el = node as HTMLElement;
+      const node = e.target.closest(selector);
+      if (!node) return;
+      const el = node as HTMLElement;
+      const now = performance.now();
+      let cached = rectCache.get(el);
+      if (!cached || now - cached.ts > 300) {
         const rect = el.getBoundingClientRect();
-        el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-        el.style.setProperty('--my', `${e.clientY - rect.top}px`);
-        node = el.parentElement ? el.parentElement.closest(selector) : null;
-        depth += 1;
+        cached = { left: rect.left, top: rect.top, ts: now };
+        rectCache.set(el, cached);
       }
+      el.style.setProperty('--mx', `${Math.round(e.clientX - cached.left)}px`);
+      el.style.setProperty('--my', `${Math.round(e.clientY - cached.top)}px`);
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (isScrolling || e.pointerType === 'touch') return;
       pendingEvent = e;
       if (!rafId) rafId = requestAnimationFrame(flush);
     };
 
     document.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('resize', invalidateRects, { passive: true });
     return () => {
       document.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('scroll', onScroll, { capture: true });
+      window.removeEventListener('resize', invalidateRects);
       if (rafId) cancelAnimationFrame(rafId);
+      if (scrollTimer) window.clearTimeout(scrollTimer);
     };
-  }, [visual.glowEffects, visual.hoverEffects]);
+  }, [visual.glowEffects]);
 
   // Network listeners + initial queue load
   useEffect(() => {
@@ -2223,113 +2251,205 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  const contextValue = useMemo(
+    () => ({
+      user,
+      license,
+      availableTenants,
+      authLoading,
+      activeSection,
+      setActiveSection,
+      activeWorld,
+      enterWorld,
+      exitToWorldSelector,
+      worldSwitchCounter,
+      locale,
+      setLocale,
+      rtl,
+      numeralStyle,
+      effectiveNumeralStyle,
+      setNumeralStyle,
+      numeralPolicy,
+      numeralFormatOpts,
+      updateNumeralPolicy,
+      resetNumeralPolicy,
+      uiFont,
+      setUiFont,
+      numFont,
+      setNumFont,
+      fontScale,
+      setFontScale,
+      textClarity,
+      setTextClarity,
+      units,
+      activeUnits,
+      containerUnits,
+      cartonUnits,
+      unitLabelDisplay,
+      setUnitLabelDisplay,
+      setUnitsFromServer,
+      refreshUnits,
+      fmtUnit,
+      activeCurrency,
+      setActiveCurrency,
+      currencyPolicy,
+      currencyDisplayLocale,
+      updateCurrencyPolicy,
+      resetCurrencyPolicy,
+      usdRates,
+      fxMeta,
+      fxSyncing,
+      setAutoSyncFx,
+      refreshFxRates,
+      updateSingleUsdRate,
+      convertAmount,
+      settingsTabHint,
+      openSettingsTab,
+      clearSettingsTabHint,
+      sectionTheming,
+      setSectionTheming,
+      visual,
+      setVisual,
+      updateVisualPolicy,
+      setTheme,
+      tr,
+      fmtNum,
+      fmtDigits,
+      parseNum,
+      fmtMoney,
+      fmtMoneyText,
+      isOnline,
+      simulatedOffline,
+      setSimulatedOffline,
+      offlineQueue,
+      enqueueOffline,
+      syncNow,
+      clearSyncedQueue,
+      syncing,
+      realtimeStatus,
+      realtimePeers,
+      lastRealtimeEvent,
+      realtimePendingRefresh,
+      applyRealtimeRefresh,
+      swStatus,
+      canInstallPwa,
+      triggerPwaInstall,
+      deviceId,
+      offlineBackend,
+      viewModes,
+      setSectionViewMode,
+      toast,
+      toasts,
+      dismissToast,
+      apiFetch,
+      downloadExport,
+      completeLogin,
+      refreshAuth,
+      logoutUser,
+      switchTenant,
+      tenantSwitchCounter,
+      lightboxImage,
+      setLightboxImage,
+      globalSearch,
+      setGlobalSearch,
+      focusDepartment,
+      setFocusDepartment,
+      applyServerSettingsMap,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      user,
+      license,
+      availableTenants,
+      authLoading,
+      activeSection,
+      activeWorld,
+      worldSwitchCounter,
+      locale,
+      rtl,
+      numeralStyle,
+      effectiveNumeralStyle,
+      numeralPolicy,
+      numeralFormatOpts,
+      uiFont,
+      numFont,
+      fontScale,
+      textClarity,
+      units,
+      activeUnits,
+      containerUnits,
+      cartonUnits,
+      unitLabelDisplay,
+      activeCurrency,
+      currencyPolicy,
+      currencyDisplayLocale,
+      usdRates,
+      fxMeta,
+      fxSyncing,
+      settingsTabHint,
+      sectionTheming,
+      visual,
+      isOnline,
+      simulatedOffline,
+      offlineQueue,
+      syncing,
+      realtimeStatus,
+      realtimePeers,
+      lastRealtimeEvent,
+      realtimePendingRefresh,
+      swStatus,
+      canInstallPwa,
+      deviceId,
+      offlineBackend,
+      viewModes,
+      toasts,
+      tenantSwitchCounter,
+      lightboxImage,
+      globalSearch,
+      focusDepartment,
+      tr,
+      fmtNum,
+      fmtDigits,
+      parseNum,
+      fmtMoney,
+      fmtMoneyText,
+      fmtUnit,
+      convertAmount,
+      apiFetch,
+      downloadExport,
+      setTheme,
+      toast,
+      dismissToast,
+      enterWorld,
+      exitToWorldSelector,
+      openSettingsTab,
+      clearSettingsTabHint,
+      updateVisualPolicy,
+      updateNumeralPolicy,
+      resetNumeralPolicy,
+      updateCurrencyPolicy,
+      resetCurrencyPolicy,
+      setUnitsFromServer,
+      refreshUnits,
+      setAutoSyncFx,
+      refreshFxRates,
+      updateSingleUsdRate,
+      enqueueOffline,
+      syncNow,
+      clearSyncedQueue,
+      applyRealtimeRefresh,
+      triggerPwaInstall,
+      setSectionViewMode,
+      completeLogin,
+      refreshAuth,
+      logoutUser,
+      switchTenant,
+      applyServerSettingsMap,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        license,
-        availableTenants,
-        authLoading,
-        activeSection,
-        setActiveSection,
-        activeWorld,
-        enterWorld,
-        exitToWorldSelector,
-        worldSwitchCounter,
-        locale,
-        setLocale,
-        rtl,
-        numeralStyle,
-        effectiveNumeralStyle,
-        setNumeralStyle,
-        numeralPolicy,
-        numeralFormatOpts,
-        updateNumeralPolicy,
-        resetNumeralPolicy,
-        uiFont,
-        setUiFont,
-        numFont,
-        setNumFont,
-        fontScale,
-        setFontScale,
-        textClarity,
-        setTextClarity,
-        units,
-        activeUnits,
-        containerUnits,
-        cartonUnits,
-        unitLabelDisplay,
-        setUnitLabelDisplay,
-        setUnitsFromServer,
-        refreshUnits,
-        fmtUnit,
-        activeCurrency,
-        setActiveCurrency,
-        currencyPolicy,
-        currencyDisplayLocale,
-        updateCurrencyPolicy,
-        resetCurrencyPolicy,
-        usdRates,
-        fxMeta,
-        fxSyncing,
-        setAutoSyncFx,
-        refreshFxRates,
-        updateSingleUsdRate,
-        convertAmount,
-        settingsTabHint,
-        openSettingsTab,
-        clearSettingsTabHint,
-        sectionTheming,
-        setSectionTheming,
-        visual,
-        setVisual,
-        updateVisualPolicy,
-        setTheme,
-        tr,
-        fmtNum,
-        fmtDigits,
-        parseNum,
-        fmtMoney,
-        fmtMoneyText,
-        isOnline,
-        simulatedOffline,
-        setSimulatedOffline,
-        offlineQueue,
-        enqueueOffline,
-        syncNow,
-        clearSyncedQueue,
-        syncing,
-        realtimeStatus,
-        realtimePeers,
-        lastRealtimeEvent,
-        realtimePendingRefresh,
-        applyRealtimeRefresh,
-        swStatus,
-        canInstallPwa,
-        triggerPwaInstall,
-        deviceId,
-        offlineBackend,
-        viewModes,
-        setSectionViewMode,
-        toast,
-        toasts,
-        dismissToast,
-        apiFetch,
-        downloadExport,
-        completeLogin,
-        refreshAuth,
-        logoutUser,
-        switchTenant,
-        tenantSwitchCounter,
-        lightboxImage,
-        setLightboxImage,
-        globalSearch,
-        setGlobalSearch,
-        focusDepartment,
-        setFocusDepartment,
-        applyServerSettingsMap,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

@@ -1582,7 +1582,7 @@ export function FormulationsView() {
                 />
                 <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex items-center gap-1.5">
                   {!activeWorld && <DeptBadge department={f.department} />}
-                  <span className="rounded-full bg-black/65 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/20">
+                  <span className="rounded-full bg-[#06080d]/92 px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/25">
                     v{f.current_version}
                   </span>
                 </div>

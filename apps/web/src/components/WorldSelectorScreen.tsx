@@ -138,7 +138,7 @@ export function WorldSelectorScreen() {
 
       {/* Minimal Executive Top Bar */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-2xl"
+        className="sticky top-0 z-30 border-b transform-gpu"
         style={{
           background: 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
           borderColor: 'var(--border-subtle)',

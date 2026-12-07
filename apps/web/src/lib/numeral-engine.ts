@@ -149,6 +149,8 @@ function applyToPlaceholder(
   }
 }
 
+const NON_WESTERN_DIGIT_OR_SEP_RE = /[\u0660-\u0669\u06F0-\u06F9\u066B\u066C\u066A]/;
+
 function walkAndApply(root: Node, config: AutoNumeralConfig): void {
   if (root.nodeType === Node.TEXT_NODE) {
     applyToTextNode(root as Text, config);
@@ -156,6 +158,18 @@ function walkAndApply(root: Node, config: AutoNumeralConfig): void {
   }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) {
     return;
+  }
+  // 120fps fast-path: in default 'western' mode, skip walking newly mounted subtrees that contain no Arabic-Indic/Persian digits or separators
+  if (
+    config.autoConvertDom &&
+    config.style === 'western' &&
+    !config.thousandsSep &&
+    root.nodeType === Node.ELEMENT_NODE
+  ) {
+    const txt = (root as Element).textContent;
+    if (txt && !NON_WESTERN_DIGIT_OR_SEP_RE.test(txt)) {
+      return;
+    }
   }
   if (root instanceof Element && isInsideSkippedContainer(root)) {
     if (root instanceof HTMLInputElement || root instanceof HTMLTextAreaElement) {

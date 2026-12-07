@@ -1,39 +1,75 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect } from 'react';
+import dynamic from 'next/dynamic';
+import { MotionConfig, motion } from 'framer-motion';
 import { AppProvider, useApp } from '../components/AppContext';
 import { LoginScreen } from '../components/LoginScreen';
 import { WorldSelectorScreen } from '../components/WorldSelectorScreen';
 import { AppShell } from '../components/AppShell';
 import { BravoLogo, ImageLightbox, ToastContainer } from '../components/ui';
-import { DashboardView } from '../components/modules/DashboardView';
-import { FormulationsView } from '../components/modules/FormulationsView';
-import { CostingView } from '../components/modules/CostingView';
-import { InventoryView } from '../components/modules/InventoryView';
-import { ManufacturingView } from '../components/modules/ManufacturingView';
-import { QcView } from '../components/modules/QcView';
-import { PurchasingView } from '../components/modules/PurchasingView';
-import { SalesView } from '../components/modules/SalesView';
-import { PosView } from '../components/modules/PosView';
-import { PartnersView } from '../components/modules/PartnersView';
-import { AccountingView } from '../components/modules/AccountingView';
-import { ReportsView } from '../components/modules/ReportsView';
-import { CoursesView } from '../components/modules/CoursesView';
-import { ControlPlaneView } from '../components/modules/ControlPlaneView';
-import { SyncCenterView } from '../components/modules/SyncCenterView';
-import { UpdateCenterView } from '../components/modules/UpdateCenterView';
-import { SettingsView } from '../components/modules/SettingsView';
+import { SECTION_LOADERS, scheduleIdleSectionPrefetch } from '../lib/view-loaders';
+
+function ViewChunkSkeleton() {
+  return (
+    <div className="space-y-4 py-2" aria-busy="true" aria-label="جاري التحميل">
+      <div
+        className="h-16 rounded-2xl border animate-pulse"
+        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="h-24 rounded-2xl border animate-pulse"
+            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+          />
+        ))}
+      </div>
+      <div
+        className="h-64 rounded-2xl border animate-pulse"
+        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+      />
+    </div>
+  );
+}
+
+const loading = () => <ViewChunkSkeleton />;
+
+const DashboardView = dynamic(SECTION_LOADERS.dashboard, { loading });
+const FormulationsView = dynamic(SECTION_LOADERS.formulations, { loading });
+const CostingView = dynamic(SECTION_LOADERS.costing, { loading });
+const InventoryView = dynamic(SECTION_LOADERS.inventory, { loading });
+const ManufacturingView = dynamic(SECTION_LOADERS.manufacturing, { loading });
+const QcView = dynamic(SECTION_LOADERS.qc, { loading });
+const PurchasingView = dynamic(SECTION_LOADERS.purchasing, { loading });
+const SalesView = dynamic(SECTION_LOADERS.sales, { loading });
+const PosView = dynamic(SECTION_LOADERS.pos, { loading });
+const PartnersView = dynamic(SECTION_LOADERS.partners, { loading });
+const AccountingView = dynamic(SECTION_LOADERS.accounting, { loading });
+const ReportsView = dynamic(SECTION_LOADERS.reports, { loading });
+const CoursesView = dynamic(SECTION_LOADERS.courses, { loading });
+const ControlPlaneView = dynamic(SECTION_LOADERS.control_plane, { loading });
+const SyncCenterView = dynamic(SECTION_LOADERS.sync_center, { loading });
+const UpdateCenterView = dynamic(SECTION_LOADERS.update_center, { loading });
+const SettingsView = dynamic(SECTION_LOADERS.settings, { loading });
 
 function BravoWorkspace() {
   const { user, authLoading, activeSection, activeWorld } = useApp();
+
+  // Warm the remaining route chunks lazily during browser idle frames so tab clicks feel instantaneous (0ms)
+  useEffect(() => {
+    if (!user || !activeWorld) return;
+    return scheduleIdleSectionPrefetch(Boolean(user.isSuperAdmin));
+  }, [user, activeWorld]);
 
   if (authLoading) {
     return (
       <div className="min-h-screen bravo-ambient flex flex-col items-center justify-center gap-5 px-4">
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
+          initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
           className="relative flex items-center justify-center"
         >
           <span
@@ -138,8 +174,13 @@ function BravoWorkspace() {
 
 export default function HomePage() {
   return (
-    <AppProvider>
-      <BravoWorkspace />
-    </AppProvider>
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <AppProvider>
+        <BravoWorkspace />
+      </AppProvider>
+    </MotionConfig>
   );
 }

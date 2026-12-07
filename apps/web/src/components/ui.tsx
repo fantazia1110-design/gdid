@@ -90,13 +90,35 @@ export function SpotlightCard({
   style?: React.CSSProperties;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const rafRef = useRef(0);
+  const posRef = useRef<{ x: number; y: number } | null>(null);
+  const rectRef = useRef<{ left: number; top: number; ts: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-    el.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    if (e.pointerType === 'touch') return;
+    posRef.current = { x: e.clientX, y: e.clientY };
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const el = ref.current;
+      const pt = posRef.current;
+      if (!el || !pt) return;
+      const now = performance.now();
+      let cached = rectRef.current;
+      if (!cached || now - cached.ts > 260) {
+        const r = el.getBoundingClientRect();
+        cached = { left: r.left, top: r.top, ts: now };
+        rectRef.current = cached;
+      }
+      el.style.setProperty('--mx', `${Math.round(pt.x - cached.left)}px`);
+      el.style.setProperty('--my', `${Math.round(pt.y - cached.top)}px`);
+    });
   };
 
   return (
@@ -2721,7 +2743,7 @@ export function ImageLightbox() {
  * For images whose ratio differs from the container, fills side/top edges with a soft blurred
  * ambient reflection of the same photograph so there are never harsh letterbox bars or cropped edges.
  */
-export function FullFrameImage({
+export const FullFrameImage = React.memo(function FullFrameImage({
   src,
   alt,
   className = '',
@@ -2749,6 +2771,7 @@ export function FullFrameImage({
           alt=""
           aria-hidden="true"
           loading={loading}
+          decoding="async"
           className="bravo-img-backdrop"
         />
       )}
@@ -2756,10 +2779,11 @@ export function FullFrameImage({
         src={resolved}
         alt={alt}
         loading={loading}
+        decoding="async"
         className={`bravo-img-full bravo-img-zoom select-none ${imgClassName}`}
       />
       {zoomable && (
-        <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-black/55 backdrop-blur-md opacity-0 transition-opacity duration-200 group-hover/img:opacity-100 shadow-lg">
+        <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-[#06080d]/85 opacity-0 transition-opacity duration-150 group-hover/img:opacity-100 shadow-lg">
           <Icon3D name="zoom_in" size="sm" glow={false} />
         </span>
       )}
@@ -2791,7 +2815,7 @@ export function FullFrameImage({
   }
 
   return <div className={`bravo-img-stage ${className}`}>{inner}</div>;
-}
+});
 
 const GENERIC_DEPT_IMG_RE =
   /(?:^|\/)images\/dept-(?:detergents|cosmetics|perfumes)\.(?:jpg|jpeg|png|webp)(?:[?#].*)?$/i;

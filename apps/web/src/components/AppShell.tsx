@@ -13,6 +13,7 @@ import { BravoLogo, BravoSelect, CurrencyBadge } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
+import { prefetchSectionChunk } from '@/lib/view-loaders';
 import { UI_FONT_PRESETS } from '@/lib/typography';
 import {
   formatUsdPegLabel,
@@ -243,13 +244,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.id}
                   type="button"
                   title={compact ? tr(item.labelKey) : undefined}
+                  onPointerEnter={() => prefetchSectionChunk(item.id)}
+                  onFocus={() => prefetchSectionChunk(item.id)}
                   onClick={() => {
                     setActiveSection(item.id);
                     if (closeOnClick) setDrawerOpen(false);
                   }}
                   className={`group relative w-full flex items-center ${
                     compact ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-1.5'
-                  } rounded-xl border text-[13px] font-bold transition-all cursor-pointer`}
+                  } rounded-xl border text-[13px] font-bold transition-[background-color,border-color,color,transform] duration-150 cursor-pointer`}
                   style={{
                     background: active ? undefined : 'var(--bg-elevated)',
                     borderColor: active ? 'transparent' : 'var(--border-subtle)',
@@ -260,7 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {active && (
                     <motion.span
                       layoutId={`nav-pill-${scope}`}
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      transition={{ type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }}
                       className="absolute inset-0 rounded-xl border border-white/25"
                       style={{
                         background: sectionTheming
@@ -326,7 +329,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bravo-ambient flex">
       {/* Desktop Luxury Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
       <aside
-        className={`bravo-shell-sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
+        className={`bravo-shell-sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e transform-gpu transition-[width] duration-200 ease-out z-30 no-print ${
           collapsed ? 'w-[74px]' : 'w-[74px] lg:w-[258px]'
         }`}
         style={{
@@ -443,7 +446,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Minimal, Calm Executive Top Bar */}
         <header
-          className="bravo-shell-topbar sticky top-0 z-40 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 border-b backdrop-blur-xl no-print"
+          className="bravo-shell-topbar sticky top-0 z-40 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 border-b transform-gpu no-print"
           style={{
             background: 'var(--bg-glass-strong)',
             borderColor: 'var(--border-subtle)',
@@ -1347,7 +1350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Floating Bottom Dock (<640px) */}
       <nav
-        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border backdrop-blur-2xl grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
+        className="sm:hidden fixed bottom-3 inset-x-3 z-30 h-16 rounded-2xl border transform-gpu grid grid-cols-5 items-center px-1.5 shadow-2xl no-print"
         style={{
           background: 'var(--bg-glass-strong)',
           borderColor: 'var(--border-medium)',
@@ -1361,6 +1364,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               key={id}
               type="button"
+              onPointerEnter={() => prefetchSectionChunk(id)}
+              onFocus={() => prefetchSectionChunk(id)}
               onClick={() => setActiveSection(id)}
               className="relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-bold min-w-0 rounded-xl cursor-pointer"
               style={{ color: active ? '#ffffff' : 'var(--text-muted)' }}
@@ -1368,7 +1373,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {active && (
                 <motion.span
                   layoutId="mobile-dock-pill"
-                  transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                  transition={{ type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }}
                   className="absolute inset-0.5 rounded-xl border border-white/25"
                   style={{
                     background: sectionTheming
@@ -1645,7 +1650,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <button
                       key={item.id}
                       type="button"
-                      onMouseEnter={() => setCmdIdx(idx)}
+                      onMouseEnter={() => {
+                        setCmdIdx(idx);
+                        prefetchSectionChunk(item.id);
+                      }}
                       onClick={() => {
                         setActiveSection(item.id);
                         setCmdOpen(false);

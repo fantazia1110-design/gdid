@@ -123,7 +123,7 @@ const ICON_3D_SIZE_CLASS: Record<Icon3DSize, string> = {
  * Zero external network calls — crisp at any DPI with multi-layer depth,
  * specular highlights, bevel edges, and ambient colored drop-shadows.
  */
-export function Icon3D({
+export const Icon3D = React.memo(function Icon3D({
   name,
   size,
   className,
@@ -2316,18 +2316,20 @@ export function Icon3D({
 
   const { shadow, node } = renderBody();
 
+  // Skip expensive live SVG Gaussian drop-shadow on tiny inline icons (xs/sm) for 120fps scrolling & interaction
+  const applyGlow = glow && size !== 'xs' && size !== 'sm';
   return (
     <svg
       viewBox="0 0 48 48"
       fill="none"
       className={`bravo-icon-3d shrink-0 inline-block select-none align-middle ${resolvedSizeClass}`}
-      style={glow ? { filter: `drop-shadow(0 3px 6px ${shadow})` } : undefined}
+      style={applyGlow ? { filter: `drop-shadow(0 3px 6px ${shadow})` } : undefined}
       aria-hidden="true"
     >
       {node}
     </svg>
   );
-}
+});
 
 const TILE_DIM: Record<'xs' | 'sm' | 'md' | 'lg' | 'xl', { box: string; icon: Icon3DSize }> = {
   xs: { box: 'h-6 w-6 rounded-lg', icon: 'xs' },
@@ -2341,7 +2343,7 @@ const TILE_DIM: Record<'xs' | 'sm' | 'md' | 'lg' | 'xl', { box: string; icon: Ic
  * Calibrated visionOS-style 3D beveled icon tile ensuring uniform size,
  * radius harmony, top specular rim, and soft ambient glow across the entire app.
  */
-export function Icon3DTile({
+export const Icon3DTile = React.memo(function Icon3DTile({
   name,
   size = 'md',
   accent,
@@ -2376,4 +2378,4 @@ export function Icon3DTile({
       <Icon3D name={name} size={cfg.icon} glow={!solid} />
     </span>
   );
-}
+});
