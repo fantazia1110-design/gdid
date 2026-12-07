@@ -2764,31 +2764,31 @@ export function CostingView() {
             </div>
             <div
               className="rounded-xl border px-3 py-2 text-center"
-              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+              style={{ background: '#7c2d12', borderColor: '#ea580c' }}
             >
-              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>تشغيل ومرافق</div>
-              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtMoney(opCalc.factoryTotal + opCalc.customTotal)}</div>
+              <div className="text-[10px] font-extrabold" style={{ color: '#ffedd5' }}>تشغيل ومرافق</div>
+              <div className="font-num text-sm font-black mt-0.5 text-white">{fmtMoney(opCalc.factoryTotal + opCalc.customTotal)}</div>
             </div>
             <div
               className="rounded-xl border px-3 py-2 text-center"
-              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+              style={{ background: '#7c2d12', borderColor: '#ea580c' }}
             >
-              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>تغليف / {productUnitLabel}</div>
-              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtMoney(opCalc.packPerUnit)}</div>
+              <div className="text-[10px] font-extrabold" style={{ color: '#ffedd5' }}>تغليف / {productUnitLabel}</div>
+              <div className="font-num text-sm font-black mt-0.5 text-white">{fmtMoney(opCalc.packPerUnit)}</div>
             </div>
             <div
               className="rounded-xl border px-3 py-2 text-center"
-              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+              style={{ background: '#7c2d12', borderColor: '#ea580c' }}
             >
-              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>نسبة الهادر</div>
-              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtNum(wastePct, 1)}%</div>
+              <div className="text-[10px] font-extrabold" style={{ color: '#ffedd5' }}>نسبة الهادر</div>
+              <div className="font-num text-sm font-black mt-0.5 text-white">{fmtNum(wastePct, 1)}%</div>
             </div>
             <div
               className="rounded-xl border px-3 py-2 text-center"
-              style={isLightTheme ? { background: '#ffffff', borderColor: '#fed7aa' } : { background: '#7c2d12', borderColor: '#ea580c' }}
+              style={{ background: '#7c2d12', borderColor: '#ea580c' }}
             >
-              <div className="text-[10px] font-extrabold" style={{ color: isLightTheme ? '#9a3412' : '#ffedd5' }}>الضريبة</div>
-              <div className="font-num text-sm font-black mt-0.5" style={{ color: isLightTheme ? '#020617' : '#ffffff' }}>{fmtNum(taxPct, 1)}%</div>
+              <div className="text-[10px] font-extrabold" style={{ color: '#ffedd5' }}>الضريبة</div>
+              <div className="font-num text-sm font-black mt-0.5 text-white">{fmtNum(taxPct, 1)}%</div>
             </div>
           </div>
 

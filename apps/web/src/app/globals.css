@@ -1285,8 +1285,9 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
 }
 
 /* Light Professional Theme: Solid Sculpted Ceramic Keycap overrides (zero transparency)
-   Keep crisp white text on solid colored/gradient .bravo-btn.text-white buttons and deep semantic hues on tinted buttons */
-[data-theme="light_professional"] .bravo-btn:not(.bravo-btn-primary):not(.text-white):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-blue-"]):not([class*="bg-sky-"]):not([class*="bg-amber-"]):not([class*="bg-orange-"]):not([class*="bg-violet-"]):not([class*="bg-purple-"]):not([class*="bg-indigo-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-green-"]):not([class*="bg-slate-8"]):not([class*="bg-slate-9"]) {
+   Keep crisp white text on solid colored/gradient .bravo-btn.text-white buttons, pure white on .bg-white pills,
+   exact Tailwind bg-*-* hues (identical to dark themes), and semantic hues on tinted buttons */
+[data-theme="light_professional"] .bravo-btn:not(.bravo-btn-primary):not(.text-white):not(.bg-white):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-red-"]):not([class*="bg-blue-"]):not([class*="bg-sky-"]):not([class*="bg-amber-"]):not([class*="bg-orange-"]):not([class*="bg-violet-"]):not([class*="bg-purple-"]):not([class*="bg-indigo-"]):not([class*="bg-teal-"]):not([class*="bg-cyan-"]):not([class*="bg-green-"]):not([class*="bg-slate-8"]):not([class*="bg-slate-9"]) {
   background-color: #f1f5f9;
   border-color: #94a3b8;
 }
@@ -1294,11 +1295,6 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
   color: #060b16;
 }
 [data-theme="light_professional"] .bravo-btn.text-white {
-  color: #ffffff;
-}
-[data-theme="light_professional"] .bravo-btn.bg-emerald-600 {
-  background-color: #047857;
-  border-color: #065f46;
   color: #ffffff;
 }
 [data-theme="light_professional"] .bravo-btn-ghost {
@@ -1850,13 +1846,13 @@ input[type="number"].bravo-input-bare::-webkit-outer-spin-button {
     border-color: var(--border-subtle);
   }
 
-  [data-theme="light_professional"] .bravo-option {
+  [data-theme="light_professional"] .bravo-option:not(.bravo-option-active) {
     color: #060b16;
     font-size: 13px;
     font-weight: 700;
   }
-  [data-theme="light_professional"] .bravo-option:hover,
-  [data-theme="light_professional"] .bravo-option[data-highlighted="true"] {
+  [data-theme="light_professional"] .bravo-option:not(.bravo-option-active):hover,
+  [data-theme="light_professional"] .bravo-option:not(.bravo-option-active)[data-highlighted="true"] {
     background: color-mix(in srgb, var(--accent) 10%, #edf2f7);
     border-color: color-mix(in srgb, var(--accent) 32%, #cbd5e1);
     color: #020617;
@@ -1864,7 +1860,10 @@ input[type="number"].bravo-input-bare::-webkit-outer-spin-button {
 
   .bravo-option-active,
   .bravo-option-active:hover,
-  .bravo-option-active[data-highlighted="true"] {
+  .bravo-option-active[data-highlighted="true"],
+  [data-theme="light_professional"] .bravo-option-active,
+  [data-theme="light_professional"] .bravo-option-active:hover,
+  [data-theme="light_professional"] .bravo-option-active[data-highlighted="true"] {
     color: #ffffff;
     border-color: rgba(255, 255, 255, 0.24);
     background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
@@ -2203,26 +2202,27 @@ input[type="checkbox"] {
   --border-strong: rgba(229, 185, 76, 0.46);
 }
 
+/* Same exact world --accent identity as dark themes & worlds.ts (only --accent-bright stays deep for text legibility on white) */
 [data-theme="light_professional"][data-world="detergents"] {
-  --accent: #0369a1;
-  --accent-bright: #075985;
-  --accent-deep: #0c4a6e;
+  --accent: #0284c7;
+  --accent-bright: #0369a1;
+  --accent-deep: #075985;
   --accent-contrast: #ffffff;
   --border-strong: #0284c7;
 }
 [data-theme="light_professional"][data-world="cosmetics"] {
-  --accent: #6d28d9;
+  --accent: #7c3aed;
   --accent-bright: #5b21b6;
   --accent-deep: #4c1d95;
   --accent-contrast: #ffffff;
-  --border-strong: #6d28d9;
+  --border-strong: #7c3aed;
 }
 [data-theme="light_professional"][data-world="perfumes"] {
-  --accent: #b45309;
+  --accent: #c2831a;
   --accent-bright: #92400e;
-  --accent-deep: #78350f;
+  --accent-deep: #784807;
   --accent-contrast: #ffffff;
-  --border-strong: #b45309;
+  --border-strong: #c2831a;
 }
 
 [data-world="detergents"] .bravo-ambient {
@@ -2605,19 +2605,6 @@ input[type="checkbox"] {
     0 14px 30px -10px color-mix(in srgb, var(--accent) 22%, rgba(15, 23, 42, 0.14)),
     0 0 0 1px color-mix(in srgb, var(--accent) 48%, #94a3b8);
 }
-
-/* Deepen mid-luminance section --accent tokens in Light Professional so BOTH accent-text-on-white
-   AND white-text-on-accent meet WCAG AA (>= 5.0:1 contrast) across all 17 sections */
-[data-theme="light_professional"][data-world][data-section="dashboard"] { --accent: #b45309; }
-[data-theme="light_professional"][data-world="detergents"][data-section="dashboard"] { --accent: #0369a1; }
-[data-theme="light_professional"][data-world="perfumes"][data-section="dashboard"] { --accent: #92400e; }
-[data-theme="light_professional"][data-world][data-section="costing"] { --accent: #c2410c; }
-[data-theme="light_professional"][data-world][data-section="inventory"] { --accent: #047857; }
-[data-theme="light_professional"][data-world][data-section="qc"] { --accent: #0e7490; }
-[data-theme="light_professional"][data-world][data-section="sales"] { --accent: #0369a1; }
-[data-theme="light_professional"][data-world][data-section="pos"] { --accent: #15803d; }
-[data-theme="light_professional"][data-world][data-section="reports"] { --accent: #0f766e; }
-[data-theme="light_professional"][data-world][data-section="courses"] { --accent: #854d0e; }
 
 /* Vivid Multi-Radial Section Ambient Canvas (Dark) */
 [data-world][data-section]:not([data-section="none"]) .bravo-ambient {
@@ -3079,14 +3066,14 @@ body {
 [data-theme="light_professional"] .bravo-table thead th {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 88%, #020617) 0%,
-    color-mix(in srgb, var(--table-accent) 68%, #020617) 100%
+    color-mix(in srgb, var(--table-accent) 76%, #020617) 0%,
+    color-mix(in srgb, var(--table-accent) 56%, #020617) 100%
   );
   color: #ffffff;
   font-size: 12px;
   font-weight: 800;
-  border-bottom-color: color-mix(in srgb, var(--table-accent) 56%, #020617);
-  border-inline-end-color: rgba(255, 255, 255, 0.25);
+  border-bottom-color: color-mix(in srgb, var(--table-accent) 88%, #020617);
+  border-inline-end-color: rgba(255, 255, 255, 0.22);
 }
 [data-theme="light_professional"] .bravo-table tbody tr:nth-child(even) {
   background: #f5f8fc;
@@ -3107,10 +3094,12 @@ body {
 }
 [data-theme="light_professional"] .bravo-table tfoot td {
   background: #e5ecf4;
-  color: #020617;
   font-weight: 800;
   border-top-color: var(--table-accent);
   border-inline-end-color: #94a3b8;
+}
+[data-theme="light_professional"] .bravo-table tfoot td:not(.text-white):not([class*="text-emerald-"]):not([class*="text-amber-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-sky-"]):not([class*="text-blue-"]):not([class*="text-violet-"]):not([class*="text-purple-"]):not([class*="text-indigo-"]):not([class*="text-teal-"]):not([class*="text-cyan-"]):not([class*="text-orange-"]):not([class*="text-green-"]) {
+  color: #020617;
 }
 [data-theme="light_professional"] .bravo-code-chip {
   background: #e8eef5;

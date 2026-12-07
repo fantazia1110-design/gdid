@@ -931,8 +931,9 @@ export function ControlPlaneView() {
                               )
                             }
                             className={`bravo-btn rounded-lg border px-2 py-1 text-[10px] font-bold ${
-                              r.is_beta_canary ? 'border-purple-400/50 text-purple-300' : 'border-white/15 opacity-75'
+                              r.is_beta_canary ? 'border-purple-400/50 text-purple-300' : 'opacity-85'
                             }`}
+                            style={r.is_beta_canary ? undefined : { borderColor: 'var(--border-medium)' }}
                           >
                             Canary
                           </button>
@@ -1340,7 +1341,10 @@ export function ControlPlaneView() {
                                   </span>
                                 )}
                                 {log.commitRef && (
-                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-white/5 border border-white/10 px-1.5 py-0.5 font-num text-[10px] opacity-80">
+                                  <span
+                                    className="inline-flex items-center gap-0.5 rounded-md bg-white/5 border px-1.5 py-0.5 font-num text-[10px]"
+                                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                                  >
                                     <Icon3D name="git_commit" size="xs" glow={false} /> {log.commitRef}
                                   </span>
                                 )}
