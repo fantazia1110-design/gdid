@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { getQualityTierLabel } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, Modal, QualityTierBadge, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, Modal, QualityTierBadge, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
 
 interface MoRow {
   id: string; order_no: string; department: string; formula_code: string; formula_name_ar: string;
@@ -19,7 +19,7 @@ const sumStr = (...vals: (string | number | null | undefined)[]) =>
   vals.reduce<number>((a, v) => a + (Number(v) || 0), 0);
 
 export function ManufacturingView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, fmtUnit, containerUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter } = useApp();
+  const { apiFetch, locale, fmtMoney, fmtNum, fmtUnit, containerUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter, activeWorld } = useApp();
   const [orders, setOrders] = useState<MoRow[]>([]);
   const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
@@ -43,6 +43,8 @@ export function ManufacturingView() {
   } | null>(null);
 
   const [completeOpen, setCompleteOpen] = useState(false);
+  const [editMo, setEditMo] = useState<MoRow | null>(null);
+  const [delMo, setDelMo] = useState<{ id: string; name: string } | null>(null);
   const [compForm, setCompForm] = useState({ completedUnits: '100', scrapUnits: '0', actualOverhead: '1400', isPartial: false, bypassQcGate: true });
 
   const viewMode = viewModes.manufacturing || 'table';
@@ -153,8 +155,8 @@ export function ManufacturingView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title={locale === 'ar' ? 'التصنيع وأوامر الإنتاج (دورة الـ 19 خطوة)' : 'Manufacturing & Production Orders (19-Step Lifecycle)'}
-        subtitle={locale === 'ar' ? 'مسودة بدون خصم → فحص نواقص وتحويل لطلب شراء → اعتماد وحجز → صرف فعلي FEFO/FIFO → مراحل → جودة → استلام منتج نهائي → تحليل انحراف' : 'Draft (no deduction) → Stock check & PR → Approve & Reserve → Actual FEFO issue → Stages → QC → Receive FG → Variance'}
+        title={locale === 'ar' ? 'التصنيع وأوامر الإنتاج' : 'Manufacturing Orders'}
+        subtitle={locale === 'ar' ? 'تخطيط، صرف خامات، تنفيذ واستلام التشغيلات' : 'Plan, issue materials, execute & receive batches'}
         accentVar="var(--dept-manufacturing)"
         icon={<Icon3D name="manufacturing" className="h-7 w-7" />}
         actions={
@@ -184,17 +186,24 @@ export function ManufacturingView() {
                   <StatusBadge status={mo.status} />
                 </div>
                 <div className="flex items-center justify-between">
-                  <DeptBadge department={mo.department} />
-                  <span className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>تشغيلة: {mo.output_lot_number || '—'}</span>
+                  {!activeWorld ? <DeptBadge department={mo.department} /> : <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>التشغيلة</span>}
+                  <span className="font-num text-[11px]" style={{ color: 'var(--text-muted)' }}>{mo.output_lot_number || '—'}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 rounded-xl p-2.5 text-center text-[11px]" style={{ background: 'var(--bg-elevated)' }}>
                   <div><div className="text-[9px] opacity-60">الوزن</div><div className="font-num font-bold">{fmtNum(mo.planned_weight_kg, 0)} kg</div></div>
                   <div><div className="text-[9px] opacity-60">الوحدات</div><div className="font-num font-bold">{mo.completed_units}/{mo.planned_units}</div></div>
                   <div><div className="text-[9px] opacity-60">المخطط</div><div className="font-num font-bold text-amber-400">{fmtMoney(plannedTot)}</div></div>
                 </div>
-                <button type="button" onClick={() => void openDetail(mo.id)} className="bravo-btn bravo-btn-primary w-full rounded-xl py-2 text-xs">
-                  إدارة مراحل التصنيع
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => void openDetail(mo.id)} className="bravo-btn bravo-btn-primary flex-1 rounded-xl py-2 text-xs">
+                    إدارة مراحل التصنيع
+                  </button>
+                  <RowActionButtons
+                    size="sm"
+                    onEdit={() => setEditMo(mo)}
+                    onDelete={() => setDelMo({ id: mo.id, name: `${mo.order_no} — ${mo.formula_name_ar}` })}
+                  />
+                </div>
               </div>
             );
           })}
@@ -206,7 +215,9 @@ export function ManufacturingView() {
           columns={[
             { key: 'no', header: 'رقم الأمر', sortValue: (r) => r.order_no, render: (r) => <span className="font-num font-extrabold">{r.order_no}</span> },
             { key: 'fm', header: 'التركيبة', render: (r) => <div className="space-y-0.5"><div className="flex flex-wrap items-center justify-center gap-1.5"><span className="font-bold">{r.formula_name_ar}</span><QualityTierBadge tier={r.formula_quality_tier} compact size="xs" /></div><div className="text-[10px] font-num opacity-60">{r.formula_code} · v{r.version_no}</div></div> },
-            { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+            ...(!activeWorld
+              ? [{ key: 'dept', header: 'القسم', render: (r: (typeof orders)[number]) => <DeptBadge department={r.department} /> }]
+              : []),
             { key: 'wt', header: 'الوزن', align: 'end', render: (r) => <span className="font-num font-bold">{fmtNum(r.planned_weight_kg, 1)} kg</span> },
             { key: 'un', header: 'المنجز / المخطط', align: 'center', render: (r) => <span className="font-num font-bold">{r.completed_units} / {r.planned_units}</span> },
             { key: 'pl', header: 'التكلفة المخططة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(sumStr(r.planned_raw_cost, r.planned_pkg_cost, r.planned_overhead))}</span> },
@@ -219,11 +230,18 @@ export function ManufacturingView() {
             },
             { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
             {
-              key: 'act', header: 'تشغيل', align: 'center',
+              key: 'act', header: 'إجراءات', align: 'center',
               render: (r) => (
-                <button type="button" onClick={() => void openDetail(r.id)} className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
-                  <Icon3D name="eye" size="sm" glow={false} /> فتح
-                </button>
+                <div className="inline-flex items-center justify-center gap-1.5">
+                  <button type="button" onClick={() => void openDetail(r.id)} className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
+                    <Icon3D name="eye" size="xs" glow={false} /> فتح
+                  </button>
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => setEditMo(r)}
+                    onDelete={() => setDelMo({ id: r.id, name: `${r.order_no} — ${r.formula_name_ar}` })}
+                  />
+                </div>
               ),
             },
           ]}
@@ -288,6 +306,17 @@ export function ManufacturingView() {
                 <button type="button" onClick={() => window.print()} className="bravo-btn rounded-lg border px-2.5 py-1.5 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
                   <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة التقرير
                 </button>
+                <RowActionButtons
+                  size="sm"
+                  showLabels
+                  onEdit={() => {
+                    const matched = orders.find((o) => o.id === selectedId);
+                    if (matched) setEditMo(matched);
+                  }}
+                  onDelete={() =>
+                    selectedId && setDelMo({ id: selectedId, name: `${detail.order.order_no} — ${detail.order.formula_name_ar}` })
+                  }
+                />
               </div>
             </div>
 
@@ -577,6 +606,74 @@ export function ManufacturingView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء مسودة وفحص المخزون</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editMo)}
+        onClose={() => setEditMo(null)}
+        title={`تعديل أمر التصنيع: ${editMo?.order_no || ''}`}
+        initialValues={{
+          plannedWeightKg: editMo ? Number(editMo.planned_weight_kg || 0) : 100,
+          plannedOverhead: editMo ? Number(editMo.planned_overhead || 0) : 0,
+          actualOverhead: editMo ? Number(editMo.actual_overhead || 0) : 0,
+          completedUnits: editMo?.completed_units ?? 0,
+          scrapUnits: editMo?.scrap_units ?? 0,
+          outputLotNumber: editMo?.output_lot_number || '',
+          status: editMo?.status || 'draft',
+        }}
+        fields={[
+          { key: 'plannedWeightKg', label: 'الوزن المخطط (كجم)', type: 'number', required: true },
+          {
+            key: 'status', label: 'الحالة', type: 'select',
+            options: [
+              { value: 'draft', label: 'مسودة' },
+              { value: 'reserved', label: 'محجوز' },
+              { value: 'in_progress', label: 'قيد التشغيل' },
+              { value: 'partial', label: 'مستلم جزئياً' },
+              { value: 'completed', label: 'مكتمل' },
+              { value: 'cancelled', label: 'ملغي' },
+            ],
+          },
+          { key: 'plannedOverhead', label: 'تكلفة التشغيل المخططة', type: 'number' },
+          { key: 'actualOverhead', label: 'تكلفة التشغيل الفعلية', type: 'number' },
+          { key: 'completedUnits', label: 'الوحدات المنجزة', type: 'number' },
+          { key: 'scrapUnits', label: 'الوحدات التالفة (Scrap)', type: 'number' },
+          { key: 'outputLotNumber', label: 'رقم تشغيلة الإنتاج', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editMo) return;
+          try {
+            await apiFetch(`/api/v1/manufacturing/${editMo.id}`, { method: 'PATCH', body: JSON.stringify(v) });
+            toast('تم تحديث أمر التصنيع بنجاح', 'success');
+            await load();
+            if (selectedId === editMo.id) await openDetail(editMo.id);
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delMo)}
+        onClose={() => setDelMo(null)}
+        itemName={delMo?.name}
+        warning="سيتم حذف أمر التصنيع نهائياً وتحرير أي حجوزات مخزنية نشطة مرتبطة به."
+        onConfirm={async () => {
+          if (!delMo) return;
+          try {
+            await apiFetch(`/api/v1/manufacturing/${delMo.id}`, { method: 'DELETE' });
+            toast('تم حذف أمر التصنيع بنجاح', 'success');
+            if (selectedId === delMo.id) {
+              setSelectedId(null);
+              setDetail(null);
+            }
+            setDelMo(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

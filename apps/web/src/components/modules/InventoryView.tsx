@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, DeptBadge, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, KpiCard, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 interface InvItem {
   id: string; code: string; barcode: string; name_ar: string; name_en: string;
@@ -31,6 +31,10 @@ export function InventoryView() {
   const [whOpen, setWhOpen] = useState(false);
   const [trfOpen, setTrfOpen] = useState(false);
   const [adjOpen, setAdjOpen] = useState(false);
+  const [editItemRow, setEditItemRow] = useState<InvItem | null>(null);
+  const [editBatchRow, setEditBatchRow] = useState<{ id: string; lot_number: string; qty_on_hand: string; unit_cost: string; expiry_date: string | null; status: string } | null>(null);
+  const [editWhId, setEditWhId] = useState<string | null>(null);
+  const [delTarget, setDelTarget] = useState<{ entity: 'item' | 'warehouse' | 'batch'; id: string; name: string } | null>(null);
 
   const [itemForm, setItemForm] = useState({
     code: '', nameAr: '', nameEn: '', itemType: 'raw_material', department: (activeWorld || 'detergents') as string,
@@ -96,9 +100,15 @@ export function InventoryView() {
   const submitWarehouse = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'create_warehouse', ...whForm, ...(activeWorld ? { department: activeWorld } : {}) }) });
-      toast('تم إنشاء المستودع الجديد', 'success');
-      setWhOpen(false);
+      if (editWhId) {
+        await apiFetch('/api/v1/inventory', { method: 'PATCH', body: JSON.stringify({ entity: 'warehouse', id: editWhId, ...whForm }) });
+        toast('تم تحديث بيانات المستودع بنجاح', 'success');
+        setEditWhId(null);
+      } else {
+        await apiFetch('/api/v1/inventory', { method: 'POST', body: JSON.stringify({ action: 'create_warehouse', ...whForm, ...(activeWorld ? { department: activeWorld } : {}) }) });
+        toast('تم إنشاء المستودع الجديد', 'success');
+      }
+      setWhForm({ code: '', nameAr: '', nameEn: '', location: '', managerName: '' });
       void load();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Error', 'error');
@@ -171,8 +181,8 @@ export function InventoryView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title={locale === 'ar' ? 'المواد الخام والمخزون والتشغيلات' : 'Materials, Inventory & Lot Tracking'}
-        subtitle={locale === 'ar' ? 'مستودعات متعددة · FIFO وFEFO · حجز أوامر التصنيع · عزل الجودة · سجل حركات غير قابل للتعديل' : 'Multi-warehouse · FIFO/FEFO · MO reservations · QC quarantine · immutable movement ledger'}
+        title={locale === 'ar' ? 'المخزون والخامات' : 'Inventory & Materials'}
+        subtitle={locale === 'ar' ? 'الأصناف والتشغيلات وحركات المستودع' : 'Items, lots & warehouse movements'}
         accentVar="var(--dept-inventory)"
         icon={<Icon3D name="inventory" className="h-7 w-7" />}
         actions={
@@ -262,25 +272,34 @@ export function InventoryView() {
                     <div className="text-xs font-extrabold line-clamp-2 mt-0.5">{locale === 'ar' ? it.name_ar : it.name_en}</div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <DeptBadge department={it.department} />
-                  {it.is_low_stock && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400">
-                      <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} /> نقص
-                    </span>
-                  )}
-                </div>
+                {(!activeWorld || it.is_low_stock) && (
+                  <div className="flex items-center justify-between">
+                    {!activeWorld ? <DeptBadge department={it.department} /> : <span />}
+                    {it.is_low_stock && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400">
+                        <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} /> نقص
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="grid grid-cols-3 gap-1.5 text-center rounded-xl p-2 text-[11px]" style={{ background: 'var(--bg-elevated)' }}>
                   <div><div className="text-[9px] opacity-60">فعلي</div><div className="font-num font-bold">{fmtNum(it.qty_on_hand, 1)}</div></div>
                   <div><div className="text-[9px] opacity-60">محجوز</div><div className="font-num font-bold text-amber-400">{fmtNum(it.qty_reserved, 1)}</div></div>
                   <div><div className="text-[9px] opacity-60">متاح</div><div className="font-num font-bold text-emerald-400">{fmtNum(it.qty_available, 1)}</div></div>
                 </div>
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span style={{ color: 'var(--text-muted)' }}>متوسط: <strong className="font-num text-white">{fmtMoney(it.avg_cost)}</strong></span>
-                  <label className="cursor-pointer inline-flex items-center gap-1 text-sky-400 hover:underline font-bold">
-                    <Icon3D name="upload" className="h-3.5 w-3.5" glow={false} /> صورة
-                    <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(it.id, e.target.files[0])} />
-                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <label className="cursor-pointer inline-flex items-center gap-1 text-sky-400 hover:underline font-bold">
+                      <Icon3D name="upload" className="h-3.5 w-3.5" glow={false} /> صورة
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(it.id, e.target.files[0])} />
+                    </label>
+                    <RowActionButtons
+                      size="xs"
+                      onEdit={() => setEditItemRow(it)}
+                      onDelete={() => setDelTarget({ entity: 'item', id: it.id, name: `${it.code} — ${it.name_ar}` })}
+                    />
+                  </div>
                 </div>
               </div>
             ))}
@@ -293,7 +312,9 @@ export function InventoryView() {
               { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url} alt={r.name_ar} /> },
               { key: 'code', header: 'الكود / باركود', sortValue: (r) => r.code, render: (r) => <div><div className="font-num font-bold">{r.code}</div><div className="font-num text-[10px] opacity-60">{r.barcode}</div></div> },
               { key: 'name', header: 'الصنف', sortValue: (r) => r.name_ar, render: (r) => <div><div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div><div className="text-[10px] opacity-60">{r.item_type} · رف: {r.rack_location || '—'}</div></div> },
-              { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+              ...(!activeWorld
+                ? [{ key: 'dept', header: 'القسم', render: (r: (typeof data.items)[number]) => <DeptBadge department={r.department} /> }]
+                : []),
               { key: 'pol', header: 'السياسة', align: 'center', render: (r) => <span className="font-num text-[11px] font-bold rounded-md px-2 py-0.5 bg-white/10">{r.allocation_policy}</span> },
               { key: 'onhand', header: 'الفعلي', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)} {fmtUnit(r.uom_code)}</span> },
               { key: 'res', header: 'محجوز MO', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
@@ -301,6 +322,16 @@ export function InventoryView() {
               { key: 'cost', header: 'متوسط التكلفة', align: 'end', sortValue: (r) => Number(r.avg_cost), render: (r) => <span className="font-num">{fmtMoney(r.avg_cost)}</span> },
               { key: 'val', header: 'القيمة', align: 'end', sortValue: (r) => Number(r.valuation), render: (r) => <span className="font-num font-bold">{fmtMoney(r.valuation)}</span> },
               { key: 'dens', header: 'الكثافة', align: 'center', defaultVisible: false, render: (r) => <span className="font-num">{r.density_g_ml ? Number(r.density_g_ml).toFixed(3) : '—'}</span> },
+              {
+                key: 'act', header: 'إجراءات', align: 'center',
+                render: (r) => (
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => setEditItemRow(r)}
+                    onDelete={() => setDelTarget({ entity: 'item', id: r.id, name: `${r.code} — ${r.name_ar}` })}
+                  />
+                ),
+              },
             ]}
           />
         )
@@ -318,6 +349,16 @@ export function InventoryView() {
             { key: 'cost', header: 'تكلفة الوحدة', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.unit_cost)}</span> },
             { key: 'exp', header: 'الصلاحية', render: (r) => <span className="font-num">{r.expiry_date ? String(r.expiry_date).slice(0, 10) : 'غير محدد'}</span> },
             { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'act', header: 'إجراءات', align: 'center',
+              render: (r) => (
+                <RowActionButtons
+                  size="xs"
+                  onEdit={() => setEditBatchRow(r)}
+                  onDelete={() => setDelTarget({ entity: 'batch', id: r.id, name: `${r.lot_number} — ${r.item_name_ar}` })}
+                />
+              ),
+            },
           ]}
         />
       )}
@@ -498,35 +539,63 @@ export function InventoryView() {
         </form>
       </Modal>
 
-      <Modal open={whOpen} onClose={() => setWhOpen(false)} title="إنشاء مستودع جديد" subtitle="إضافة موقع تخزيني مستقل مع أمين مستودع" icon={<Icon3D name="building" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-md">
-        <form onSubmit={submitWarehouse} className="space-y-3.5 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="bravo-field-label"><span>كود المستودع</span></label>
-              <input required dir="ltr" placeholder="WH-COLD" value={whForm.code} onChange={(e) => setWhForm({ ...whForm, code: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+      <Modal open={whOpen} onClose={() => { setWhOpen(false); setEditWhId(null); }} title={editWhId ? 'تعديل المستودع' : 'إدارة المستودعات'} subtitle="إضافة أو تعديل أو حذف المواقع التخزينية" icon={<Icon3D name="building" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-lg">
+        <div className="space-y-4 text-xs">
+          <form onSubmit={submitWarehouse} className="space-y-3 rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="bravo-field-label"><span>كود المستودع</span></label>
+                <input required dir="ltr" placeholder="WH-COLD" value={whForm.code} onChange={(e) => setWhForm({ ...whForm, code: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+              </div>
+              <div>
+                <label className="bravo-field-label"><span>أمين المستودع</span></label>
+                <input placeholder="اسم المسؤول" value={whForm.managerName} onChange={(e) => setWhForm({ ...whForm, managerName: e.target.value })} className="bravo-input w-full px-3 py-2" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="bravo-field-label"><span>الاسم بالعربية</span></label>
+                <input required placeholder="مثلاً: مخزن التبريد" value={whForm.nameAr} onChange={(e) => setWhForm({ ...whForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
+              </div>
+              <div>
+                <label className="bravo-field-label"><span>الاسم بالإنجليزية</span></label>
+                <input dir="ltr" placeholder="Cold Warehouse" value={whForm.nameEn} onChange={(e) => setWhForm({ ...whForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
+              </div>
             </div>
             <div>
-              <label className="bravo-field-label"><span>أمين المستودع</span></label>
-              <input placeholder="اسم المسؤول" value={whForm.managerName} onChange={(e) => setWhForm({ ...whForm, managerName: e.target.value })} className="bravo-input w-full px-3 py-2" />
+              <label className="bravo-field-label"><span>الموقع / العنوان</span></label>
+              <input placeholder="المنطقة الصناعية / الدور" value={whForm.location} onChange={(e) => setWhForm({ ...whForm, location: e.target.value })} className="bravo-input w-full px-3 py-2" />
             </div>
-          </div>
-          <div>
-            <label className="bravo-field-label"><span>الاسم بالعربية</span></label>
-            <input required placeholder="مثلاً: مخزن التبريد والتعتيق" value={whForm.nameAr} onChange={(e) => setWhForm({ ...whForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          </div>
-          <div>
-            <label className="bravo-field-label"><span>الاسم بالإنجليزية</span></label>
-            <input required dir="ltr" placeholder="Cold & Maceration Warehouse" value={whForm.nameEn} onChange={(e) => setWhForm({ ...whForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          </div>
-          <div>
-            <label className="bravo-field-label"><span>الموقع / العنوان</span></label>
-            <input placeholder="المنطقة الصناعية / الدور" value={whForm.location} onChange={(e) => setWhForm({ ...whForm, location: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          </div>
-          <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <button type="button" onClick={() => setWhOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء المستودع</button>
-          </div>
-        </form>
+            <div className="flex justify-end gap-2 pt-1">
+              {editWhId && (
+                <button type="button" onClick={() => { setEditWhId(null); setWhForm({ code: '', nameAr: '', nameEn: '', location: '', managerName: '' }); }} className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 font-bold">إلغاء التعديل</button>
+              )}
+              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 py-1.5">{editWhId ? 'حفظ التعديل' : 'إنشاء المستودع'}</button>
+            </div>
+          </form>
+
+          {(data?.warehouses || []).length > 0 && (
+            <div className="space-y-1.5 max-h-52 overflow-y-auto">
+              <div className="text-[11px] font-extrabold" style={{ color: 'var(--text-muted)' }}>المستودعات الحالية:</div>
+              {data!.warehouses.map((w) => (
+                <div key={w.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2" style={{ background: 'var(--bg-surface)', borderColor: editWhId === w.id ? '#0284c7' : 'var(--border-subtle)' }}>
+                  <div className="min-w-0">
+                    <div className="font-bold truncate">{w.name_ar} <span className="font-num text-[10px] opacity-60">({w.code})</span></div>
+                    <div className="text-[10px] opacity-65 truncate">{w.location || '—'} · {w.manager_name || '—'}</div>
+                  </div>
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => {
+                      setEditWhId(w.id);
+                      setWhForm({ code: w.code, nameAr: w.name_ar, nameEn: '', location: w.location || '', managerName: w.manager_name || '' });
+                    }}
+                    onDelete={() => setDelTarget({ entity: 'warehouse', id: w.id, name: `${w.code} — ${w.name_ar}` })}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Modal>
 
       <Modal open={trfOpen} onClose={() => setTrfOpen(false)} title="تحويل مخزني بين المستودعات" subtitle="حركة قيد مزدوج بين المستودع المرسل والمستلم" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} accent="#7c3aed" maxWidth="max-w-md">
@@ -548,6 +617,134 @@ export function InventoryView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">اعتماد التسوية</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editItemRow)}
+        onClose={() => setEditItemRow(null)}
+        title={`تعديل الصنف: ${editItemRow?.name_ar || ''}`}
+        initialValues={{
+          code: editItemRow?.code || '',
+          barcode: editItemRow?.barcode || '',
+          nameAr: editItemRow?.name_ar || '',
+          nameEn: editItemRow?.name_en || '',
+          itemType: editItemRow?.item_type || 'raw_material',
+          uomCode: editItemRow?.uom_code || 'kg',
+          allocationPolicy: editItemRow?.allocation_policy || 'FEFO',
+          densityGPerMl: editItemRow?.density_g_ml ? Number(editItemRow.density_g_ml) : '',
+          purchasePrice: editItemRow ? Number(editItemRow.purchase_price || 0) : 0,
+          avgCost: editItemRow ? Number(editItemRow.avg_cost || 0) : 0,
+          salePrice: editItemRow ? Number(editItemRow.sale_price || 0) : 0,
+          minStock: editItemRow ? Number(editItemRow.min_stock || 0) : 0,
+          maxStock: editItemRow ? Number(editItemRow.max_stock || 0) : 0,
+          rackLocation: editItemRow?.rack_location || '',
+          imageUrl: editItemRow?.image_url || '',
+        }}
+        fields={[
+          { key: 'code', label: 'الكود', required: true },
+          { key: 'barcode', label: 'الباركود' },
+          { key: 'nameAr', label: 'الاسم بالعربية', required: true },
+          { key: 'nameEn', label: 'الاسم بالإنجليزية' },
+          {
+            key: 'itemType', label: 'النوع', type: 'select',
+            options: [
+              { value: 'raw_material', label: 'مادة خام' },
+              { value: 'chemical', label: 'مادة كيميائية' },
+              { value: 'oil', label: 'زيت' },
+              { value: 'fragrance', label: 'عطر مركز' },
+              { value: 'bottle', label: 'زجاجة / عبوة' },
+              { value: 'jar', label: 'برطمان' },
+              { value: 'jerrycan', label: 'جركن' },
+              { value: 'cap', label: 'غطاء' },
+              { value: 'label', label: 'استيكر' },
+              { value: 'carton', label: 'كرتونة' },
+              { value: 'finished_good', label: 'منتج نهائي' },
+            ],
+          },
+          {
+            key: 'uomCode', label: 'الوحدة', type: 'select',
+            options: activeUnits.map((u) => ({ value: u.code, label: `${u.name_ar} (${u.code})` })),
+          },
+          {
+            key: 'allocationPolicy', label: 'سياسة الصرف', type: 'select',
+            options: [{ value: 'FEFO', label: 'FEFO' }, { value: 'FIFO', label: 'FIFO' }],
+          },
+          { key: 'densityGPerMl', label: 'الكثافة (g/ml)', type: 'number', step: '0.001' },
+          { key: 'purchasePrice', label: 'سعر الشراء', type: 'number' },
+          { key: 'avgCost', label: 'متوسط التكلفة', type: 'number' },
+          { key: 'salePrice', label: 'سعر البيع', type: 'number' },
+          { key: 'rackLocation', label: 'موقع الرف' },
+          { key: 'minStock', label: 'الحد الأدنى', type: 'number' },
+          { key: 'maxStock', label: 'الحد الأقصى', type: 'number' },
+          { key: 'imageUrl', label: 'رابط الصورة', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editItemRow) return;
+          try {
+            await apiFetch('/api/v1/inventory', { method: 'PATCH', body: JSON.stringify({ entity: 'item', id: editItemRow.id, ...v }) });
+            toast('تم تحديث بيانات الصنف بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <QuickEditModal
+        open={Boolean(editBatchRow)}
+        onClose={() => setEditBatchRow(null)}
+        title={`تعديل التشغيلة: ${editBatchRow?.lot_number || ''}`}
+        initialValues={{
+          lotNumber: editBatchRow?.lot_number || '',
+          qtyOnHand: editBatchRow ? Number(editBatchRow.qty_on_hand || 0) : 0,
+          unitCost: editBatchRow ? Number(editBatchRow.unit_cost || 0) : 0,
+          expiryDate: editBatchRow?.expiry_date ? String(editBatchRow.expiry_date).slice(0, 10) : '',
+          status: editBatchRow?.status || 'available',
+        }}
+        fields={[
+          { key: 'lotNumber', label: 'رقم التشغيلة / اللوت', required: true },
+          {
+            key: 'status', label: 'الحالة', type: 'select',
+            options: [
+              { value: 'available', label: 'متاح' },
+              { value: 'quarantined', label: 'معزول (QC)' },
+              { value: 'expired', label: 'منتهي الصلاحية' },
+              { value: 'depleted', label: 'مستنفد' },
+            ],
+          },
+          { key: 'qtyOnHand', label: 'الكمية الفعلية', type: 'number', required: true },
+          { key: 'unitCost', label: 'تكلفة الوحدة', type: 'number', required: true },
+          { key: 'expiryDate', label: 'تاريخ الانتهاء', type: 'date', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editBatchRow) return;
+          try {
+            await apiFetch('/api/v1/inventory', { method: 'PATCH', body: JSON.stringify({ entity: 'batch', id: editBatchRow.id, ...v }) });
+            toast('تم تعديل التشغيلة بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delTarget)}
+        onClose={() => setDelTarget(null)}
+        itemName={delTarget?.name}
+        onConfirm={async () => {
+          if (!delTarget) return;
+          try {
+            await apiFetch(`/api/v1/inventory?entity=${delTarget.entity}&id=${encodeURIComponent(delTarget.id)}`, { method: 'DELETE' });
+            toast('تم الحذف بنجاح', 'success');
+            setDelTarget(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

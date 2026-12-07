@@ -6,7 +6,7 @@ import { useApp } from '../AppContext';
 import { DataTable, DeptBadge, KpiCard, SectionHeader, StatusBadge } from '../ui';
 
 export function ReportsView() {
-  const { apiFetch, downloadExport, fmtMoney, fmtNum, fmtUnit, tenantSwitchCounter, toast } = useApp();
+  const { apiFetch, downloadExport, fmtMoney, fmtNum, fmtUnit, tenantSwitchCounter, toast, activeWorld } = useApp();
   const [data, setData] = useState<{
     productProfit: { code: string; name_ar: string; department: string; qty_sold: string; total_revenue: string; avg_cost: string; margin_pct: string; total_profit: string }[];
     rawConsumed: { code: string; name_ar: string; uom_code: string; total_qty: string; total_cost: string }[];
@@ -30,8 +30,8 @@ export function ReportsView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="التقارير التنفيذية والتحليلات والتصدير"
-        subtitle="ربحية المنتجات والأقسام · استهلاك الخامات · انحراف التصنيع · ملخص ضريبة VAT — تصدير فعلي Excel (.xls) وCSV وطباعة PDF"
+        title="التقارير والتحليلات"
+        subtitle="الربحية، استهلاك الخامات، الانحراف والتصدير"
         icon={<Icon3D name="reports" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -81,7 +81,9 @@ export function ReportsView() {
               columns={[
                 { key: 'code', header: 'الكود', render: (r) => <span className="font-num font-bold">{r.code}</span> },
                 { key: 'name', header: 'المنتج', render: (r) => <span className="font-bold">{r.name_ar}</span> },
-                { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+                ...(!activeWorld
+                  ? [{ key: 'dept', header: 'القسم', render: (r: NonNullable<typeof data.productProfit>[number]) => <DeptBadge department={r.department} /> }]
+                  : []),
                 { key: 'qty', header: 'المباع', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.qty_sold, 0)}</span> },
                 { key: 'rev', header: 'الإيراد', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.total_revenue)}</span> },
                 { key: 'mrg', header: 'الهامش %', align: 'end', render: (r) => <span className="font-num">{fmtNum(r.margin_pct, 1)}%</span> },

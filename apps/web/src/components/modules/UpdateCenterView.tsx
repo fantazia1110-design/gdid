@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { Modal, SectionHeader, SpotlightCard, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, Modal, QuickEditModal, RowActionButtons, SectionHeader, SpotlightCard, StatusBadge, BravoSelect } from '../ui';
 
 export function UpdateCenterView() {
   const { apiFetch, toast } = useApp();
@@ -19,6 +19,8 @@ export function UpdateCenterView() {
   } | null>(null);
 
   const [newOpen, setNewOpen] = useState(false);
+  const [editRel, setEditRel] = useState<{ id: string; version: string; channel: string; changelog_ar: string; status: string } | null>(null);
+  const [delRel, setDelRel] = useState<{ id: string; version: string } | null>(null);
   const [form, setForm] = useState({
     version: '2027.2.0',
     channel: 'stable' as 'stable' | 'beta' | 'security_critical',
@@ -70,8 +72,8 @@ export function UpdateCenterView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="مركز التحديثات والإصدارات (Update Center)"
-        subtitle="إصدارات Windows EXE / Android / iOS / Web · توقيع رقمي Ed25519 + SHA-256 · طرح تدريجي · Canary · إيقاف/تراجع · نسخة احتياطية إلزامية قبل أي Migration"
+        title="إدارة التحديثات والطرح"
+        subtitle="نشر الإصدارات والترحيل الآمن والتراجع"
         icon={<Icon3D name="update_center" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -135,6 +137,11 @@ export function UpdateCenterView() {
                     <button type="button" onClick={() => void act({ action: 'run_safe_migration', releaseId: r.id, targetMode: 'canary' }, `تم أخذ نسخة احتياطية مشفّرة إلزامية ثم ترقية قواعد Canary للإصدار v${r.version}!`)} className="bravo-btn rounded-lg border border-sky-500/40 text-sky-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
                       <Icon3D name="backup" className="h-3.5 w-3.5" glow={false} /> Backup + Migrate
                     </button>
+                    <RowActionButtons
+                      size="xs"
+                      onEdit={() => setEditRel(r)}
+                      onDelete={() => setDelRel({ id: r.id, version: r.version })}
+                    />
                   </div>
                 </div>
 
@@ -201,6 +208,68 @@ export function UpdateCenterView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء مسودة موقّعة</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editRel)}
+        onClose={() => setEditRel(null)}
+        title={`تعديل الإصدار v${editRel?.version || ''}`}
+        initialValues={{
+          version: editRel?.version || '',
+          channel: editRel?.channel || 'stable',
+          status: editRel?.status || 'draft',
+          changelogAr: editRel?.changelog_ar || '',
+        }}
+        fields={[
+          { key: 'version', label: 'رقم الإصدار', required: true },
+          {
+            key: 'channel', label: 'القناة', type: 'select',
+            options: [
+              { value: 'stable', label: 'Stable' },
+              { value: 'beta', label: 'Beta / Canary' },
+              { value: 'security_critical', label: 'Security Critical' },
+            ],
+          },
+          {
+            key: 'status', label: 'الحالة', type: 'select', fullWidth: true,
+            options: [
+              { value: 'draft', label: 'مسودة (draft)' },
+              { value: 'rolling_out', label: 'قيد الطرح (rolling_out)' },
+              { value: 'paused', label: 'متوقف (paused)' },
+              { value: 'completed', label: 'مكتمل (completed)' },
+              { value: 'rolled_back', label: 'متراجع عنه (rolled_back)' },
+            ],
+          },
+          { key: 'changelogAr', label: 'سجل التغييرات', type: 'textarea', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editRel) return;
+          try {
+            await apiFetch('/api/v1/updates', { method: 'PATCH', body: JSON.stringify({ id: editRel.id, ...v }) });
+            toast('تم تحديث الإصدار بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delRel)}
+        onClose={() => setDelRel(null)}
+        itemName={delRel ? `v${delRel.version}` : ''}
+        onConfirm={async () => {
+          if (!delRel) return;
+          try {
+            await apiFetch(`/api/v1/updates?id=${encodeURIComponent(delRel.id)}`, { method: 'DELETE' });
+            toast('تم حذف الإصدار بنجاح', 'success');
+            setDelRel(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

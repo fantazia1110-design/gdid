@@ -1,5 +1,18 @@
 import { NextResponse } from 'next/server';
-import { adjustStock, createItem, createWarehouse, listInventory, listTenantUnits, transferStock } from '@bravo/services';
+import {
+  adjustStock,
+  createItem,
+  createWarehouse,
+  deleteItem,
+  deleteStockBatch,
+  deleteWarehouse,
+  listInventory,
+  listTenantUnits,
+  transferStock,
+  updateItem,
+  updateStockBatch,
+  updateWarehouse,
+} from '@bravo/services';
 import { convertUnit, type UnitDefinition } from '@bravo/core';
 import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
@@ -60,4 +73,31 @@ export const POST = withApi(async (req) => {
     await createItem(ctx, scope ? { ...body, department: scope } : body, undefined, scope),
     { status: 201 }
   );
+});
+
+export const PATCH = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const body = await req.json();
+  const scope = extractDepartmentScope(req);
+  const id = String(body?.id ?? '');
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (body?.entity === 'warehouse' || body?.action === 'update_warehouse') {
+    return NextResponse.json(await updateWarehouse(ctx, id, body, undefined, scope));
+  }
+  if (body?.entity === 'batch' || body?.action === 'update_batch') {
+    return NextResponse.json(await updateStockBatch(ctx, id, body, undefined, scope));
+  }
+  return NextResponse.json(await updateItem(ctx, id, body, undefined, scope));
+});
+
+export const DELETE = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
+  const sp = req.nextUrl.searchParams;
+  const id = sp.get('id');
+  const entity = sp.get('entity') ?? 'item';
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (entity === 'warehouse') return NextResponse.json(await deleteWarehouse(ctx, id, undefined, scope));
+  if (entity === 'batch') return NextResponse.json(await deleteStockBatch(ctx, id, undefined, scope));
+  return NextResponse.json(await deleteItem(ctx, id, undefined, scope));
 });

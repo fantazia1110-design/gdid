@@ -157,3 +157,55 @@ export async function decideQcInspection(
 
   return { id: inspectionId, inspectionNo: qc.inspection_no, status: input.decision, quarantinedBatch: quarantined };
 }
+
+export async function updateQcInspection(
+  ctx: AuthContext,
+  inspectionId: string,
+  input: { inspectionType?: string; lotNumber?: string; status?: string; inspectorName?: string; notes?: string; parameters?: QcParameter[] },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'qc', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.qc_inspections WHERE id = $1', [inspectionId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'QC inspection not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'فحص الجودة');
+
+  await conn.queryRaw(
+    `UPDATE public.qc_inspections
+     SET inspection_type = $1, lot_number = $2, status = $3, inspector_name = $4, notes = $5, parameters_json = $6
+     WHERE id = $7`,
+    [
+      input.inspectionType?.trim() || ex.inspection_type,
+      input.lotNumber !== undefined ? input.lotNumber.trim() : ex.lot_number,
+      input.status?.trim() || ex.status,
+      input.inspectorName !== undefined ? input.inspectorName.trim() : ex.inspector_name,
+      input.notes !== undefined ? input.notes : ex.notes,
+      input.parameters !== undefined ? JSON.stringify(input.parameters) : ex.parameters_json,
+      inspectionId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'QC_UPDATED', module: 'qc', entityType: 'qc_inspection', entityId: inspectionId });
+  return (await conn.queryRaw('SELECT * FROM public.qc_inspections WHERE id = $1', [inspectionId]))[0];
+}
+
+export async function deleteQcInspection(
+  ctx: AuthContext,
+  inspectionId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'qc', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; inspection_no: string; department: string }>(
+    'SELECT id, inspection_no, department FROM public.qc_inspections WHERE id = $1',
+    [inspectionId]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'QC inspection not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'فحص الجودة');
+
+  await conn.queryRaw('DELETE FROM public.qc_inspections WHERE id = $1', [inspectionId]);
+  await recordAudit(conn, ctx, { action: 'QC_DELETED', module: 'qc', entityType: 'qc_inspection', entityId: inspectionId, before: { inspectionNo: rows[0].inspection_no } });
+  return { deleted: true, id: inspectionId };
+}

@@ -724,3 +724,103 @@ export async function createReworkOrder(
   await conn.queryRaw('UPDATE public.manufacturing_orders SET parent_mo_id = $1 WHERE id = $2', [parentMoId, created.order.id]);
   return created;
 }
+
+export async function updateManufacturingOrder(
+  ctx: AuthContext,
+  moId: string,
+  input: {
+    plannedWeightKg?: string | number;
+    unitWeightG?: string | number;
+    plannedPkgCost?: string | number;
+    plannedOverhead?: string | number;
+    actualPkgCost?: string | number;
+    actualOverhead?: string | number;
+    completedUnits?: number;
+    wasteQtyKg?: string | number;
+    scrapUnits?: number;
+    outputLotNumber?: string;
+    status?: string;
+    notes?: string;
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'manufacturing', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.manufacturing_orders WHERE id = $1', [moId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'أمر التصنيع');
+
+  const nextWeight = input.plannedWeightKg !== undefined ? roundQty(input.plannedWeightKg, 4) : String(ex.planned_weight_kg);
+  const nextUnitG = input.unitWeightG !== undefined ? roundQty(input.unitWeightG, 4) : String(ex.unit_weight_g);
+  const nextPlannedUnits = toDec(nextUnitG).gt(0)
+    ? Math.max(1, Math.floor(Number(mul(nextWeight, 1000).div(toDec(nextUnitG)).toString())))
+    : Number(ex.planned_units ?? 0);
+
+  await conn.queryRaw(
+    `UPDATE public.manufacturing_orders
+     SET planned_weight_kg = $1, unit_weight_g = $2, planned_units = $3,
+         planned_pkg_cost = $4, planned_overhead = $5,
+         actual_pkg_cost = $6, actual_overhead = $7,
+         completed_units = $8, waste_qty_kg = $9, scrap_units = $10,
+         output_lot_number = $11, status = $12, notes = $13,
+         version = version + 1, updated_at = NOW()
+     WHERE id = $14`,
+    [
+      nextWeight,
+      nextUnitG,
+      nextPlannedUnits,
+      input.plannedPkgCost !== undefined ? roundMoney(input.plannedPkgCost, 4) : ex.planned_pkg_cost,
+      input.plannedOverhead !== undefined ? roundMoney(input.plannedOverhead, 4) : ex.planned_overhead,
+      input.actualPkgCost !== undefined ? roundMoney(input.actualPkgCost, 4) : ex.actual_pkg_cost,
+      input.actualOverhead !== undefined ? roundMoney(input.actualOverhead, 4) : ex.actual_overhead,
+      input.completedUnits !== undefined ? Number(input.completedUnits) : ex.completed_units,
+      input.wasteQtyKg !== undefined ? roundQty(input.wasteQtyKg, 4) : ex.waste_qty_kg,
+      input.scrapUnits !== undefined ? Number(input.scrapUnits) : ex.scrap_units,
+      input.outputLotNumber !== undefined ? input.outputLotNumber.trim() : ex.output_lot_number,
+      input.status?.trim() || ex.status,
+      input.notes !== undefined ? input.notes : ex.notes,
+      moId,
+    ]
+  );
+
+  await recordAudit(conn, ctx, { action: 'MO_UPDATED', module: 'manufacturing', entityType: 'manufacturing_order', entityId: moId, after: { orderNo: ex.order_no, plannedWeightKg: nextWeight } });
+  return getManufacturingOrderDetail(ctx, moId, manager, departmentScope);
+}
+
+export async function deleteManufacturingOrder(
+  ctx: AuthContext,
+  moId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'manufacturing', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; order_no: string; department: string }>(
+    'SELECT id, order_no, department FROM public.manufacturing_orders WHERE id = $1',
+    [moId]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Manufacturing order not found', 404);
+  assertSameDepartment(ex.department, departmentScope, 'أمر التصنيع');
+
+  // Release any active stock reservations before deleting
+  const resRows = await conn.queryRaw<{ batch_id: string; qty_reserved: string }>(
+    `SELECT batch_id, qty_reserved::text FROM public.stock_reservations WHERE mo_id = $1 AND status = 'active'`,
+    [moId]
+  );
+  for (const r of resRows) {
+    await conn.queryRaw(
+      'UPDATE public.stock_batches SET qty_reserved = GREATEST(0, qty_reserved - $1), version = version + 1 WHERE id = $2',
+      [r.qty_reserved, r.batch_id]
+    );
+  }
+  await conn.queryRaw('UPDATE public.qc_inspections SET mo_id = NULL WHERE mo_id = $1', [moId]);
+  await conn.queryRaw('UPDATE public.purchase_requests SET source_mo_id = NULL WHERE source_mo_id = $1', [moId]);
+  await conn.queryRaw('UPDATE public.manufacturing_orders SET parent_mo_id = NULL WHERE parent_mo_id = $1', [moId]);
+  await conn.queryRaw('DELETE FROM public.manufacturing_orders WHERE id = $1', [moId]);
+
+  await recordAudit(conn, ctx, { action: 'MO_DELETED', module: 'manufacturing', entityType: 'manufacturing_order', entityId: moId, before: { orderNo: ex.order_no } });
+  return { deleted: true, id: moId, orderNo: ex.order_no };
+}

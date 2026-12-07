@@ -289,3 +289,45 @@ export async function executeReleaseAction(
 
   return { releaseId: rel.id, version: rel.version, status: 'rolling_out', signatureVerified: true, migrationResults };
 }
+
+export async function updateRelease(
+  ctx: AuthContext,
+  releaseId: string,
+  input: { version?: string; channel?: string; changelogAr?: string; changelogEn?: string; status?: string; minCompatibleVersion?: string },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  assertSuperAdmin(ctx);
+  const central = await manager.getCentral();
+  const rows = await central.queryRaw<Record<string, unknown>>('SELECT * FROM public.releases WHERE id = $1', [releaseId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Release not found', 404);
+
+  await central.queryRaw(
+    `UPDATE public.releases
+     SET version = $1, channel = $2, changelog_ar = $3, changelog_en = $4, status = $5, min_compatible_version = $6
+     WHERE id = $7`,
+    [
+      input.version?.trim() || ex.version,
+      input.channel?.trim() || ex.channel,
+      input.changelogAr !== undefined ? input.changelogAr : ex.changelog_ar,
+      input.changelogEn !== undefined ? input.changelogEn : ex.changelog_en,
+      input.status?.trim() || ex.status,
+      input.minCompatibleVersion?.trim() || ex.min_compatible_version,
+      releaseId,
+    ]
+  );
+  return (await central.queryRaw('SELECT * FROM public.releases WHERE id = $1', [releaseId]))[0];
+}
+
+export async function deleteRelease(
+  ctx: AuthContext,
+  releaseId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  assertSuperAdmin(ctx);
+  const central = await manager.getCentral();
+  const rows = await central.queryRaw<{ id: string; version: string }>('SELECT id, version FROM public.releases WHERE id = $1', [releaseId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Release not found', 404);
+  await central.queryRaw('DELETE FROM public.releases WHERE id = $1', [releaseId]);
+  return { deleted: true, id: releaseId };
+}

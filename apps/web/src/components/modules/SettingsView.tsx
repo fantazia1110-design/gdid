@@ -19,7 +19,7 @@ import {
 } from '@bravo/core/client';
 import { useApp, type NavSectionId, type SettingsTabId } from '../AppContext';
 import { UnitsPackagingStudio } from './UnitsPackagingStudio';
-import { CurrencyBadge, DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, CurrencyBadge, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 import { getCurrencyDef, getCurrencyName, getCurrencyRegion, getCurrencyShortLabel, getCurrencyVisual } from '@/lib/currency-meta';
 import {
   DEFAULT_FONT_SCALE,
@@ -103,6 +103,8 @@ export function SettingsView() {
   const [auditLogs, setAuditLogs] = useState<{ id: string; user_email: string; module: string; action: string; entity_type: string; entity_id: string; created_at: string }[]>([]);
 
   const [userOpen, setUserOpen] = useState(false);
+  const [editUser, setEditUser] = useState<{ id: string; full_name: string; email: string; role_code: string; is_active: boolean } | null>(null);
+  const [delSettingTarget, setDelSettingTarget] = useState<{ kind: 'user' | 'backup'; id: string; name: string } | null>(null);
   const [uForm, setUForm] = useState({ fullName: '', email: '', password: '', roleCode: 'accountant' });
   const [fxForm, setFxForm] = useState({ code: 'USD', rateToBase: '49.85' });
   const [usdEdits, setUsdEdits] = useState<Record<string, string>>({});
@@ -357,8 +359,8 @@ export function SettingsView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="محرك الإعدادات المركزي (10 محركات) والأمان والمستخدمين"
-        subtitle="التخطيط · الثيمات الـ 6 · الحركات · المؤثرات البصرية · الجداول · الوسائط · اللغات · العملات · الصلاحيات RBAC · النسخ الاحتياطي المشفر AES-256-GCM"
+        title="الإعدادات"
+        subtitle="المظهر، الأرقام، العملات، الوحدات، المستخدمون والنسخ الاحتياطي"
         icon={<Icon3D name="settings" className="h-7 w-7" />}
       />
 
@@ -1309,9 +1311,16 @@ export function SettingsView() {
               {
                 key: 'a', header: 'إجراء', align: 'center',
                 render: (r) => (
-                  <button type="button" onClick={() => void toggleUser(r.id, !r.is_active)} className="bravo-btn rounded-lg border px-2.5 py-1 text-[11px] font-bold" style={{ borderColor: 'var(--border-subtle)' }}>
-                    {r.is_active ? 'تعطيل وتحرير مقعد' : 'إعادة تفعيل'}
-                  </button>
+                  <div className="inline-flex items-center justify-center gap-1.5">
+                    <button type="button" onClick={() => void toggleUser(r.id, !r.is_active)} className="bravo-btn rounded-lg border px-2 py-1 text-[10.5px] font-bold" style={{ borderColor: 'var(--border-subtle)' }}>
+                      {r.is_active ? 'تعطيل' : 'تفعيل'}
+                    </button>
+                    <RowActionButtons
+                      size="xs"
+                      onEdit={() => setEditUser(r)}
+                      onDelete={() => setDelSettingTarget({ kind: 'user', id: r.id, name: `${r.full_name} (${r.email})` })}
+                    />
+                  </div>
                 ),
               },
             ]}
@@ -1337,12 +1346,23 @@ export function SettingsView() {
               { key: 'rs', header: 'الوصف / السبب', render: (r) => r.label || r.trigger_type || 'manual' },
               { key: 'v', header: 'التحقق', align: 'center', render: (r) => r.status === 'verified' ? <span className="text-emerald-400 font-bold text-xs inline-flex items-center gap-1"><Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} /> موثّقة</span> : <StatusBadge status={r.status || 'pending'} /> },
               {
-                key: 'a', header: 'فحص الاستعادة', align: 'center',
-                render: (r) => (
-                  <button type="button" onClick={() => void verifyBackup(r.id)} className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-2.5 py-1 text-[11px] font-bold">
-                    تحقق وفك التشفير
-                  </button>
-                ),
+                key: 'a', header: 'إجراءات', align: 'center',
+                render: (r) => {
+                  const isProtected = r.id === '4212b003-d655-4faf-96f2-c9b471a7fa82' || String(r.file_path || '').includes('1796609483908-4212b0');
+                  return (
+                    <div className="inline-flex items-center justify-center gap-1.5">
+                      <button type="button" onClick={() => void verifyBackup(r.id)} className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-2 py-1 text-[10.5px] font-bold">
+                        تحقق
+                      </button>
+                      {!isProtected && (
+                        <RowActionButtons
+                          size="xs"
+                          onDelete={() => setDelSettingTarget({ kind: 'backup', id: r.id, name: String(r.file_path || '').split(/[\\/]/).pop() || r.id })}
+                        />
+                      )}
+                    </div>
+                  );
+                },
               },
             ]}
           />
@@ -1994,6 +2014,62 @@ export function SettingsView() {
           </div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editUser)}
+        onClose={() => setEditUser(null)}
+        title={`تعديل المستخدم: ${editUser?.full_name || ''}`}
+        initialValues={{
+          fullName: editUser?.full_name || '',
+          email: editUser?.email || '',
+          roleCode: editUser?.role_code || 'employee',
+          password: '',
+          isActive: editUser?.is_active ?? true,
+        }}
+        fields={[
+          { key: 'fullName', label: 'الاسم الكامل', required: true },
+          { key: 'email', label: 'البريد الإلكتروني', required: true },
+          {
+            key: 'roleCode', label: 'الدور والصلاحية (RBAC)', type: 'select',
+            options: (usersData?.roles || []).map((r) => ({ value: r.code, label: `${r.name_ar} (${r.code})` })),
+          },
+          { key: 'password', label: 'كلمة مرور جديدة (اختياري)', type: 'password', placeholder: 'اتركها فارغة دون تغيير' },
+          { key: 'isActive', label: 'الحساب نشط', type: 'checkbox', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editUser) return;
+          try {
+            await apiFetch('/api/v1/users', { method: 'PATCH', body: JSON.stringify({ entity: 'user', id: editUser.id, ...v }) });
+            toast('تم تحديث بيانات المستخدم بنجاح', 'success');
+            await loadOthers();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delSettingTarget)}
+        onClose={() => setDelSettingTarget(null)}
+        itemName={delSettingTarget?.name}
+        onConfirm={async () => {
+          if (!delSettingTarget) return;
+          try {
+            if (delSettingTarget.kind === 'user') {
+              await apiFetch(`/api/v1/users?entity=user&id=${encodeURIComponent(delSettingTarget.id)}`, { method: 'DELETE' });
+              toast('تم حذف المستخدم بنجاح', 'success');
+            } else {
+              await apiFetch(`/api/v1/backups?id=${encodeURIComponent(delSettingTarget.id)}`, { method: 'DELETE' });
+              toast('تم حذف النسخة الاحتياطية بنجاح', 'success');
+            }
+            setDelSettingTarget(null);
+            await loadOthers();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

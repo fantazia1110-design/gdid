@@ -130,8 +130,8 @@ export function SyncCenterView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="مركز العمل Offline والمزامنة الآمنة"
-        subtitle="SQLite محلي مشفّر AES-256-GCM · operation_id لمنع التكرار · رفض Last-Write-Wins العشوائي على المخزون والقيود والفواتير · ترخيص Ed25519 بمهلة 15 يومًا"
+        title="المزامنة والعمل دون اتصال"
+        subtitle="طابور العمليات المحلية وحالة المزامنة"
         icon={<Icon3D name="sync_center" className="h-7 w-7" />}
         actions={
           <>

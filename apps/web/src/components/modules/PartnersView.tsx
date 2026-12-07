@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface PartnerRow {
   id: string; code: string; partner_type: 'customer' | 'supplier' | 'both'; name: string;
@@ -16,6 +16,8 @@ export function PartnersView() {
   const [kind, setKind] = useState('all');
   const [rows, setRows] = useState<PartnerRow[]>([]);
   const [addOpen, setAddOpen] = useState(false);
+  const [editPartner, setEditPartner] = useState<PartnerRow | null>(null);
+  const [delPartner, setDelPartner] = useState<PartnerRow | null>(null);
   const [form, setForm] = useState({ code: '', partnerType: 'customer' as 'customer' | 'supplier' | 'both', name: '', phone: '', email: '', countryCode: 'EG', creditLimit: '100000' });
   const [stmt, setStmt] = useState<{
     partner: PartnerRow;
@@ -65,8 +67,8 @@ export function PartnersView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="العملاء والموردون وكشوف الحساب"
-        subtitle="إدارة الحدود الائتمانية · الأرصدة الحية · تقييم الموردين · كشوف حساب تفصيلية قابلة للطباعة"
+        title="العملاء والموردون"
+        subtitle="الأرصدة والحدود الائتمانية وكشوف الحساب"
         icon={<Icon3D name="partners" className="h-7 w-7" />}
         actions={
           <>
@@ -102,11 +104,18 @@ export function PartnersView() {
           { key: 'bal', header: 'الرصيد الحالي', align: 'end', sortValue: (r) => Number(r.balance), render: (r) => <span className="font-num font-extrabold text-amber-400">{fmtMoney(r.balance)}</span> },
           { key: 'rat', header: 'التقييم', align: 'center', render: (r) => <span className="inline-flex items-center gap-1 font-num text-xs text-amber-400"><Icon3D name="star" className="h-3.5 w-3.5" glow={false} /> {Number(r.rating || 5).toFixed(1)}</span> },
           {
-            key: 'act', header: 'كشف حساب', align: 'center',
+            key: 'act', header: 'إجراءات', align: 'center',
             render: (r) => (
-              <button type="button" onClick={() => void openStatement(r.id)} className="bravo-btn rounded-lg border px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
-                <Icon3D name="file_text" className="h-4 w-4" glow={false} /> كشف
-              </button>
+              <div className="inline-flex items-center justify-center gap-1.5">
+                <button type="button" onClick={() => void openStatement(r.id)} className="bravo-btn rounded-lg border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}>
+                  <Icon3D name="file_text" className="h-3.5 w-3.5" glow={false} /> كشف
+                </button>
+                <RowActionButtons
+                  size="xs"
+                  onEdit={() => setEditPartner(r)}
+                  onDelete={() => setDelPartner(r)}
+                />
+              </div>
             ),
           },
         ]}
@@ -262,6 +271,69 @@ export function PartnersView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editPartner)}
+        onClose={() => setEditPartner(null)}
+        title={`تعديل بيانات: ${editPartner?.name || ''}`}
+        initialValues={{
+          code: editPartner?.code || '',
+          partnerType: editPartner?.partner_type || 'customer',
+          name: editPartner?.name || '',
+          phone: editPartner?.phone || '',
+          email: editPartner?.email || '',
+          taxId: editPartner?.tax_id || '',
+          countryCode: editPartner?.country_code || 'EG',
+          creditLimit: editPartner?.credit_limit ? Number(editPartner.credit_limit) : 0,
+          rating: editPartner?.rating ? Number(editPartner.rating) : 5,
+        }}
+        fields={[
+          { key: 'code', label: 'الكود', required: true },
+          {
+            key: 'partnerType', label: 'النوع', type: 'select',
+            options: [
+              { value: 'customer', label: 'عميل' },
+              { value: 'supplier', label: 'مورد' },
+              { value: 'both', label: 'عميل ومورد' },
+            ],
+          },
+          { key: 'name', label: 'الاسم التجاري', required: true, fullWidth: true },
+          { key: 'phone', label: 'الهاتف' },
+          { key: 'email', label: 'البريد الإلكتروني' },
+          { key: 'taxId', label: 'الرقم الضريبي' },
+          { key: 'countryCode', label: 'كود الدولة' },
+          { key: 'creditLimit', label: 'الحد الائتماني', type: 'number' },
+          { key: 'rating', label: 'التقييم (1–5)', type: 'number', step: '0.1' },
+        ]}
+        onSave={async (v) => {
+          if (!editPartner) return;
+          try {
+            await apiFetch('/api/v1/partners', { method: 'PATCH', body: JSON.stringify({ id: editPartner.id, ...v }) });
+            toast('تم تحديث بيانات العميل / المورد بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delPartner)}
+        onClose={() => setDelPartner(null)}
+        itemName={delPartner ? `${delPartner.code} — ${delPartner.name}` : ''}
+        onConfirm={async () => {
+          if (!delPartner) return;
+          try {
+            await apiFetch(`/api/v1/partners?id=${encodeURIComponent(delPartner.id)}`, { method: 'DELETE' });
+            toast('تم حذف الشريك بنجاح', 'success');
+            setDelPartner(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

@@ -1,22 +1,128 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import { Icon3D } from '../Icons3D';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ResponsiveContainer,
-  BarChart,
+  ArrowLeft,
+  ArrowRight,
+  BarChart3,
+  Check,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  FlaskConical,
+  Layers,
+  Lock,
+  Plus,
+  Printer,
+  RotateCcw,
+  Save,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+  Wrench,
+} from 'lucide-react';
+import {
+  Area,
+  AreaChart,
   Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
+  BarChart,
   CartesianGrid,
   Cell,
+  Pie,
+  PieChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
-import { calculateCosting, getQualityTierLabel, type CostingEngineInput, type CostingEngineOutput } from '@bravo/core/client';
+import type { CostingEngineInput, CostingEngineOutput, FormulationQualityTier } from '@bravo/core/client';
+import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { WORLD_MAP, getWorldTitle, type IndustrialWorld } from '@/lib/worlds';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
-import { KpiCard, SectionHeader, BravoSelect } from '../ui';
+import {
+  BravoSelect,
+  ConfirmDeleteModal,
+  FullFrameImage,
+  Modal,
+  QualityTierBadge,
+  QualityTierSelector,
+  QuickEditModal,
+  RowActionButtons,
+  SectionHeader,
+} from '../ui';
+
+// ==================== TYPES ====================
+type TabId = 'formula' | 'ingredients' | 'operating' | 'pricing' | 'summary' | 'analytics' | 'scenarios';
+type OrderUnit = 'kg' | 'L';
+type CustomOpMode = 'per_order' | 'per_unit' | 'pct_raw';
+
+interface FormulaRef {
+  id: string;
+  code: string;
+  name_ar: string;
+  name_en?: string;
+  department?: string;
+  subcategory?: string;
+  quality_tier?: string;
+  image_url?: string;
+  base_batch_size_kg?: string;
+  status?: string;
+  description?: string;
+  cost_per_kg?: string;
+}
+
+interface RawInvItem {
+  id: string;
+  code: string;
+  name_ar: string;
+  avg_cost: string;
+  uom_code: string;
+  item_type: string;
+}
+
+interface IngRow {
+  id: string;
+  itemId?: string;
+  name: string;
+  percentage: number;
+  pricePerKg: number;
+}
+
+interface CustomOpItem {
+  id: string;
+  name: string;
+  amount: number;
+  mode: CustomOpMode;
+}
+
+interface OperatingCostsState {
+  // Factory utilities & production (per order)
+  electricity: number;
+  water: number;
+  labor: number;
+  filling: number;
+  depreciation: number;
+  rentAdmin: number;
+  shippingMarketing: number;
+  otherOrder: number;
+  // Packaging & wrapping (per unit + carton)
+  bottlePerUnit: number;
+  capPerUnit: number;
+  labelPerUnit: number;
+  shrinkBoxPerUnit: number;
+  unitsPerCarton: number;
+  cartonCost: number;
+  // Waste & tax (%)
+  wastePct: number;
+  taxPct: number;
+  // Extra custom lines
+  customItems: CustomOpItem[];
+}
 
 interface SavedScenario {
   id: string;
@@ -26,1584 +132,3645 @@ interface SavedScenario {
   createdAt: string;
 }
 
-const BATCH_PRESETS_KG = [25, 50, 100, 250, 500, 1000];
-const UNIT_PRESETS_G = [30, 50, 100, 250, 500, 1000];
-
-const CATEGORY_GRADIENTS: Record<string, { label: string; bg: string }> = {
-  production: { label: 'إنتاج', bg: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' },
-  raw: { label: 'خامات', bg: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' },
-  operating: { label: 'تشغيل', bg: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)' },
-  packaging: { label: 'تغليف', bg: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' },
-  waste: { label: 'فاقد', bg: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' },
-  tax: { label: 'ضرائب', bg: 'linear-gradient(135deg, #475569 0%, #334155 100%)' },
-  profit: { label: 'ربحية', bg: 'linear-gradient(135deg, #059669 0%, #047857 100%)' },
-};
-
-const CHART_PALETTE = [
-  { id: 'raw', name: 'الخامات', start: '#38bdf8', end: '#0284c7', pill: 'linear-gradient(135deg, #0284c7, #0369a1)' },
-  { id: 'op', name: 'التشغيل', start: '#c084fc', end: '#7c3aed', pill: 'linear-gradient(135deg, #7c3aed, #6d28d9)' },
-  { id: 'fill', name: 'التعبئة', start: '#fb7185', end: '#e11d48', pill: 'linear-gradient(135deg, #e11d48, #be123c)' },
-  { id: 'pack', name: 'العبوات', start: '#fbbf24', end: '#d97706', pill: 'linear-gradient(135deg, #d97706, #b45309)' },
-  { id: 'carton', name: 'الكراتين', start: '#34d399', end: '#059669', pill: 'linear-gradient(135deg, #059669, #047857)' },
-  { id: 'tax', name: 'الضريبة', start: '#94a3b8', end: '#475569', pill: 'linear-gradient(135deg, #475569, #334155)' },
+// ==================== CONSTANTS & HELPERS ====================
+const STATUS_OPTIONS = [
+  { value: 'draft', label: 'مسودة' },
+  { value: 'review', label: 'قيد المراجعة' },
+  { value: 'approved', label: 'معتمدة' },
+  { value: 'archived', label: 'مؤرشفة' },
 ];
 
+const BATCH_PRESETS = [5, 10, 25, 50, 100, 250, 500, 1000];
+const UNIT_PRESETS_G = [30, 50, 100, 200, 250, 500, 1000];
+const WASTE_PRESETS = [0, 1, 2, 3, 5];
+const TAX_PRESETS = [0, 5, 14, 15];
+const MARGIN_SUGGESTIONS = [15, 20, 25, 30, 35, 40, 50, 60];
+
+// Solid, high-contrast section-aware palette
+const SOLID_GREEN = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+const SOLID_GREEN_DEEP = '#047857';
+const SOLID_GREEN_CARD = '#065f46';
+const SOLID_RED = 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)';
+const SOLID_RED_DEEP = '#991b1b';
+const SOLID_RED_CARD = '#7f1d1d';
+const SOLID_AMBER = 'linear-gradient(135deg, #d97706 0%, #b45309 100%)';
+const SOLID_AMBER_DEEP = '#b45309';
+const SOLID_SKY = 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)';
+const SOLID_SKY_DEEP = '#0369a1';
+const SOLID_TEAL = 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)';
+const SOLID_TEAL_DEEP = '#115e59';
+const SOLID_SLATE = 'linear-gradient(135deg, #334155 0%, #1e293b 100%)';
+const SOLID_SLATE_DEEP = '#1e293b';
+const ACCENT = 'var(--accent)';
+const ACCENT_DEEP = 'var(--accent-deep)';
+const ACCENT_GRAD = 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)';
+
+const EMPTY_OP: OperatingCostsState = {
+  electricity: 0,
+  water: 0,
+  labor: 0,
+  filling: 0,
+  depreciation: 0,
+  rentAdmin: 0,
+  shippingMarketing: 0,
+  otherOrder: 0,
+  bottlePerUnit: 0,
+  capPerUnit: 0,
+  labelPerUnit: 0,
+  shrinkBoxPerUnit: 0,
+  unitsPerCarton: 12,
+  cartonCost: 0,
+  wastePct: 0,
+  taxPct: 0,
+  customItems: [],
+};
+
+function makeUid(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function unitAr(u: OrderUnit): string {
+  return u === 'L' ? 'لتر' : 'كجم';
+}
+
+function smallUnitAr(u: OrderUnit): string {
+  return u === 'L' ? 'مل' : 'جم';
+}
+
+function getExampleForWorld(world: IndustrialWorld | null | undefined) {
+  if (world === 'detergents') {
+    return {
+      name: 'سائل غسيل أطباق بالليمون المركز',
+      code: 'FM-DET-101',
+      section: 'منظفات منزلية',
+      description: 'تركيبة عالية الرغوة وفعالة لإزالة الدهون بعطر الليمون الطبيعي',
+      status: 'approved',
+      qualityTier: 'medium' as FormulationQualityTier,
+      orderUnit: 'kg' as OrderUnit,
+      orderSize: 100,
+      unitWeightG: 1000,
+      sellingPrice: 65,
+      ingredients: [
+        { id: makeUid(), name: 'ماء منزوع الأيونات RO', percentage: 73, pricePerKg: 1.5 },
+        { id: makeUid(), name: 'سلفونيك أسيد 96% LABSA', percentage: 11.5, pricePerKg: 84 },
+        { id: makeUid(), name: 'تكسابون SLES 70%', percentage: 9, pricePerKg: 92 },
+        { id: makeUid(), name: 'بيتايين معزز رغوة', percentage: 3, pricePerKg: 78 },
+        { id: makeUid(), name: 'صودا كاوية 99%', percentage: 1.5, pricePerKg: 48 },
+        { id: makeUid(), name: 'ملح صناعي', percentage: 1.2, pricePerKg: 6 },
+        { id: makeUid(), name: 'عطر ليمون مركز', percentage: 0.6, pricePerKg: 420 },
+        { id: makeUid(), name: 'مادة حافظة', percentage: 0.2, pricePerKg: 295 },
+      ],
+      op: {
+        ...EMPTY_OP,
+        electricity: 280,
+        water: 90,
+        labor: 600,
+        filling: 300,
+        depreciation: 150,
+        rentAdmin: 120,
+        shippingMarketing: 180,
+        bottlePerUnit: 5.5,
+        capPerUnit: 1.5,
+        labelPerUnit: 1.8,
+        shrinkBoxPerUnit: 0.7,
+        unitsPerCarton: 12,
+        cartonCost: 14,
+        wastePct: 2,
+        taxPct: 0,
+        customItems: [],
+      } satisfies OperatingCostsState,
+    };
+  }
+  if (world === 'cosmetics') {
+    return {
+      name: 'سيروم فيتامين سي والهيالورونيك',
+      code: 'FM-COS-201',
+      section: 'العناية بالبشرة',
+      description: 'سيروم إشراقة وترطيب عميق بفيتامين سي النقي وحمض الهيالورونيك',
+      status: 'approved',
+      qualityTier: 'medium' as FormulationQualityTier,
+      orderUnit: 'kg' as OrderUnit,
+      orderSize: 10,
+      unitWeightG: 50,
+      sellingPrice: 95,
+      ingredients: [
+        { id: makeUid(), name: 'ماء مقطر معقم', percentage: 75, pricePerKg: 5 },
+        { id: makeUid(), name: 'فيتامين سي مستقر', percentage: 12, pricePerKg: 4200 },
+        { id: makeUid(), name: 'حمض هيالورونيك 1%', percentage: 10, pricePerKg: 1450 },
+        { id: makeUid(), name: 'جلسرين نباتي + حافظ', percentage: 3, pricePerKg: 900 },
+      ],
+      op: {
+        ...EMPTY_OP,
+        electricity: 220,
+        water: 60,
+        labor: 800,
+        filling: 400,
+        depreciation: 200,
+        rentAdmin: 150,
+        shippingMarketing: 350,
+        bottlePerUnit: 12,
+        capPerUnit: 4.5,
+        labelPerUnit: 2.5,
+        shrinkBoxPerUnit: 4,
+        unitsPerCarton: 24,
+        cartonCost: 18,
+        wastePct: 2,
+        taxPct: 0,
+        customItems: [],
+      } satisfies OperatingCostsState,
+    };
+  }
+  return {
+    name: 'عطر الورد الدمشقي أو دو بارفان',
+    code: 'FM-PER-301',
+    section: 'عطور فاخرة',
+    description: 'ثبات عالٍ بمزيج الورد الدمشقي الطبيعي والمسك الأبيض النقي',
+    status: 'approved',
+    qualityTier: 'vip' as FormulationQualityTier,
+    orderUnit: 'L' as OrderUnit,
+    orderSize: 10,
+    unitWeightG: 50,
+    sellingPrice: 120,
+    ingredients: [
+      { id: makeUid(), name: 'كحول عطري نقي 96%', percentage: 80, pricePerKg: 120 },
+      { id: makeUid(), name: 'زيت الورد الدمشقي المركز', percentage: 15, pricePerKg: 3000 },
+      { id: makeUid(), name: 'مسك أبيض فاخر', percentage: 3, pricePerKg: 5000 },
+      { id: makeUid(), name: 'مثبت عطري طبيعي', percentage: 2, pricePerKg: 1500 },
+    ],
+    op: {
+      ...EMPTY_OP,
+      electricity: 150,
+      water: 40,
+      labor: 700,
+      filling: 350,
+      depreciation: 180,
+      rentAdmin: 200,
+      shippingMarketing: 300,
+      bottlePerUnit: 14,
+      capPerUnit: 5,
+      labelPerUnit: 3,
+      shrinkBoxPerUnit: 6,
+      unitsPerCarton: 20,
+      cartonCost: 22,
+      wastePct: 1.5,
+      taxPct: 0,
+      customItems: [],
+    } satisfies OperatingCostsState,
+  };
+}
+
+// ==================== COMPONENT ====================
 export function CostingView() {
-  const { apiFetch, locale, fmtMoney, fmtMoneyText, fmtNum, activeCurrency, currencyDisplayLocale, containerUnits, cartonUnits, openSettingsTab, toast, tenantSwitchCounter } = useApp();
-  const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
-  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
-  const [selectedFormulaId, setSelectedFormulaId] = useState('');
+  const {
+    apiFetch,
+    fmtMoney,
+    fmtMoneyText,
+    fmtNum,
+    activeCurrency,
+    currencyDisplayLocale,
+    containerUnits,
+    cartonUnits,
+    openSettingsTab,
+    toast,
+    tenantSwitchCounter,
+    activeWorld,
+  } = useApp();
+
+  const currSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
+  const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
+  const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg';
+  const defaultUnit: OrderUnit = activeWorld === 'perfumes' ? 'L' : 'kg';
+  const defaultSectionLabel = worldCfg ? getWorldTitle(worldCfg.id, 'ar') : 'تصنيع صناعي';
+  const deptIconName = activeWorld === 'cosmetics' ? 'cosmetics' : activeWorld === 'detergents' ? 'detergents' : 'perfumes';
+
+  // ==================== REFERENCE DATA ====================
+  const [formulas, setFormulas] = useState<FormulaRef[]>([]);
+  const [rawInventory, setRawInventory] = useState<RawInvItem[]>([]);
   const [scenarios, setScenarios] = useState<SavedScenario[]>([]);
   const [saving, setSaving] = useState(false);
+  const [syncingPrices, setSyncingPrices] = useState(false);
 
-  const [form, setForm] = useState<CostingEngineInput>({
-    scenarioName: 'سيناريو تسعير احترافي — تشغيلة 100 كجم',
-    orderWeightKg: 100,
-    unitWeightGrams: 1000,
-    wastePct: 2,
-    ingredients: [
-      { name: 'ماء منزوع الأيونات RO', percentage: 72.5, pricePerKg: 1.5 },
-      { name: 'سلفونيك أسيد 96% LABSA', percentage: 11.5, pricePerKg: 84 },
-      { name: 'تكسابون SLES 70%', percentage: 9.0, pricePerKg: 92 },
-      { name: 'بيتايين معزز رغوة', percentage: 3.0, pricePerKg: 78 },
-      { name: 'صودا كاوية 99%', percentage: 1.6, pricePerKg: 48 },
-      { name: 'ملح صناعي', percentage: 1.6, pricePerKg: 6 },
-      { name: 'عطر ليمون مركز', percentage: 0.6, pricePerKg: 420 },
-      { name: 'مادة حافظة', percentage: 0.2, pricePerKg: 295 },
-    ],
-    laborCost: 1200,
-    electricityCost: 420,
-    waterCost: 110,
-    depreciationCost: 300,
-    fillingCost: 450,
-    extraExpenses: 250,
-    bottleCostPerUnit: 6.5,
-    capCostPerUnit: 1.8,
-    labelCostPerUnit: 2.25,
-    unitsPerCarton: 12,
-    cartonCost: 14,
-    taxPct: 14,
-    sellingPricePerUnit: 95,
-    desiredMarginPct: 42,
-  });
+  // Modals for import & scenarios edit/delete
+  const [importOpen, setImportOpen] = useState(false);
+  const [importSearch, setImportSearch] = useState('');
+  const [editScen, setEditScen] = useState<SavedScenario | null>(null);
+  const [delScen, setDelScen] = useState<SavedScenario | null>(null);
 
+  // ==================== STRICT SEQUENTIAL TABS ====================
+  // 0 = only Tab 1 unlocked; 1 = Tab 1..2; 2 = Tab 1..3; 3 = Tab 1..4; 4 = All (incl. Summary + Analytics)
+  const [confirmedStep, setConfirmedStep] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<TabId>('formula');
+
+  // ==================== TAB 1: FORMULA & DATA ====================
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [sectionLabel, setSectionLabel] = useState(defaultSectionLabel);
+  const [status, setStatus] = useState('draft');
+  const [description, setDescription] = useState('');
+  const [qualityTier, setQualityTier] = useState<FormulationQualityTier>('medium');
+  const [imageUrl, setImageUrl] = useState(defaultImg);
+  const [customImageName, setCustomImageName] = useState('');
+  const [importedFormulaId, setImportedFormulaId] = useState<string | null>(null);
+  const [importedBadge, setImportedBadge] = useState<{ name: string; code: string; section: string } | null>(null);
+
+  // ==================== TAB 2: INGREDIENTS ====================
+  const [ingredients, setIngredients] = useState<IngRow[]>(() => [
+    { id: makeUid(), name: '', percentage: 0, pricePerKg: 0 },
+  ]);
+
+  // ==================== TAB 3: OPERATING COSTS & WASTE ====================
+  const [op, setOp] = useState<OperatingCostsState>({ ...EMPTY_OP, customItems: [] });
+
+  // ==================== TAB 4: ORDER SIZE, UNITS & PRICING ====================
+  const [orderUnit, setOrderUnit] = useState<OrderUnit>(defaultUnit);
+  const [orderSize, setOrderSize] = useState<number>(0);
+  const [unitWeightG, setUnitWeightG] = useState<number>(0);
+  const [countMode, setCountMode] = useState<'auto' | 'manual'>('auto');
+  const [manualUnits, setManualUnits] = useState<number>(0);
+  const [sellingPrice, setSellingPrice] = useState<number>(0);
+
+  // Smart target profit helpers (both % and money amount!)
+  const [pctMode, setPctMode] = useState<'margin' | 'markup'>('margin');
+  const [targetPct, setTargetPct] = useState<number>(30);
+  const [amountScope, setAmountScope] = useState<'order' | 'unit'>('order');
+  const [targetMoney, setTargetMoney] = useState<number>(0);
+
+  // Load reference lists (formulas, inventory raw items, saved scenarios)
   const loadRefs = async () => {
     try {
-      const [fRes, sRes] = await Promise.all([
-        apiFetch<{ formulations: { id: string; code: string; name_ar: string; quality_tier?: string }[] }>('/api/v1/formulations'),
+      const [fRes, sRes, invRes] = await Promise.all([
+        apiFetch<{ formulations: FormulaRef[] }>('/api/v1/formulations'),
         apiFetch<{ scenarios: SavedScenario[] }>('/api/v1/costing'),
+        apiFetch<{ items: RawInvItem[] }>('/api/v1/inventory'),
       ]);
-      setFormulas(fRes.formulations);
-      setScenarios(sRes.scenarios);
+      setFormulas(fRes.formulations || []);
+      setScenarios(sRes.scenarios || []);
+      setRawInventory(
+        (invRes.items || []).filter((i) =>
+          ['raw_material', 'oil', 'fragrance', 'chemical'].includes(i.item_type)
+        )
+      );
     } catch {
-      // works even offline with live Decimal.js engine!
+      // keep working offline cleanly
     }
   };
 
   useEffect(() => {
     void loadRefs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantSwitchCounter]);
+  }, [tenantSwitchCounter, activeWorld]);
 
-  const loadFromFormula = async (id: string) => {
-    setSelectedFormulaId(id);
-    if (!id) return;
+  // Reset cleanly to Tab 1 when switching active department world
+  const prevWorldRef = useRef<IndustrialWorld | null | undefined>(undefined);
+  useEffect(() => {
+    if (prevWorldRef.current === undefined) {
+      prevWorldRef.current = activeWorld;
+      return;
+    }
+    if (prevWorldRef.current !== activeWorld) {
+      prevWorldRef.current = activeWorld;
+      const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg';
+      const nextUnit: OrderUnit = activeWorld === 'perfumes' ? 'L' : 'kg';
+      const nextSec = activeWorld ? getWorldTitle(activeWorld, 'ar') : 'تصنيع صناعي';
+      setConfirmedStep(0);
+      setActiveTab('formula');
+      setName('');
+      setCode('');
+      setSectionLabel(nextSec);
+      setStatus('draft');
+      setDescription('');
+      setQualityTier('medium');
+      setImageUrl(nextImg);
+      setCustomImageName('');
+      setImportedFormulaId(null);
+      setImportedBadge(null);
+      setIngredients([{ id: makeUid(), name: '', percentage: 0, pricePerKg: 0 }]);
+      setOp({ ...EMPTY_OP, customItems: [] });
+      setOrderUnit(nextUnit);
+      setOrderSize(0);
+      setUnitWeightG(0);
+      setCountMode('auto');
+      setManualUnits(0);
+      setSellingPrice(0);
+      setTargetPct(30);
+      setTargetMoney(0);
+    }
+  }, [activeWorld]);
+
+  // ==================== REAL-TIME UNIFIED COSTING ENGINE ====================
+  const safeOrderSize = Math.max(0, Number(orderSize) || 0);
+  // Display reference size inside Tab 2 before user reaches Tab 4
+  const previewBatchSize = safeOrderSize > 0 ? safeOrderSize : 0;
+  const safeUnitWeightG = Math.max(0, Number(unitWeightG) || 0);
+  const wastePct = Math.min(90, Math.max(0, Number(op.wastePct) || 0));
+  const taxPct = Math.min(100, Math.max(0, Number(op.taxPct) || 0));
+  const unitsPerCarton = Math.max(1, Math.round(Number(op.unitsPerCarton) || 1));
+
+  // Units calculation
+  const totalOrderGrams = safeOrderSize * 1000;
+  const theoreticalUnits =
+    safeOrderSize > 0 && safeUnitWeightG > 0 ? Math.floor(totalOrderGrams / safeUnitWeightG) : 0;
+  const wasteUnits =
+    countMode === 'auto' && theoreticalUnits > 0
+      ? Math.floor((theoreticalUnits * wastePct) / 100)
+      : 0;
+  const autoNetUnits =
+    theoreticalUnits > 0 ? Math.max(1, theoreticalUnits - wasteUnits) : 0;
+  const netUnits =
+    countMode === 'auto' ? autoNetUnits : Math.max(0, Math.round(Number(manualUnits) || 0));
+  const safeDivUnits = Math.max(1, netUnits);
+  const cartonsCount = netUnits > 0 ? Math.ceil(netUnits / unitsPerCarton) : 0;
+
+  // Ingredients calculation (both per 1 kg/L AND per current order!)
+  const ingCalc = useMemo(() => {
+    const rows = ingredients.map((row) => {
+      const pct = Math.max(0, Number(row.percentage) || 0);
+      const price = Math.max(0, Number(row.pricePerKg) || 0);
+      const qtyPerBaseUnit = pct / 100; // kg per 1 kg (or L per 1 L)
+      const costPerBaseUnit = qtyPerBaseUnit * price;
+      const qtyForOrder = (previewBatchSize * pct) / 100;
+      const costForOrder = qtyForOrder * price;
+      return {
+        ...row,
+        pct,
+        price,
+        qtyPerBaseUnit,
+        costPerBaseUnit,
+        qtyForOrder,
+        costForOrder,
+      };
+    });
+    const totalPct = rows.reduce((a, r) => a + r.pct, 0);
+    const rawCostPerKg = rows.reduce((a, r) => a + r.costPerBaseUnit, 0);
+    const totalRawCost = rows.reduce((a, r) => a + r.costForOrder, 0);
+    return { rows, totalPct, rawCostPerKg, totalRawCost };
+  }, [ingredients, previewBatchSize]);
+
+  const isPctBalanced = Math.abs(ingCalc.totalPct - 100) <= 0.05;
+  const allIngsValid =
+    ingCalc.rows.length > 0 &&
+    ingCalc.rows.every((r) => r.name.trim().length > 0 && r.pct > 0);
+
+  // Operating, packaging, wrapping, waste & tax calculation
+  const opCalc = useMemo(() => {
+    const electricity = Math.max(0, Number(op.electricity) || 0);
+    const water = Math.max(0, Number(op.water) || 0);
+    const labor = Math.max(0, Number(op.labor) || 0);
+    const filling = Math.max(0, Number(op.filling) || 0);
+    const depreciation = Math.max(0, Number(op.depreciation) || 0);
+    const rentAdmin = Math.max(0, Number(op.rentAdmin) || 0);
+    const shippingMarketing = Math.max(0, Number(op.shippingMarketing) || 0);
+    const otherOrder = Math.max(0, Number(op.otherOrder) || 0);
+
+    const factoryTotal =
+      electricity +
+      water +
+      labor +
+      filling +
+      depreciation +
+      rentAdmin +
+      shippingMarketing +
+      otherOrder;
+
+    const bottlePerUnit = Math.max(0, Number(op.bottlePerUnit) || 0);
+    const capPerUnit = Math.max(0, Number(op.capPerUnit) || 0);
+    const labelPerUnit = Math.max(0, Number(op.labelPerUnit) || 0);
+    const shrinkBoxPerUnit = Math.max(0, Number(op.shrinkBoxPerUnit) || 0);
+    const packPerUnit = bottlePerUnit + capPerUnit + labelPerUnit + shrinkBoxPerUnit;
+
+    const bottlesTotal = bottlePerUnit * netUnits;
+    const capsTotal = capPerUnit * netUnits;
+    const labelsTotal = labelPerUnit * netUnits;
+    const shrinkTotal = shrinkBoxPerUnit * netUnits;
+    const packagingTotal = packPerUnit * netUnits;
+
+    const cartonUnitPrice = Math.max(0, Number(op.cartonCost) || 0);
+    const cartonsTotal = cartonsCount * cartonUnitPrice;
+
+    const customRows = op.customItems.map((it) => {
+      const amt = Math.max(0, Number(it.amount) || 0);
+      const total =
+        it.mode === 'per_order'
+          ? amt
+          : it.mode === 'per_unit'
+            ? amt * netUnits
+            : (ingCalc.totalRawCost * amt) / 100;
+      return { ...it, computed: total };
+    });
+    const customTotal = customRows.reduce((a, r) => a + r.computed, 0);
+
+    // Waste value estimate (portion of raw materials lost to waste %)
+    const wasteCost = (ingCalc.totalRawCost * wastePct) / 100;
+
+    // Fixed portion (for break-even chart) vs variable portion per unit
+    const fixedCosts =
+      electricity +
+      water +
+      labor +
+      filling +
+      depreciation +
+      rentAdmin +
+      shippingMarketing +
+      otherOrder +
+      customRows.filter((r) => r.mode === 'per_order').reduce((a, r) => a + r.computed, 0);
+
+    const totalOperatingAndPack = factoryTotal + packagingTotal + cartonsTotal + customTotal;
+    const subtotalBeforeTax = ingCalc.totalRawCost + wasteCost + totalOperatingAndPack;
+    const taxAmount = (subtotalBeforeTax * taxPct) / 100;
+    const grandTotalCost = subtotalBeforeTax + taxAmount;
+
+    return {
+      electricity,
+      water,
+      labor,
+      filling,
+      depreciation,
+      rentAdmin,
+      shippingMarketing,
+      otherOrder,
+      factoryTotal,
+      bottlePerUnit,
+      capPerUnit,
+      labelPerUnit,
+      shrinkBoxPerUnit,
+      packPerUnit,
+      bottlesTotal,
+      capsTotal,
+      labelsTotal,
+      shrinkTotal,
+      packagingTotal,
+      cartonUnitPrice,
+      cartonsTotal,
+      customRows,
+      customTotal,
+      wasteCost,
+      fixedCosts,
+      totalOperatingAndPack,
+      subtotalBeforeTax,
+      taxAmount,
+      grandTotalCost,
+    };
+  }, [op, netUnits, cartonsCount, ingCalc.totalRawCost, wastePct, taxPct]);
+
+  // Unit & Order profitability
+  const unitCost = netUnits > 0 ? opCalc.grandTotalCost / safeDivUnits : 0;
+  const rawCostPerUnit = netUnits > 0 ? ingCalc.totalRawCost / safeDivUnits : 0;
+  const opCostPerUnit = netUnits > 0 ? (opCalc.totalOperatingAndPack + opCalc.wasteCost) / safeDivUnits : 0;
+  const taxPerUnit = netUnits > 0 ? opCalc.taxAmount / safeDivUnits : 0;
+  const costPerKgFull = safeOrderSize > 0 ? opCalc.grandTotalCost / safeOrderSize : ingCalc.rawCostPerKg;
+
+  const safeSellingPrice = Math.max(0, Number(sellingPrice) || 0);
+  const totalRevenue = safeSellingPrice * netUnits;
+  const netProfit = totalRevenue - opCalc.grandTotalCost;
+  const unitProfit = safeSellingPrice - unitCost;
+  const marginPct = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+  const markupPct = opCalc.grandTotalCost > 0 ? (netProfit / opCalc.grandTotalCost) * 100 : 0;
+
+  // Break-even units (full recovery: total order cost / selling price)
+  const breakEvenUnits =
+    safeSellingPrice > 0 && opCalc.grandTotalCost > 0
+      ? Math.ceil(opCalc.grandTotalCost / safeSellingPrice)
+      : 0;
+  const breakEvenPctOfOrder =
+    netUnits > 0 && breakEvenUnits > 0 ? Math.min(999, (breakEvenUnits / netUnits) * 100) : 0;
+
+  // Variable cost per unit (for contribution curve)
+  const variableTotalCost = Math.max(0, opCalc.grandTotalCost - opCalc.fixedCosts);
+  const variableCostPerUnit = netUnits > 0 ? variableTotalCost / safeDivUnits : 0;
+
+  // Smart price calculators (from target % and from target money!)
+  const priceFromTargetPct = useMemo(() => {
+    if (unitCost <= 0) return 0;
+    const p = Math.max(0, Number(targetPct) || 0);
+    if (pctMode === 'margin') {
+      const clamped = Math.min(95, p);
+      return unitCost / (1 - clamped / 100);
+    }
+    return unitCost * (1 + p / 100);
+  }, [unitCost, targetPct, pctMode]);
+
+  const profitFromTargetPctOrder = Math.max(0, (priceFromTargetPct - unitCost) * netUnits);
+
+  const priceFromTargetMoney = useMemo(() => {
+    if (unitCost <= 0) return 0;
+    const m = Math.max(0, Number(targetMoney) || 0);
+    if (amountScope === 'order') {
+      return netUnits > 0 ? (opCalc.grandTotalCost + m) / safeDivUnits : 0;
+    }
+    return unitCost + m;
+  }, [unitCost, targetMoney, amountScope, netUnits, opCalc.grandTotalCost, safeDivUnits]);
+
+  const marginFromTargetMoney =
+    priceFromTargetMoney > 0
+      ? ((priceFromTargetMoney - unitCost) / priceFromTargetMoney) * 100
+      : 0;
+
+  // Outcome state for dynamic green/red theming on Tab 5 (Summary)
+  const outcome: 'profit' | 'loss' | 'even' =
+    netProfit > 0.005 ? 'profit' : netProfit < -0.005 ? 'loss' : 'even';
+
+  const summaryTheme =
+    outcome === 'profit'
+      ? {
+          grad: SOLID_GREEN,
+          deep: SOLID_GREEN_DEEP,
+          card: SOLID_GREEN_CARD,
+          border: '#059669',
+          text: '#10b981',
+          subText: '#d1fae5',
+          badgeLabel: 'الطلبية رابحة',
+          headline: 'صافي الربح المتوقع على الطلبية',
+          unitLabel: 'ربح القطعة الواحدة',
+        }
+      : outcome === 'loss'
+        ? {
+            grad: SOLID_RED,
+            deep: SOLID_RED_DEEP,
+            card: SOLID_RED_CARD,
+            border: '#dc2626',
+            text: '#f87171',
+            subText: '#fee2e2',
+            badgeLabel: 'تنبيه: الطلبية خاسرة',
+            headline: 'صافي الخسارة المتوقعة على الطلبية',
+            unitLabel: 'خسارة القطعة الواحدة',
+          }
+        : {
+            grad: SOLID_SLATE,
+            deep: SOLID_SLATE_DEEP,
+            card: '#0f172a',
+            border: '#475569',
+            text: '#cbd5e1',
+            subText: '#e2e8f0',
+            badgeLabel: 'نقطة تعادل',
+            headline: 'لا ربح ولا خسارة على الطلبية',
+            unitLabel: 'صافي القطعة الواحدة',
+          };
+
+  // ==================== STRICT SEQUENTIAL VALIDATION ====================
+  const step1Valid = name.trim().length > 0;
+  const step2Valid = step1Valid && allIngsValid && isPctBalanced && ingCalc.rawCostPerKg > 0;
+  const step3Valid = step2Valid; // Operating costs may validly be 0 after review
+  const step4Valid = step3Valid && safeOrderSize > 0 && safeUnitWeightG > 0 && netUnits > 0 && safeSellingPrice > 0;
+
+  const step1Done = step1Valid && confirmedStep >= 1;
+  const step2Unlocked = step1Done;
+  const step2Done = step2Unlocked && step2Valid && confirmedStep >= 2;
+  const step3Unlocked = step2Done;
+  const step3Done = step3Unlocked && step3Valid && confirmedStep >= 3;
+  const step4Unlocked = step3Done;
+  const step4Done = step4Unlocked && step4Valid && confirmedStep >= 4;
+  const step5Unlocked = step4Done;
+
+  const completedCount = [step1Done, step2Done, step3Done, step4Done, step5Unlocked].filter(Boolean).length;
+
+  // If user edits an earlier tab and breaks its validation, bounce back if somehow on a locked tab
+  useEffect(() => {
+    if (activeTab === 'ingredients' && !step2Unlocked) setActiveTab('formula');
+    else if (activeTab === 'operating' && !step3Unlocked) setActiveTab(step2Unlocked ? 'ingredients' : 'formula');
+    else if (activeTab === 'pricing' && !step4Unlocked) setActiveTab(step3Unlocked ? 'operating' : step2Unlocked ? 'ingredients' : 'formula');
+    else if ((activeTab === 'summary' || activeTab === 'analytics') && !step5Unlocked) {
+      setActiveTab(step4Unlocked ? 'pricing' : step3Unlocked ? 'operating' : step2Unlocked ? 'ingredients' : 'formula');
+    }
+  }, [activeTab, step2Unlocked, step3Unlocked, step4Unlocked, step5Unlocked]);
+
+  const advanceStep = (stepNo: 1 | 2 | 3 | 4) => {
+    if (stepNo === 1 && !step1Valid) {
+      toast('أدخل اسم التركيبة أولاً لفتح تاب المكونات والخامات', 'error');
+      return;
+    }
+    if (stepNo === 2 && !step2Valid) {
+      toast('أكمل أسماء الخامات وتأكد من توازن النسب 100% وسعر أكبر من صفر', 'error');
+      return;
+    }
+    if (stepNo === 3 && !step3Valid) {
+      toast('أكمل الخطوات السابقة أولاً', 'error');
+      return;
+    }
+    if (stepNo === 4 && !step4Valid) {
+      toast('أدخل حجم الطلبية ووزن القطعة وعدد القطع وسعر البيع (أكبر من صفر)', 'error');
+      return;
+    }
+    setConfirmedStep((prev) => Math.max(prev, stepNo));
+    const nextMap: Record<1 | 2 | 3 | 4, { tab: TabId; msg: string }> = {
+      1: { tab: 'ingredients', msg: 'تم اعتماد التركيبة — تم فتح «المكونات والخامات»' },
+      2: { tab: 'operating', msg: 'تم اعتماد الخامات — تم فتح «تكاليف التشغيل والهادر»' },
+      3: { tab: 'pricing', msg: 'تم اعتماد تكاليف التشغيل — تم فتح «الطلبية والتسعير»' },
+      4: { tab: 'summary', msg: 'اكتملت جميع الخطوات — تم فتح «الملخص» و«الإحصائيات»' },
+    };
+    setActiveTab(nextMap[stepNo].tab);
+    toast(nextMap[stepNo].msg, 'success');
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // ==================== ACTIONS ====================
+  const resetAll = () => {
+    setConfirmedStep(0);
+    setActiveTab('formula');
+    setName('');
+    setCode('');
+    setSectionLabel(defaultSectionLabel);
+    setStatus('draft');
+    setDescription('');
+    setQualityTier('medium');
+    setImageUrl(defaultImg);
+    setCustomImageName('');
+    setImportedFormulaId(null);
+    setImportedBadge(null);
+    setIngredients([{ id: makeUid(), name: '', percentage: 0, pricePerKg: 0 }]);
+    setOp({ ...EMPTY_OP, customItems: [] });
+    setOrderUnit(defaultUnit);
+    setOrderSize(0);
+    setUnitWeightG(0);
+    setCountMode('auto');
+    setManualUnits(0);
+    setSellingPrice(0);
+    setTargetPct(30);
+    setTargetMoney(0);
+    toast('تم بدء حساب جديد — أكمل التاب ١ للمتابعة بالترتيب', 'info');
+  };
+
+  const loadExample = () => {
+    const ex = getExampleForWorld(activeWorld);
+    setConfirmedStep(0);
+    setActiveTab('formula');
+    setName(ex.name);
+    setCode(ex.code);
+    setSectionLabel(ex.section);
+    setStatus(ex.status);
+    setDescription(ex.description);
+    setQualityTier(ex.qualityTier);
+    setImageUrl(defaultImg);
+    setCustomImageName('');
+    setImportedFormulaId(null);
+    setImportedBadge(null);
+    setIngredients(ex.ingredients);
+    setOp(ex.op);
+    setOrderUnit(ex.orderUnit);
+    setOrderSize(ex.orderSize);
+    setUnitWeightG(ex.unitWeightG);
+    setCountMode('auto');
+    setManualUnits(0);
+    setSellingPrice(ex.sellingPrice);
+    setTargetPct(30);
+    setTargetMoney(0);
+    toast(`تم تعبئة مثال «${ex.name}» — راجع كل تاب واعتمدها بالترتيب`, 'info');
+  };
+
+  const importFormula = async (f: FormulaRef) => {
     try {
       const d = await apiFetch<{
-        formula: { name_ar: string; base_batch_size_kg: string; department: string };
+        formula: {
+          id: string;
+          code: string;
+          name_ar: string;
+          description?: string;
+          department: string;
+          subcategory?: string;
+          quality_tier?: string;
+          image_url?: string;
+          status?: string;
+          base_batch_size_kg: string;
+        };
         ingredients: { item_id: string; item_name_ar: string; percentage: string; live_avg_cost: string }[];
-      }>(`/api/v1/formulations/${id}`);
-      const defaultUnitG = d.formula.department === 'cosmetics' ? 30 : d.formula.department === 'perfumes' ? 85 : 1000;
-      setForm((prev) => ({
-        ...prev,
-        scenarioName: `${d.formula.name_ar} — ${Number(d.formula.base_batch_size_kg)} كجم`,
-        orderWeightKg: Number(d.formula.base_batch_size_kg),
-        unitWeightGrams: defaultUnitG,
-        ingredients: d.ingredients.map((i) => ({
+      }>(`/api/v1/formulations/${f.id}`);
+      const fm = d.formula;
+      const dw = WORLD_MAP[fm.department as IndustrialWorld];
+      const u: OrderUnit = fm.department === 'perfumes' ? 'L' : 'kg';
+      const batch = Math.max(0.1, Number(fm.base_batch_size_kg) || 10);
+      const unitW = fm.department === 'cosmetics' ? 50 : fm.department === 'perfumes' ? 50 : 1000;
+      const qt: FormulationQualityTier =
+        fm.quality_tier === 'vip' || fm.quality_tier === 'economy' || fm.quality_tier === 'medium'
+          ? fm.quality_tier
+          : 'medium';
+      const sec = fm.subcategory || (dw ? getWorldTitle(dw.id, 'ar') : fm.department);
+
+      setName(fm.name_ar);
+      setCode(fm.code);
+      setSectionLabel(sec);
+      setStatus(fm.status || 'approved');
+      setDescription(fm.description || '');
+      setQualityTier(qt);
+      setImageUrl(fm.image_url || dw?.img || defaultImg);
+      setCustomImageName('');
+      setImportedFormulaId(fm.id);
+      setImportedBadge({ name: fm.name_ar, code: fm.code, section: sec });
+      setIngredients(
+        (d.ingredients || []).map((i) => ({
+          id: makeUid(),
           itemId: i.item_id,
           name: i.item_name_ar,
-          percentage: Number(i.percentage),
-          pricePerKg: Number(i.live_avg_cost),
-        })),
-      }));
-      toast(locale === 'ar' ? 'تم استيراد التركيبة وأسعار المخزون الحية!' : 'Loaded formula with live inventory prices!', 'success');
+          percentage: Number(i.percentage) || 0,
+          pricePerKg: Number(i.live_avg_cost) || 0,
+        }))
+      );
+      setOrderUnit(u);
+      setOrderSize(batch);
+      setUnitWeightG(unitW);
+      setCountMode('auto');
+      setSellingPrice(0);
+      setConfirmedStep(0);
+      setActiveTab('formula');
+      setImportOpen(false);
+      toast(`تم استيراد «${fm.name_ar}» بأسعار المخزون الحية — راجع واعتمد كل تاب بالترتيب`, 'success');
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Error', 'error');
+      toast(e instanceof Error ? e.message : 'تعذر استيراد التركيبة', 'error');
     }
   };
 
-  // Real-time exact Decimal.js evaluation (works both Online and Offline!)
-  const calc = useMemo(() => {
-    try {
-      return calculateCosting(form);
-    } catch {
-      return null;
+  const handleImageUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast('يرجى اختيار ملف صورة صالح (JPG / PNG / WebP)', 'error');
+      return;
     }
-  }, [form]);
+    if (file.size > 5 * 1024 * 1024) {
+      toast('الحد الأقصى لحجم الصورة 5 ميجابايت', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImageUrl(String(reader.result));
+      setCustomImageName(file.name);
+      toast('تم رفع صورة المنتج بنجاح', 'success');
+    };
+    reader.readAsDataURL(file);
+  };
 
-  const pullLiveAndSave = async (saveScenario: boolean) => {
+  // Ingredient CRUD
+  const addIng = () =>
+    setIngredients((prev) => [...prev, { id: makeUid(), name: '', percentage: 0, pricePerKg: 0 }]);
+
+  const updateIng = (id: string, patch: Partial<IngRow>) =>
+    setIngredients((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+
+  const duplicateIng = (row: IngRow) =>
+    setIngredients((prev) => {
+      const idx = prev.findIndex((r) => r.id === row.id);
+      const copy: IngRow = { ...row, id: makeUid(), name: row.name ? `${row.name} (نسخة)` : '' };
+      const next = [...prev];
+      next.splice(idx + 1, 0, copy);
+      return next;
+    });
+
+  const removeIng = (id: string) =>
+    setIngredients((prev) => (prev.length <= 1 ? prev : prev.filter((r) => r.id !== id)));
+
+  const balanceTo100 = () => {
+    const sum = ingredients.reduce((a, r) => a + Math.max(0, Number(r.percentage) || 0), 0);
+    if (sum <= 0) {
+      const eq = Number((100 / Math.max(1, ingredients.length)).toFixed(2));
+      setIngredients((prev) =>
+        prev.map((r, i) => ({
+          ...r,
+          percentage: i === 0 ? Number((100 - eq * (prev.length - 1)).toFixed(2)) : eq,
+        }))
+      );
+      toast('تم توزيع النسب بالتساوي إلى 100%', 'success');
+      return;
+    }
+    const scaled = ingredients.map((r) => ({
+      ...r,
+      percentage: Number(((Math.max(0, Number(r.percentage) || 0) / sum) * 100).toFixed(2)),
+    }));
+    const newSum = scaled.reduce((a, r) => a + r.percentage, 0);
+    const diff = Number((100 - newSum).toFixed(2));
+    if (Math.abs(diff) > 0 && scaled.length > 0) {
+      let maxIdx = 0;
+      scaled.forEach((r, i) => {
+        if (r.percentage > scaled[maxIdx].percentage) maxIdx = i;
+      });
+      scaled[maxIdx].percentage = Number((scaled[maxIdx].percentage + diff).toFixed(2));
+    }
+    setIngredients(scaled);
+    toast('تمت موازنة النسب تلقائياً إلى 100.00%', 'success');
+  };
+
+  const syncInventoryPrices = async () => {
+    setSyncingPrices(true);
+    try {
+      const invRes = await apiFetch<{ items: RawInvItem[] }>('/api/v1/inventory');
+      const items = invRes.items || [];
+      setRawInventory(items.filter((i) => ['raw_material', 'oil', 'fragrance', 'chemical'].includes(i.item_type)));
+      let updated = 0;
+      setIngredients((prev) =>
+        prev.map((row) => {
+          const match =
+            (row.itemId && items.find((i) => i.id === row.itemId)) ||
+            items.find((i) => i.name_ar.trim().toLowerCase() === row.name.trim().toLowerCase());
+          if (match && Number(match.avg_cost) > 0) {
+            updated += 1;
+            return { ...row, itemId: match.id, pricePerKg: Number(match.avg_cost) };
+          }
+          return row;
+        })
+      );
+      toast(
+        updated > 0
+          ? `تم تحديث أسعار ${fmtNum(updated, 0)} خامة من المخزون الحي`
+          : 'لم يتم العثور على خامات مطابقة في المخزون',
+        updated > 0 ? 'success' : 'info'
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'تعذر مزامنة أسعار المخزون', 'error');
+    } finally {
+      setSyncingPrices(false);
+    }
+  };
+
+  // Custom operating line CRUD
+  const addCustomOp = () =>
+    setOp((prev) => ({
+      ...prev,
+      customItems: [...prev.customItems, { id: makeUid(), name: '', amount: 0, mode: 'per_order' }],
+    }));
+
+  const updateCustomOp = (id: string, patch: Partial<CustomOpItem>) =>
+    setOp((prev) => ({
+      ...prev,
+      customItems: prev.customItems.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+    }));
+
+  const removeCustomOp = (id: string) =>
+    setOp((prev) => ({
+      ...prev,
+      customItems: prev.customItems.filter((it) => it.id !== id),
+    }));
+
+  // Build CostingEngineInput payload for saving to /api/v1/costing
+  const buildBackendPayload = (): CostingEngineInput => ({
+    scenarioName: `${name.trim() || 'سيناريو تسعير'} — ${safeOrderSize} ${unitAr(orderUnit)}`,
+    orderWeightKg: Math.max(0.1, safeOrderSize),
+    unitWeightGrams: Math.max(1, safeUnitWeightG),
+    explicitUnits: countMode === 'manual' ? netUnits : null,
+    wastePct,
+    ingredients: ingredients.map((r) => ({
+      itemId: r.itemId,
+      name: r.name.trim() || 'خامة',
+      percentage: r.percentage,
+      pricePerKg: r.pricePerKg,
+    })),
+    laborCost: opCalc.labor,
+    electricityCost: opCalc.electricity,
+    waterCost: opCalc.water,
+    depreciationCost: opCalc.depreciation,
+    fillingCost: opCalc.filling,
+    extraExpenses:
+      opCalc.rentAdmin + opCalc.shippingMarketing + opCalc.otherOrder + opCalc.customTotal,
+    bottleCostPerUnit: opCalc.bottlePerUnit,
+    capCostPerUnit: opCalc.capPerUnit,
+    labelCostPerUnit: opCalc.labelPerUnit,
+    extraPackagingPerUnit: opCalc.shrinkBoxPerUnit,
+    unitsPerCarton,
+    cartonCost: opCalc.cartonUnitPrice,
+    taxPct,
+    sellingPricePerUnit: safeSellingPrice,
+    desiredMarginPct: Number(marginPct.toFixed(2)) > 0 ? Number(marginPct.toFixed(2)) : targetPct,
+  });
+
+  const saveScenario = async () => {
+    if (!step4Valid) {
+      toast('أكمل الخطوات الأربع أولاً قبل حفظ السيناريو', 'error');
+      return;
+    }
     setSaving(true);
     try {
-      const res = await apiFetch<{ input: CostingEngineInput; result: CostingEngineOutput }>('/api/v1/costing', {
+      await apiFetch('/api/v1/costing', {
         method: 'POST',
         body: JSON.stringify({
-          ...form,
-          formulationId: selectedFormulaId || null,
-          pullLiveInventoryPrices: !saveScenario,
-          saveScenario,
+          ...buildBackendPayload(),
+          formulationId: importedFormulaId || null,
+          pullLiveInventoryPrices: false,
+          saveScenario: true,
         }),
       });
-      setForm(res.input);
-      if (saveScenario) {
-        toast(locale === 'ar' ? 'تم حفظ السيناريو للمقارنة بنجاح!' : 'Costing scenario saved!', 'success');
-        void loadRefs();
-      } else {
-        toast(locale === 'ar' ? 'تم تحديث الأسعار من متوسط تكلفة المخزون!' : 'Synced live prices from inventory!', 'success');
-      }
+      toast('تم حفظ السيناريو في قائمة المقارنة بنجاح', 'success');
+      const sRes = await apiFetch<{ scenarios: SavedScenario[] }>('/api/v1/costing');
+      setScenarios(sRes.scenarios || []);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Error', 'error');
+      toast(e instanceof Error ? e.message : 'تعذر حفظ السيناريو', 'error');
     } finally {
       setSaving(false);
     }
   };
 
+  const loadScenario = (s: SavedScenario) => {
+    const inp = s.input;
+    setName(s.name || inp.scenarioName || 'سيناريو محفوظ');
+    setCode('');
+    setDescription('');
+    setImportedFormulaId(null);
+    setImportedBadge(null);
+    setIngredients(
+      (inp.ingredients || []).length > 0
+        ? inp.ingredients.map((r) => ({
+            id: makeUid(),
+            itemId: r.itemId,
+            name: r.name,
+            percentage: Number(r.percentage) || 0,
+            pricePerKg: Number(r.pricePerKg) || 0,
+          }))
+        : [{ id: makeUid(), name: '', percentage: 0, pricePerKg: 0 }]
+    );
+    setOp({
+      electricity: Number(inp.electricityCost) || 0,
+      water: Number(inp.waterCost) || 0,
+      labor: Number(inp.laborCost) || 0,
+      filling: Number(inp.fillingCost) || 0,
+      depreciation: Number(inp.depreciationCost) || 0,
+      rentAdmin: 0,
+      shippingMarketing: 0,
+      otherOrder: Number(inp.extraExpenses) || 0,
+      bottlePerUnit: Number(inp.bottleCostPerUnit) || 0,
+      capPerUnit: Number(inp.capCostPerUnit) || 0,
+      labelPerUnit: Number(inp.labelCostPerUnit) || 0,
+      shrinkBoxPerUnit: Number(inp.extraPackagingPerUnit) || 0,
+      unitsPerCarton: Math.max(1, Number(inp.unitsPerCarton) || 12),
+      cartonCost: Number(inp.cartonCost) || 0,
+      wastePct: Number(inp.wastePct) || 0,
+      taxPct: Number(inp.taxPct) || 0,
+      customItems: [],
+    });
+    setOrderSize(Number(inp.orderWeightKg) || 0);
+    setUnitWeightG(Number(inp.unitWeightGrams) || 0);
+    if (inp.explicitUnits && inp.explicitUnits > 0) {
+      setCountMode('manual');
+      setManualUnits(inp.explicitUnits);
+    } else {
+      setCountMode('auto');
+      setManualUnits(0);
+    }
+    setSellingPrice(
+      Number(inp.sellingPricePerUnit || s.result?.effectiveSellingPrice || s.result?.suggestedSellingPrice || 0)
+    );
+    setTargetPct(Number(inp.desiredMarginPct) || 30);
+    setConfirmedStep(4);
+    setActiveTab('summary');
+    toast(`تم تحميل السيناريو «${s.name}» — يمكنك مراجعة أو تعديل أي تاب`, 'success');
+  };
+
   const deleteScenario = async (id: string) => {
     try {
-      await apiFetch('/api/v1/costing', { method: 'POST', body: JSON.stringify({ action: 'delete', id }) });
+      await apiFetch(`/api/v1/costing?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       setScenarios((prev) => prev.filter((s) => s.id !== id));
-      toast('تم حذف السيناريو', 'info');
+      toast('تم حذف السيناريو بنجاح', 'success');
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Error', 'error');
+      toast(e instanceof Error ? e.message : 'تعذر حذف السيناريو', 'error');
     }
   };
 
-  // Normalize ingredient percentages proportionally to exactly 100.00%
-  const balanceTo100 = () => {
-    const sum = form.ingredients.reduce((acc, row) => acc + Number(row.percentage || 0), 0);
-    if (sum <= 0 || form.ingredients.length === 0) return;
-    const scaled = form.ingredients.map((row) => ({
-      ...row,
-      percentage: Number(((Number(row.percentage || 0) / sum) * 100).toFixed(2)),
-    }));
-    const newSum = scaled.reduce((acc, row) => acc + row.percentage, 0);
-    const diff = Number((100 - newSum).toFixed(2));
-    if (Math.abs(diff) > 0) {
-      const largestIdx = scaled.reduce((best, r, i, a) => (r.percentage > a[best].percentage ? i : best), 0);
-      scaled[largestIdx].percentage = Number((scaled[largestIdx].percentage + diff).toFixed(2));
-    }
-    setForm((prev) => ({ ...prev, ingredients: scaled }));
-    toast('تمت موازنة نسب التركيبة تلقائيًا إلى 100.00%', 'success');
-  };
-
-  const totalPct = form.ingredients.reduce((a, b) => a + Number(b.percentage || 0), 0);
-  const pctDiff = Number((100 - totalPct).toFixed(2));
-  const isPctBalanced = Math.abs(pctDiff) <= 0.01;
-
-  const orderWeightNum = Number(form.orderWeightKg || 0);
-  const ingredientRows = useMemo(() => {
-    const rows = form.ingredients.map((ing) => {
-      const pct = Number(ing.percentage || 0);
-      const price = Number(ing.pricePerKg || 0);
-      const weightKg = (orderWeightNum * pct) / 100;
-      const lineCost = weightKg * price;
-      return { ...ing, pct, price, weightKg, lineCost };
-    });
-    const rawTotal = rows.reduce((a, r) => a + r.lineCost, 0);
-    return {
-      rows: rows.map((r) => ({ ...r, sharePct: rawTotal > 0 ? (r.lineCost / rawTotal) * 100 : 0 })),
-      rawTotal,
-      totalWeightKg: rows.reduce((a, r) => a + r.weightKg, 0),
-    };
-  }, [form.ingredients, orderWeightNum]);
-
-  const operatingSubtotal =
-    Number(form.laborCost || 0) +
-    Number(form.electricityCost || 0) +
-    Number(form.waterCost || 0) +
-    Number(form.depreciationCost || 0) +
-    Number(form.fillingCost || 0) +
-    Number(form.extraExpenses || 0);
-
-  const unitPackSubtotal =
-    Number(form.bottleCostPerUnit || 0) +
-    Number(form.capCostPerUnit || 0) +
-    Number(form.labelCostPerUnit || 0);
-
-  const expectedUnits = calc ? Math.max(1, Number(calc.expectedUnitsAfterWaste || 0)) : 1;
-  const totalOrderCostNum = calc ? Math.max(0.01, Number(calc.totalOrderCost || 0)) : 1;
-
-  const chartData = calc
-    ? [
-        { ...CHART_PALETTE[0], value: Number(calc.totalRawMaterialsCost) },
-        { ...CHART_PALETTE[1], value: Number(calc.totalOperatingCost) },
-        { ...CHART_PALETTE[2], value: Number(calc.totalFillingCost) },
-        { ...CHART_PALETTE[3], value: Number(calc.totalPackagingCost) },
-        { ...CHART_PALETTE[4], value: Number(calc.totalWrappingCartonCost) },
-        { ...CHART_PALETTE[5], value: Number(calc.taxAmount) },
-      ].map((d) => ({
-        ...d,
-        sharePct: totalOrderCostNum > 0 ? (d.value / totalOrderCostNum) * 100 : 0,
-        perUnit: d.value / expectedUnits,
-      }))
-    : [];
-
-  const indicators14 = useMemo(() => {
-    if (!calc) return [];
-    const perU = (v: string | number) => Number(v || 0) / expectedUnits;
-    const share = (v: string | number) => (Number(v || 0) / totalOrderCostNum) * 100;
-    return [
-      { id: 1, label: 'عدد القطع النظري', cat: 'production', value: `${fmtNum(calc.theoreticalUnits, 0)} قطعة`, unit: `${fmtNum(form.unitWeightGrams, 0)} جم/قطعة`, sharePct: null as number | null },
-      { id: 2, label: 'القطع المتوقعة بعد الفاقد', cat: 'production', value: `${fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة`, unit: `فاقد ${fmtNum(form.wastePct, 1)}%`, sharePct: null },
-      { id: 3, label: 'إجمالي الخامات', cat: 'raw', value: fmtMoney(calc.totalRawMaterialsCost), unit: fmtMoney(perU(calc.totalRawMaterialsCost)), sharePct: share(calc.totalRawMaterialsCost) },
-      { id: 4, label: 'تكلفة الكيلو خام', cat: 'raw', value: <span className="inline-flex items-center gap-1">{fmtMoney(calc.costPerKg)}<span>/ كجم</span></span>, unit: fmtMoney((Number(calc.costPerKg) * Number(form.unitWeightGrams || 0)) / 1000), sharePct: null },
-      { id: 5, label: 'تكلفة التشغيل (عمالة / طاقة / إهلاك)', cat: 'operating', value: fmtMoney(calc.totalOperatingCost), unit: fmtMoney(perU(calc.totalOperatingCost)), sharePct: share(calc.totalOperatingCost) },
-      { id: 6, label: 'تكلفة التعبئة', cat: 'operating', value: fmtMoney(calc.totalFillingCost), unit: fmtMoney(perU(calc.totalFillingCost)), sharePct: share(calc.totalFillingCost) },
-      { id: 7, label: 'تكلفة العبوات والأغطية والاستيكرات', cat: 'packaging', value: fmtMoney(calc.totalPackagingCost), unit: fmtMoney(perU(calc.totalPackagingCost)), sharePct: share(calc.totalPackagingCost) },
-      { id: 8, label: `تكلفة الكراتين (${calc.breakdown.cartonCount} كرتونة)`, cat: 'packaging', value: fmtMoney(calc.totalWrappingCartonCost), unit: fmtMoney(perU(calc.totalWrappingCartonCost)), sharePct: share(calc.totalWrappingCartonCost) },
-      { id: 9, label: 'مصاريف إضافية', cat: 'operating', value: fmtMoney(calc.extraExpensesCost), unit: fmtMoney(perU(calc.extraExpensesCost)), sharePct: share(calc.extraExpensesCost) },
-      { id: 10, label: 'تقدير قيمة الفاقد', cat: 'waste', value: fmtMoney(calc.wasteCostEstimate), unit: fmtMoney(perU(calc.wasteCostEstimate)), sharePct: share(calc.wasteCostEstimate) },
-      { id: 11, label: 'المجموع قبل الضريبة', cat: 'tax', value: fmtMoney(calc.subtotalOrderCost), unit: fmtMoney(perU(calc.subtotalOrderCost)), sharePct: share(calc.subtotalOrderCost), highlight: true },
-      { id: 12, label: `الضرائب (${fmtNum(form.taxPct, 1)}%)`, cat: 'tax', value: fmtMoney(calc.taxAmount), unit: fmtMoney(perU(calc.taxAmount)), sharePct: share(calc.taxAmount) },
-      { id: 13, label: `السعر المقترح للبيع (عند هامش ${fmtNum(form.desiredMarginPct, 0)}%)`, cat: 'profit', value: fmtMoney(calc.suggestedSellingPrice), unit: <span className="inline-flex items-center gap-1"><span>الحالي:</span>{fmtMoney(calc.effectiveSellingPrice)}</span>, sharePct: null, highlight: true },
-      { id: 14, label: 'نقطة التعادل (Break-Even)', cat: 'profit', value: `${fmtNum(calc.breakEvenUnits, 0)} قطعة`, unit: `${fmtNum((calc.breakEvenUnits / expectedUnits) * 100, 1)}% من الدفعة`, sharePct: null },
+  // Copy & CSV Export
+  const copySummaryText = async () => {
+    const lines = [
+      `ملخص تكلفة وتسعير: ${name || 'تركيبة صناعية'}${code ? ` (${code})` : ''}`,
+      `حجم الطلبية: ${fmtNum(safeOrderSize, 2)} ${unitAr(orderUnit)} | وزن القطعة: ${fmtNum(safeUnitWeightG, 0)} ${smallUnitAr(orderUnit)} | القطع الصافية: ${fmtNum(netUnits, 0)} قطعة (${fmtNum(cartonsCount, 0)} كرتونة)`,
+      `تكلفة الخامات: ${fmtMoneyText(ingCalc.totalRawCost)} | تكلفة التشغيل والتغليف: ${fmtMoneyText(opCalc.totalOperatingAndPack)} | الهادر (${fmtNum(wastePct, 1)}%): ${fmtMoneyText(opCalc.wasteCost)} | الضريبة (${fmtNum(taxPct, 1)}%): ${fmtMoneyText(opCalc.taxAmount)}`,
+      `إجمالي تكلفة الطلبية: ${fmtMoneyText(opCalc.grandTotalCost)} | تكلفة القطعة: ${fmtMoneyText(unitCost)}`,
+      `سعر البيع للقطعة: ${fmtMoneyText(safeSellingPrice)} | إجمالي المبيعات: ${fmtMoneyText(totalRevenue)}`,
+      `الحالة: ${summaryTheme.badgeLabel} | ${summaryTheme.unitLabel}: ${fmtMoneyText(unitProfit)} | صافي الطلبية: ${fmtMoneyText(netProfit)} | هامش الربح: ${fmtNum(marginPct, 2)}% | نقطة التعادل: ${fmtNum(breakEvenUnits, 0)} قطعة`,
     ];
-  }, [calc, expectedUnits, totalOrderCostNum, fmtMoney, fmtNum, form.unitWeightGrams, form.wastePct, form.taxPct, form.desiredMarginPct]);
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      toast('تم نسخ ملخص التكلفة والتسعير بنجاح', 'success');
+    } catch {
+      toast('تعذر النسخ التلقائي — يرجى استخدام الطباعة أو التصدير', 'error');
+    }
+  };
 
-  // Identify best scenarios for solid badge highlights
+  const exportCsv = () => {
+    const rows: (string | number)[][] = [
+      ['البند', 'التكلفة للقطعة', 'التكلفة للطلبية', 'النسبة من إجمالي التكلفة %'],
+      ...detailedBreakdown.map((b) => [
+        b.label,
+        (netUnits > 0 ? b.amount / safeDivUnits : 0).toFixed(2),
+        b.amount.toFixed(2),
+        (opCalc.grandTotalCost > 0 ? (b.amount / opCalc.grandTotalCost) * 100 : 0).toFixed(2),
+      ]),
+      ['إجمالي تكلفة الطلبية', unitCost.toFixed(2), opCalc.grandTotalCost.toFixed(2), '100.00'],
+      ['إجمالي المبيعات (الإيراد)', safeSellingPrice.toFixed(2), totalRevenue.toFixed(2), '—'],
+      [outcome === 'loss' ? 'صافي الخسارة' : 'صافي الربح', unitProfit.toFixed(2), netProfit.toFixed(2), `${marginPct.toFixed(2)}%`],
+      [],
+      ['المواد الخام', 'النسبة %', `الكمية (${unitAr(orderUnit)})`, `سعر ${unitAr(orderUnit)}`, 'التكلفة الإجمالية'],
+      ...ingCalc.rows.map((r) => [
+        r.name,
+        r.pct.toFixed(2),
+        r.qtyForOrder.toFixed(3),
+        r.price.toFixed(2),
+        r.costForOrder.toFixed(2),
+      ]),
+    ];
+    const csv = '\uFEFF' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `costing-${(code || name || 'formula').replace(/[^\w\u0600-\u06FF-]+/g, '-')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('تم تصدير ملف CSV (متوافق مع Excel)', 'success');
+  };
+
+  // ==================== BREAKDOWN & CHARTS DATA ====================
+  const detailedBreakdown = useMemo(
+    () =>
+      [
+        { key: 'raw', label: 'المواد الخام (التركيبة)', group: 'خامات', amount: ingCalc.totalRawCost, color: '#0284c7' },
+        { key: 'labor', label: 'العمالة وأجور التصنيع', group: 'تشغيل', amount: opCalc.labor, color: '#ea580c' },
+        { key: 'electricity', label: 'الكهرباء والطاقة', group: 'تشغيل', amount: opCalc.electricity, color: '#f97316' },
+        { key: 'water', label: 'المياه', group: 'تشغيل', amount: opCalc.water, color: '#0ea5e9' },
+        { key: 'filling', label: 'التعبئة والخلط والتشغيل', group: 'تشغيل', amount: opCalc.filling, color: '#c2410c' },
+        { key: 'depreciation', label: 'إهلاك المعدات والصيانة', group: 'تشغيل', amount: opCalc.depreciation, color: '#64748b' },
+        { key: 'rentAdmin', label: 'إيجار ومصاريف إدارية', group: 'تشغيل', amount: opCalc.rentAdmin, color: '#475569' },
+        { key: 'shipping', label: 'نقل وشحن وتسويق', group: 'تشغيل', amount: opCalc.shippingMarketing, color: '#0f766e' },
+        { key: 'bottles', label: 'العبوات / الزجاجات', group: 'تغليف', amount: opCalc.bottlesTotal, color: '#d97706' },
+        { key: 'caps', label: 'الأغطية / البخاخات / المضخات', group: 'تغليف', amount: opCalc.capsTotal, color: '#b45309' },
+        { key: 'labels', label: 'الاستيكر / الليبل', group: 'تغليف', amount: opCalc.labelsTotal, color: '#ca8a04' },
+        { key: 'shrink', label: 'شرنك / سلوفان / علبة خارجية', group: 'تغليف', amount: opCalc.shrinkTotal, color: '#a16207' },
+        { key: 'cartons', label: `الكراتين (${fmtNum(cartonsCount, 0)} كرتونة)`, group: 'تغليف', amount: opCalc.cartonsTotal, color: '#0d9488' },
+        { key: 'other', label: 'مصاريف تشغيل أخرى', group: 'تشغيل', amount: opCalc.otherOrder, color: '#78716c' },
+        ...opCalc.customRows.map((c) => ({
+          key: `custom-${c.id}`,
+          label: c.name.trim() || 'بند تشغيل مخصص',
+          group: 'مخصص',
+          amount: c.computed,
+          color: '#14b8a6',
+        })),
+        { key: 'waste', label: `الهادر / الهالك (${fmtNum(wastePct, 1)}%)`, group: 'هادر', amount: opCalc.wasteCost, color: '#dc2626' },
+        { key: 'tax', label: `الضريبة (${fmtNum(taxPct, 1)}%)`, group: 'ضريبة', amount: opCalc.taxAmount, color: '#334155' },
+      ].filter((r) => r.amount > 0 || r.key === 'raw'),
+    [ingCalc.totalRawCost, opCalc, cartonsCount, wastePct, taxPct, fmtNum]
+  );
+
+  // Donut groups
+  const donutData = useMemo(
+    () =>
+      [
+        { name: 'المواد الخام', value: Number(ingCalc.totalRawCost.toFixed(2)), color: '#0284c7' },
+        {
+          name: 'تشغيل ومرافق وعمالة',
+          value: Number((opCalc.factoryTotal + opCalc.customTotal).toFixed(2)),
+          color: '#ea580c',
+        },
+        { name: 'عبوات وأغطية واستيكر', value: Number(opCalc.packagingTotal.toFixed(2)), color: '#d97706' },
+        { name: 'كراتين التغليف', value: Number(opCalc.cartonsTotal.toFixed(2)), color: '#0f766e' },
+        { name: 'الهادر / الهالك', value: Number(opCalc.wasteCost.toFixed(2)), color: '#dc2626' },
+        { name: 'الضريبة', value: Number(opCalc.taxAmount.toFixed(2)), color: '#475569' },
+      ].filter((d) => d.value > 0),
+    [ingCalc.totalRawCost, opCalc]
+  );
+
+  // Revenue vs Cost vs Net Profit chart
+  const comparisonChartData = useMemo(
+    () => [
+      { name: 'إجمالي التكلفة', value: Number(opCalc.grandTotalCost.toFixed(2)), color: '#ea580c' },
+      { name: 'إجمالي المبيعات', value: Number(totalRevenue.toFixed(2)), color: '#0284c7' },
+      {
+        name: outcome === 'loss' ? 'صافي الخسارة' : 'صافي الربح',
+        value: Number(Math.abs(netProfit).toFixed(2)),
+        raw: Number(netProfit.toFixed(2)),
+        color: outcome === 'loss' ? '#dc2626' : '#059669',
+      },
+    ],
+    [opCalc.grandTotalCost, totalRevenue, netProfit, outcome]
+  );
+
+  // Break-even curve
+  const breakEvenChartData = useMemo(() => {
+    const maxUnits = Math.max(netUnits, breakEvenUnits > 0 && breakEvenUnits <= netUnits * 2 ? breakEvenUnits : netUnits, 10);
+    const points = 10;
+    const arr: { units: number; revenue: number; cost: number }[] = [];
+    for (let i = 0; i <= points; i++) {
+      const u = Math.round((maxUnits * i) / points);
+      arr.push({
+        units: u,
+        revenue: Number((u * safeSellingPrice).toFixed(2)),
+        cost: Number((opCalc.fixedCosts + u * variableCostPerUnit).toFixed(2)),
+      });
+    }
+    return arr;
+  }, [netUnits, breakEvenUnits, safeSellingPrice, opCalc.fixedCosts, variableCostPerUnit]);
+
+  // Top raw materials chart
+  const topIngredientsChart = useMemo(
+    () =>
+      [...ingCalc.rows]
+        .filter((r) => r.costForOrder > 0)
+        .sort((a, b) => b.costForOrder - a.costForOrder)
+        .slice(0, 8)
+        .map((r) => ({
+          name: r.name.length > 18 ? `${r.name.slice(0, 18)}…` : r.name,
+          fullName: r.name,
+          cost: Number(r.costForOrder.toFixed(2)),
+          pct: Number(r.pct.toFixed(2)),
+        })),
+    [ingCalc.rows]
+  );
+
+  // Margin sensitivity simulation
+  const marginSensitivityData = useMemo(
+    () =>
+      [10, 15, 20, 25, 30, 35, 40, 50, 60].map((m) => {
+        const p = unitCost > 0 ? unitCost / (1 - m / 100) : 0;
+        const prof = (p - unitCost) * netUnits;
+        return {
+          margin: `${m}%`,
+          price: Number(p.toFixed(2)),
+          profit: Number(prof.toFixed(2)),
+          isNearCurrent: Math.abs(marginPct - m) <= 2.5,
+        };
+      }),
+    [unitCost, netUnits, marginPct]
+  );
+
+  // Best scenario badges
+  const bestProfitId = useMemo(() => {
+    if (scenarios.length < 2) return null;
+    return scenarios.reduce((best, s) =>
+      Number(s.result?.orderProfit || 0) > Number(best.result?.orderProfit || 0) ? s : best
+    ).id;
+  }, [scenarios]);
+
   const bestMarginId = useMemo(() => {
     if (scenarios.length < 2) return null;
     return scenarios.reduce((best, s) =>
-      Number(s.result.profitMarginPct) > Number(best.result.profitMarginPct) ? s : best
+      Number(s.result?.profitMarginPct || 0) > Number(best.result?.profitMarginPct || 0) ? s : best
     ).id;
   }, [scenarios]);
 
-  const lowestCostId = useMemo(() => {
-    if (scenarios.length < 2) return null;
-    return scenarios.reduce((best, s) =>
-      Number(s.result.unitCost) < Number(best.result.unitCost) ? s : best
-    ).id;
-  }, [scenarios]);
+  // ==================== TABS META ====================
+  const tabsMeta: {
+    id: TabId;
+    stepNo?: number;
+    label: string;
+    shortSub: string;
+    unlocked: boolean;
+    done: boolean;
+    icon: React.ReactNode;
+    badge?: string;
+    isOutcomeTab?: boolean;
+  }[] = [
+    {
+      id: 'formula',
+      stepNo: 1,
+      label: 'التركيبة والبيانات',
+      shortSub: 'الاسم والصورة والجودة',
+      unlocked: true,
+      done: step1Done,
+      icon: <FlaskConical className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'ingredients',
+      stepNo: 2,
+      label: 'المكونات والخامات',
+      shortSub: 'النسب والأسعار والتكلفة',
+      unlocked: step2Unlocked,
+      done: step2Done,
+      icon: <Layers className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'operating',
+      stepNo: 3,
+      label: 'تكاليف التشغيل',
+      shortSub: 'مرافق وعبوات والهادر',
+      unlocked: step3Unlocked,
+      done: step3Done,
+      icon: <Wrench className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'pricing',
+      stepNo: 4,
+      label: 'الطلبية والتسعير',
+      shortSub: 'الحجم والقطع والربح',
+      unlocked: step4Unlocked,
+      done: step4Done,
+      icon: <Tag className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'summary',
+      stepNo: 5,
+      label: 'الملخص والنتيجة',
+      shortSub: step5Unlocked ? summaryTheme.badgeLabel : 'الربح أو الخسارة',
+      unlocked: step5Unlocked,
+      done: step5Unlocked,
+      icon: outcome === 'loss' ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />,
+      isOutcomeTab: true,
+    },
+    {
+      id: 'analytics',
+      label: 'الإحصائيات والرسوم',
+      shortSub: 'رسوم بيانية تفاعلية',
+      unlocked: step5Unlocked,
+      done: false,
+      icon: <BarChart3 className="h-3.5 w-3.5" />,
+    },
+    {
+      id: 'scenarios',
+      label: 'السيناريوهات',
+      shortSub: 'مقارنة المحفوظة',
+      unlocked: true,
+      done: false,
+      icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+      badge: fmtNum(scenarios.length, 0),
+    },
+  ];
 
-  const unitCostNum = calc ? Number(calc.unitCost) : 0;
-  const sellingPriceNum = calc ? Number(calc.effectiveSellingPrice) : 0;
-  const suggestedPriceNum = calc ? Number(calc.suggestedSellingPrice) : 0;
-  const priceScaleMax = Math.max(unitCostNum, sellingPriceNum, suggestedPriceNum, 1) * 1.12;
-  const isProfitable = calc ? Number(calc.unitProfit) >= 0 : true;
-  const marginPctNum = calc ? Number(calc.profitMarginPct) : 0;
-  const targetMarginNum = Number(form.desiredMarginPct || 0);
+  // Shared solid step footer helper
+  const renderStepFooter = (
+    stepNo: 1 | 2 | 3 | 4,
+    nextLabel: string,
+    valid: boolean,
+    done: boolean,
+    checks: { label: string; ok: boolean }[],
+    prevTab?: TabId
+  ) => (
+    <div
+      className="rounded-2xl border-2 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 no-print"
+      style={{
+        background: 'var(--bg-elevated)',
+        borderColor: done ? SOLID_GREEN_DEEP : valid ? ACCENT : 'var(--border-subtle)',
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
+          {done ? 'حالة التاب:' : 'المتطلبات:'}
+        </span>
+        {checks.map((c, i) => (
+          <span
+            key={i}
+            className="font-num inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10.5px] font-extrabold text-white shadow-xs"
+            style={
+              c.ok
+                ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP }
+                : { background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }
+            }
+          >
+            {c.ok ? (
+              <Check className="h-3 w-3 stroke-[3] text-white" />
+            ) : (
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
+            )}
+            <span>{c.label}</span>
+          </span>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {prevTab && (
+          <button
+            type="button"
+            onClick={() => setActiveTab(prevTab)}
+            className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+          >
+            <ArrowRight className="h-3.5 w-3.5" />
+            <span>السابق</span>
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={!valid}
+          onClick={() => advanceStep(stepNo)}
+          className={`bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-2 transition-all ${
+            valid ? 'text-white shadow-md hover:brightness-110 cursor-pointer' : 'cursor-not-allowed'
+          }`}
+          style={
+            valid
+              ? { background: done ? SOLID_GREEN : ACCENT_GRAD, borderColor: done ? SOLID_GREEN_DEEP : ACCENT_DEEP }
+              : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+          }
+        >
+          {valid ? (
+            <>
+              <span>{done ? `الانتقال إلى «${nextLabel}»` : `اعتماد وفتح «${nextLabel}»`}</span>
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </>
+          ) : (
+            <>
+              <Lock className="h-3.5 w-3.5" />
+              <span>أكمل المتطلبات لفتح «{nextLabel}»</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+
+  // Filtered formulas for import modal
+  const filteredFormulas = formulas.filter((f) => {
+    const q = importSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${f.code} ${f.name_ar} ${f.name_en || ''} ${f.subcategory || ''}`.toLowerCase().includes(q);
+  });
+
+  // Operating numeric field helper
+  const renderOpField = (
+    label: string,
+    hint: string,
+    value: number,
+    onChange: (v: number) => void,
+    unitSuffix: string = currSym
+  ) => (
+    <div
+      className="rounded-xl border p-3 space-y-1.5"
+      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <label className="text-[11.5px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
+          {label}
+        </label>
+        <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+          {hint}
+        </span>
+      </div>
+      <div className="bravo-input-group">
+        <input
+          type="number"
+          min="0"
+          step="0.5"
+          placeholder="0"
+          value={value || ''}
+          onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
+          className="bravo-input-bare font-num font-extrabold"
+        />
+        <span className="bravo-input-unit">{unitSuffix}</span>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="space-y-5">
-      {/* Executive Header */}
+    <div className="space-y-4">
+      {/* ==================== PAGE HEADER ==================== */}
       <SectionHeader
-        title="حاسبة التكاليف الصناعية المتقدمة"
-        subtitle="محرك Decimal.js دقيق (14 مؤشرًا ماليًا وإنتاجيًا) — ربط مباشر مع التركيبات ومتوسط تكلفة المخزون ومقارنة السيناريوهات"
-        icon={<Icon3D name="costing" className="h-7 w-7" />}
+        title="حاسبة التكاليف والتسعير"
+        subtitle="احسب تكلفة التركيبة والتشغيل والتغليف والهادر وهامش الربح خطوة بخطوة بدون تكرار"
+        icon={<Icon3D name="costing" size="md" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 no-print">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-bold gap-1.5"
+            <span
+              className="font-num inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold text-white shadow-xs"
+              style={
+                completedCount === 5
+                  ? { background: summaryTheme.grad, borderColor: summaryTheme.deep }
+                  : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP }
+              }
             >
-              <Icon3D name="printer" size="sm" glow={false} />
-              طباعة PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => void pullLiveAndSave(false)}
-              disabled={saving}
-              className="bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold text-white gap-1.5 border border-white/20 shadow-md hover:brightness-110"
-              style={{ background: 'linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%)' }}
-            >
-              <Icon3D name="refresh" size="sm" glow={false} className={`.5 .5 ${saving ? 'animate-spin' : ''}`} />
-              جلب أسعار المخزون
-            </button>
-            <button
-              type="button"
-              onClick={() => void pullLiveAndSave(true)}
-              disabled={saving}
-              className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs gap-1.5"
-            >
-              <Icon3D name="save" size="sm" glow={false} />
-              حفظ السيناريو
-            </button>
+              {completedCount === 5 && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+              <span>
+                {fmtNum(completedCount, 0)} / {fmtNum(5, 0)} مكتملة
+              </span>
+            </span>
+            {(confirmedStep > 0 || name.trim().length > 0) && (
+              <button
+                type="button"
+                onClick={resetAll}
+                className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>جديد</span>
+              </button>
+            )}
+            {step5Unlocked && (
+              <>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void saveScenario()}
+                  className="bravo-btn rounded-xl border px-3.5 py-1.5 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
+                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{saving ? 'جاري الحفظ...' : 'حفظ كسيناريو'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>PDF</span>
+                </button>
+              </>
+            )}
           </div>
         }
       />
 
-      {/* Top Live 4 Full-Color Solid Gradient KPI Cards */}
-      {calc && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            <KpiCard
-              index={0}
-              label="تكلفة القطعة النهائية"
-              value={fmtMoney(calc.unitCost)}
-              sub={<><span>سعر مقترح:</span>{fmtMoney(calc.suggestedSellingPrice)}<span>· {fmtNum(calc.expectedUnitsAfterWaste, 0)} قطعة صافية</span></>}
-              accent="#F5C451"
-              icon={<Icon3D name="bottle" size="md" glow={false} />}
-            />
-            <KpiCard
-              index={1}
-              label="ربح القطعة الواحدة"
-              value={fmtMoney(calc.unitProfit)}
-              sub={`هامش ${fmtNum(calc.profitMarginPct, 1)}% · زيادة Markup ${fmtNum(calc.markupPct, 1)}%`}
-              accent={isProfitable ? '#10B981' : '#FB7185'}
-              icon={<Icon3D name="trending_up" size="md" glow={false} />}
-            />
-            <KpiCard
-              index={2}
-              label="إجمالي تكلفة الطلبية"
-              value={fmtMoney(calc.totalOrderCost)}
-              sub={<><span>قبل الضريبة</span>{fmtMoney(calc.subtotalOrderCost)}<span>+ ضريبة</span>{fmtMoney(calc.taxAmount)}</>}
-              accent="#38BDF8"
-              icon={<Icon3D name="layers" size="md" glow={false} />}
-            />
-            <KpiCard
-              index={3}
-              label="صافي ربح الطلبية"
-              value={fmtMoney(calc.orderProfit)}
-              sub={`نقطة التعادل: ${fmtNum(calc.breakEvenUnits, 0)} قطعة · ${fmtNum(orderWeightNum, 0)} كجم`}
-              accent="#C084FC"
-              icon={<Icon3D name="sparkles" size="md" glow={false} />}
-            />
-          </div>
-
-          {/* Pricing Benchmark Bar */}
-          <div className="bravo-card px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm shrink-0"
-                style={{
-                  background: !isProfitable
-                    ? 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)'
-                    : marginPctNum >= targetMarginNum
-                    ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                    : 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-                }}
-              >
-                {!isProfitable ? (
-                  <Icon3D name="alert" size="sm" glow={false} />
-                ) : (
-                  <Icon3D name="check" size="sm" glow={false} />
-                )}
-                {!isProfitable
-                  ? 'تنبيه: السعر أقل من التكلفة!'
-                  : marginPctNum >= targetMarginNum
-                  ? 'التسعير يحقق الهامش المستهدف'
-                  : `أقل من الهامش المستهدف (${fmtNum(targetMarginNum - marginPctNum, 1)}%-)`}
-              </span>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  التكلفة:{' '}
-                  <strong className="font-num" style={{ color: 'var(--text-primary)' }}>
-                    {fmtMoney(calc.unitCost)}
-                  </strong>
-                </span>
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  البيع الحالي:{' '}
-                  <strong className="font-num" style={{ color: isProfitable ? '#34d399' : '#fb7185' }}>
-                    {fmtMoney(calc.effectiveSellingPrice)}
-                  </strong>
-                </span>
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  المقترح ({fmtNum(targetMarginNum, 0)}%):{' '}
-                  <strong className="font-num" style={{ color: '#fbbf24' }}>
-                    {fmtMoney(calc.suggestedSellingPrice)}
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 lg:min-w-[340px]">
-              {/* Visual cost vs selling bar */}
-              <div className="flex-1 space-y-1">
-                <div
-                  className="relative h-2.5 w-full rounded-full overflow-hidden border"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                >
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.min(100, (unitCostNum / priceScaleMax) * 100)}%`,
-                      background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
-                    }}
-                    title="تكلفة القطعة"
-                  />
-                  <span
-                    className="absolute top-0 bottom-0 w-1 rounded-full"
-                    style={{
-                      insetInlineStart: `${Math.min(97, (sellingPriceNum / priceScaleMax) * 100)}%`,
-                      background: isProfitable ? '#10b981' : '#f43f5e',
-                      boxShadow: isProfitable ? '0 0 8px #10b981' : '0 0 8px #f43f5e',
-                    }}
-                    title="سعر البيع الحالي"
-                  />
-                  <span
-                    className="absolute top-0 bottom-0 w-0.5"
-                    style={{
-                      insetInlineStart: `${Math.min(98, (suggestedPriceNum / priceScaleMax) * 100)}%`,
-                      background: '#f59e0b',
-                    }}
-                    title="السعر المقترح"
-                  />
-                </div>
-                <div className="flex justify-between text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  <span>التكلفة</span>
-                  <span>نسبة التكلفة للسعر: <span className="font-num">{sellingPriceNum > 0 ? fmtNum((unitCostNum / sellingPriceNum) * 100, 1) : '0'}%</span></span>
-                </div>
-              </div>
-
-              {Math.abs(sellingPriceNum - suggestedPriceNum) >= 0.05 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm((prev) => ({
-                      ...prev,
-                      sellingPricePerUnit: Number(suggestedPriceNum.toFixed(2)),
-                    }))
-                  }
-                  className="bravo-btn shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1 no-print"
-                  style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
-                >
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                  تطبيق المقترح
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 01: Scenario Identity & Production Parameters */}
-      <div className="bravo-table-shell">
-        <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-              style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}
-            >
-              01
-            </span>
-            <div>
-              <h3 className="text-sm font-extrabold leading-tight">هوية السيناريو ومعلمات الإنتاج</h3>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                استورد تركيبة محفوظة أو عدّل وزن الدفعة والقطعة ونسب الفاقد والضريبة والهامش
-              </p>
-            </div>
-          </div>
-          {calc && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-                style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
-              >
-                <span className="font-num">{fmtNum(calc.theoreticalUnits, 0)}</span>
-                <span>قطعة نظري</span>
-              </span>
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-                style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
-              >
-                <span className="font-num">{fmtNum(calc.expectedUnitsAfterWaste, 0)}</span>
-                <span>قطعة صافية</span>
-              </span>
-            </div>
-          )}
+      {/* ==================== UNIFIED SEQUENTIAL TABS BAR (SINGLE SOURCE) ==================== */}
+      <div
+        className="bravo-card p-3 sm:p-4 space-y-3 no-print"
+        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+      >
+        {/* Thin Solid Progress Bar */}
+        <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${(completedCount / 5) * 100}%`,
+              background: completedCount === 5 ? summaryTheme.grad : ACCENT_GRAD,
+            }}
+          />
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4">
-          {/* Row 1: Formula selector + Scenario name */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-            <div className="lg:col-span-5">
-              <label className="bravo-field-label">
-                <span className="inline-flex items-center gap-1.5">
-                  <Icon3D name="formulations" size="sm" glow={false} />
-                  استيراد تركيبة محفوظة (بأسعار المخزون الحية)
-                </span>
-                <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  {formulas.length} تركيبة
-                </span>
-              </label>
-              <BravoSelect
-                value={selectedFormulaId}
-                onChange={(e) => void loadFromFormula(e.target.value)}
-                className="bravo-input w-full px-3 py-2"
-              >
-                <option value="">— إدخال يدوي حر أو اختر تركيبة معتمدة —</option>
-                {formulas.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.code} — {f.name_ar} [{getQualityTierLabel(f.quality_tier, 'ar', true)}]
-                  </option>
-                ))}
-              </BravoSelect>
-            </div>
+        {/* 7 Clean Solid Tabs */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
+          {tabsMeta.map((t) => {
+            const isActive = activeTab === t.id;
+            const isOutcomeColored = t.isOutcomeTab && t.unlocked;
+            const activeBg = isOutcomeColored ? summaryTheme.grad : ACCENT_GRAD;
+            const activeBorder = isOutcomeColored ? summaryTheme.deep : ACCENT_DEEP;
 
-            <div className="lg:col-span-7">
-              <label className="bravo-field-label">
-                <span>اسم السيناريو</span>
-                <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  يظهر في جدول المقارنة وتقرير PDF
-                </span>
-              </label>
-              <input
-                value={form.scenarioName}
-                onChange={(e) => setForm({ ...form, scenarioName: e.target.value })}
-                placeholder="مثال: سائل أطباق ليمون — تشغيلة 100 كجم"
-                className="bravo-input w-full px-3.5 py-2"
-              />
-            </div>
-          </div>
-
-          {/* Row 2: 5 Sculpted Numeric Inputs with Unit Badges */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-            <div>
-              <label className="bravo-field-label">
-                <span>وزن الطلبية</span>
-                <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>Batch</span>
-              </label>
-              <div className="bravo-input-group">
-                <input
-                  type="number"
-                  step="1"
-                  min="0.1"
-                  value={form.orderWeightKg}
-                  onChange={(e) => setForm({ ...form, orderWeightKg: Number(e.target.value) })}
-                  className="bravo-input-bare font-num text-end"
-                />
-                <span className="bravo-input-unit">كجم</span>
-              </div>
-              <div className="flex flex-wrap gap-1 mt-1.5 no-print">
-                {BATCH_PRESETS_KG.map((kg) => {
-                  const active = Number(form.orderWeightKg) === kg;
-                  return (
-                    <button
-                      key={kg}
-                      type="button"
-                      onClick={() => setForm({ ...form, orderWeightKg: kg })}
-                      className="rounded-md px-1.5 py-0.5 font-num text-[10px] font-extrabold transition border"
-                      style={
-                        active
-                          ? { background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }
-                          : { background: 'var(--surface-pill)', color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }
-                      }
-                    >
-                      {kg}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label className="bravo-field-label">
-                <span>وزن القطعة</span>
-                <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>Unit</span>
-              </label>
-              <div className="bravo-input-group">
-                <input
-                  type="number"
-                  step="1"
-                  min="1"
-                  value={form.unitWeightGrams}
-                  onChange={(e) => setForm({ ...form, unitWeightGrams: Number(e.target.value) })}
-                  className="bravo-input-bare font-num text-end"
-                />
-                <span className="bravo-input-unit">جم</span>
-              </div>
-              <div className="flex flex-wrap gap-1 mt-1.5 no-print">
-                {UNIT_PRESETS_G.map((g) => {
-                  const active = Number(form.unitWeightGrams) === g;
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setForm({ ...form, unitWeightGrams: g })}
-                      className="rounded-md px-1.5 py-0.5 font-num text-[10px] font-extrabold transition border"
-                      style={
-                        active
-                          ? { background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }
-                          : { background: 'var(--surface-pill)', color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }
-                      }
-                    >
-                      {g}
-                    </button>
-                  );
-                })}
-                {containerUnits
-                  .filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0)
-                  .slice(0, 8)
-                  .map((u) => {
-                    const grams = Number(u.net_weight_g || u.net_volume_ml || 0);
-                    const cost = u.default_cost != null && Number(u.default_cost) > 0 ? Number(u.default_cost) : null;
-                    const active = Number(form.unitWeightGrams) === grams;
-                    return (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            unitWeightGrams: grams,
-                            ...(cost !== null ? { bottleCostPerUnit: cost } : {}),
-                          })
-                        }
-                        title={cost !== null ? `${u.name_ar} — وزن ${grams} جم · تكلفة افتراضية ${cost}` : `${u.name_ar} — ${grams} جم`}
-                        className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold transition border cursor-pointer"
-                        style={
-                          active
-                            ? { background: 'linear-gradient(135deg, #7c3aed, #5b21b6)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }
-                            : { background: 'color-mix(in srgb, #7c3aed 12%, var(--surface-pill))', color: 'var(--text-primary)', borderColor: 'rgba(124,58,237,0.35)' }
-                        }
-                      >
-                        {u.name_ar}
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-
-            <div>
-              <label className="bravo-field-label">
-                <span>نسبة الفاقد</span>
-                <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>Waste</span>
-              </label>
-              <div className="bravo-input-group">
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="50"
-                  value={form.wastePct}
-                  onChange={(e) => setForm({ ...form, wastePct: Number(e.target.value) })}
-                  className="bravo-input-bare font-num text-end"
-                />
-                <span className="bravo-input-unit">%</span>
-              </div>
-              {calc && (
-                <div className="mt-1.5 text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  فاقد مقدّر: <span className="font-num">{fmtMoney(calc.wasteCostEstimate)}</span>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="bravo-field-label">
-                <span>ضريبة القيمة المضافة</span>
-                <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>VAT</span>
-              </label>
-              <div className="bravo-input-group">
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="50"
-                  value={form.taxPct}
-                  onChange={(e) => setForm({ ...form, taxPct: Number(e.target.value) })}
-                  className="bravo-input-bare font-num text-end"
-                />
-                <span className="bravo-input-unit">%</span>
-              </div>
-              {calc && (
-                <div className="mt-1.5 text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  قيمة الضريبة: <span className="font-num">{fmtMoney(calc.taxAmount)}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="col-span-2 sm:col-span-1">
-              <label className="bravo-field-label">
-                <span>الهامش المطلوب</span>
-                <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>Target</span>
-              </label>
-              <div className="bravo-input-group">
-                <input
-                  type="number"
-                  step="1"
-                  min="0"
-                  max="95"
-                  value={form.desiredMarginPct}
-                  onChange={(e) => setForm({ ...form, desiredMarginPct: Number(e.target.value) })}
-                  className="bravo-input-bare font-num text-end"
-                />
-                <span className="bravo-input-unit">%</span>
-              </div>
-              {calc && (
-                <div className="mt-1.5 text-[10.5px] font-bold" style={{ color: '#fbbf24' }}>
-                  المقترح: <span className="font-num">{fmtMoney(calc.suggestedSellingPrice)}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* SECTION 02: Full Interactive Spreadsheet BOM Ingredients Table */}
-      <div className="bravo-table-shell">
-        <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
-            >
-              02
-            </span>
-            <div>
-              <h3 className="text-sm font-extrabold leading-tight">جدول مكونات التركيبة وتكلفة الخامات</h3>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                تحرير فوري للنسبة وسعر الكيلو — يتم حساب الوزن المطلوب وتكلفة كل خامة وحصتها لحظيًا
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-              style={{
-                background: isPctBalanced
-                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                  : 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
-              }}
-            >
-              {isPctBalanced ? <Icon3D name="check" size="sm" glow={false} /> : <Icon3D name="alert" size="sm" glow={false} />}
-              <span>المجموع:</span>
-              <span className="font-num">{totalPct.toFixed(2)}%</span>
-              {!isPctBalanced && (
-                <span className="font-num text-white/90">({pctDiff > 0 ? `+${pctDiff}` : pctDiff}%)</span>
-              )}
-            </span>
-
-            {!isPctBalanced && (
+            return (
               <button
+                key={t.id}
                 type="button"
-                onClick={balanceTo100}
-                className="bravo-btn rounded-xl px-3 py-1.5 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1 no-print"
-                style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
+                disabled={!t.unlocked}
+                onClick={() => t.unlocked && setActiveTab(t.id)}
+                title={
+                  t.unlocked
+                    ? t.label
+                    : `مقفولة — أكمل التاب السابقة أولاً لفتح «${t.label}»`
+                }
+                className={`rounded-xl border-2 px-2.5 py-2.5 text-start transition-all flex items-start gap-2 ${
+                  t.unlocked ? 'cursor-pointer hover:brightness-105' : 'cursor-not-allowed'
+                }`}
+                style={
+                  isActive
+                    ? { background: activeBg, borderColor: activeBorder, color: '#ffffff' }
+                    : isOutcomeColored
+                      ? { background: 'var(--bg-surface)', borderColor: summaryTheme.border, color: 'var(--text-primary)' }
+                      : t.done
+                        ? { background: 'var(--bg-surface)', borderColor: SOLID_GREEN_DEEP, color: 'var(--text-primary)' }
+                        : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                }
               >
-                <Icon3D name="scale" size="sm" glow={false} />
-                موازنة 100%
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() =>
-                setForm({
-                  ...form,
-                  ingredients: [
-                    ...form.ingredients,
-                    {
-                      name: `مكون جديد ${form.ingredients.length + 1}`,
-                      percentage: pctDiff > 0 ? pctDiff : 0,
-                      pricePerKg: 50,
-                    },
-                  ],
-                })
-              }
-              className="bravo-btn rounded-xl px-3 py-1.5 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1 no-print"
-              style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}
-            >
-              <Icon3D name="plus" size="sm" glow={false} />
-              إضافة مكون
-            </button>
-          </div>
-        </div>
-
-        <div className="bravo-table-scroll">
-          <table className="bravo-table bravo-table-compact">
-            <thead>
-              <tr>
-                <th className="w-11 text-center">#</th>
-                <th className="text-start min-w-[230px]">اسم المادة الخام / المكون</th>
-                <th className="text-center w-[132px]">النسبة %</th>
-                <th className="text-end w-[112px]">الوزن المطلوب</th>
-                <th className="text-center w-[142px]">سعر الكيلو</th>
-                <th className="text-end w-[134px] bravo-col-emphasis">تكلفة المكون</th>
-                <th className="text-start w-[140px]">الحصة من الخامات</th>
-                <th className="w-12 text-center no-print">حذف</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ingredientRows.rows.map((ing, idx) => (
-                <tr key={idx}>
-                  <td className="text-center font-num text-[11.5px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
-                    {idx + 1}
-                  </td>
-                  <td>
-                    <input
-                      value={ing.name}
-                      onChange={(e) => {
-                        const arr = [...form.ingredients];
-                        arr[idx] = { ...arr[idx], name: e.target.value };
-                        setForm({ ...form, ingredients: arr });
-                      }}
-                      placeholder="اسم المادة الخام"
-                      className="bravo-input bravo-input-cell w-full font-bold"
-                    />
-                  </td>
-                  <td>
-                    <div className="bravo-input-group bravo-input-group-sm">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={ing.percentage}
-                        onChange={(e) => {
-                          const arr = [...form.ingredients];
-                          arr[idx] = { ...arr[idx], percentage: Number(e.target.value) };
-                          setForm({ ...form, ingredients: arr });
-                        }}
-                        className="bravo-input-bare font-num text-center"
-                      />
-                      <span className="bravo-input-unit">%</span>
-                    </div>
-                  </td>
-                  <td className="text-center whitespace-nowrap font-num font-bold text-xs">
-                    {fmtNum(ing.weightKg, 2)}{' '}
-                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>كجم</span>
-                  </td>
-                  <td>
-                    <div className="bravo-input-group bravo-input-group-sm">
-                      <input
-                        type="number"
-                        step="0.5"
-                        min="0"
-                        value={ing.pricePerKg}
-                        onChange={(e) => {
-                          const arr = [...form.ingredients];
-                          arr[idx] = { ...arr[idx], pricePerKg: Number(e.target.value) };
-                          setForm({ ...form, ingredients: arr });
-                        }}
-                        className="bravo-input-bare font-num text-center"
-                      />
-                      <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
-                    </div>
-                  </td>
-                  <td className="text-end whitespace-nowrap bravo-col-emphasis font-num font-extrabold text-xs">
-                    {fmtMoney(ing.lineCost)}
-                  </td>
-                  <td>
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="h-2 flex-1 rounded-full overflow-hidden"
-                        style={{ background: 'var(--bg-elevated)' }}
-                      >
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${Math.min(100, ing.sharePct)}%`,
-                            background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
-                          }}
-                        />
-                      </div>
-                      <span className="font-num text-[11px] font-bold w-11 text-center">
-                        {fmtNum(ing.sharePct, 1)}%
-                      </span>
-                    </div>
-                  </td>
-                  <td className="text-center no-print">
-                    <button
-                      type="button"
-                      disabled={form.ingredients.length <= 1}
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          ingredients: form.ingredients.filter((_, i) => i !== idx),
-                        })
-                      }
-                      className="bravo-btn inline-flex h-8 w-8 items-center justify-center rounded-lg text-white border border-white/15 transition hover:brightness-115 disabled:opacity-35"
-                      style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
-                      title="حذف المكون"
+                <span
+                  className="font-num h-6 w-6 shrink-0 rounded-lg inline-flex items-center justify-center text-[11px] font-black border mt-0.5"
+                  style={
+                    isActive
+                      ? { background: '#0f172a', borderColor: '#ffffff', color: '#ffffff' }
+                      : !t.unlocked
+                        ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                        : isOutcomeColored
+                          ? { background: summaryTheme.grad, borderColor: summaryTheme.deep, color: '#ffffff' }
+                          : t.done
+                            ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP, color: '#ffffff' }
+                            : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
+                  }
+                >
+                  {!t.unlocked ? (
+                    <Lock className="h-3 w-3" />
+                  ) : t.done && !t.isOutcomeTab ? (
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                  ) : t.stepNo ? (
+                    fmtNum(t.stepNo, 0)
+                  ) : (
+                    t.icon
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-1">
+                    <span
+                      className="block text-[11px] font-extrabold leading-tight truncate"
+                      style={{ color: isActive ? '#ffffff' : t.unlocked ? 'var(--text-primary)' : 'var(--text-muted)' }}
                     >
-                      <Icon3D name="trash" size="sm" glow={false} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td className="text-center font-num text-[11px]">Σ</td>
-                <td className="font-extrabold text-xs">
-                  إجمالي التركيبة ({form.ingredients.length} مواد خام)
-                </td>
-                <td className="text-center">
+                      {t.label}
+                    </span>
+                    {t.badge !== undefined && (
+                      <span
+                        className="font-num rounded-md px-1.5 py-0.5 text-[9.5px] font-black shrink-0"
+                        style={
+                          isActive
+                            ? { background: '#0f172a', color: '#ffffff' }
+                            : { background: ACCENT_GRAD, color: '#ffffff' }
+                        }
+                      >
+                        {t.badge}
+                      </span>
+                    )}
+                  </span>
                   <span
-                    className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
+                    className="block text-[9.5px] leading-snug mt-0.5 truncate font-semibold"
                     style={{
-                      background: isPctBalanced
-                        ? 'linear-gradient(135deg, #059669, #047857)'
-                        : 'linear-gradient(135deg, #e11d48, #9f1239)',
+                      color: isActive
+                        ? '#f8fafc'
+                        : isOutcomeColored
+                          ? summaryTheme.text
+                          : t.done
+                            ? '#10b981'
+                            : 'var(--text-muted)',
                     }}
                   >
-                    {totalPct.toFixed(2)}%
+                    {!t.unlocked ? 'مقفولة' : t.shortSub}
                   </span>
-                </td>
-                <td className="text-end font-num font-extrabold text-xs whitespace-nowrap">
-                  {fmtNum(ingredientRows.totalWeightKg, 2)} كجم
-                </td>
-                <td className="text-center font-num text-[11px] font-bold whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
-                  متوسط: {calc ? fmtMoney(calc.costPerKg) : '—'}/كجم
-                </td>
-                <td className="text-center font-num font-extrabold text-sm whitespace-nowrap bravo-col-emphasis">
-                  {fmtMoney(calc ? calc.totalRawMaterialsCost : ingredientRows.rawTotal)}
-                </td>
-                <td className="font-num text-[11px] font-extrabold text-center">100.0%</td>
-                <td className="no-print" />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
-
-      {/* SECTIONS 03 & 04: Operating Costs + Packaging & Selling Price */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Card 03: Operating Costs */}
-        <div className="bravo-table-shell">
-          <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-                style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)' }}
-              >
-                03
-              </span>
-              <div>
-                <h3 className="text-sm font-extrabold leading-tight flex items-center gap-1.5">
-                  <Icon3D name="manufacturing" size="sm" glow={false} />
-                  تكاليف التشغيل لإجمالي الطلبية
-                </h3>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  تُوزَّع على عدد القطع الصافية بعد خصم الفاقد
-                </p>
-              </div>
-            </div>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-num text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-              style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)' }}
-            >
-              {fmtMoney(operatingSubtotal)}
-            </span>
-          </div>
-
-          <div className="p-4 sm:p-5 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {(
-                [
-                  ['laborCost', 'العمالة المباشرة', 'أجور التشغيل والخلط'],
-                  ['electricityCost', 'الكهرباء والطاقة', 'الخلاطات والتسخين'],
-                  ['waterCost', 'المياه والمرافق', 'التنظيف والتبريد'],
-                  ['depreciationCost', 'إهلاك المعدات', 'نصيب التشغيلة'],
-                  ['fillingCost', 'تكلفة التعبئة', 'خطوط التعبئة اليدوية/الآلية'],
-                  ['extraExpenses', 'مصاريف إضافية', 'جودة / نقل داخلي'],
-                ] as const
-              ).map(([key, label, hint]) => (
-                <div key={key}>
-                  <label className="bravo-field-label">
-                    <span>{label}</span>
-                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{hint}</span>
-                  </label>
-                  <div className="bravo-input-group">
-                    <input
-                      type="number"
-                      step="10"
-                      min="0"
-                      value={form[key] ?? 0}
-                      onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
-                      className="bravo-input-bare font-num text-end"
-                    />
-                    <span className="bravo-input-unit"><span className="bravo-curr-chip">{activeCurrSym}</span></span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
-              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-            >
-              <span className="font-bold" style={{ color: 'var(--text-secondary)' }}>
-                نصيب القطعة من التشغيل والتعبئة والإضافات
-              </span>
-              <span className="font-num font-extrabold text-sm">
-                {fmtMoney(operatingSubtotal / expectedUnits)}{' '}
-                <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>/ قطعة</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 04: Packaging & Target Selling Price */}
-        <div className="bravo-table-shell">
-          <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-                style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
-              >
-                04
-              </span>
-              <div>
-                <h3 className="text-sm font-extrabold leading-tight flex items-center gap-1.5">
-                  <Icon3D name="bottle" size="sm" glow={false} />
-                  العبوات والتغليف وسعر البيع
-                </h3>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  تكلفة التعبئة للقطعة الواحدة والكرتونة والتسعير المستهدف
-                </p>
-              </div>
-            </div>
-            {calc && (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-num text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-                style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
-              >
-                {fmtMoney(Number(calc.totalPackagingCost) + Number(calc.totalWrappingCartonCost))}
-              </span>
-            )}
-          </div>
-
-          <div className="p-4 sm:p-5 space-y-4">
-            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[10.5px]" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-extrabold" style={{ color: 'var(--text-muted)' }}>قوالب الكراتين:</span>
-                {cartonUnits
-                  .filter((c) => Number(c.units_per_pack || c.factor_to_base || 0) >= 1)
-                  .map((c) => {
-                    const cnt = Number(c.units_per_pack || c.factor_to_base);
-                    const cost = c.default_cost != null && Number(c.default_cost) > 0 ? Number(c.default_cost) : null;
-                    const active = Number(form.unitsPerCarton) === cnt;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            unitsPerCarton: cnt,
-                            ...(cost !== null ? { cartonCost: cost } : {}),
-                          })
-                        }
-                        className="rounded-lg border px-2 py-0.5 font-extrabold cursor-pointer transition"
-                        style={
-                          active
-                            ? { background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', borderColor: 'transparent' }
-                            : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }
-                        }
-                      >
-                        {c.name_ar}
-                      </button>
-                    );
-                  })}
-              </div>
-              <button
-                type="button"
-                onClick={() => openSettingsTab('units')}
-                className="text-[10px] font-extrabold text-amber-400 hover:underline cursor-pointer shrink-0"
-              >
-                + إضافة عبوة / كرتونة من الإعدادات
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {(
-                [
-                  ['bottleCostPerUnit', 'سعر العبوة', 'per_unit', '0.25'],
-                  ['capCostPerUnit', 'سعر الغطاء / البامب', 'per_unit', '0.1'],
-                  ['labelCostPerUnit', 'سعر الاستيكر / الليبل', 'per_unit', '0.1'],
-                  ['unitsPerCarton', 'عدد القطع بالكرتونة', 'count', '1'],
-                  ['cartonCost', 'سعر الكرتونة والتغليف', 'per_carton', '0.5'],
-                ] as const
-              ).map(([key, label, unit, step]) => (
-                <div key={key}>
-                  <label className="bravo-field-label">
-                    <span>{label}</span>
-                  </label>
-                  <div className="bravo-input-group">
-                    <input
-                      type="number"
-                      step={step}
-                      min="0"
-                      value={form[key] ?? 0}
-                      onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
-                      className="bravo-input-bare font-num text-end"
-                    />
-                    <span className="bravo-input-unit inline-flex items-center gap-1">
-                      {unit === 'count' ? (
-                        'قطعة'
-                      ) : (
-                        <>
-                          <span className="bravo-curr-chip">{activeCurrSym}</span>
-                          <span>{unit === 'per_carton' ? '/كرتونة' : '/قطعة'}</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              ))}
-
-              {/* Highlighted Target Selling Price input */}
-              <div
-                className="rounded-xl border p-2.5 -m-0.5"
-                style={{
-                  background: 'color-mix(in srgb, #10b981 12%, var(--bg-elevated))',
-                  borderColor: 'color-mix(in srgb, #10b981 48%, var(--border-medium))',
-                }}
-              >
-                <label className="bravo-field-label" style={{ color: '#34d399' }}>
-                    <span className="inline-flex items-center gap-1">سعر البيع المستهدف <Icon3D name="star" size="xs" glow={false} /></span>
-                  {calc && (
-                    <span className="font-num text-[10px]">
-                      هامش {fmtNum(calc.profitMarginPct, 1)}%
-                    </span>
-                  )}
-                </label>
-                <div className="bravo-input-group">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    value={form.sellingPricePerUnit ?? 0}
-                    onChange={(e) => setForm({ ...form, sellingPricePerUnit: Number(e.target.value) })}
-                    className="bravo-input-bare font-num text-end text-emerald-400"
-                  />
-                  <span className="bravo-input-unit inline-flex items-center gap-1">
-                    <span className="bravo-curr-chip">{activeCurrSym}</span>
-                    <span>/قطعة</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
-              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-            >
-              <span className="font-bold" style={{ color: 'var(--text-secondary)' }}>
-                تغليف القطعة (عبوة + غطاء + استيكر)
-                {calc ? ` · ${calc.breakdown.cartonCount} كرتونة` : ''}
-              </span>
-              <span className="font-num font-extrabold text-sm">
-                {fmtMoney(unitPackSubtotal)}{' '}
-                <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>/ قطعة</span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* SECTION 05: Detailed 14 Indicators Table + Cost Structure Chart */}
-      {calc && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          {/* Unified 14-Metric Executive Table */}
-          <div className="xl:col-span-7 bravo-table-shell">
-            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-                  style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
-                >
-                  05
                 </span>
-                <div>
-                  <h3 className="text-sm font-extrabold leading-tight">
-                    تفصيل مخرجات الحاسبة (14 مؤشرًا دقيقًا)
-                  </h3>
-                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    حسابات مالية وإنتاجية بدقة Decimal.js شاملة تكلفة القطعة ونسبة المساهمة
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ==================== TAB 1: التركيبة والبيانات ==================== */}
+      {activeTab === 'formula' && (
+        <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
+          {/* Quick Start Toolbar */}
+          <div
+            className="rounded-2xl border px-4 py-3.5 space-y-2.5"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="h-9 w-9 rounded-xl border inline-flex items-center justify-center shrink-0 text-white"
+                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                >
+                  <FlaskConical className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    بدء سريع — اختر تركيبة جاهزة أو أنشئ حساباً جديداً
+                  </div>
+                  <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                    الاستيراد يعبّئ الاسم والخامات وأسعار المخزون الحية تلقائياً وتقدر تعدّل أي شيء
                   </p>
                 </div>
               </div>
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 font-num text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-                style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
-              >
-                14 مؤشرًا
-              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportSearch('');
+                    setImportOpen(true);
+                  }}
+                  className="bravo-btn rounded-xl border px-3.5 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
+                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>اختيار تركيبة جاهزة</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={loadExample}
+                  className="bravo-btn rounded-xl border px-3.5 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
+                  style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+                >
+                  <Icon3D name="sparkles" size="xs" glow={false} />
+                  <span>مثال تجريبي</span>
+                </button>
+                {(name.trim().length > 0 || code.trim().length > 0 || description.trim().length > 0 || Boolean(importedBadge)) && (
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="bravo-btn rounded-xl border px-3 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center gap-1 cursor-pointer hover:brightness-110 shadow-xs"
+                    style={{ background: SOLID_RED, borderColor: SOLID_RED_DEEP }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>تفريغ</span>
+                  </button>
+                )}
+              </div>
             </div>
 
+            {importedBadge && (
+              <div
+                className="rounded-xl border-2 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                style={{ background: 'var(--bg-surface)', borderColor: ACCENT }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="rounded-md px-2 py-0.5 text-[10px] font-extrabold text-white shrink-0"
+                    style={{ background: ACCENT_GRAD }}
+                  >
+                    مستوردة
+                  </span>
+                  <span className="font-extrabold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {importedBadge.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className="rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                  >
+                    {importedBadge.section}
+                  </span>
+                  {importedBadge.code && (
+                    <span className="bravo-code-chip" dir="ltr">
+                      {importedBadge.code}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportedFormulaId(null);
+                      setImportedBadge(null);
+                      toast('تم إلغاء الربط — البيانات متاحة للتعديل الحر', 'info');
+                    }}
+                    className="text-[10.5px] font-extrabold text-rose-400 underline underline-offset-2 cursor-pointer"
+                  >
+                    إلغاء الربط
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Balanced 2-Column Layout: Data (7) + Image & Quality (5) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Left/Start Data Column */}
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              {/* Required Card */}
+              <div
+                className="rounded-2xl border-2 p-4 space-y-3"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: step1Valid ? SOLID_GREEN_DEEP : ACCENT,
+                }}
+              >
+                <div
+                  className="flex items-center justify-between gap-2 pb-2 border-b"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    البيانات الأساسية
+                  </span>
+                  <span
+                    className="text-[10px] font-extrabold rounded-full px-2.5 py-0.5 text-white"
+                    style={{ background: step1Valid ? SOLID_GREEN : ACCENT_GRAD }}
+                  >
+                    {step1Valid ? 'مكتملة' : 'مطلوب'}
+                  </span>
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  <label className="flex items-center justify-between font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                    <span>
+                      اسم التركيبة / المنتج <span className="text-rose-400">*</span>
+                    </span>
+                    {step1Valid && <Check className="h-4 w-4 text-emerald-400 stroke-[3]" />}
+                  </label>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="مثال: سيروم فيتامين سي والهيالورونيك"
+                    className="bravo-input w-full px-3.5 py-2.5 font-bold text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>
+                    وحدة قياس التركيبة الأساسية
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['kg', 'L'] as OrderUnit[]).map((u) => {
+                      const active = orderUnit === u;
+                      return (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => setOrderUnit(u)}
+                          className="rounded-xl border-2 px-3 py-2 text-xs font-extrabold cursor-pointer transition-all"
+                          style={
+                            active
+                              ? { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
+                              : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                          }
+                        >
+                          {u === 'kg' ? 'بالوزن (كجم / جرام)' : 'بالحجم (لتر / مل)'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Optional Details Card */}
+              <div
+                className="rounded-2xl border p-4 space-y-3.5 flex-1"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              >
+                <div
+                  className="flex items-center justify-between gap-2 pb-2 border-b"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    التصنيف والتفاصيل
+                  </span>
+                  <span
+                    className="text-[10px] font-bold rounded-full px-2.5 py-0.5 border"
+                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                  >
+                    اختياري
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="space-y-1.5">
+                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>القسم / الفئة</label>
+                    <input
+                      value={sectionLabel}
+                      onChange={(e) => setSectionLabel(e.target.value)}
+                      placeholder="العناية بالبشرة"
+                      className="bravo-input w-full px-3 py-2"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>الكود</label>
+                    <input
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      dir="ltr"
+                      placeholder="FM-201"
+                      className="bravo-input font-num w-full px-3 py-2"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>الحالة</label>
+                    <BravoSelect value={status} onChange={(e) => setStatus(e.target.value)} className="bravo-input w-full px-2.5 py-2">
+                      {STATUS_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </BravoSelect>
+                  </div>
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  <label className="font-bold block" style={{ color: 'var(--text-secondary)' }}>وصف التركيبة وملاحظات</label>
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="وصف مختصر للمنتج، القوام، الرائحة، أو الاستخدام..."
+                    className="bravo-input w-full px-3.5 py-2 resize-none leading-relaxed"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right/End Media + Quality Column */}
+            <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+              <div
+                className="rounded-2xl border p-4 space-y-3 flex-1 flex flex-col"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="h-7 w-7 rounded-lg border inline-flex items-center justify-center shrink-0"
+                      style={{ background: 'var(--bg-surface)', borderColor: ACCENT }}
+                    >
+                      <Icon3D name={deptIconName} size="xs" glow={false} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                        صورة المنتج
+                      </div>
+                      <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                        تظهر كاملة في الملخص والتصدير والطباعة
+                      </div>
+                    </div>
+                  </div>
+                  {imageUrl !== defaultImg && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageUrl(defaultImg);
+                        setCustomImageName('');
+                      }}
+                      className="bravo-btn rounded-lg border px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer"
+                      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                    >
+                      افتراضي
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  className="aspect-[16/9] w-full overflow-hidden rounded-xl border bg-[#06080d] my-auto"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <FullFrameImage
+                    src={imageUrl || defaultImg}
+                    alt={name || 'صورة المنتج'}
+                    zoomable
+                    className="h-full w-full"
+                  />
+                </div>
+
+                <label
+                  className="bravo-btn w-full cursor-pointer rounded-xl border px-3 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center justify-center gap-1.5 hover:brightness-110 shadow-xs"
+                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{customImageName ? 'تغيير الصورة' : 'رفع صورة مخصصة'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImageUpload(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {customImageName && (
+                  <div className="text-[10px] truncate font-medium px-0.5 -mt-1.5" style={{ color: 'var(--text-muted)' }} dir="ltr">
+                    {customImageName}
+                  </div>
+                )}
+              </div>
+
+              {/* Single Unified Quality Tier Dropdown (NOT duplicated anywhere else!) */}
+              <div
+                className="rounded-2xl border p-4 min-w-0"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+              >
+                <QualityTierSelector
+                  value={qualityTier}
+                  onChange={setQualityTier}
+                  headerLabel="درجة الجودة"
+                />
+              </div>
+            </div>
+          </div>
+
+          {renderStepFooter(1, 'المكونات والخامات', step1Valid, step1Done, [
+            { label: 'اسم التركيبة', ok: step1Valid },
+          ])}
+        </div>
+      )}
+
+      {/* ==================== TAB 2: المكونات والخامات ==================== */}
+      {activeTab === 'ingredients' && step2Unlocked && (
+        <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
+          {/* Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                المكونات والمواد الخام — {name}
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                أدخل أسماء الخامات ونسبها (المجموع {fmtNum(100, 0)}%) وسعر كل {unitAr(orderUnit)} — يتم تحديد حجم الطلبية الفعلي في التاب ٤
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={syncingPrices}
+                onClick={() => void syncInventoryPrices()}
+                className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
+                style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>{syncingPrices ? 'جاري التحديث...' : 'سحب أسعار المخزون'}</span>
+              </button>
+              {!isPctBalanced && (
+                <button
+                  type="button"
+                  onClick={balanceTo100}
+                  className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold text-white cursor-pointer hover:brightness-110 shadow-xs"
+                  style={{ background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }}
+                >
+                  موازنة {fmtNum(100, 0)}%
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={addIng}
+                className="bravo-btn rounded-xl border px-3.5 py-1.5 text-[11px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
+                style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>إضافة خامة</span>
+              </button>
+            </div>
+          </div>
+
+          <datalist id="costing-raw-inv">
+            {rawInventory.map((r) => (
+              <option key={r.id} value={r.name_ar} />
+            ))}
+          </datalist>
+
+          {/* Ingredients Table */}
+          <div className="bravo-table-shell">
             <div className="bravo-table-scroll">
               <table className="bravo-table bravo-table-compact">
                 <thead>
                   <tr>
-                    <th className="w-10 text-center">#</th>
-                    <th className="text-start min-w-[200px]">المؤشر المالي / الإنتاجي</th>
-                    <th className="text-center w-[86px]">التصنيف</th>
-                    <th className="text-end w-[130px] bravo-col-emphasis">القيمة الإجمالية</th>
-                    <th className="text-end w-[116px]">لكل قطعة / مرجع</th>
-                    <th className="text-start w-[118px]">الحصة %</th>
+                    <th className="w-10">#</th>
+                    <th className="min-w-[210px]">المادة الخام</th>
+                    <th className="w-28">النسبة %</th>
+                    <th className="w-36">سعر الـ{unitAr(orderUnit)} ({currSym})</th>
+                    <th className="w-32">تكلفة لكل {fmtNum(1, 0)} {unitAr(orderUnit)}</th>
+                    {previewBatchSize > 0 && (
+                      <>
+                        <th className="w-28">الكمية ({fmtNum(previewBatchSize, 0)} {unitAr(orderUnit)})</th>
+                        <th className="w-32">تكلفة الطلبية</th>
+                      </>
+                    )}
+                    <th className="w-28">إجراءات</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {indicators14.map((row) => {
-                    const cat = CATEGORY_GRADIENTS[row.cat];
-                    return (
-                      <tr
-                        key={row.id}
-                        style={
-                          row.highlight
-                            ? { background: 'color-mix(in srgb, var(--accent) 10%, var(--bg-elevated))' }
-                            : undefined
-                        }
-                      >
-                        <td className="text-center font-num text-[11px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
-                          {row.id}
-                        </td>
-                        <td className={`text-xs ${row.highlight ? 'font-extrabold' : 'font-bold'}`}>
-                          {row.label}
-                        </td>
-                        <td className="text-center whitespace-nowrap">
-                          <span
-                            className="inline-flex items-center justify-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white border border-white/20 shadow-sm"
-                            style={{ background: cat.bg }}
+                  {ingCalc.rows.map((row, idx) => (
+                    <tr key={row.id}>
+                      <td className="font-num font-bold text-xs">{fmtNum(idx + 1, 0)}</td>
+                      <td>
+                        <input
+                          list="costing-raw-inv"
+                          value={row.name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const found = rawInventory.find(
+                              (i) => i.name_ar.trim().toLowerCase() === val.trim().toLowerCase()
+                            );
+                            updateIng(row.id, {
+                              name: val,
+                              ...(found ? { itemId: found.id, pricePerKg: Number(found.avg_cost) || row.pricePerKg } : {}),
+                            });
+                          }}
+                          placeholder="اسم الخامة (أو اختر من المخزون)..."
+                          className="bravo-input w-full px-2.5 py-1.5 text-xs font-bold"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          placeholder="0"
+                          value={row.percentage || ''}
+                          onChange={(e) => updateIng(row.id, { percentage: Math.max(0, Number(e.target.value) || 0) })}
+                          className="bravo-input font-num w-full px-2 py-1.5 text-xs font-extrabold text-center"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          placeholder="0"
+                          value={row.pricePerKg || ''}
+                          onChange={(e) => updateIng(row.id, { pricePerKg: Math.max(0, Number(e.target.value) || 0) })}
+                          className="bravo-input font-num w-full px-2 py-1.5 text-xs font-extrabold text-center"
+                        />
+                      </td>
+                      <td className="font-num text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                        {fmtMoney(row.costPerBaseUnit)}
+                      </td>
+                      {previewBatchSize > 0 && (
+                        <>
+                          <td className="font-num text-xs font-bold">
+                            {fmtNum(row.qtyForOrder, row.qtyForOrder < 1 ? 3 : 2)} {unitAr(orderUnit)}
+                          </td>
+                          <td className="font-num text-xs font-extrabold" style={{ color: ACCENT }}>
+                            {fmtMoney(row.costForOrder)}
+                          </td>
+                        </>
+                      )}
+                      <td>
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => duplicateIng(row)}
+                            title="تكرار"
+                            className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold cursor-pointer"
+                            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
                           >
-                            {cat.label}
-                          </span>
-                        </td>
-                        <td className="text-end whitespace-nowrap font-num font-extrabold text-xs bravo-col-emphasis">
-                          {row.value}
-                        </td>
-                        <td className="text-end whitespace-nowrap font-num text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
-                          {row.unit}
-                        </td>
-                        <td>
-                          {row.sharePct !== null ? (
-                            <div className="flex items-center gap-1.5">
-                              <div
-                                className="h-1.5 flex-1 rounded-full overflow-hidden"
-                                style={{ background: 'var(--bg-elevated)' }}
-                              >
-                                <div
-                                  className="h-full rounded-full"
-                                  style={{
-                                    width: `${Math.min(100, row.sharePct)}%`,
-                                    background: cat.bg,
-                                  }}
-                                />
-                              </div>
-                              <span className="font-num text-[10.5px] font-bold w-10 text-center">
-                                {fmtNum(row.sharePct, 1)}%
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            تكرار
+                          </button>
+                          <button
+                            type="button"
+                            disabled={ingredients.length <= 1}
+                            onClick={() => removeIng(row.id)}
+                            title="حذف"
+                            className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                            style={{ background: SOLID_RED, borderColor: SOLID_RED_DEEP }}
+                          >
+                            حذف
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td className="text-center font-num text-[11px]">Σ</td>
-                    <td colSpan={2} className="font-extrabold text-xs">
-                      إجمالي تكلفة الطلبية النهائية (شامل الضريبة)
+                    <td colSpan={2} className="font-extrabold text-xs">الإجمالي</td>
+                    <td
+                      className="font-num font-black text-xs"
+                      style={{ color: isPctBalanced ? '#10b981' : '#f87171' }}
+                    >
+                      {fmtNum(ingCalc.totalPct, 2)}%
                     </td>
-                    <td className="text-end font-num font-extrabold text-sm bravo-col-emphasis whitespace-nowrap">
-                      {fmtMoney(calc.totalOrderCost)}
-                    </td>
-                    <td className="text-center font-num font-extrabold text-xs whitespace-nowrap">
-                      {fmtMoney(calc.unitCost)} / ق
-                    </td>
-                    <td className="font-num text-[11px] font-extrabold text-center">100.0%</td>
+                    <td className="text-xs">—</td>
+                    <td className="font-num font-black text-xs">{fmtMoney(ingCalc.rawCostPerKg)}</td>
+                    {previewBatchSize > 0 && (
+                      <>
+                        <td className="font-num font-black text-xs">
+                          {fmtNum(previewBatchSize, 2)} {unitAr(orderUnit)}
+                        </td>
+                        <td className="font-num font-black text-xs" style={{ color: ACCENT }}>
+                          {fmtMoney(ingCalc.totalRawCost)}
+                        </td>
+                      </>
+                    )}
+                    <td />
                   </tr>
                 </tfoot>
               </table>
             </div>
           </div>
 
-          {/* Cost Structure Analytics Chart + Breakdown Legend */}
-          <div className="xl:col-span-5 bravo-table-shell">
-            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-extrabold leading-tight">توزيع هيكل التكلفة</h3>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  مساهمة كل بند من إجمالي تكلفة الطلبية ({fmtMoney(calc.totalOrderCost)})
-                </p>
+          {/* 4 Solid Summary Tiles (Section Accent + Sky + Green/Red + Amber — solid opaque palette) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div
+              className="rounded-2xl border p-3.5 text-center text-white shadow-sm"
+              style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+            >
+              <div className="text-[11px] font-bold text-white">عدد المواد الخام</div>
+              <div className="font-num text-base font-black mt-1 text-white">
+                {fmtNum(ingCalc.rows.length, 0)} مادة
+              </div>
+            </div>
+            <div
+              className="rounded-2xl border p-3.5 text-center text-white shadow-sm"
+              style={
+                isPctBalanced
+                  ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP }
+                  : { background: SOLID_RED, borderColor: SOLID_RED_DEEP }
+              }
+            >
+              <div className="text-[11px] font-bold text-white">إجمالي النسب</div>
+              <div className="font-num text-base font-black mt-1 text-white">
+                {fmtNum(ingCalc.totalPct, 2)}%
+              </div>
+            </div>
+            <div
+              className="rounded-2xl border p-3.5 text-center text-white shadow-sm"
+              style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+            >
+              <div className="text-[11px] font-bold text-white">
+                تكلفة الـ{unitAr(orderUnit)} الواحد
+              </div>
+              <div className="font-num text-base font-black mt-1 text-white">
+                {fmtMoney(ingCalc.rawCostPerKg)}
+              </div>
+            </div>
+            <div
+              className="rounded-2xl border p-3.5 text-center text-white shadow-sm"
+              style={{ background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }}
+            >
+              <div className="text-[11px] font-bold text-white">
+                {previewBatchSize > 0
+                  ? `تكلفة خامات (${fmtNum(previewBatchSize, 0)} ${unitAr(orderUnit)})`
+                  : 'حجم الطلبية يُحدّد بالتاب ٤'}
+              </div>
+              <div className="font-num text-base font-black mt-1 text-white">
+                {previewBatchSize > 0 ? fmtMoney(ingCalc.totalRawCost) : fmtMoney(ingCalc.rawCostPerKg * 100) + ` / ${fmtNum(100, 0)}`}
+              </div>
+            </div>
+          </div>
+
+          {renderStepFooter(
+            2,
+            'تكاليف التشغيل',
+            step2Valid,
+            step2Done,
+            [
+              { label: 'أسماء ونسب الخامات', ok: allIngsValid },
+              { label: `مجموع النسب = ${fmtNum(100, 0)}% (${fmtNum(ingCalc.totalPct, 2)}%)`, ok: isPctBalanced },
+              { label: `تكلفة الخامات > ${fmtNum(0, 0)}`, ok: ingCalc.rawCostPerKg > 0 },
+            ],
+            'formula'
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 3: تكاليف التشغيل والتغليف والهادر ==================== */}
+      {activeTab === 'operating' && step3Unlocked && (
+        <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
+          {/* Solid Grand Strip */}
+          <div
+            className="rounded-2xl border p-4 text-white shadow-sm grid grid-cols-2 lg:grid-cols-5 gap-3 items-center"
+            style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+          >
+            <div className="col-span-2 lg:col-span-1">
+              <div className="text-xs font-black text-white">إجمالي التشغيل والعبوات</div>
+              <div className="text-[10.5px] text-white mt-0.5">
+                {netUnits > 0
+                  ? `محسوب على ${fmtNum(netUnits, 0)} قطعة`
+                  : 'تكلفة القطعة تتحدّث بالتاب ٤'}
+              </div>
+            </div>
+            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
+              <div className="text-[10px] font-bold text-slate-300">تشغيل ومرافق</div>
+              <div className="font-num text-sm font-black text-white mt-0.5">{fmtMoney(opCalc.factoryTotal + opCalc.customTotal)}</div>
+            </div>
+            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
+              <div className="text-[10px] font-bold text-slate-300">تغليف / قطعة</div>
+              <div className="font-num text-sm font-black text-white mt-0.5">{fmtMoney(opCalc.packPerUnit)}</div>
+            </div>
+            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
+              <div className="text-[10px] font-bold text-slate-300">نسبة الهادر</div>
+              <div className="font-num text-sm font-black text-white mt-0.5">{fmtNum(wastePct, 1)}%</div>
+            </div>
+            <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#0f172a' }}>
+              <div className="text-[10px] font-bold text-slate-300">الضريبة</div>
+              <div className="font-num text-sm font-black text-white mt-0.5">{fmtNum(taxPct, 1)}%</div>
+            </div>
+          </div>
+
+          {/* Group A: Factory Utilities & Production Costs (per order) */}
+          <div
+            className="rounded-2xl border p-4 space-y-3"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-num h-6 w-6 rounded-lg text-[11px] font-black text-white inline-flex items-center justify-center"
+                  style={{ background: ACCENT_GRAD }}
+                >
+                  أ
+                </span>
+                <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  مرافق المصنع والعمالة والتشغيل (للطلبية كاملة)
+                </h3>
               </div>
               <span
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
-                style={{ background: 'linear-gradient(135deg, #475569, #334155)' }}
+                className="font-num rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
+                style={{ background: ACCENT_GRAD }}
               >
-                6 بنود
+                {fmtMoney(opCalc.factoryTotal)}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {renderOpField('الكهرباء والطاقة', 'للطلبية', op.electricity, (v) => setOp({ ...op, electricity: v }))}
+              {renderOpField('المياه', 'للطلبية', op.water, (v) => setOp({ ...op, water: v }))}
+              {renderOpField('العمالة والأجور', 'للطلبية', op.labor, (v) => setOp({ ...op, labor: v }))}
+              {renderOpField('التعبئة والخلط والتشغيل', 'للطلبية', op.filling, (v) => setOp({ ...op, filling: v }))}
+              {renderOpField('إهلاك المعدات والصيانة', 'للطلبية', op.depreciation, (v) => setOp({ ...op, depreciation: v }))}
+              {renderOpField('إيجار ومصاريف إدارية', 'للطلبية', op.rentAdmin, (v) => setOp({ ...op, rentAdmin: v }))}
+              {renderOpField('نقل وشحن وتسويق', 'للطلبية', op.shippingMarketing, (v) => setOp({ ...op, shippingMarketing: v }))}
+              {renderOpField('مصاريف تشغيل أخرى', 'للطلبية', op.otherOrder, (v) => setOp({ ...op, otherOrder: v }))}
+            </div>
+          </div>
+
+          {/* Group B: Containers, Caps, Labels, Shrink & Cartons */}
+          <div
+            className="rounded-2xl border p-4 space-y-3"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-num h-6 w-6 rounded-lg text-[11px] font-black text-white inline-flex items-center justify-center"
+                  style={{ background: SOLID_AMBER }}
+                >
+                  ب
+                </span>
+                <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  العبوات والأغطية والاستيكر والتعبئة والتغليف والكراتين
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openSettingsTab('units')}
+                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-bold cursor-pointer"
+                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                >
+                  إدارة العبوات
+                </button>
+                <span
+                  className="font-num rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
+                  style={{ background: SOLID_AMBER }}
+                >
+                  {fmtMoney(opCalc.packPerUnit)} / قطعة
+                </span>
+              </div>
+            </div>
+
+            {/* Quick pick from tenant custom container units */}
+            {containerUnits.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                <span className="font-bold" style={{ color: 'var(--text-muted)' }}>عبوات مسجلة:</span>
+                {containerUnits.slice(0, 8).map((u) => {
+                  const cost = Number(u.default_cost || 0);
+                  const grams = Number(u.net_weight_g || u.net_volume_ml || 0);
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        if (cost > 0) setOp((prev) => ({ ...prev, bottlePerUnit: cost }));
+                        if (grams > 0 && unitWeightG === 0) setUnitWeightG(grams);
+                        toast(`تم تطبيق عبوة «${u.name_ar}»`, 'info');
+                      }}
+                      className="rounded-lg border px-2.5 py-1 text-[10px] font-extrabold cursor-pointer hover:brightness-110"
+                      style={{ background: 'var(--bg-surface)', borderColor: ACCENT, color: 'var(--text-primary)' }}
+                    >
+                      {u.name_ar}
+                      {cost > 0 ? ` (${fmtMoneyText(cost)})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {renderOpField('العبوة / الزجاجة / البرطمان', 'للقطعة', op.bottlePerUnit, (v) => setOp({ ...op, bottlePerUnit: v }))}
+              {renderOpField('الغطاء / البخاخ / المضخة', 'للقطعة', op.capPerUnit, (v) => setOp({ ...op, capPerUnit: v }))}
+              {renderOpField('الاستيكر / الليبل', 'للقطعة', op.labelPerUnit, (v) => setOp({ ...op, labelPerUnit: v }))}
+              {renderOpField('شرنك / سلوفان / علبة خارجية', 'للقطعة', op.shrinkBoxPerUnit, (v) => setOp({ ...op, shrinkBoxPerUnit: v }))}
+              {renderOpField('عدد القطع في الكرتونة', 'قطعة / كرتونة', op.unitsPerCarton, (v) => setOp({ ...op, unitsPerCarton: Math.max(1, Math.round(v) || 1) }), 'قطعة')}
+              {renderOpField('سعر الكرتونة الفارغة', 'للكرتونة', op.cartonCost, (v) => setOp({ ...op, cartonCost: v }))}
+            </div>
+
+            {cartonUnits.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                <span className="font-bold" style={{ color: 'var(--text-muted)' }}>كراتين مسجلة:</span>
+                {cartonUnits.slice(0, 6).map((c) => {
+                  const cnt = Math.max(1, Math.round(Number(c.units_per_pack || c.factor_to_base || 12)));
+                  const cost = Number(c.default_cost || 0);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setOp((prev) => ({
+                          ...prev,
+                          unitsPerCarton: cnt,
+                          ...(cost > 0 ? { cartonCost: cost } : {}),
+                        }));
+                        toast(`تم تطبيق كرتونة «${c.name_ar}» (${fmtNum(cnt, 0)} قطعة)`, 'info');
+                      }}
+                      className="rounded-lg border px-2.5 py-1 text-[10px] font-extrabold cursor-pointer hover:brightness-110"
+                      style={{ background: 'var(--bg-surface)', borderColor: SOLID_TEAL_DEEP, color: 'var(--text-primary)' }}
+                    >
+                      {c.name_ar} ({fmtNum(cnt, 0)} ق)
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Group C: Waste (الهالك/الهادر), Tax & Custom Extra Lines */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div
+              className="lg:col-span-5 rounded-2xl border p-4 space-y-3"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span
+                  className="font-num h-6 w-6 rounded-lg text-[11px] font-black text-white inline-flex items-center justify-center"
+                  style={{ background: SOLID_RED }}
+                >
+                  ج
+                </span>
+                <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  الهادر (الهالك) والضريبة
+                </h3>
+              </div>
+
+              {/* Waste % */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-extrabold" style={{ color: 'var(--text-primary)' }}>نسبة الهادر / الهالك (%)</label>
+                  <span className="font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    يُخصم من القطع ويُضاف للتكلفة
+                  </span>
+                </div>
+                <div className="bravo-input-group">
+                  <input
+                    type="number"
+                    min="0"
+                    max="90"
+                    step="0.1"
+                    placeholder="0"
+                    value={op.wastePct || ''}
+                    onChange={(e) => setOp({ ...op, wastePct: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })}
+                    className="bravo-input-bare font-num font-extrabold"
+                  />
+                  <span className="bravo-input-unit">%</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {WASTE_PRESETS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setOp({ ...op, wastePct: w })}
+                      className="font-num rounded-lg border px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                      style={
+                        Math.abs(wastePct - w) < 0.01
+                          ? { background: SOLID_RED, borderColor: SOLID_RED_DEEP, color: '#ffffff' }
+                          : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                      }
+                    >
+                      {fmtNum(w, 0)}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tax % */}
+              <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <label className="text-xs font-extrabold block" style={{ color: 'var(--text-primary)' }}>
+                  نسبة الضريبة / القيمة المضافة (%)
+                </label>
+                <div className="bravo-input-group">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    placeholder="0"
+                    value={op.taxPct || ''}
+                    onChange={(e) => setOp({ ...op, taxPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })}
+                    className="bravo-input-bare font-num font-extrabold"
+                  />
+                  <span className="bravo-input-unit">%</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TAX_PRESETS.map((tx) => (
+                    <button
+                      key={tx}
+                      type="button"
+                      onClick={() => setOp({ ...op, taxPct: tx })}
+                      className="font-num rounded-lg border px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                      style={
+                        Math.abs(taxPct - tx) < 0.01
+                          ? { background: SOLID_SLATE, borderColor: SOLID_SLATE_DEEP, color: '#ffffff' }
+                          : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                      }
+                    >
+                      {fmtNum(tx, 0)}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Custom Operating Items */}
+            <div
+              className="lg:col-span-7 rounded-2xl border p-4 space-y-3"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  بنود تشغيل وتغليف إضافية مخصصة (اختياري)
+                </h3>
+                <button
+                  type="button"
+                  onClick={addCustomOp}
+                  className="bravo-btn rounded-lg border px-3 py-1 text-[11px] font-extrabold text-white inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
+                  style={{ background: SOLID_TEAL, borderColor: SOLID_TEAL_DEEP }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>إضافة بند</span>
+                </button>
+              </div>
+              {op.customItems.length === 0 ? (
+                <p className="text-xs py-6 text-center" style={{ color: 'var(--text-muted)' }}>
+                  يمكنك إضافة أي مصروف خاص آخر (مثل: طباعة باركود، تحليل معملي، عمولة مندوب، غاز، تغليف هدايا...)
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {op.customItems.map((it) => (
+                    <div
+                      key={it.id}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-xl border p-2.5"
+                      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <input
+                        value={it.name}
+                        onChange={(e) => updateCustomOp(it.id, { name: e.target.value })}
+                        placeholder="اسم البند..."
+                        className="bravo-input sm:col-span-5 px-2.5 py-1.5 text-xs font-bold"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        placeholder="0"
+                        value={it.amount || ''}
+                        onChange={(e) => updateCustomOp(it.id, { amount: Math.max(0, Number(e.target.value) || 0) })}
+                        className="bravo-input font-num sm:col-span-3 px-2.5 py-1.5 text-xs font-extrabold text-center"
+                      />
+                      <BravoSelect
+                        value={it.mode}
+                        onChange={(e) => updateCustomOp(it.id, { mode: e.target.value as CustomOpMode })}
+                        className="bravo-input sm:col-span-3 px-2 py-1.5 text-[11px] font-bold"
+                      >
+                        <option value="per_order">للطلبية ({currSym})</option>
+                        <option value="per_unit">للقطعة ({currSym})</option>
+                        <option value="pct_raw">% من الخامات</option>
+                      </BravoSelect>
+                      <button
+                        type="button"
+                        onClick={() => removeCustomOp(it.id)}
+                        title="حذف البند"
+                        className="bravo-btn sm:col-span-1 h-8 rounded-lg text-white inline-flex items-center justify-center cursor-pointer hover:brightness-110"
+                        style={{ background: SOLID_RED }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {renderStepFooter(
+            3,
+            'الطلبية والتسعير',
+            step3Valid,
+            step3Done,
+            [
+              {
+                label:
+                  opCalc.factoryTotal + opCalc.packPerUnit + opCalc.customTotal + wastePct > 0
+                    ? `تم إدخال تكاليف التشغيل (${fmtMoneyText(opCalc.factoryTotal + opCalc.customTotal)} + ${fmtMoneyText(opCalc.packPerUnit)}/ق)`
+                    : 'جاهز (يمكن المتابعة حتى لو المصاريف ٠)',
+                ok: true,
+              },
+            ],
+            'ingredients'
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 4: الطلبية والتسعير ==================== */}
+      {activeTab === 'pricing' && step4Unlocked && (
+        <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
+          {/* Section A: Order Size, Unit Weight & Unit Count */}
+          <div
+            className="rounded-2xl border-2 p-4 sm:p-5 space-y-4"
+            style={{
+              background: 'var(--bg-elevated)',
+              borderColor: safeOrderSize > 0 && safeUnitWeightG > 0 && netUnits > 0 ? SOLID_GREEN_DEEP : ACCENT,
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                ١. حجم الطلبية ووزن القطعة وعدد القطع
+              </h3>
+              <span
+                className="font-num rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
+                style={{ background: ACCENT_GRAD }}
+              >
+                {netUnits > 0
+                  ? `${fmtNum(netUnits, 0)} قطعة صافية · ${fmtNum(cartonsCount, 0)} كرتونة`
+                  : 'أدخل الحجم ووزن القطعة'}
               </span>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-4">
-              <div className="h-64 w-full" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 8 }} barCategoryGap="24%">
-                    <defs>
-                      {chartData.map((d) => (
-                        <linearGradient key={d.id} id={`costBar_${d.id}`} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={d.start} stopOpacity={1} />
-                          <stop offset="100%" stopColor={d.end} stopOpacity={0.95} />
-                        </linearGradient>
-                      ))}
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-secondary)' }}
-                      axisLine={{ stroke: 'var(--border-subtle)' }}
-                      tickLine={false}
-                      interval={0}
-                      dy={6}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 10.5, fontWeight: 600, fill: 'var(--text-muted)' }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={52}
-                      tickFormatter={(v) => (Number(v) >= 1000 ? `${(Number(v) / 1000).toFixed(1)}k` : String(v))}
-                    />
-                    <Tooltip
-                      cursor={{ fill: 'rgba(255,255,255,0.04)' }}
-                      formatter={(val: unknown) => [fmtMoneyText(Number(val)), 'التكلفة']}
-                      contentStyle={{
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-medium)',
-                        borderRadius: 12,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        boxShadow: '0 14px 36px -8px rgba(0,0,0,0.65)',
-                      }}
-                    />
-                    <Bar dataKey="value" radius={[9, 9, 3, 3]} maxBarSize={44}>
-                      {chartData.map((d) => (
-                        <Cell key={d.id} fill={`url(#costBar_${d.id})`} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+              {/* Order Weight / Volume */}
+              <div className="rounded-xl border p-3.5 space-y-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <label className="font-extrabold flex items-center justify-between" style={{ color: 'var(--text-primary)' }}>
+                  <span>حجم / وزن الطلبية <span className="text-rose-400">*</span></span>
+                  {safeOrderSize > 0 && <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[3]" />}
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="0.5"
+                    placeholder="مثال: 100"
+                    value={orderSize || ''}
+                    onChange={(e) => setOrderSize(Math.max(0, Number(e.target.value) || 0))}
+                    className="bravo-input font-num flex-1 min-w-0 px-3 py-2 text-sm font-black"
+                  />
+                  <BravoSelect
+                    value={orderUnit}
+                    onChange={(e) => setOrderUnit(e.target.value as OrderUnit)}
+                    className="bravo-input w-20 shrink-0 px-2 py-2 font-extrabold"
+                  >
+                    <option value="kg">كجم</option>
+                    <option value="L">لتر</option>
+                  </BravoSelect>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {BATCH_PRESETS.map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setOrderSize(sz)}
+                      className="font-num rounded-md border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
+                      style={
+                        Math.abs(safeOrderSize - sz) < 0.001
+                          ? { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
+                          : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                      }
+                    >
+                      {fmtNum(sz, 0)}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Clean structured Cost Breakdown Legend */}
-              <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                {chartData.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 rounded-xl border px-3 py-2 text-xs"
-                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full shrink-0 shadow-sm"
-                      style={{ background: item.pill }}
-                    />
-                    <span className="font-extrabold w-16 shrink-0">{item.name}</span>
-                    <div
-                      className="h-2 flex-1 rounded-full overflow-hidden"
-                      style={{ background: 'var(--surface-pill)' }}
+              {/* Unit Weight / Volume */}
+              <div className="rounded-xl border p-3.5 space-y-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <label className="font-extrabold flex items-center justify-between" style={{ color: 'var(--text-primary)' }}>
+                  <span>وزن / سعة القطعة الواحدة <span className="text-rose-400">*</span></span>
+                  {safeUnitWeightG > 0 && <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[3]" />}
+                </label>
+                <div className="bravo-input-group">
+                  <input
+                    type="number"
+                    min="1"
+                    step="5"
+                    placeholder="مثال: 50"
+                    value={unitWeightG || ''}
+                    onChange={(e) => setUnitWeightG(Math.max(0, Number(e.target.value) || 0))}
+                    className="bravo-input-bare font-num text-sm font-black"
+                  />
+                  <span className="bravo-input-unit">{smallUnitAr(orderUnit)}</span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {UNIT_PRESETS_G.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setUnitWeightG(g)}
+                      className="font-num rounded-md border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
+                      style={
+                        Math.abs(safeUnitWeightG - g) < 0.001
+                          ? { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
+                          : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                      }
                     >
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${Math.min(100, item.sharePct)}%`, background: item.pill }}
-                      />
-                    </div>
-                    <div className="text-end shrink-0 min-w-[82px]">
-                      <div className="font-num font-extrabold text-[11.5px] leading-tight">
-                        {fmtMoney(item.value)}
-                      </div>
-                      <div className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {fmtMoney(item.perUnit)}/ق
-                      </div>
-                    </div>
-                    <span
-                      className="inline-flex items-center justify-center rounded-full px-2 py-0.5 font-num text-[10px] font-extrabold text-white border border-white/20 w-12 shrink-0"
-                      style={{ background: item.pill }}
-                    >
-                      {fmtNum(item.sharePct, 1)}%
-                    </span>
-                  </div>
-                ))}
+                      {fmtNum(g, 0)}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              {/* Net Unit Count (Auto / Manual) */}
+              <div className="rounded-xl border p-3.5 space-y-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center justify-between gap-1">
+                  <label className="font-extrabold" style={{ color: 'var(--text-primary)' }}>عدد القطع الصافية</label>
+                  <div className="inline-flex rounded-lg border p-0.5 text-[10px] font-extrabold" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                    {(['auto', 'manual'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setCountMode(m);
+                          if (m === 'manual' && manualUnits === 0) setManualUnits(autoNetUnits);
+                        }}
+                        className="rounded-md px-2 py-0.5 cursor-pointer"
+                        style={
+                          countMode === m
+                            ? { background: ACCENT_GRAD, color: '#ffffff' }
+                            : { color: 'var(--text-muted)' }
+                        }
+                      >
+                        {m === 'auto' ? 'تلقائي' : 'يدوي'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {countMode === 'auto' ? (
+                  <div
+                    className="rounded-xl border px-3 py-2 text-center font-num text-base font-black text-white"
+                    style={{ background: netUnits > 0 ? SOLID_SKY : SOLID_SLATE, borderColor: netUnits > 0 ? SOLID_SKY_DEEP : SOLID_SLATE_DEEP }}
+                  >
+                    {fmtNum(netUnits, 0)} قطعة
+                  </div>
+                ) : (
+                  <div className="bravo-input-group">
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="أدخل العدد"
+                      value={manualUnits || ''}
+                      onChange={(e) => setManualUnits(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                      className="bravo-input-bare font-num text-sm font-black"
+                    />
+                    <span className="bravo-input-unit">قطعة</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  <span className="font-num">نظري: {fmtNum(theoreticalUnits, 0)}</span>
+                  <span className="font-num">هادر: {fmtNum(wasteUnits, 0)}</span>
+                  <span className="font-num">كراتين: {fmtNum(cartonsCount, 0)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Instant Unit Cost Reference Bar */}
+            {netUnits > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center text-white">
+                <div className="rounded-xl p-2.5" style={{ background: SOLID_SKY }}>
+                  <div className="text-[10px] font-bold">خامات الطلبية</div>
+                  <div className="font-num text-sm font-black mt-0.5">{fmtMoney(ingCalc.totalRawCost)}</div>
+                </div>
+                <div className="rounded-xl p-2.5" style={{ background: SOLID_AMBER }}>
+                  <div className="text-[10px] font-bold">تشغيل وتغليف وهادر</div>
+                  <div className="font-num text-sm font-black mt-0.5">{fmtMoney(opCalc.totalOperatingAndPack + opCalc.wasteCost)}</div>
+                </div>
+                <div className="rounded-xl p-2.5" style={{ background: ACCENT_GRAD }}>
+                  <div className="text-[10px] font-bold">إجمالي تكلفة الطلبية</div>
+                  <div className="font-num text-sm font-black mt-0.5">{fmtMoney(opCalc.grandTotalCost)}</div>
+                </div>
+                <div className="rounded-xl p-2.5" style={{ background: SOLID_SLATE }}>
+                  <div className="text-[10px] font-bold">تكلفة القطعة (سعر التعادل)</div>
+                  <div className="font-num text-sm font-black mt-0.5">{fmtMoney(unitCost)}</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section B: Smart Automatic Pricing — Direct Price + Target % + Target Money! */}
+          <div
+            className="rounded-2xl border-2 p-4 sm:p-5 space-y-4"
+            style={{ background: 'var(--bg-elevated)', borderColor: safeSellingPrice > 0 ? SOLID_GREEN_DEEP : 'var(--border-subtle)' }}
+          >
+            <h3 className="text-xs sm:text-sm font-extrabold pb-2 border-b" style={{ color: 'var(--text-primary)', borderColor: 'var(--border-subtle)' }}>
+              ٢. تحديد سعر البيع أو هدف الربح التلقائي (بالنسبة % أو بالمبلغ)
+            </h3>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+              {/* Method 1: Direct Selling Price */}
+              <div className="rounded-xl border-2 p-3.5 space-y-2.5" style={{ background: 'var(--bg-surface)', borderColor: safeSellingPrice > 0 ? ACCENT : 'var(--border-subtle)' }}>
+                <div className="font-extrabold flex items-center justify-between" style={{ color: 'var(--text-primary)' }}>
+                  <span>سعر البيع للقطعة <span className="text-rose-400">*</span></span>
+                  <span className="rounded-md px-1.5 py-0.5 text-[9.5px] font-black text-white" style={{ background: ACCENT_GRAD }}>
+                    مباشر
+                  </span>
+                </div>
+                <div className="bravo-input-group">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    placeholder="أدخل سعر بيع القطعة"
+                    value={sellingPrice || ''}
+                    onChange={(e) => setSellingPrice(Math.max(0, Number(e.target.value) || 0))}
+                    className="bravo-input-bare font-num text-base font-black"
+                  />
+                  <span className="bravo-input-unit">{currSym}</span>
+                </div>
+                <p className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                  سعر التعادل (بدون ربح أو خسارة): <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{fmtMoney(unitCost)}</strong>
+                </p>
+              </div>
+
+              {/* Method 2: Target Profit % */}
+              <div className="rounded-xl border p-3.5 space-y-2.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-extrabold" style={{ color: 'var(--text-primary)' }}>عايز تكسب كام %؟</span>
+                  <div className="inline-flex rounded-lg border p-0.5 text-[9.5px] font-extrabold" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setPctMode('margin')}
+                      className="rounded-md px-1.5 py-0.5 cursor-pointer"
+                      style={pctMode === 'margin' ? { background: SOLID_GREEN, color: '#fff' } : { color: 'var(--text-muted)' }}
+                    >
+                      هامش بيع
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPctMode('markup')}
+                      className="rounded-md px-1.5 py-0.5 cursor-pointer"
+                      style={pctMode === 'markup' ? { background: SOLID_GREEN, color: '#fff' } : { color: 'var(--text-muted)' }}
+                    >
+                      على التكلفة
+                    </button>
+                  </div>
+                </div>
+                <div className="bravo-input-group">
+                  <input
+                    type="number"
+                    min="0"
+                    max={pctMode === 'margin' ? 95 : 500}
+                    step="1"
+                    value={targetPct || ''}
+                    onChange={(e) => setTargetPct(Math.max(0, Number(e.target.value) || 0))}
+                    className="bravo-input-bare font-num text-sm font-black"
+                  />
+                  <span className="bravo-input-unit">%</span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    السعر: <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{fmtMoney(priceFromTargetPct)}</strong>
+                    {netUnits > 0 && (
+                      <span className="block font-num text-[10px]">ربح الطلبية: {fmtMoney(profitFromTargetPctOrder)}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={priceFromTargetPct <= 0}
+                    onClick={() => {
+                      setSellingPrice(Number(priceFromTargetPct.toFixed(2)));
+                      toast(`تم تطبيق سعر البيع ${fmtMoneyText(priceFromTargetPct)} لتحقيق ${fmtNum(targetPct, 0)}%`, 'success');
+                    }}
+                    className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 shrink-0"
+                    style={{ background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP }}
+                  >
+                    تطبيق السعر
+                  </button>
+                </div>
+              </div>
+
+              {/* Method 3: Target Profit in Money (Order or Unit!) */}
+              <div className="rounded-xl border p-3.5 space-y-2.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-extrabold" style={{ color: 'var(--text-primary)' }}>عايز تكسب كام فلوس؟</span>
+                  <div className="inline-flex rounded-lg border p-0.5 text-[9.5px] font-extrabold" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setAmountScope('order')}
+                      className="rounded-md px-1.5 py-0.5 cursor-pointer"
+                      style={amountScope === 'order' ? { background: SOLID_TEAL, color: '#fff' } : { color: 'var(--text-muted)' }}
+                    >
+                      للطلبية
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAmountScope('unit')}
+                      className="rounded-md px-1.5 py-0.5 cursor-pointer"
+                      style={amountScope === 'unit' ? { background: SOLID_TEAL, color: '#fff' } : { color: 'var(--text-muted)' }}
+                    >
+                      للقطعة
+                    </button>
+                  </div>
+                </div>
+                <div className="bravo-input-group">
+                  <input
+                    type="number"
+                    min="0"
+                    step="10"
+                    placeholder={amountScope === 'order' ? 'مثال: 5000' : 'مثال: 25'}
+                    value={targetMoney || ''}
+                    onChange={(e) => setTargetMoney(Math.max(0, Number(e.target.value) || 0))}
+                    className="bravo-input-bare font-num text-sm font-black"
+                  />
+                  <span className="bravo-input-unit">{currSym}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    السعر: <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{fmtMoney(priceFromTargetMoney)}</strong>
+                    {priceFromTargetMoney > 0 && (
+                      <span className="block font-num text-[10px]">الهامش الناتج: {fmtNum(marginFromTargetMoney, 1)}%</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={priceFromTargetMoney <= 0 || targetMoney <= 0}
+                    onClick={() => {
+                      setSellingPrice(Number(priceFromTargetMoney.toFixed(2)));
+                      toast(
+                        `تم ضبط السعر على ${fmtMoneyText(priceFromTargetMoney)} لتحقيق ربح ${fmtMoneyText(targetMoney)}`,
+                        'success'
+                      );
+                    }}
+                    className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 shrink-0"
+                    style={{ background: SOLID_TEAL, borderColor: SOLID_TEAL_DEEP }}
+                  >
+                    تطبيق السعر
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Margin Suggestions Grid */}
+            {unitCost > 0 && netUnits > 0 && (
+              <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                  اقتراحات سريعة لهامش الربح (اضغط لتطبيق السعر فوراً):
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                  {MARGIN_SUGGESTIONS.map((m) => {
+                    const p = unitCost / (1 - m / 100);
+                    const ordProf = (p - unitCost) * netUnits;
+                    const active = safeSellingPrice > 0 && Math.abs(safeSellingPrice - p) < 0.05;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setSellingPrice(Number(p.toFixed(2)));
+                          setPctMode('margin');
+                          setTargetPct(m);
+                        }}
+                        className="rounded-xl border-2 p-2 text-center cursor-pointer transition-all hover:brightness-105"
+                        style={
+                          active
+                            ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP, color: '#ffffff' }
+                            : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                        }
+                      >
+                        <div className="font-num text-[10px] font-extrabold" style={{ color: active ? '#d1fae5' : ACCENT }}>
+                          هامش {fmtNum(m, 0)}%
+                        </div>
+                        <div className="font-num text-xs font-black mt-0.5">{fmtMoney(p)}</div>
+                        <div className="font-num text-[9.5px] mt-0.5 truncate" style={{ color: active ? '#d1fae5' : 'var(--text-muted)' }}>
+                          +{fmtMoney(ordProf)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Compact Live Outcome Preview Strip (Solid Green if Profit / Solid Red if Loss!) */}
+          {netUnits > 0 && safeSellingPrice > 0 && (
+            <div
+              className="rounded-2xl border p-4 text-white shadow-sm flex flex-wrap items-center justify-between gap-4"
+              style={{ background: summaryTheme.grad, borderColor: summaryTheme.deep }}
+            >
+              <div className="flex items-center gap-3">
+                <span className="h-10 w-10 rounded-xl inline-flex items-center justify-center" style={{ background: summaryTheme.card }}>
+                  {outcome === 'loss' ? <TrendingDown className="h-5 w-5" /> : <TrendingUp className="h-5 w-5" />}
+                </span>
+                <div>
+                  <div className="text-[11px] font-extrabold" style={{ color: summaryTheme.subText }}>
+                    {summaryTheme.badgeLabel} — معاينة فورية
+                  </div>
+                  <div className="font-num text-xl font-black text-white">
+                    {fmtMoney(netProfit)} <span className="text-xs font-bold">({fmtNum(marginPct, 1)}% هامش)</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-center">
+                <div className="rounded-xl px-3 py-1.5" style={{ background: summaryTheme.card }}>
+                  <div className="text-[9.5px]" style={{ color: summaryTheme.subText }}>{summaryTheme.unitLabel}</div>
+                  <div className="font-num text-sm font-black">{fmtMoney(unitProfit)}</div>
+                </div>
+                <div className="rounded-xl px-3 py-1.5" style={{ background: summaryTheme.card }}>
+                  <div className="text-[9.5px]" style={{ color: summaryTheme.subText }}>إجمالي المبيعات</div>
+                  <div className="font-num text-sm font-black">{fmtMoney(totalRevenue)}</div>
+                </div>
+                <div className="rounded-xl px-3 py-1.5" style={{ background: summaryTheme.card }}>
+                  <div className="text-[9.5px]" style={{ color: summaryTheme.subText }}>نقطة التعادل</div>
+                  <div className="font-num text-sm font-black">{fmtNum(breakEvenUnits, 0)} قطعة</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {renderStepFooter(
+            4,
+            'الملخص والنتيجة',
+            step4Valid,
+            step4Done,
+            [
+              { label: `حجم الطلبية > ${fmtNum(0, 0)}`, ok: safeOrderSize > 0 },
+              { label: `وزن القطعة > ${fmtNum(0, 0)}`, ok: safeUnitWeightG > 0 },
+              { label: `عدد القطع > ${fmtNum(0, 0)}`, ok: netUnits > 0 },
+              { label: `سعر البيع > ${fmtNum(0, 0)}`, ok: safeSellingPrice > 0 },
+            ],
+            'operating'
+          )}
+        </div>
+      )}
+
+      {/* ==================== TAB 5: الملخص والنتيجة (DYNAMIC ALL-GREEN PROFIT / ALL-RED LOSS!) ==================== */}
+      {step5Unlocked && (
+        <div className={activeTab === 'summary' ? 'space-y-5' : 'hidden print:block space-y-5'}>
+          {/* Hero Outcome Banner — ALL GREEN when profit, ALL RED when loss */}
+          <div
+            className="rounded-3xl border-2 p-5 sm:p-6 text-white shadow-lg space-y-5"
+            style={{ background: summaryTheme.grad, borderColor: summaryTheme.deep }}
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="space-y-2.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black text-white border border-white"
+                    style={{ background: summaryTheme.card }}
+                  >
+                    {outcome === 'loss' ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />}
+                    <span>{summaryTheme.badgeLabel}</span>
+                  </span>
+                  <QualityTierBadge tier={qualityTier} size="xs" />
+                  {code && (
+                    <span className="font-num rounded-md px-2 py-0.5 text-[11px] font-extrabold text-white" style={{ background: summaryTheme.card }} dir="ltr">
+                      {code}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-white">{name}</h2>
+                  <p className="text-xs mt-0.5" style={{ color: summaryTheme.subText }}>
+                    {summaryTheme.headline} ·{' '}
+                    <span className="font-num font-extrabold text-white">
+                      {fmtNum(safeOrderSize, safeOrderSize % 1 === 0 ? 0 : 2)} {unitAr(orderUnit)}
+                    </span>{' '}
+                    ={' '}
+                    <span className="font-num font-extrabold text-white">
+                      {fmtNum(netUnits, 0)} قطعة صافية
+                    </span>{' '}
+                    ({fmtNum(safeUnitWeightG, 0)} {smallUnitAr(orderUnit)} / قطعة · {fmtNum(cartonsCount, 0)} كرتونة)
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-4 pt-1">
+                  <div className="font-num text-3xl sm:text-5xl font-black text-white tracking-tight">
+                    {netProfit > 0 ? '+' : ''}
+                    {fmtMoney(netProfit)}
+                  </div>
+                  <div className="space-y-0.5 text-xs font-extrabold" style={{ color: summaryTheme.subText }}>
+                    <div className="font-num">هامش الربح من المبيعات: <strong className="text-white">{fmtNum(marginPct, 2)}%</strong></div>
+                    <div className="font-num">العائد على التكلفة (ROI): <strong className="text-white">{fmtNum(markupPct, 2)}%</strong></div>
+                  </div>
+                </div>
+
+                {/* If loss, show actionable solid fix button */}
+                {outcome === 'loss' && (
+                  <div
+                    className="rounded-xl border border-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs no-print"
+                    style={{ background: summaryTheme.card }}
+                  >
+                    <span>
+                      سعر البيع أقل من تكلفة القطعة بمقدار{' '}
+                      <strong className="font-num text-white">{fmtMoney(Math.abs(unitProfit))}</strong>. ارفع السعر إلى{' '}
+                      <strong className="font-num text-white">{fmtMoney(unitCost)}</strong> على الأقل للتعادل.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const safe30 = Number((unitCost / 0.75).toFixed(2));
+                        setSellingPrice(safe30);
+                        toast(`تم تعديل السعر إلى ${fmtMoneyText(safe30)} (هامش 25% ربح)`, 'success');
+                      }}
+                      className="bravo-btn rounded-lg bg-white text-red-900 px-3 py-1.5 text-[11px] font-black cursor-pointer hover:brightness-95 shrink-0"
+                    >
+                      ارفع السعر لهامش {fmtNum(25, 0)}%
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Zero-crop Product Photo */}
+              <div
+                className="w-full sm:w-64 lg:w-72 aspect-[16/9] rounded-2xl overflow-hidden border-2 border-white bg-[#06080d] shrink-0 shadow-md"
+              >
+                <FullFrameImage src={imageUrl || defaultImg} alt={name} zoomable className="h-full w-full" />
+              </div>
+            </div>
+
+            {/* 8 Outcome-Colored Solid KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'إجمالي المبيعات (الإيراد)', val: fmtMoney(totalRevenue), sub: `${fmtMoneyText(safeSellingPrice)} × ${fmtNum(netUnits, 0)} ق` },
+                { label: 'إجمالي تكلفة الطلبية', val: fmtMoney(opCalc.grandTotalCost), sub: `${fmtMoneyText(costPerKgFull)} / ${unitAr(orderUnit)}` },
+                { label: outcome === 'loss' ? 'صافي خسارة الطلبية' : 'صافي ربح الطلبية', val: `${netProfit > 0 ? '+' : ''}${fmtMoneyText(netProfit)}`, sub: `هامش ${fmtNum(marginPct, 1)}%` },
+                { label: summaryTheme.unitLabel, val: `${unitProfit > 0 ? '+' : ''}${fmtMoneyText(unitProfit)}`, sub: `بيع ${fmtMoneyText(safeSellingPrice)} − تكلفة ${fmtMoneyText(unitCost)}` },
+                { label: 'تكلفة الخامات (الطلبية)', val: fmtMoney(ingCalc.totalRawCost), sub: `${fmtMoneyText(rawCostPerUnit)} / قطعة` },
+                { label: 'التشغيل والتغليف والهادر', val: fmtMoney(opCalc.totalOperatingAndPack + opCalc.wasteCost), sub: `${fmtMoneyText(opCostPerUnit)} / قطعة` },
+                { label: 'تكلفة القطعة الواحدة', val: fmtMoney(unitCost), sub: taxPct > 0 ? `شامل ضريبة ${fmtMoneyText(taxPerUnit)}` : 'بدون ضريبة' },
+                { label: 'نقطة التعادل', val: `${fmtNum(breakEvenUnits, 0)} قطعة`, sub: breakEvenUnits <= netUnits ? `${fmtNum(breakEvenPctOfOrder, 1)}% من الطلبية` : 'تتجاوز حجم الطلبية!' },
+              ].map((k) => (
+                <div
+                  key={k.label}
+                  className="rounded-2xl border border-white px-3.5 py-3 text-center"
+                  style={{ background: summaryTheme.card }}
+                >
+                  <div className="text-[10.5px] font-bold" style={{ color: summaryTheme.subText }}>
+                    {k.label}
+                  </div>
+                  <div className="font-num text-base sm:text-lg font-black text-white mt-1">
+                    {k.val}
+                  </div>
+                  <div className="font-num text-[10px] mt-0.5 truncate" style={{ color: summaryTheme.subText }}>
+                    {k.sub}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Comprehensive Cost Breakdown Table (bordered with outcome green/red!) */}
+          <div
+            className="bravo-table-shell border-2"
+            style={{ borderColor: summaryTheme.border }}
+          >
+            <div
+              className="bravo-table-bar flex flex-wrap items-center justify-between gap-2 text-white"
+              style={{ background: summaryTheme.grad }}
+            >
+              <div>
+                <h3 className="text-sm font-black text-white">تفصيل التكلفة الشامل — للقطعة وللطلبية كاملة</h3>
+                <p className="text-[11px]" style={{ color: summaryTheme.subText }}>
+                  كل بند ظاهر بمبلغه للقطعة وللطلبية ونسبته من إجمالي التكلفة
+                </p>
+              </div>
+              <span
+                className="font-num rounded-full px-3 py-1 text-xs font-black text-white border border-white"
+                style={{ background: summaryTheme.card }}
+              >
+                {fmtNum(detailedBreakdown.length, 0)} بند
+              </span>
+            </div>
+            <div className="bravo-table-scroll">
+              <table className="bravo-table">
+                <thead>
+                  <tr>
+                    <th className="w-10">#</th>
+                    <th>البند</th>
+                    <th className="w-24">الفئة</th>
+                    <th className="w-36">للقطعة الواحدة</th>
+                    <th className="w-36">للطلبية كاملة</th>
+                    <th className="w-28">النسبة %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailedBreakdown.map((b, i) => {
+                    const share = opCalc.grandTotalCost > 0 ? (b.amount / opCalc.grandTotalCost) * 100 : 0;
+                    return (
+                      <tr key={b.key}>
+                        <td className="font-num font-bold text-xs">{fmtNum(i + 1, 0)}</td>
+                        <td className="font-bold text-xs">{b.label}</td>
+                        <td>
+                          <span
+                            className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white"
+                            style={{ background: summaryTheme.grad }}
+                          >
+                            {b.group}
+                          </span>
+                        </td>
+                        <td className="font-num font-bold text-xs">{fmtMoney(b.amount / safeDivUnits)}</td>
+                        <td className="font-num font-extrabold text-xs">{fmtMoney(b.amount)}</td>
+                        <td className="font-num font-bold text-xs">{fmtNum(share, 1)}%</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={3} className="font-black text-xs">إجمالي تكلفة الطلبية</td>
+                    <td className="font-num font-black text-xs">{fmtMoney(unitCost)}</td>
+                    <td className="font-num font-black text-xs">{fmtMoney(opCalc.grandTotalCost)}</td>
+                    <td className="font-num font-black text-xs">{fmtNum(100, 0)}%</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={3} className="font-black text-xs">إجمالي المبيعات (الإيراد)</td>
+                    <td className="font-num font-black text-xs">{fmtMoney(safeSellingPrice)}</td>
+                    <td className="font-num font-black text-xs">{fmtMoney(totalRevenue)}</td>
+                    <td className="font-num font-bold text-xs">—</td>
+                  </tr>
+                  <tr style={{ background: summaryTheme.grad, color: '#ffffff' }}>
+                    <td colSpan={3} className="font-black text-sm text-white">
+                      {outcome === 'loss' ? 'صافي الخسارة' : outcome === 'profit' ? 'صافي الربح' : 'التعادل (صفر)'}
+                    </td>
+                    <td className="font-num font-black text-sm text-white">
+                      {unitProfit > 0 ? '+' : ''}
+                      {fmtMoney(unitProfit)}
+                    </td>
+                    <td className="font-num font-black text-sm text-white">
+                      {netProfit > 0 ? '+' : ''}
+                      {fmtMoney(netProfit)}
+                    </td>
+                    <td className="font-num font-black text-sm text-white">{fmtNum(marginPct, 2)}%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          {/* Outcome-colored Action Bar */}
+          <div
+            className="rounded-2xl border-2 p-4 flex flex-wrap items-center justify-between gap-3 no-print"
+            style={{ background: 'var(--bg-elevated)', borderColor: summaryTheme.border }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('pricing')}
+                className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+              >
+                <ArrowRight className="h-3.5 w-3.5" />
+                <span>تعديل السعر / الطلبية</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void copySummaryText()}
+                className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ background: 'var(--bg-surface)', borderColor: summaryTheme.border, color: 'var(--text-primary)' }}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                <span>نسخ الملخص</span>
+              </button>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110"
+                style={{ background: summaryTheme.grad, borderColor: summaryTheme.deep }}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span>تصدير Excel (CSV)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110"
+                style={{ background: summaryTheme.card, borderColor: summaryTheme.deep }}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>طباعة PDF</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void saveScenario()}
+                className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-sm"
+                style={{ background: summaryTheme.grad, borderColor: summaryTheme.deep }}
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{saving ? 'جاري الحفظ...' : 'حفظ كسيناريو'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('analytics')}
+                className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-sm"
+                style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                <span>عرض الإحصائيات والرسوم</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* SECTION 06: Saved Scenarios Side-by-Side Comparison Table */}
-      <div className="bravo-table-shell">
-        <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-              style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)' }}
-            >
-              06
-            </span>
-            <div>
-              <h3 className="text-sm font-extrabold leading-tight">
-                مقارنة السيناريوهات المحفوظة (Side-by-Side Comparison)
-              </h3>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                احفظ عدة بدائل للتسعير أو أوزان التشغيلات لمقارنة تكلفة القطعة والهامش ونقطة التعادل
-              </p>
+      {/* ==================== TAB 6: الإحصائيات والرسوم البيانية ==================== */}
+      {activeTab === 'analytics' && step5Unlocked && (
+        <div className="space-y-5 no-print">
+          {/* Top 4 Quick Ratio Tiles */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-white text-center">
+            <div className="rounded-2xl p-4 shadow-sm" style={{ background: SOLID_SKY }}>
+              <div className="text-[11px] font-bold">نسبة الخامات من التكلفة</div>
+              <div className="font-num text-xl font-black mt-1">
+                {fmtNum(opCalc.grandTotalCost > 0 ? (ingCalc.totalRawCost / opCalc.grandTotalCost) * 100 : 0, 1)}%
+              </div>
+              <div className="font-num text-[10.5px] mt-0.5">{fmtMoney(ingCalc.totalRawCost)}</div>
+            </div>
+            <div className="rounded-2xl p-4 shadow-sm" style={{ background: ACCENT_GRAD }}>
+              <div className="text-[11px] font-bold">نسبة التشغيل والعبوات</div>
+              <div className="font-num text-xl font-black mt-1">
+                {fmtNum(opCalc.grandTotalCost > 0 ? (opCalc.totalOperatingAndPack / opCalc.grandTotalCost) * 100 : 0, 1)}%
+              </div>
+              <div className="font-num text-[10.5px] mt-0.5">{fmtMoney(opCalc.totalOperatingAndPack)}</div>
+            </div>
+            <div className="rounded-2xl p-4 shadow-sm" style={{ background: SOLID_AMBER }}>
+              <div className="text-[11px] font-bold">الهادر + الضريبة</div>
+              <div className="font-num text-xl font-black mt-1">
+                {fmtNum(opCalc.grandTotalCost > 0 ? ((opCalc.wasteCost + opCalc.taxAmount) / opCalc.grandTotalCost) * 100 : 0, 1)}%
+              </div>
+              <div className="font-num text-[10.5px] mt-0.5">{fmtMoney(opCalc.wasteCost + opCalc.taxAmount)}</div>
+            </div>
+            <div className="rounded-2xl p-4 shadow-sm" style={{ background: summaryTheme.grad }}>
+              <div className="text-[11px] font-bold">{outcome === 'loss' ? 'نسبة الخسارة' : 'هامش الربح الصافي'}</div>
+              <div className="font-num text-xl font-black mt-1">{fmtNum(marginPct, 1)}%</div>
+              <div className="font-num text-[10.5px] mt-0.5">{fmtMoney(netProfit)}</div>
             </div>
           </div>
 
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-            style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)' }}
-          >
-            <span className="font-num">{scenarios.length}</span>
-            <span>سيناريو</span>
-          </span>
-        </div>
-
-        <div className="bravo-table-scroll">
-          <table className="bravo-table">
-            <thead>
-              <tr>
-                <th className="w-11 text-center">#</th>
-                <th className="text-start min-w-[230px]">اسم السيناريو</th>
-                <th className="text-end">الوزن (كجم)</th>
-                <th className="text-end">القطع الصافية</th>
-                <th className="text-end">تكلفة القطعة</th>
-                <th className="text-end">سعر البيع</th>
-                <th className="text-end">ربح القطعة</th>
-                <th className="text-end">نقطة التعادل</th>
-                <th className="text-center">هامش الربح</th>
-                <th className="text-end bravo-col-emphasis">صافي ربح الطلبية</th>
-                <th className="text-center no-print">إجراء</th>
-              </tr>
-            </thead>
-            <tbody>
-              {scenarios.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="py-10 text-center">
-                    <div className="inline-flex flex-col items-center gap-2.5 max-w-md mx-auto">
-                      <span
-                        className="inline-flex h-12 w-12 items-center justify-center rounded-2xl text-white border border-white/20 shadow-lg"
-                        style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)' }}
-                      >
-                        <Icon3D name="save" size="md" glow={false} />
-                      </span>
-                      <div className="text-sm font-extrabold">لا توجد سيناريوهات محفوظة بعد</div>
-                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                        احفظ السيناريو الحالي لمقارنة بدائل الأسعار، أوزان التشغيلات، وتكاليف العبوات جنبًا إلى جنب.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => void pullLiveAndSave(true)}
-                        disabled={saving}
-                        className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs gap-1.5 mt-1 no-print"
-                      >
-                        <Icon3D name="save" size="sm" glow={false} />
-                        حفظ السيناريو الحالي الآن
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                scenarios.map((s, idx) => {
-                  const sMargin = Number(s.result.profitMarginPct);
-                  const isBestMargin = s.id === bestMarginId;
-                  const isLowestCost = s.id === lowestCostId;
+          {/* Row 1: Donut Cost Structure + Revenue vs Cost vs Net Bar */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Chart 1: Donut Cost Breakdown */}
+            <div className="bravo-card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  توزيع هيكل التكلفة
+                </h3>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  حصة كل مجموعة رئيسية من إجمالي تكلفة الطلبية ({fmtMoneyText(opCalc.grandTotalCost)})
+                </p>
+              </div>
+              <div className="h-64 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={donutData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={56}
+                      outerRadius={92}
+                      paddingAngle={2}
+                    >
+                      {donutData.map((d) => (
+                        <Cell key={d.name} fill={d.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val: number) => fmtMoneyText(val)}
+                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                {donutData.map((d) => {
+                  const pct = opCalc.grandTotalCost > 0 ? (d.value / opCalc.grandTotalCost) * 100 : 0;
                   return (
-                    <tr key={s.id}>
-                      <td className="text-center font-num text-[11px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
-                        {idx + 1}
-                      </td>
-                      <td>
-                        <div className="font-extrabold text-xs leading-snug">{s.name}</div>
-                        {(isBestMargin || isLowestCost) && (
-                          <div className="flex flex-wrap justify-center gap-1 mt-1">
-                            {isBestMargin && (
-                              <span
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold text-white border border-white/20"
-                                style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
-                              >
-                                <Icon3D name="award" size="xs" glow={false} />
-                                أعلى هامش
+                    <div
+                      key={d.name}
+                      className="rounded-xl border px-2.5 py-1.5 flex items-center justify-between gap-2"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: d.color }} />
+                        <span className="truncate font-bold">{d.name}</span>
+                      </span>
+                      <span className="font-num font-black shrink-0">{fmtNum(pct, 1)}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 2: Cost vs Revenue vs Net Profit/Loss */}
+            <div className="bravo-card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  مقارنة التكلفة بالمبيعات والصافي
+                </h3>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  مقارنة مباشرة على مستوى الطلبية كاملة ({fmtNum(netUnits, 0)} قطعة)
+                </p>
+              </div>
+              <div className="h-72 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={comparisonChartData} margin={{ top: 16, right: 16, left: 10, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                    <XAxis dataKey="name" tick={{ fill: '#cbd5e1', fontSize: 11, fontWeight: 700 }} />
+                    <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <Tooltip
+                      formatter={(val: number, _name, item) => {
+                        const raw = (item?.payload as { raw?: number } | undefined)?.raw;
+                        return fmtMoneyText(raw !== undefined ? raw : val);
+                      }}
+                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                    />
+                    <Bar dataKey="value" radius={[10, 10, 0, 0]} maxBarSize={72}>
+                      {comparisonChartData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Break-Even Area Curve + Top Raw Materials */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Chart 3: Break-Even Curve */}
+            <div className="bravo-card p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    منحنى نقطة التعادل (Break-Even)
+                  </h3>
+                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    الإيراد التراكمي مقابل التكلفة التراكمية حسب عدد القطع المباعة
+                  </p>
+                </div>
+                <span
+                  className="font-num rounded-full px-2.5 py-1 text-[10.5px] font-black text-white"
+                  style={{ background: summaryTheme.grad }}
+                >
+                  التعادل: {fmtNum(breakEvenUnits, 0)} قطعة
+                </span>
+              </div>
+              <div className="h-72 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={breakEvenChartData} margin={{ top: 14, right: 16, left: 10, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                    <XAxis dataKey="units" tick={{ fill: '#cbd5e1', fontSize: 11 }} />
+                    <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <Tooltip
+                      formatter={(val: number, key: string) => [
+                        fmtMoneyText(val),
+                        key === 'revenue' ? 'الإيراد التراكمي' : 'التكلفة التراكمية',
+                      ]}
+                      labelFormatter={(u) => `${u} قطعة`}
+                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                    />
+                    <Area type="monotone" dataKey="cost" stroke="#ea580c" strokeWidth={2.5} fill="#ea580c" fillOpacity={0.22} />
+                    <Area type="monotone" dataKey="revenue" stroke="#059669" strokeWidth={2.5} fill="#059669" fillOpacity={0.22} />
+                    {breakEvenUnits > 0 && breakEvenUnits <= (breakEvenChartData[breakEvenChartData.length - 1]?.units || 0) && (
+                      <ReferenceLine x={breakEvenUnits} stroke="#f59e0b" strokeDasharray="4 4" strokeWidth={2} />
+                    )}
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-600" /> الإيراد التراكمي</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-orange-600" /> التكلفة التراكمية</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> نقطة التعادل</span>
+              </div>
+            </div>
+
+            {/* Chart 4: Top Raw Materials Cost */}
+            <div className="bravo-card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  أعلى المواد الخام تكلفةً
+                </h3>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  ترتيب الخامات حسب تأثيرها على تكلفة الطلبية
+                </p>
+              </div>
+              <div className="h-72 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topIngredientsChart} layout="vertical" margin={{ top: 8, right: 20, left: 10, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                    <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <YAxis type="category" dataKey="name" width={120} tick={{ fill: '#cbd5e1', fontSize: 10.5, fontWeight: 700 }} />
+                    <Tooltip
+                      formatter={(val: number) => [fmtMoneyText(val), 'التكلفة']}
+                      contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                    />
+                    <Bar dataKey="cost" fill="#0284c7" radius={[0, 8, 8, 0]} maxBarSize={26} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3: Margin Sensitivity Simulation */}
+          <div className="bravo-card p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  محاكاة حساسية هامش الربح ({fmtNum(10, 0)}% ← {fmtNum(60, 0)}%)
+                </h3>
+                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  صافي ربح الطلبية المتوقع عند كل هامش ربح — العمود الأخضر الأقرب لهامشك الحالي ({fmtNum(marginPct, 1)}%)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('summary')}
+                className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer hover:brightness-110"
+                style={{ background: summaryTheme.grad, borderColor: summaryTheme.deep }}
+              >
+                العودة للملخص
+              </button>
+            </div>
+            <div className="h-64 w-full" dir="ltr">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={marginSensitivityData} margin={{ top: 12, right: 16, left: 10, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <XAxis dataKey="margin" tick={{ fill: '#cbd5e1', fontSize: 11, fontWeight: 700 }} />
+                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                  <Tooltip
+                    formatter={(val: number, _k, item) => {
+                      const p = (item?.payload as { price?: number } | undefined)?.price ?? 0;
+                      return [`${fmtMoneyText(val)} (سعر القطعة: ${fmtMoneyText(p)})`, 'صافي ربح الطلبية'];
+                    }}
+                    contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 12, color: '#fff', fontSize: 12 }}
+                  />
+                  <Bar dataKey="profit" radius={[8, 8, 0, 0]} maxBarSize={52}>
+                    {marginSensitivityData.map((d) => (
+                      <Cell key={d.margin} fill={d.isNearCurrent ? '#059669' : '#ea580c'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 7: السيناريوهات المحفوظة ==================== */}
+      {activeTab === 'scenarios' && (
+        <div className="bravo-table-shell no-print">
+          <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold">السيناريوهات المحفوظة والمقارنة</h3>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                حمّل أي سيناريو لتعديله في التابات، أو عدّل اسمه وسعره، أو احذفه
+              </p>
+            </div>
+            <span
+              className="font-num rounded-full px-3 py-1 text-xs font-black text-white"
+              style={{ background: ACCENT_GRAD }}
+            >
+              {fmtNum(scenarios.length, 0)} سيناريو
+            </span>
+          </div>
+          <div className="bravo-table-scroll">
+            <table className="bravo-table">
+              <thead>
+                <tr>
+                  <th className="w-10">#</th>
+                  <th className="min-w-[200px]">اسم السيناريو</th>
+                  <th>الوزن</th>
+                  <th>القطع</th>
+                  <th>تكلفة القطعة</th>
+                  <th>سعر البيع</th>
+                  <th>ربح القطعة</th>
+                  <th>التعادل</th>
+                  <th>الهامش %</th>
+                  <th>صافي الطلبية</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {scenarios.length === 0 ? (
+                  <tr>
+                    <td colSpan={11} className="py-10 text-center">
+                      <div className="space-y-2 max-w-sm mx-auto">
+                        <div className="text-sm font-extrabold">لا توجد سيناريوهات محفوظة بعد</div>
+                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                          أكمل حساب أي تركيبة في التابات ثم اضغط «حفظ كسيناريو» لمقارنتها هنا.
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  scenarios.map((s, idx) => {
+                    const ordProfit = Number(s.result?.orderProfit || 0);
+                    const isLoss = ordProfit < 0;
+                    const isBestP = bestProfitId === s.id;
+                    const isBestM = bestMarginId === s.id;
+                    return (
+                      <tr key={s.id}>
+                        <td className="font-num font-bold text-xs">{fmtNum(idx + 1, 0)}</td>
+                        <td className="font-bold text-xs">
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            <span>{s.name}</span>
+                            {isBestP && (
+                              <span className="rounded-full px-2 py-0.5 text-[9.5px] font-black text-white" style={{ background: SOLID_GREEN }}>
+                                أعلى ربح
                               </span>
                             )}
-                            {isLowestCost && (
-                              <span
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold text-white border border-white/20"
-                                style={{ background: 'linear-gradient(135deg, #0284c7, #0369a1)' }}
-                              >
-                                <Icon3D name="sparkles" size="xs" glow={false} />
-                                أقل تكلفة قطعة
+                            {isBestM && (
+                              <span className="rounded-full px-2 py-0.5 text-[9.5px] font-black text-white" style={{ background: SOLID_SKY }}>
+                                أفضل هامش
                               </span>
                             )}
                           </div>
-                        )}
-                      </td>
-                      <td className="text-end font-num whitespace-nowrap font-bold">
-                        {fmtNum(s.input.orderWeightKg, 1)} كجم
-                      </td>
-                      <td className="text-end font-num whitespace-nowrap font-bold">
-                        {fmtNum(s.result.expectedUnitsAfterWaste, 0)}
-                      </td>
-                      <td className="text-end font-num whitespace-nowrap font-extrabold">
-                        {fmtMoney(s.result.unitCost)}
-                      </td>
-                      <td className="text-end font-num whitespace-nowrap font-bold">
-                        {fmtMoney(s.result.effectiveSellingPrice)}
-                      </td>
-                      <td
-                        className={`text-end font-num font-extrabold whitespace-nowrap ${
-                          Number(s.result.unitProfit) >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {fmtMoney(s.result.unitProfit)}
-                      </td>
-                      <td className="text-end font-num whitespace-nowrap text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
-                        {fmtNum(s.result.breakEvenUnits, 0)} ق
-                      </td>
-                      <td className="text-center whitespace-nowrap">
-                        <span
-                          className="inline-flex items-center justify-center rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20 shadow-sm"
-                          style={{
-                            background:
-                              sMargin >= 30
-                                ? 'linear-gradient(135deg, #059669, #047857)'
-                                : sMargin >= 15
-                                ? 'linear-gradient(135deg, #d97706, #b45309)'
-                                : 'linear-gradient(135deg, #e11d48, #9f1239)',
-                          }}
-                        >
-                          {fmtNum(s.result.profitMarginPct, 1)}%
-                        </span>
-                      </td>
-                      <td className="text-end font-num font-extrabold whitespace-nowrap bravo-col-emphasis">
-                        {fmtMoney(s.result.orderProfit)}
-                      </td>
-                      <td className="text-center whitespace-nowrap no-print">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setForm(s.input);
-                              toast(`تم تحميل السيناريو: ${s.name}`, 'info');
-                            }}
-                            className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110 gap-1"
-                            style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+                        </td>
+                        <td className="font-num text-xs">{fmtNum(Number(s.input?.orderWeightKg || 0), 1)}</td>
+                        <td className="font-num text-xs">{fmtNum(Number(s.result?.expectedUnitsAfterWaste || 0), 0)}</td>
+                        <td className="font-num text-xs">{fmtMoney(s.result?.unitCost || 0)}</td>
+                        <td className="font-num text-xs font-bold">{fmtMoney(s.result?.effectiveSellingPrice || s.result?.suggestedSellingPrice || 0)}</td>
+                        <td className="font-num text-xs font-extrabold" style={{ color: isLoss ? '#f87171' : '#10b981' }}>
+                          {fmtMoney(s.result?.unitProfit || 0)}
+                        </td>
+                        <td className="font-num text-xs">{fmtNum(Number(s.result?.breakEvenUnits || 0), 0)}</td>
+                        <td>
+                          <span
+                            className="font-num inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-black text-white"
+                            style={{ background: isLoss ? SOLID_RED : SOLID_GREEN }}
                           >
-                            <Icon3D name="download" size="xs" glow={false} />
-                            تحميل
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void deleteScenario(s.id)}
-                            className="bravo-btn rounded-lg px-2 py-1 text-[11px] font-extrabold text-white border border-white/20 shadow-sm hover:brightness-110"
-                            style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
-                            title="حذف السيناريو"
-                          >
-                            <Icon3D name="trash" size="xs" glow={false} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                            {fmtNum(Number(s.result?.profitMarginPct || 0), 1)}%
+                          </span>
+                        </td>
+                        <td className="font-num text-xs font-black" style={{ color: isLoss ? '#f87171' : '#10b981' }}>
+                          {fmtMoney(ordProfit)}
+                        </td>
+                        <td>
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => loadScenario(s)}
+                              className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
+                              style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+                            >
+                              تحميل
+                            </button>
+                            <RowActionButtons
+                              size="xs"
+                              onEdit={() => setEditScen(s)}
+                              onDelete={() => setDelScen(s)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* ==================== IMPORT FORMULA MODAL ==================== */}
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="استيراد تركيبة جاهزة"
+        subtitle="اختر تركيبة لسحب اسمها ومكوناتها وأسعار المخزون الحية تلقائياً"
+        icon={<Icon3D name="formulations" className="h-5 w-5" glow={false} />}
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-3 text-xs">
+          <input
+            value={importSearch}
+            onChange={(e) => setImportSearch(e.target.value)}
+            placeholder="ابحث بالاسم أو الكود أو التصنيف..."
+            className="bravo-input w-full px-3.5 py-2"
+          />
+          <div className="max-h-96 overflow-y-auto space-y-2 pe-1">
+            {filteredFormulas.length === 0 ? (
+              <p className="text-center py-8" style={{ color: 'var(--text-muted)' }}>
+                لا توجد تركيبات مطابقة في القسم الحالي.
+              </p>
+            ) : (
+              filteredFormulas.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => void importFormula(f)}
+                  className="w-full rounded-xl border p-3 text-start flex items-center gap-3 hover:brightness-110 transition-all cursor-pointer"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <div className="w-20 aspect-[16/9] rounded-lg overflow-hidden border bg-[#06080d] shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <FullFrameImage src={f.image_url || defaultImg} alt={f.name_ar} className="h-full w-full" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-extrabold text-xs truncate" style={{ color: 'var(--text-primary)' }}>
+                        {f.name_ar}
+                      </span>
+                      {f.quality_tier && <QualityTierBadge tier={f.quality_tier} size="xs" />}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 mt-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                      <span className="bravo-code-chip" dir="ltr">{f.code}</span>
+                      {f.subcategory && <span>{f.subcategory}</span>}
+                      {f.base_batch_size_kg && (
+                        <span className="font-num">{fmtNum(Number(f.base_batch_size_kg), 0)} كجم</span>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className="rounded-lg px-3 py-1.5 text-[11px] font-extrabold text-white shrink-0"
+                    style={{ background: ACCENT_GRAD }}
+                  >
+                    استيراد
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* ==================== EDIT / DELETE SCENARIO MODALS ==================== */}
+      <QuickEditModal
+        open={Boolean(editScen)}
+        onClose={() => setEditScen(null)}
+        title={`تعديل السيناريو: ${editScen?.name || ''}`}
+        initialValues={{
+          name: editScen?.name || '',
+          targetMarginPct: editScen ? Number(editScen.input?.desiredMarginPct ?? 30) : 30,
+          sellingPrice: editScen
+            ? Number(editScen.input?.sellingPricePerUnit ?? editScen.result?.effectiveSellingPrice ?? 0)
+            : 0,
+        }}
+        fields={[
+          { key: 'name', label: 'اسم السيناريو', required: true, fullWidth: true },
+          { key: 'targetMarginPct', label: 'هامش الربح المستهدف (%)', type: 'number', step: '0.1' },
+          { key: 'sellingPrice', label: `سعر البيع للقطعة (${currSym})`, type: 'number', step: '0.01' },
+        ]}
+        onSave={async (v) => {
+          if (!editScen) return;
+          try {
+            await apiFetch('/api/v1/costing', {
+              method: 'PATCH',
+              body: JSON.stringify({ id: editScen.id, ...v }),
+            });
+            const sRes = await apiFetch<{ scenarios: SavedScenario[] }>('/api/v1/costing');
+            setScenarios(sRes.scenarios || []);
+            toast('تم تحديث السيناريو بنجاح', 'success');
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delScen)}
+        onClose={() => setDelScen(null)}
+        itemName={delScen?.name}
+        onConfirm={async () => {
+          if (!delScen) return;
+          await deleteScenario(delScen.id);
+          setDelScen(null);
+        }}
+      />
     </div>
   );
 }

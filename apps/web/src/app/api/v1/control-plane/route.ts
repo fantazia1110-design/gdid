@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import {
   createSupportTicket,
+  deleteSupportTicket,
+  deleteTenantDevice,
   getControlPlaneOverview,
   manageSubscription,
   provisionTenant,
@@ -42,4 +44,14 @@ export const POST = withApi(async (req) => {
     return NextResponse.json(await verifyLicenseOfflineEndpoint(body.token, body));
   }
   return NextResponse.json(await manageSubscription(ctx, body));
+});
+
+export const DELETE = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const sp = req.nextUrl.searchParams;
+  const id = sp.get('id');
+  const entity = sp.get('entity') ?? 'ticket';
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (entity === 'device') return NextResponse.json(await deleteTenantDevice(ctx, id));
+  return NextResponse.json(await deleteSupportTicket(ctx, id));
 });

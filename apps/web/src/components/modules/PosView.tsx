@@ -24,7 +24,7 @@ interface CartLine {
 }
 
 export function PosView() {
-  const { apiFetch, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, toast, tenantSwitchCounter, user } = useApp();
+  const { apiFetch, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, toast, tenantSwitchCounter, user, activeWorld } = useApp();
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [dept, setDept] = useState<string>('all');
   const [warehouseId, setWarehouseId] = useState('');
@@ -158,8 +158,8 @@ export function PosView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="نقطة البيع الفورية (POS)"
-        subtitle="مسح باركود · سلة لمسية سريعة · نقدي/بطاقة/تحويل · طباعة فورية · إدارة ومطابقة الورديات"
+        title="نقطة البيع (POS)"
+        subtitle="البيع السريع، السلة وإدارة الورديات"
         kicker="Point of Sale · Live GL"
         accentVar="#10b981"
         icon={<Icon3D name="pos" className="h-7 w-7" />}
@@ -237,14 +237,16 @@ export function PosView() {
                 >
                   <div className="relative aspect-[11/6] w-full bg-[#06080d] overflow-hidden border-b border-white/10">
                     <FullFrameImage
-                      src={p.image_url || '/images/dept-perfumes.jpg'}
+                      src={p.image_url || `/images/dept-${p.department || 'perfumes'}.jpg`}
                       alt={p.name_ar}
                       className="h-full w-full"
                     />
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/45 to-transparent" />
-                    <div className="absolute top-2.5 start-2.5 z-20">
-                      <DeptBadge department={p.department} />
-                    </div>
+                    {!activeWorld && (
+                      <div className="absolute top-2.5 start-2.5 z-20">
+                        <DeptBadge department={p.department} />
+                      </div>
+                    )}
                     {inCart > 0 && (
                       <motion.span
                         initial={{ scale: 0.5 }}
@@ -255,7 +257,7 @@ export function PosView() {
                         {inCart}×
                       </motion.span>
                     )}
-                    <div className="absolute bottom-2 end-2.5 z-20 rounded-full bg-black/75 backdrop-blur-md border border-white/15 px-2.5 py-0.5 text-[10px] font-num font-bold text-emerald-300">
+                    <div className="absolute bottom-2 end-2 z-20 rounded-full bg-black/75 backdrop-blur-md border border-white/15 px-2 py-0.5 text-[10px] font-num font-bold text-emerald-300">
                       {fmtNum(p.qty_available, 0)} {fmtUnit(p.uom_code)}
                     </div>
                   </div>

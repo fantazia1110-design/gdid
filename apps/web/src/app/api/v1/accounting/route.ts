@@ -3,9 +3,13 @@ import {
   attemptEditPostedJournal,
   createAccount,
   createManualJournal,
+  deleteAccount,
+  deleteJournalEntry,
   getAccountingOverview,
   reverseJournalEntry,
   toggleFiscalPeriod,
+  updateAccount,
+  updateJournalEntry,
 } from '@bravo/services';
 import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
@@ -35,4 +39,25 @@ export const POST = withApi(async (req) => {
     default:
       return NextResponse.json(await createManualJournal(ctx, body, undefined, scope), { status: 201 });
   }
+});
+
+export const PATCH = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
+  const body = await req.json();
+  const id = String(body?.id ?? '');
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (body?.entity === 'journal') return NextResponse.json(await updateJournalEntry(ctx, id, body, undefined, scope));
+  return NextResponse.json(await updateAccount(ctx, id, body));
+});
+
+export const DELETE = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
+  const sp = req.nextUrl.searchParams;
+  const id = sp.get('id');
+  const entity = sp.get('entity') ?? 'account';
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (entity === 'journal') return NextResponse.json(await deleteJournalEntry(ctx, id, undefined, scope));
+  return NextResponse.json(await deleteAccount(ctx, id));
 });

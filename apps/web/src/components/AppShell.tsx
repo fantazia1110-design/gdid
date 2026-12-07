@@ -12,8 +12,7 @@ import { useApp, type NavSectionId } from './AppContext';
 import { BravoLogo, BravoSelect, CurrencyBadge } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
-import { NUM_FONT_PRESETS, UI_FONT_PRESETS } from '@/lib/typography';
-import { SECTION_THEMES, getSectionTheme } from '@/lib/section-themes';
+import { getSectionTheme } from '@/lib/section-themes';
 import {
   formatUsdPegLabel,
   getCurrencyCoinLabel,
@@ -30,6 +29,8 @@ interface NavItem {
   group: 'core' | 'trade' | 'platform';
   accent?: string;
   superAdminOnly?: boolean;
+  /** Accessible via ⌘K & Control Plane button without duplicating a sidebar row */
+  hiddenInSidebar?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -46,11 +47,11 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'partners', labelKey: 'partners', keywords: 'customer supplier statement عملاء موردين كشف حساب', icon: <Icon3D name="partners" size="md" />, group: 'trade' },
   { id: 'accounting', labelKey: 'accounting', keywords: 'journal ledger trial balance pnl bs محاسبة قيود ميزانية أرباح', icon: <Icon3D name="accounting" size="md" />, group: 'trade', accent: 'var(--dept-accounting)' },
   { id: 'reports', labelKey: 'reports', keywords: 'analytics export excel csv pdf تقارير تحليلات تصدير', icon: <Icon3D name="reports" size="md" />, group: 'trade' },
-  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <Icon3D name="courses" size="md" />, group: 'trade', accent: '#f59e0b' },
 
-  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة', icon: <Icon3D name="control_plane" size="md" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
+  { id: 'courses', labelKey: 'courses', keywords: 'academy books training دورات كتب أكاديمية', icon: <Icon3D name="courses" size="md" />, group: 'platform', accent: '#f59e0b' },
   { id: 'sync_center', labelKey: 'syncCenter', keywords: 'offline queue conflict مزامنة اوفلاين', icon: <Icon3D name="sync_center" size="md" />, group: 'platform' },
-  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <Icon3D name="update_center" size="md" />, group: 'platform', superAdminOnly: true },
+  { id: 'control_plane', labelKey: 'controlPlane', keywords: 'saas tenant license seats admin شركات تراخيص مالك المنصة تحديثات إصدارات', icon: <Icon3D name="control_plane" size="md" />, group: 'platform', superAdminOnly: true, accent: 'var(--accent)' },
+  { id: 'update_center', labelKey: 'updateCenter', keywords: 'release rollout migration version تحديثات إصدارات', icon: <Icon3D name="update_center" size="md" />, group: 'platform', superAdminOnly: true, hiddenInSidebar: true },
   { id: 'settings', labelKey: 'settings', keywords: 'theme users rbac backup fx audit إعدادات ثيمات مستخدمين نسخ', icon: <Icon3D name="settings" size="md" />, group: 'platform' },
 ];
 
@@ -71,10 +72,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     numeralFormatOpts,
     setNumeralStyle,
     fmtNum,
-    uiFont,
-    setUiFont,
-    numFont,
-    setNumFont,
     fontScale,
     setFontScale,
     textClarity,
@@ -89,7 +86,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refreshFxRates,
     openSettingsTab,
     sectionTheming,
-    setSectionTheming,
     visual,
     setTheme,
     tr,
@@ -108,7 +104,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const [studioTab, setStudioTab] = useState<'colors' | 'fonts' | 'numbers'>('colors');
+  const [openGroups, setOpenGroups] = useState<Record<'core' | 'trade' | 'platform', boolean>>({
+    core: true,
+    trade: true,
+    platform: false,
+  });
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
   const [currMenuOpen, setCurrMenuOpen] = useState(false);
   const [currQuery, setCurrQuery] = useState('');
@@ -125,7 +125,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => NAV_ITEMS.filter((i) => !i.superAdminOnly || user?.isSuperAdmin),
     [user?.isSuperAdmin]
   );
-  const currentItem = visibleNav.find((n) => n.id === activeSection) || visibleNav[0];
   const pendingCount = offlineQueue.filter((q) => q.status === 'pending' || q.status === 'failed').length;
   const conflictCount = offlineQueue.filter((q) => q.status === 'conflict').length;
 
@@ -198,24 +197,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const cleanUserName = (user?.fullName || '').split('—')[0].trim();
 
   const renderNavButtons = (compact: boolean, scope: string, closeOnClick = false) => (
-    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
       {groups.map((grp) => {
-        const items = visibleNav.filter((i) => i.group === grp.key);
+        const items = visibleNav.filter((i) => i.group === grp.key && !i.hiddenInSidebar);
         if (items.length === 0) return null;
+        const hasActive = items.some((i) => i.id === activeSection) || (grp.key === 'platform' && activeSection === 'update_center');
+        const isOpen = compact || hasActive || openGroups[grp.key];
         return (
-          <div key={grp.key} className="space-y-1">
+          <div key={grp.key} className="space-y-0.5">
             {!compact ? (
-              <div
-                className="px-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em]"
-                style={{ color: 'color-mix(in srgb, var(--text-muted) 72%, transparent)' }}
+              <button
+                type="button"
+                onClick={() => setOpenGroups((prev) => ({ ...prev, [grp.key]: !prev[grp.key] }))}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[10.5px] font-extrabold tracking-[0.06em] transition-colors hover:bg-white/5 cursor-pointer"
+                style={{ color: hasActive ? 'var(--text-secondary)' : 'color-mix(in srgb, var(--text-muted) 78%, transparent)' }}
               >
-                {grp.label}
-              </div>
+                <span className="truncate">{grp.label}</span>
+                <span className="inline-flex items-center gap-1 shrink-0">
+                  <span className="font-num text-[9.5px] opacity-65">{items.length}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 transition-transform duration-200 ${isOpen ? 'rotate-0' : '-rotate-90 rtl:rotate-90'}`}
+                  />
+                </span>
+              </button>
             ) : (
               <div className="mx-auto mb-2 h-px w-6" style={{ background: 'var(--border-subtle)' }} />
             )}
-            {items.map((item) => {
-              const active = activeSection === item.id;
+            {isOpen && items.map((item) => {
+              const active = activeSection === item.id || (item.id === 'control_plane' && activeSection === 'update_center');
               const secT = getSectionTheme(item.id, activeWorld);
               const accent = sectionTheming ? secT.accent : 'var(--accent)';
               return (
@@ -228,7 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     if (closeOnClick) setDrawerOpen(false);
                   }}
                   className={`group relative w-full flex items-center ${
-                    compact ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-2'
+                    compact ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-1.5'
                   } rounded-xl text-[13px] font-bold transition-all cursor-pointer`}
                   style={{
                     color: active ? '#ffffff' : 'var(--text-secondary)',
@@ -239,14 +248,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <motion.span
                       layoutId={`nav-pill-${scope}`}
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-xl border border-white/28"
+                      className="absolute inset-0 rounded-xl border border-white/25"
                       style={{
                         background: sectionTheming
                           ? secT.gradient
                           : `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 68%, #020617) 100%)`,
                         boxShadow: sectionTheming
-                          ? `0 12px 26px -10px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.34)`
-                          : `0 10px 24px -10px color-mix(in srgb, ${accent} 78%, transparent), inset 0 1px 0 rgba(255,255,255,0.28)`,
+                          ? `0 8px 18px -10px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`
+                          : `0 8px 18px -10px color-mix(in srgb, ${accent} 68%, transparent), inset 0 1px 0 rgba(255,255,255,0.24)`,
                       }}
                     />
                   )}
@@ -254,28 +263,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="bravo-nav-hover-tint absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" />
                   )}
                   <span
-                    className={`bravo-icon-tile-3d relative z-10 rounded-xl transition-transform duration-200 group-hover:scale-105 ${
-                      compact ? 'h-9 w-9' : 'h-9 w-9'
-                    }`}
+                    className="bravo-icon-tile-3d relative z-10 h-8 w-8 rounded-lg transition-transform duration-200 group-hover:scale-105"
                     style={
                       active
                         ? {
-                            background: 'rgba(0,0,0,0.22)',
-                            borderColor: 'rgba(255,255,255,0.3)',
+                            background: 'rgba(0,0,0,0.2)',
+                            borderColor: 'rgba(255,255,255,0.28)',
                             color: '#ffffff',
-                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18)',
                           }
-                        : sectionTheming
-                          ? {
-                              background: secT.gradient,
-                              borderColor: 'rgba(255,255,255,0.22)',
-                              color: '#ffffff',
-                              boxShadow: `0 6px 14px -8px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
-                            }
-                          : {
-                              background: 'var(--surface-pill)',
-                              borderColor: 'var(--border-subtle)',
-                            }
+                        : {
+                            background: 'var(--surface-pill)',
+                            borderColor: 'var(--border-subtle)',
+                          }
                     }
                   >
                     {item.icon}
@@ -288,20 +287,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     >
                       {tr(item.labelKey)}
                     </span>
-                  )}
-                  {!compact && active && !(item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0)) && (
-                    <span
-                      aria-hidden="true"
-                      className="relative z-10 h-2 w-2 shrink-0 rounded-full bg-white"
-                      style={{ boxShadow: '0 0 8px rgba(255,255,255,0.85)' }}
-                    />
-                  )}
-                  {!compact && !active && sectionTheming && !(item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0)) && (
-                    <span
-                      aria-hidden="true"
-                      className="relative z-10 h-1.5 w-1.5 shrink-0 rounded-full opacity-55 group-hover:opacity-100 group-hover:scale-125 transition-all"
-                      style={{ background: secT.bright }}
-                    />
                   )}
                   {!compact && item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0) && (
                     <span
@@ -329,11 +314,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Luxury Frosted Sidebar (>=1024px) & Tablet Icon Rail (640px–1023px) */}
       <aside
         className={`bravo-shell-sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-screen border-e backdrop-blur-2xl transition-[width] duration-300 ease-out z-30 no-print ${
-          collapsed ? 'w-[78px]' : 'w-[78px] lg:w-[276px]'
+          collapsed ? 'w-[74px]' : 'w-[74px] lg:w-[258px]'
         }`}
         style={{
           background: sectionTheming
-            ? `linear-gradient(180deg, color-mix(in srgb, ${activeSecTheme.accent} 13%, var(--bg-glass-strong)) 0%, var(--bg-glass-strong) 42%, color-mix(in srgb, ${activeSecTheme.deep} 14%, var(--bg-glass-strong)) 100%)`
+            ? `linear-gradient(180deg, color-mix(in srgb, ${activeSecTheme.accent} 5%, var(--bg-glass-strong)) 0%, var(--bg-glass-strong) 48%, color-mix(in srgb, ${activeSecTheme.deep} 5%, var(--bg-glass-strong)) 100%)`
             : 'var(--bg-glass-strong)',
           borderColor: 'var(--border-subtle)',
         }}
@@ -348,7 +333,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         {/* Brand Identity Header */}
         <div
-          className="h-[68px] flex items-center justify-between px-3.5 border-b"
+          className="h-14 flex items-center justify-between px-3.5 border-b"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <button
@@ -398,69 +383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        {/* Active Industrial World Card — Solid Full-Color Gradient */}
-        {worldCfg && (
-          <div className="px-3 pt-3 pb-1">
-            {collapsed ? (
-              <button
-                type="button"
-                onClick={exitToWorldSelector}
-                title={locale === 'ar' ? `${worldCfg.worldTitleAr} — العودة للأقسام الرئيسية` : `${worldCfg.worldTitleEn} — Main Departments`}
-                className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 transition-transform hover:scale-105 cursor-pointer shadow-sm"
-                style={{
-                  background: worldCfg.gradient,
-                }}
-              >
-                <Icon3D name={worldCfg.icon} className="h-6 w-6" glow={false} />
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={exitToWorldSelector}
-                  title={locale === 'ar' ? 'العودة للأقسام الرئيسية' : 'Back to Departments'}
-                  className="lg:hidden mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/25 cursor-pointer shadow-sm"
-                  style={{
-                    background: worldCfg.gradient,
-                  }}
-                >
-                  <Icon3D name={worldCfg.icon} className="h-6 w-6" glow={false} />
-                </button>
-                <div
-                  className="hidden lg:flex items-center justify-between gap-2 rounded-2xl border border-white/20 px-3 py-2.5 text-white shadow-sm"
-                  style={{
-                    background: worldCfg.gradient,
-                    boxShadow: '0 10px 22px -14px rgba(2, 6, 23, 0.68), inset 0 1px 0 rgba(255,255,255,0.22)',
-                  }}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-black/20">
-                      <Icon3D name={worldCfg.icon} className="h-5 w-5" glow={false} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold truncate leading-tight text-white">
-                        {getWorldTitle(worldCfg.id, locale)}
-                      </div>
-                      <div className="text-[10px] font-semibold truncate mt-0.5 text-white/85">
-                        {locale === 'ar' ? worldCfg.nameAr : worldCfg.nameEn}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={exitToWorldSelector}
-                    title={locale === 'ar' ? 'العودة للأقسام الرئيسية' : 'Back to Departments'}
-                    className="shrink-0 rounded-xl border border-white/30 bg-black/20 px-2.5 py-1 text-[10px] font-extrabold text-white transition-colors hover:bg-black/35 cursor-pointer whitespace-nowrap"
-                  >
-                    {locale === 'ar' ? 'تبديل' : 'Switch'}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Navigation Links */}
+        {/* Navigation Links (single department switcher lives in top bar to avoid duplication) */}
         <div className="hidden lg:flex flex-col flex-1 min-h-0">{renderNavButtons(collapsed, 'desktop')}</div>
         <div className="flex lg:hidden flex-col flex-1 min-h-0">{renderNavButtons(true, 'tablet')}</div>
 
@@ -500,62 +423,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Glass Executive Top Bar */}
+        {/* Minimal, Calm Executive Top Bar */}
         <header
-          className="bravo-shell-topbar sticky top-0 z-40 h-16 sm:h-[68px] flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-2xl no-print"
+          className="bravo-shell-topbar sticky top-0 z-40 h-14 flex items-center justify-between gap-3 px-4 sm:px-6 border-b backdrop-blur-xl no-print"
           style={{
-            background: sectionTheming
-              ? `linear-gradient(90deg, color-mix(in srgb, ${activeSecTheme.accent} 12%, var(--bg-surface)) 0%, color-mix(in srgb, var(--bg-surface) 84%, transparent) 55%, color-mix(in srgb, ${activeSecTheme.deep} 12%, var(--bg-surface)) 100%)`
-              : 'color-mix(in srgb, var(--bg-surface) 80%, transparent)',
+            background: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
             borderColor: 'var(--border-subtle)',
           }}
         >
-          {/* Active Section Luminous Top Bar */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] z-10"
-            style={{
-              background: sectionTheming
-                ? `linear-gradient(90deg, ${activeSecTheme.deep} 0%, ${activeSecTheme.bright} 50%, ${activeSecTheme.deep} 100%)`
-                : 'linear-gradient(90deg, var(--accent-deep) 0%, var(--accent-bright) 50%, var(--accent-deep) 100%)',
-            }}
-          />
-          {/* Start: Menu trigger + Breadcrumb / Tenant Switcher */}
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+          {/* Start: Mobile Menu + Single Calm Department Switcher + (SuperAdmin Company) */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl p-2"
+              className="sm:hidden bravo-btn bravo-btn-ghost rounded-xl h-8 w-8 inline-flex items-center justify-center"
               aria-label="Open menu"
             >
-              <Icon3D name="menu" size="md" glow={false} />
+              <Icon3D name="menu" size="sm" glow={false} />
             </button>
 
-            <div className="sm:hidden flex items-center gap-2 font-extrabold text-sm truncate">
-              <BravoLogo className="h-6 w-6 shrink-0" />
-              <span className="truncate">BRAVO <span className="bravo-text-gradient">2027</span></span>
+            <div className="sm:hidden flex items-center gap-1.5 font-extrabold text-xs truncate">
+              <BravoLogo className="h-5 w-5 shrink-0" />
+              <span className="truncate">BRAVO</span>
             </div>
 
-            {/* Active World Instant Switcher Pill */}
+            {/* Active World Instant Switcher — Calm Bordered Pill */}
             {worldCfg && (
               <div ref={worldRef} className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => {
+                    setCurrMenuOpen(false);
                     setThemeMenuOpen(false);
                     setWorldMenuOpen((v) => !v);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 h-9 px-3 text-xs font-extrabold text-white transition-all hover:brightness-110 cursor-pointer shadow-xs"
+                  className="bravo-btn bravo-btn-ghost inline-flex items-center gap-2 rounded-xl h-8 px-2.5 text-xs font-extrabold transition-colors cursor-pointer"
                   style={{
-                    background: worldCfg.gradient,
+                    borderColor: worldMenuOpen
+                      ? worldCfg.hex
+                      : `color-mix(in srgb, ${worldCfg.hex} 34%, var(--border-subtle))`,
+                    color: 'var(--text-primary)',
                   }}
                 >
-                  <Icon3D name={worldCfg.icon} className="h-4 w-4 shrink-0" glow={false} />
-                  <span className="truncate max-w-[115px] sm:max-w-[155px]">
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ background: worldCfg.hex }}
+                  />
+                  <Icon3D name={worldCfg.icon} className="h-3.5 w-3.5 shrink-0" glow={false} />
+                  <span className="truncate max-w-[110px] sm:max-w-[150px]">
                     {getWorldTitle(worldCfg.id, locale)}
                   </span>
                   <ChevronDown
-                    className={`h-3 w-3 opacity-85 shrink-0 transition-transform duration-200 ${
+                    className={`h-3 w-3 opacity-65 shrink-0 transition-transform duration-200 ${
                       worldMenuOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -654,44 +573,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            {/* Desktop Current Section Breadcrumb */}
-            <div className="hidden lg:flex items-center gap-2 min-w-0">
-              {worldCfg && <span className="text-xs opacity-35 select-none">/</span>}
-              {sectionTheming ? (
-                <span
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-2.5 py-1 text-[12.5px] font-extrabold text-white truncate max-w-[240px]"
-                  style={{
-                    background: activeSecTheme.gradient,
-                    boxShadow: `0 6px 18px -10px ${activeSecTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
-                  }}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0 bg-white"
-                    style={{ boxShadow: '0 0 6px rgba(255,255,255,0.9)' }}
-                  />
-                  <span className="truncate">{tr(currentItem?.labelKey || 'dashboard')}</span>
-                  <span className="hidden 2xl:inline text-[9.5px] font-bold opacity-85 border-s border-white/25 ps-1.5 shrink-0">
-                    {locale === 'ar' ? activeSecTheme.toneNameAr : activeSecTheme.toneNameEn}
-                  </span>
-                </span>
-              ) : (
-                <span className="text-[13.5px] font-extrabold truncate" style={{ color: 'var(--text-primary)' }}>
-                  {tr(currentItem?.labelKey || 'dashboard')}
-                </span>
-              )}
-            </div>
-
-            {/* Tenant Database Switcher — Luxury Custom Dropdown */}
+            {/* Tenant Database Switcher (SuperAdmin only) */}
             {user?.isSuperAdmin && availableTenants.length > 1 && (
               <>
-                <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-medium)' }} />
+                <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
                 <div className="hidden md:block shrink-0">
                   <BravoSelect
                     variant="ghost"
                     value={user.tenantSlug}
                     onValueChange={(slug) => void switchTenant(slug)}
-                    prefixIcon={<Icon3D name="building" className="h-4 w-4" glow={false} />}
-                    className="h-9 px-2.5 text-xs font-bold max-w-[205px]"
+                    prefixIcon={<Icon3D name="building" className="h-3.5 w-3.5" glow={false} />}
+                    className="h-8 px-2.5 text-xs font-bold max-w-[185px]"
                     menuMinWidth={240}
                     aria-label="Active Company"
                     options={availableTenants.map((t) => ({
@@ -705,77 +597,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          {/* Center: Compact Command Palette Trigger (⌘K) */}
-          <button
-            type="button"
-            onClick={() => {
-              setCmdOpen(true);
-              setCmdQuery('');
-            }}
-            className="hidden xl:flex items-center justify-between gap-3 rounded-xl border h-9 px-3.5 w-60 text-xs transition-all cursor-pointer"
-            style={{
-              background: 'var(--bg-elevated)',
-              borderColor: 'var(--border-medium)',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <span className="inline-flex items-center gap-2 truncate">
-              <Icon3D name="search" className="h-4 w-4" glow={false} />
-              <span className="truncate">
-                {locale === 'ar' ? 'بحث سريع...' : 'Quick search...'}
-              </span>
-            </span>
-            <kbd
-              className="font-num inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-bold shrink-0"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-            >
-              <Icon3D name="command" size="xs" glow={false} />K
-            </kbd>
-          </button>
-
-          {/* End: Calm Uniform-Height Controls */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setCmdOpen(true);
-                setCmdQuery('');
-              }}
-              className="xl:hidden bravo-btn bravo-btn-ghost rounded-xl h-9 w-9 flex items-center justify-center"
-              aria-label="Quick command"
-            >
-              <Icon3D name="search" className="h-4 w-4" glow={false} />
-            </button>
-
-            {/* Solid Full-Color Connectivity Toggle */}
-            <button
-              type="button"
-              onClick={() => setSimulatedOffline(!simulatedOffline)}
-              className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border border-white/20 h-9 px-3 text-[11px] font-extrabold text-white shadow-xs"
-              style={{
-                background: isOnline
-                  ? 'linear-gradient(135deg, #059669 0%, #047857 100%)'
-                  : 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-              }}
-              title={locale === 'ar' ? 'انقر لتجربة وضع العمل دون إنترنت' : 'Toggle Offline simulation'}
-            >
-              <span className="h-2 w-2 rounded-full bg-white" />
-              <span className="hidden sm:inline">{isOnline ? tr('online') : tr('offline')}</span>
-            </button>
+          {/* End: Ultra-Clean Minimal Utility Controls (Search · Currency · Language · Appearance) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Offline / Pending Sync Badge — shown ONLY when offline or syncing is needed */}
+            {!isOnline && (
+              <button
+                type="button"
+                onClick={() => setSimulatedOffline(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl border h-8 px-2.5 text-[11px] font-bold text-amber-400 cursor-pointer"
+                style={{ background: 'rgba(217,119,6,0.12)', borderColor: 'rgba(245,158,11,0.35)' }}
+                title={locale === 'ar' ? 'انقر للعودة للاتصال' : 'Return online'}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                <span className="hidden sm:inline">{tr('offline')}</span>
+              </button>
+            )}
 
             {pendingCount > 0 && isOnline && (
               <button
                 type="button"
                 onClick={() => void syncNow()}
                 disabled={syncing}
-                className="bravo-btn bravo-btn-primary inline-flex items-center gap-1.5 rounded-xl h-9 px-3 text-[11px]"
+                className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl h-8 px-2.5 text-[11px] font-bold"
+                style={{ color: 'var(--accent-bright)' }}
+                title={locale === 'ar' ? 'مزامنة العمليات المعلقة' : 'Sync pending items'}
               >
-                <Icon3D name="refresh" size="sm" glow={false} className={syncing ? 'animate-spin' : ''} />
+                <Icon3D name="refresh" size="xs" glow={false} className={syncing ? 'animate-spin' : ''} />
                 <span className="font-num">{pendingCount}</span>
               </button>
             )}
 
-            {/* Gleaming Global Currency Switcher (USD-Anchored Auto-FX) */}
+            {/* Compact Quick Search (⌘K) */}
+            <button
+              type="button"
+              onClick={() => {
+                setCmdOpen(true);
+                setCmdQuery('');
+              }}
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold"
+              style={{ color: 'var(--text-muted)' }}
+              aria-label="Quick search"
+              title={locale === 'ar' ? 'بحث سريع (Ctrl+K)' : 'Quick search (⌘K)'}
+            >
+              <Icon3D name="search" className="h-3.5 w-3.5" glow={false} />
+              <span className="hidden md:inline">{locale === 'ar' ? 'بحث' : 'Search'}</span>
+              <kbd
+                className="hidden lg:inline font-num text-[9.5px] opacity-60"
+                dir="ltr"
+              >
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* Compact Currency Switcher (opens full 14-currency USD-anchored menu) */}
             <div ref={currRef} className="relative">
               {(() => {
                 const vis = getCurrencyVisual(activeCurrency);
@@ -789,43 +663,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setCurrQuery('');
                       setCurrMenuOpen((v) => !v);
                     }}
-                    className="bravo-currency-badge bravo-currency-gleam inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 sm:px-3 text-[11px] font-extrabold cursor-pointer"
+                    className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl h-8 px-2.5 text-[11px] font-extrabold cursor-pointer"
                     style={{
-                      background: `linear-gradient(135deg, ${vis.gradient[0]} 0%, ${vis.gradient[1]} 52%, ${vis.gradient[2]} 100%)`,
-                      borderColor: currMenuOpen ? '#ffffff' : vis.border,
-                      ['--curr-glow' as string]: vis.glow,
+                      borderColor: currMenuOpen ? 'var(--accent)' : undefined,
+                      color: 'var(--text-primary)',
                     }}
                     title={
                       locale === 'ar'
-                        ? `العملة النشطة: ${getCurrencyName(activeCurrency, locale)} · مربوطة بالدولار الأمريكي (اضغط للتغيير)`
-                        : locale === 'fr'
-                          ? `Devise active : ${getCurrencyName(activeCurrency, locale)} · indexée sur le dollar`
-                          : `Active Currency: ${getCurrencyName(activeCurrency, locale)} (${activeCurrency})`
+                        ? `${getCurrencyName(activeCurrency, locale)} · ${formatUsdPegLabel(activeCurrency, curRate, currencyDisplayLocale, effectiveNumeralStyle, numeralFormatOpts)}`
+                        : `${getCurrencyName(activeCurrency, locale)} (${activeCurrency})`
                     }
                   >
-                    <span className="relative z-10 inline-flex items-center gap-1.5">
-                      <span
-                        className={
-                          fxMeta.isLive
-                            ? 'bravo-currency-live-dot'
-                            : 'inline-block h-1.5 w-1.5 rounded-full bg-amber-200 shrink-0'
-                        }
-                      />
-                      <span className="bravo-currency-coin h-5 min-w-5 px-1.5 text-[9px] inline-flex">
-                        {getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)}
-                      </span>
-                      {(currencyDisplayLocale === 'en' || getCurrencyName(activeCurrency, currencyDisplayLocale) !== getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)) && (
-                        <span className={currencyDisplayLocale === 'en' ? 'font-num font-black tracking-wide' : 'hidden sm:inline font-black'}>
-                          {currencyDisplayLocale === 'en' ? activeCurrency : getCurrencyName(activeCurrency, currencyDisplayLocale)}
-                        </span>
-                      )}
-                      <span className="hidden lg:inline-flex font-num rounded-md bg-black/28 border border-white/25 px-1.5 py-[1px] text-[9.5px] font-black text-white/95">
-                        {formatUsdPegLabel(activeCurrency, curRate, currencyDisplayLocale, effectiveNumeralStyle, numeralFormatOpts)}
-                      </span>
-                      <ChevronDown
-                        className={`h-3 w-3 opacity-90 transition-transform duration-200 ${currMenuOpen ? 'rotate-180' : ''}`}
-                      />
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ background: vis.gradient[0] }}
+                    />
+                    <span className={currencyDisplayLocale === 'en' ? 'font-num tracking-wide' : ''}>
+                      {currencyDisplayLocale === 'en' ? activeCurrency : getCurrencyCoinLabel(activeCurrency, currencyDisplayLocale)}
                     </span>
+                    <ChevronDown
+                      className={`h-3 w-3 opacity-60 transition-transform duration-200 ${currMenuOpen ? 'rotate-180' : ''}`}
+                    />
                   </button>
                 );
               })()}
@@ -1107,216 +965,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-2.5 text-[11px] font-extrabold uppercase"
+              className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-2.5 text-[11px] font-extrabold uppercase"
               title="AR / EN / FR"
             >
               {locale}
             </button>
 
-            {/* Solid Appearance & Typography Studio Popover */}
-            <div ref={themeRef} className="relative flex items-center gap-1.5">
+            {/* Compact Quick Appearance & Status Popover */}
+            <div ref={themeRef} className="relative flex items-center">
               <button
                 type="button"
                 onClick={() => {
                   setWorldMenuOpen(false);
                   setCurrMenuOpen(false);
-                  if (themeMenuOpen && (studioTab === 'fonts' || studioTab === 'numbers')) {
-                    setThemeMenuOpen(false);
-                  } else {
-                    setStudioTab('fonts');
-                    setThemeMenuOpen(true);
-                  }
+                  setThemeMenuOpen((v) => !v);
                 }}
-                className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold"
+                className="bravo-btn bravo-btn-ghost rounded-xl h-8 w-8 inline-flex items-center justify-center"
                 style={{
-                  borderColor: themeMenuOpen && studioTab !== 'colors' ? 'var(--accent)' : undefined,
-                  color: themeMenuOpen && studioTab !== 'colors' ? 'var(--accent-bright)' : 'var(--text-primary)',
+                  borderColor: themeMenuOpen ? 'var(--accent)' : undefined,
                 }}
-                title={locale === 'ar' ? 'تغيير الخطوط والأرقام' : 'Fonts & Numerals'}
+                aria-label="Quick Appearance"
+                title={locale === 'ar' ? 'المظهر السريع' : 'Quick Appearance'}
               >
-                <Icon3D name="type_font" size="sm" glow={false} />
-                <span className="hidden sm:inline">{locale === 'ar' ? 'الخطوط' : 'Fonts'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setWorldMenuOpen(false);
-                  setCurrMenuOpen(false);
-                  if (themeMenuOpen && studioTab === 'colors') {
-                    setThemeMenuOpen(false);
-                  } else {
-                    setStudioTab('colors');
-                    setThemeMenuOpen(true);
-                  }
-                }}
-                className="bravo-btn bravo-btn-ghost rounded-xl h-9 w-9 inline-flex items-center justify-center"
-                style={{
-                  borderColor: themeMenuOpen && studioTab === 'colors' ? 'var(--accent)' : undefined,
-                }}
-                aria-label="Theme Picker"
-                title={locale === 'ar' ? 'الألوان والثيمات' : 'Color Themes'}
-              >
-                <Icon3D name="palette" size="md" glow={false} />
+                <Icon3D name="palette" size="xs" glow={false} />
               </button>
               <AnimatePresence>
                 {themeMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 6, scale: 0.96 }}
                     transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                    className="bravo-popover absolute top-full mt-2 end-0 z-[60] w-[320px] sm:w-[354px] max-w-[calc(100vw-1rem)] p-3.5 space-y-3"
+                    className="bravo-popover absolute top-full mt-2 end-0 z-[60] w-[280px] max-w-[calc(100vw-1rem)] p-3 space-y-3"
                     style={{ position: 'absolute' }}
                   >
-                    {/* Studio Popover Header */}
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/25 text-white shadow-sm"
-                          style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
-                        >
-                          <Icon3D name="palette" className="h-4 w-4" glow={false} />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold truncate">
-                            {locale === 'ar' ? 'استوديو المظهر والخطوط' : 'Appearance & Type Studio'}
-                          </div>
-                          <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
-                            {locale === 'ar' ? 'معاينة فورية بدون إنترنت' : 'Instant offline live preview'}
-                          </div>
-                        </div>
-                      </div>
+                      <span className="text-xs font-extrabold">
+                        {locale === 'ar' ? 'المظهر السريع' : 'Quick Appearance'}
+                      </span>
                       <button
                         type="button"
                         onClick={() => setThemeMenuOpen(false)}
-                        className="bravo-modal-close h-7 w-7 rounded-lg"
+                        className="bravo-modal-close h-6 w-6 rounded-lg"
                         aria-label="Close appearance menu"
                       >
                         <Icon3D name="close" size="xs" glow={false} />
                       </button>
                     </div>
 
-                    {/* Studio Tabs: Colors / Fonts / Numbers */}
-                    <div
-                      className="grid grid-cols-3 gap-1 rounded-xl border p-1 text-[11px] font-extrabold"
-                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                    >
-                      {([
-                        { id: 'colors', ar: 'الألوان (6)', en: 'Themes' },
-                        { id: 'fonts', ar: 'الخطوط (6)', en: 'Fonts' },
-                        { id: 'numbers', ar: 'الأرقام (7)', en: 'Numbers' },
-                      ] as const).map((tb) => {
-                        const active = studioTab === tb.id;
-                        return (
-                          <button
-                            key={tb.id}
-                            type="button"
-                            onClick={() => setStudioTab(tb.id)}
-                            className="rounded-lg py-1.5 px-2 transition-all cursor-pointer whitespace-nowrap border"
-                            style={
-                              active
-                                ? {
-                                    background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
-                                    color: '#ffffff',
-                                    borderColor: 'rgba(255,255,255,0.25)',
-                                    boxShadow: '0 6px 14px -8px color-mix(in srgb, var(--accent) 85%, transparent)',
-                                  }
-                                : {
-                                    background: 'transparent',
-                                    color: 'var(--text-muted)',
-                                    borderColor: 'transparent',
-                                  }
-                            }
-                          >
-                            {locale === 'ar' ? tb.ar : tb.en}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Tab 1: Per-Section 17 Color Engine + Solid Base Themes */}
-                    {studioTab === 'colors' && (
-                      <div className="bravo-menu-scroll space-y-2 max-h-[370px] overflow-y-auto pe-0.5">
-                        {/* Per-Section Signature Color Toggle Card */}
-                        <button
-                          type="button"
-                          onClick={() => setSectionTheming(!sectionTheming)}
-                          className="w-full rounded-xl border p-2.5 text-start transition-all cursor-pointer space-y-2"
-                          style={
-                            sectionTheming
-                              ? {
-                                  background: activeSecTheme.gradient,
-                                  borderColor: 'rgba(255,255,255,0.32)',
-                                  color: '#ffffff',
-                                  boxShadow: `0 10px 24px -12px ${activeSecTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.28)`,
-                                }
-                              : {
-                                  background: 'var(--bg-elevated)',
-                                  borderColor: 'var(--border-medium)',
-                                  color: 'var(--text-primary)',
-                                }
-                          }
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="text-[11.5px] font-extrabold leading-tight truncate">
-                                {locale === 'ar' ? 'لون وخلفية مخصصة لكل قسم' : 'Dedicated Color per Section'}
-                              </div>
-                              <div
-                                className="text-[9.5px] font-semibold mt-0.5 truncate"
-                                style={{ color: sectionTheming ? 'rgba(255,255,255,0.88)' : 'var(--text-muted)' }}
-                              >
-                                {sectionTheming
-                                  ? locale === 'ar'
-                                    ? `الحالي: ${activeSecTheme.toneNameAr} · 17 هوية لونية`
-                                    : `Active: ${activeSecTheme.toneNameEn} · 17 palettes`
-                                  : locale === 'ar'
-                                    ? 'مُعطّل — يستخدم لون الثيم الموحد بالأسفل'
-                                    : 'Off — using single global theme below'}
-                              </div>
-                            </div>
-                            <span
-                              className="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-extrabold border"
-                              style={
-                                sectionTheming
-                                  ? { background: 'rgba(0,0,0,0.22)', borderColor: 'rgba(255,255,255,0.35)', color: '#ffffff' }
-                                  : { background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
-                              }
-                            >
-                              {sectionTheming ? (locale === 'ar' ? 'مُفعّل' : 'ON') : locale === 'ar' ? 'مُعطّل' : 'OFF'}
-                            </span>
-                          </div>
-                          {/* 17-Gemstone Spectrum Bar */}
-                          <div className="flex gap-0.5 h-2 rounded-full overflow-hidden p-[1px] bg-black/25">
-                            {(Object.keys(SECTION_THEMES) as NavSectionId[]).map((sid) => {
-                              const st = getSectionTheme(sid, activeWorld);
-                              return (
-                                <span
-                                  key={sid}
-                                  className="flex-1 h-full rounded-[2px] transition-all"
-                                  style={{
-                                    background: st.accent,
-                                    opacity: sid === activeSection ? 1 : 0.78,
-                                    transform: sid === activeSection ? 'scaleY(1.25)' : undefined,
-                                  }}
-                                  title={locale === 'ar' ? st.toneNameAr : st.toneNameEn}
-                                />
-                              );
-                            })}
-                          </div>
-                        </button>
-
-                        <div className="px-1 pt-0.5 text-[9.5px] font-extrabold uppercase tracking-wider flex items-center justify-between" style={{ color: 'var(--text-muted)' }}>
-                          <span>{locale === 'ar' ? 'الثيم الأساسي (ليلي / نهاري)' : 'Base Mode (Dark / Light)'}</span>
-                          {sectionTheming && (
-                            <span className="text-[9px] font-bold opacity-80">
-                              {visual.theme === 'light_professional'
-                                ? locale === 'ar' ? '17 خلفية نهارية' : '17 light rooms'
-                                : locale === 'ar' ? '17 خلفية ليلية' : '17 dark rooms'}
-                            </span>
-                          )}
-                        </div>
-
+                    {/* 6 Base Themes */}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        {locale === 'ar' ? 'السمة' : 'Theme'}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
                         {LUXURY_THEMES.map((th) => {
                           const active = visual.theme === th.id;
                           return (
@@ -1324,297 +1026,116 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               key={th.id}
                               type="button"
                               onClick={() => setTheme(th.id)}
-                              className={`bravo-option py-2.5 px-3 ${active ? 'bravo-option-active' : ''}`}
-                              style={
-                                !active
-                                  ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
-                                  : undefined
-                              }
-                            >
-                              <span className="inline-flex items-center gap-2 truncate">
-                                <span
-                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border"
-                                  style={
-                                    active
-                                      ? { background: 'rgba(255,255,255,0.22)', borderColor: 'rgba(255,255,255,0.35)' }
-                                      : { background: th.previewSwatches[1], borderColor: 'rgba(255,255,255,0.25)' }
-                                  }
-                                >
-                                  {active && <Check className="h-3 w-3 text-white stroke-[3]" />}
-                                </span>
-                                <span className="truncate font-extrabold">
-                                  {locale === 'ar' ? th.nameAr : locale === 'fr' ? th.nameFr : th.nameEn}
-                                </span>
-                              </span>
-                              <span
-                                className="h-5 w-14 rounded-lg border shrink-0 shadow-inner"
-                                style={{
-                                  background: `linear-gradient(135deg, ${th.previewSwatches[0]} 0%, ${th.previewSwatches[1]} 52%, ${th.previewSwatches[2]} 100%)`,
-                                  borderColor: active ? 'rgba(255,255,255,0.45)' : 'var(--border-medium)',
-                                }}
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Tab 2: Arabic & UI Font Families + Global Font Size + Text Clarity */}
-                    {studioTab === 'fonts' && (
-                      <div className="bravo-menu-scroll space-y-2 max-h-[380px] overflow-y-auto pe-0.5">
-                        {/* Quick Global Font Size & Clarity Card */}
-                        <div
-                          className="rounded-xl border p-2.5 space-y-2"
-                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-extrabold">
-                              {locale === 'ar' ? 'حجم الخط للبرنامج كله' : 'Global Font Size'}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setFontScale(fontScale - 5)}
-                                disabled={fontScale <= 85}
-                                className="rounded-md border px-2 py-0.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
-                                style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                              >
-                                A−
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setFontScale(100)}
-                                className="font-num rounded-md border px-2 py-0.5 text-[11px] font-black cursor-pointer"
-                                style={{
-                                  background: 'color-mix(in srgb, var(--accent) 20%, var(--bg-base))',
-                                  borderColor: 'var(--accent)',
-                                  color: 'var(--accent-bright)',
-                                }}
-                                title={locale === 'ar' ? 'اضغط لإرجاعه إلى 100%' : 'Reset to 100%'}
-                              >
-                                {fontScale}%
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setFontScale(fontScale + 5)}
-                                disabled={fontScale >= 135}
-                                className="rounded-md border px-2 py-0.5 text-[11px] font-extrabold cursor-pointer disabled:opacity-40"
-                                style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                              >
-                                A+
-                              </button>
-                            </div>
-                          </div>
-                          <input
-                            type="range"
-                            min={85}
-                            max={135}
-                            step={5}
-                            value={fontScale}
-                            onChange={(e) => setFontScale(Number(e.target.value))}
-                            className="w-full cursor-pointer"
-                            style={{ accentColor: 'var(--accent)' }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setTextClarity(textClarity === 'high' ? 'standard' : 'high')}
-                            className="w-full flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold cursor-pointer transition-all"
-                            style={
-                              textClarity === 'high'
-                                ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', borderColor: 'rgba(255,255,255,0.28)', color: '#ffffff' }
-                                : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
-                            }
-                          >
-                            <span>{locale === 'ar' ? 'توضيح النصوص العالي' : 'High Text Clarity'}</span>
-                            <span className="text-[10px]">
-                              {textClarity === 'high' ? (locale === 'ar' ? 'مُفعّل ✓' : 'ON ✓') : locale === 'ar' ? 'قياسي' : 'STD'}
-                            </span>
-                          </button>
-                        </div>
-
-                        {UI_FONT_PRESETS.map((fp) => {
-                          const active = uiFont === fp.id;
-                          return (
-                            <button
-                              key={fp.id}
-                              type="button"
-                              onClick={() => setUiFont(fp.id)}
-                              className={`w-full text-start rounded-xl px-3 py-2.5 transition-all cursor-pointer border space-y-1 ${
-                                active ? 'bravo-option-active' : 'hover:bg-[var(--surface-hover)]'
-                              }`}
+                              className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-all cursor-pointer"
                               style={{
-                                fontFamily: fp.cssFamily,
-                                ...(!active
-                                  ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
-                                  : {}),
+                                background: active ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))' : 'var(--bg-elevated)',
+                                borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                                color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
                               }}
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                                  {active && (
-                                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-white">
-                                      <Check className="h-2.5 w-2.5 stroke-[3]" />
-                                    </span>
-                                  )}
-                                  <span>{locale === 'ar' ? fp.nameAr : fp.nameEn}</span>
-                                </span>
-                                <span
-                                  className="rounded-full border px-2 py-0.5 text-[9.5px] font-bold"
-                                  style={
-                                    active
-                                      ? { background: 'rgba(0,0,0,0.22)', borderColor: 'rgba(255,255,255,0.28)', color: '#ffffff' }
-                                      : { background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
-                                  }
-                                >
-                                  {locale === 'ar' ? fp.tagAr : fp.tagEn}
-                                </span>
-                              </div>
-                              <div
-                                className="text-[11.5px] truncate"
-                                style={{ color: active ? 'rgba(255,255,255,0.9)' : 'var(--text-secondary)' }}
-                              >
-                                {locale === 'ar' ? `${fp.sampleAr} · جدول المكونات والأوزان` : 'Balanced Industrial Formulation Sheet'}
-                              </div>
+                              <span
+                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
+                                style={{ background: `linear-gradient(135deg, ${th.accent}, ${th.bgBase})` }}
+                              />
+                              <span className="truncate flex-1 text-start">
+                                {locale === 'ar' ? th.nameAr : th.nameEn}
+                              </span>
+                              {active && <Check className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-bright)' }} />}
                             </button>
                           );
                         })}
                       </div>
-                    )}
+                    </div>
 
-                    {/* Tab 3: Number Fonts + Script (123 / ١٢٣) */}
-                    {studioTab === 'numbers' && (
-                      <div className="space-y-2">
-                        <div
-                          className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
-                          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    {/* Quick Font Scale & Clarity */}
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="inline-flex items-center gap-1 rounded-xl border p-0.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                        <button
+                          type="button"
+                          onClick={() => setFontScale(Math.max(85, fontScale - 5))}
+                          className="h-6 w-6 rounded-lg text-xs font-extrabold hover:bg-white/10 cursor-pointer"
+                          title={locale === 'ar' ? 'تصغير الخط' : 'Smaller text'}
                         >
-                          <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
-                            {locale === 'ar' ? 'نظام الأرقام' : locale === 'fr' ? 'Chiffres' : 'Digit Script'}
-                          </span>
-                          <div
-                            className="inline-flex rounded-lg border p-0.5 text-[10.5px] font-extrabold"
-                            style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                            data-numeral-raw="true"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setNumeralStyle('auto')}
-                              className="rounded-md px-2 py-1 cursor-pointer transition-all"
-                              style={
-                                numeralStyle === 'auto'
-                                  ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
-                                  : { background: 'transparent', color: 'var(--text-muted)' }
-                              }
-                              title={locale === 'ar' ? 'تلقائي: عربي ١٢٣ / إنجليزي وفرنسي 123' : 'Auto: AR ١٢٣ / EN-FR 123'}
-                            >
-                              {locale === 'ar' ? 'تلقائي' : 'Auto'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setNumeralStyle('western')}
-                              className="rounded-md px-2 py-1 cursor-pointer transition-all"
-                              style={
-                                numeralStyle === 'western'
-                                  ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
-                                  : { background: 'transparent', color: 'var(--text-muted)' }
-                              }
-                            >
-                              123
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setNumeralStyle('arabic_indic')}
-                              className="rounded-md px-2 py-1 cursor-pointer transition-all"
-                              style={
-                                numeralStyle === 'arabic_indic'
-                                  ? { background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', color: '#ffffff' }
-                                  : { background: 'transparent', color: 'var(--text-muted)' }
-                              }
-                            >
-                              ١٢٣
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="bravo-menu-scroll space-y-1.5 max-h-[290px] overflow-y-auto pe-0.5">
-                          {NUM_FONT_PRESETS.map((np) => {
-                            const active = numFont === np.id;
-                            return (
-                              <button
-                                key={np.id}
-                                type="button"
-                                onClick={() => setNumFont(np.id)}
-                                className={`w-full text-start rounded-xl px-3 py-2 transition-all cursor-pointer border space-y-1 ${
-                                  active ? 'bravo-option-active' : 'hover:bg-[var(--surface-hover)]'
-                                }`}
-                                style={
-                                  !active
-                                    ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
-                                    : undefined
-                                }
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                                    {active && (
-                                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-white">
-                                        <Check className="h-2.5 w-2.5 stroke-[3]" />
-                                      </span>
-                                    )}
-                                    <span>{locale === 'ar' ? np.nameAr : np.nameEn}</span>
-                                  </span>
-                                  <span
-                                    className="text-[9.5px] font-bold"
-                                    style={{ color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-muted)' }}
-                                  >
-                                    {locale === 'ar' ? np.tagAr : np.tagEn}
-                                  </span>
-                                </div>
-                                <div
-                                  className="text-[13px] font-extrabold flex items-center justify-between gap-2"
-                                  dir="ltr"
-                                  style={{
-                                    fontFamily: np.cssFamily,
-                                    letterSpacing: np.letterSpacing,
-                                    fontVariantNumeric: 'tabular-nums lining-nums',
-                                    color: active ? '#ffffff' : 'var(--text-secondary)',
-                                  }}
-                                >
-                                  <span>{fmtNum(72500, 1)}</span>
-                                  <span>{fmtNum(198.13, 2)}</span>
-                                  <span>{fmtNum(100, 2)}%</span>
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
+                          -
+                        </button>
+                        <span className="font-num px-1.5 text-[10.5px] font-extrabold">{fmtNum(fontScale, 0)}%</span>
+                        <button
+                          type="button"
+                          onClick={() => setFontScale(Math.min(135, fontScale + 5))}
+                          className="h-6 w-6 rounded-lg text-xs font-extrabold hover:bg-white/10 cursor-pointer"
+                          title={locale === 'ar' ? 'تكبير الخط' : 'Larger text'}
+                        >
+                          +
+                        </button>
                       </div>
-                    )}
-
-                    <div
-                      className="pt-2 border-t flex items-center justify-between gap-2 text-[10px] font-extrabold"
-                      style={{ borderColor: 'var(--border-subtle)' }}
-                    >
                       <button
                         type="button"
-                        onClick={() => {
-                          setThemeMenuOpen(false);
-                          openSettingsTab('engines');
+                        onClick={() => setTextClarity(textClarity === 'high' ? 'standard' : 'high')}
+                        className="rounded-xl border px-2.5 py-1 text-[10.5px] font-bold cursor-pointer"
+                        style={{
+                          background: textClarity === 'high' ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-elevated))' : 'var(--bg-elevated)',
+                          borderColor: textClarity === 'high' ? 'var(--accent)' : 'var(--border-subtle)',
+                          color: textClarity === 'high' ? 'var(--accent-bright)' : 'var(--text-secondary)',
                         }}
-                        className="text-amber-400 hover:underline cursor-pointer"
                       >
-                        {locale === 'ar' ? 'إعدادات الأرقام العربية ←' : 'Numeral Studio →'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setThemeMenuOpen(false);
-                          openSettingsTab('units');
-                        }}
-                        className="text-emerald-400 hover:underline cursor-pointer"
-                      >
-                        {locale === 'ar' ? 'الوحدات والعبوات والكراتين ←' : 'Units & Cartons →'}
+                        {locale === 'ar' ? (textClarity === 'high' ? 'وضوح عالٍ ✓' : 'وضوح عادي') : textClarity === 'high' ? 'High Clarity ✓' : 'Standard'}
                       </button>
                     </div>
+
+                    {/* Quick Numeral Script Toggle */}
+                    <div className="grid grid-cols-3 gap-1 rounded-xl border p-1 text-[10.5px] font-extrabold" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      {([
+                        { id: 'auto', label: locale === 'ar' ? 'تلقائي' : 'Auto' },
+                        { id: 'arabic_indic', label: '١٢٣' },
+                        { id: 'western', label: '123' },
+                      ] as const).map((opt) => {
+                        const active = numeralStyle === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setNumeralStyle(opt.id)}
+                            className="rounded-lg py-1 transition-all cursor-pointer"
+                            style={
+                              active
+                                ? { background: 'var(--accent)', color: '#ffffff' }
+                                : { color: 'var(--text-muted)' }
+                            }
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Connection Status & Offline Simulation Toggle */}
+                    <button
+                      type="button"
+                      onClick={() => setSimulatedOffline(!simulatedOffline)}
+                      className="w-full flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[10.5px] font-bold transition-colors hover:bg-white/5 cursor-pointer"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                        <span>{isOnline ? tr('online') : tr('offline')}</span>
+                      </span>
+                      <span className="text-[10px] opacity-70">
+                        {locale === 'ar' ? (isOnline ? 'تجربة أوفلاين' : 'عودة للاتصال') : isOnline ? 'Simulate offline' : 'Go online'}
+                      </span>
+                    </button>
+
+                    {/* Single jump to full Settings */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThemeMenuOpen(false);
+                        openSettingsTab('engines');
+                      }}
+                      className="w-full rounded-xl border py-1.5 text-[11px] font-extrabold transition-colors hover:bg-white/10 cursor-pointer"
+                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--accent-bright)' }}
+                    >
+                      {locale === 'ar' ? 'جميع إعدادات المظهر والخطوط ←' : 'All Appearance & Font Settings →'}
+                    </button>
                   </motion.div>
                 )}
               </AnimatePresence>

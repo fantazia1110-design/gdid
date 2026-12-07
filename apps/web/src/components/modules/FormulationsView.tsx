@@ -5,14 +5,13 @@ import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Loader2 } from 'lucide-r
 import { Icon3D } from '../Icons3D';
 import {
   FORMULATION_QUALITY_TIERS,
-  FORMULATION_QUALITY_TIER_LIST,
   PRESET_SCALE_SIZES_KG,
   normalizeQualityTier,
   type FormulationQualityTier,
 } from '@bravo/core/client';
 import { useApp } from '../AppContext';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
-import { DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 interface DraftPrepStep {
   stepNo: number;
@@ -323,19 +322,25 @@ function PrepStepsEditor({
     onChange(steps.filter((_, i) => i !== idx).map((s, i) => ({ ...s, stepNo: i + 1 })));
   };
 
+  const stepAccent = department && WORLD_MAP[department] ? WORLD_MAP[department].hex : 'var(--accent)';
+
   return (
     <div className="bravo-table-shell">
-      {/* Header Bar */}
+      {/* Header Bar — Unified Calm Palette */}
       <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/25 text-white shadow-sm"
-            style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+            style={{
+              background: `color-mix(in srgb, ${stepAccent} 14%, var(--bg-surface))`,
+              borderColor: `color-mix(in srgb, ${stepAccent} 35%, var(--border-subtle))`,
+              color: stepAccent,
+            }}
           >
             <Icon3D name="wrench" size="sm" glow={false} />
           </span>
           <div>
-            <div className="font-extrabold text-xs leading-tight">
+            <div className="font-extrabold text-xs leading-tight" style={{ color: 'var(--text-primary)' }}>
               {title || (isAr ? 'طريقة التحضير وترتيب الإضافة (خطوات SOP)' : 'Preparation Procedure & SOP Steps')}
             </div>
             <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
@@ -347,29 +352,29 @@ function PrepStepsEditor({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
-            style={{ background: 'linear-gradient(135deg, #7c3aed, #4c1d95)' }}
+            className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-num text-[10.5px] font-bold"
+            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
             {steps.length} {isAr ? (steps.length === 1 ? 'خطوة' : steps.length === 2 ? 'خطوتان' : 'خطوات') : 'steps'}
           </span>
           {steps.length > 0 && (
             <>
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
-                style={{ background: 'linear-gradient(135deg, #0284c7, #075985)' }}
+                className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-num text-[10.5px] font-bold"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
               >
                 <Icon3D name="clock" size="xs" glow={false} /> {totalMins} {isAr ? 'د' : 'm'}
               </span>
               <span
-                className="hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
-                style={{ background: 'linear-gradient(135deg, #059669, #065f46)' }}
+                className="hidden sm:inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-num text-[10.5px] font-bold"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
               >
                 <Icon3D name="gauge" size="xs" glow={false} /> {maxRpm} RPM
               </span>
               {minT !== null && maxT !== null && (
                 <span
-                  className="hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-num text-[10.5px] font-extrabold text-white border border-white/20"
-                  style={{ background: 'linear-gradient(135deg, #ea580c, #9a3412)' }}
+                  className="hidden sm:inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-num text-[10.5px] font-bold"
+                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                 >
                   <Icon3D name="thermometer" size="xs" glow={false} />
                   {minT === maxT ? `${minT}°C` : `${minT}°–${maxT}°C`}
@@ -380,16 +385,20 @@ function PrepStepsEditor({
           <button
             type="button"
             onClick={addStep}
-            className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/25 inline-flex items-center gap-1"
-            style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+            className="bravo-btn rounded-lg border px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
+            style={{
+              background: `color-mix(in srgb, ${stepAccent} 14%, var(--bg-surface))`,
+              borderColor: `color-mix(in srgb, ${stepAccent} 42%, var(--border-subtle))`,
+              color: 'var(--text-primary)',
+            }}
           >
-            <Icon3D name="plus" size="sm" glow={false} />
+            <Icon3D name="plus" size="xs" glow={false} />
             <span>{isAr ? 'إضافة خطوة' : 'Add Step'}</span>
           </button>
         </div>
       </div>
 
-      {/* Quick SOP Templates Strip */}
+      {/* Quick SOP Templates Strip — Calm Uniform Pills */}
       <div
         className="px-3 py-2 border-b flex flex-wrap items-center gap-1.5 text-[10.5px]"
         style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-elevated)' }}
@@ -402,8 +411,12 @@ function PrepStepsEditor({
             key={tpl.id}
             type="button"
             onClick={() => onChange(tpl.steps.map((s, i) => ({ ...s, stepNo: i + 1 })))}
-            className="rounded-lg px-2.5 py-1 text-[10px] font-extrabold text-white border border-white/20 hover:brightness-110 transition-all cursor-pointer shadow-xs"
-            style={{ background: tpl.bg }}
+            className="rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition-colors hover:bg-white/5 cursor-pointer"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
           >
             {isAr ? tpl.labelAr : tpl.labelEn}
           </button>
@@ -436,15 +449,18 @@ function PrepStepsEditor({
               className="rounded-xl border p-3 space-y-2.5 transition-all"
               style={{
                 background: 'var(--bg-elevated)',
-                borderColor: 'var(--border-medium)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+                borderColor: 'var(--border-subtle)',
               }}
             >
               {/* Step Row Header: Badge + Title + Reorder/Copy/Delete */}
               <div className="flex items-center gap-2">
                 <span
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-num text-xs font-extrabold text-white border border-white/25 shadow-sm"
-                  style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-num text-xs font-extrabold border"
+                  style={{
+                    background: `color-mix(in srgb, ${stepAccent} 14%, var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${stepAccent} 38%, var(--border-subtle))`,
+                    color: stepAccent,
+                  }}
                 >
                   {String(idx + 1).padStart(2, '0')}
                 </span>
@@ -486,8 +502,7 @@ function PrepStepsEditor({
                     type="button"
                     onClick={() => removeStep(idx)}
                     title={isAr ? 'حذف الخطوة' : 'Remove step'}
-                    className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white border border-white/15"
-                    style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border text-rose-400 hover:bg-rose-500/12"
                   >
                     <Icon3D name="trash" size="sm" glow={false} />
                   </button>
@@ -668,8 +683,9 @@ export function FormulationsView() {
   const [qualityFilter, setQualityFilter] = useState<'all' | FormulationQualityTier>('all');
   const [tierCounts, setTierCounts] = useState({ all: 0, vip: 0, medium: 0, economy: 0 });
   const [qualitySaving, setQualitySaving] = useState(false);
+  const [detailTab, setDetailTab] = useState<'ingredients' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
   const [rows, setRows] = useState<FormulaRow[]>([]);
-  const [categories, setCategories] = useState<{ code: string; department: string; name_ar: string; name_en: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; code: string; department: string; name_ar: string; name_en: string }[]>([]);
   const [rawItems, setRawItems] = useState<ItemOption[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -683,25 +699,217 @@ export function FormulationsView() {
   const [scaleKg, setScaleKg] = useState<number>(100);
   const [diffResult, setDiffResult] = useState<Record<string, unknown> | null>(null);
 
-  // Create Formula Modal
+  // Create / Full Edit Formula Modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [newF, setNewF] = useState({
+  const [editingFormulaId, setEditingFormulaId] = useState<string | null>(null);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'formula' | 'version' | 'category';
+    id: string;
+    parentId?: string;
+    name: string;
+    warning?: string;
+  } | null>(null);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [newFImageFile, setNewFImageFile] = useState<{ dataUrl: string; fileName: string; mimeType: string } | null>(null);
+  const buildEmptyFormula = (dept: 'detergents' | 'cosmetics' | 'perfumes', firstSub?: string, firstRawId?: string) => ({
     code: '',
     nameAr: '',
     nameEn: '',
-    department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes',
-    subcategory: activeWorld === 'cosmetics' ? 'serum' : activeWorld === 'perfumes' ? 'edp' : 'dish_liquid',
+    department: dept,
+    subcategory: firstSub || (dept === 'cosmetics' ? 'serum' : dept === 'perfumes' ? 'edp' : 'dish_liquid'),
     qualityTier: 'medium' as FormulationQualityTier,
+    status: 'approved',
+    imageUrl: '',
+    changeSummary: isAr ? 'الإصدار الأول المعتمد' : 'Initial approved version',
     baseBatchSizeKg: '100',
-    densityGPerMl: '1.03',
+    densityGPerMl: dept === 'perfumes' ? '0.86' : dept === 'cosmetics' ? '0.99' : '1.03',
+    targetPh: dept === 'cosmetics' ? '5.5 – 6.2' : dept === 'detergents' ? '6.8 – 7.4' : '',
+    targetViscosity: dept === 'cosmetics' ? '2500 – 4500 cP' : dept === 'detergents' ? '800 – 1500 cP' : '',
+    appearanceAndScent: '',
+    shelfLifeMonths: '24',
+    storageConditions: dept === 'perfumes' ? 'مكان بارد ومظلم أقل من 20°C بعيداً عن اللهب' : 'مكان بارد وجاف أقل من 25°C بعيداً عن الشمس',
+    suggestedPackaging: dept === 'cosmetics' ? 'عبوة Airless 50–100 مل' : dept === 'perfumes' ? 'زجاجة بخاخ 50–100 مل' : 'جركن HDPE 1–4 لتر',
     description: '',
     safetyPrecautions: 'ارتداء القفازات والنظارة الواقية وتهوية منطقة الخلط.',
     equipmentRequired: 'خلاط ستانلس 316L، مقياس pH رقمي',
-    finalSpecs: 'pH متعادل، مظهر شفاف متجانس',
+    finalSpecs: 'مظهر متجانس خالٍ من الشوائب والترسيب',
     notes: '',
-    ingredients: [{ itemId: '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
+    ingredients: [{ itemId: firstRawId || '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
     steps: [{ ...DEFAULT_PREP_STEP }] as DraftPrepStep[],
   });
+  const [newF, setNewF] = useState(() => buildEmptyFormula((activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes'));
+
+  const openCreateModal = () => {
+    setEditingFormulaId(null);
+    setNewFImageFile(null);
+    const dept = (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes';
+    const matchingSub = categories.find((c) => c.department === dept)?.code;
+    setNewF(buildEmptyFormula(dept, matchingSub, rawItems[0]?.id));
+    setCreateOpen(true);
+  };
+
+  const openEditFormula = async (formulaId: string) => {
+    setLoadingEditId(formulaId);
+    try {
+      const det =
+        selectedId === formulaId && detail
+          ? (detail as Record<string, unknown>)
+          : await apiFetch<Record<string, unknown>>(`/api/v1/formulations/${formulaId}`);
+      const fm = (det.formula || {}) as Record<string, unknown>;
+      const av = (det.activeVersion || {}) as Record<string, unknown>;
+      const ings = ((det.ingredients || []) as Array<Record<string, unknown>>).map((i, idx) => ({
+        itemId: String(i.item_id ?? ''),
+        additionOrder: Number(i.addition_order ?? idx + 1),
+        phase: String(i.phase ?? 'A'),
+        percentage: String(Number(i.percentage ?? 0)),
+        notes: String(i.notes ?? ''),
+      }));
+      const sts = ((det.steps || []) as Array<Record<string, unknown>>).map((s, idx) => ({
+        stepNo: Number(s.step_no ?? idx + 1),
+        title: String(s.title ?? ''),
+        instruction: String(s.instruction ?? ''),
+        stirringMinutes: Number(s.stirring_minutes ?? 0),
+        stirringRpm: Number(s.stirring_rpm ?? 0),
+        temperatureC: Number(s.temperature_c ?? 25),
+        equipment: String(s.equipment ?? ''),
+      }));
+      const dept = (String(fm.department || activeWorld || 'detergents')) as 'detergents' | 'cosmetics' | 'perfumes';
+      setNewF({
+        code: String(fm.code ?? ''),
+        nameAr: String(fm.name_ar ?? ''),
+        nameEn: String(fm.name_en ?? ''),
+        department: dept,
+        subcategory: String(fm.subcategory ?? ''),
+        qualityTier: normalizeQualityTier(String(fm.quality_tier ?? 'medium')),
+        status: String(fm.status ?? 'approved'),
+        imageUrl: String(fm.image_url ?? ''),
+        changeSummary: String(av.change_summary ?? ''),
+        baseBatchSizeKg: String(Number(fm.base_batch_size_kg ?? 100)),
+        densityGPerMl: fm.density_g_ml ? String(Number(fm.density_g_ml)) : '',
+        targetPh: '',
+        targetViscosity: '',
+        appearanceAndScent: '',
+        shelfLifeMonths: '',
+        storageConditions: '',
+        suggestedPackaging: '',
+        description: String(fm.description ?? ''),
+        safetyPrecautions: String(fm.safety_precautions ?? ''),
+        equipmentRequired: String(fm.equipment_required ?? ''),
+        finalSpecs: String(fm.final_specs ?? ''),
+        notes: String(fm.notes ?? ''),
+        ingredients: ings.length > 0 ? ings : [{ itemId: rawItems[0]?.id || '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
+        steps: sts.length > 0 ? sts : [{ ...DEFAULT_PREP_STEP }],
+      });
+      setNewFImageFile(null);
+      setEditingFormulaId(formulaId);
+      setCreateOpen(true);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    } finally {
+      setLoadingEditId(null);
+    }
+  };
+
+  const handleActivateVersion = async (formulaId: string, versionNo: number) => {
+    try {
+      await apiFetch(`/api/v1/formulations/${formulaId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'activate_version', versionNo }),
+      });
+      toast(isAr ? `تم تفعيل الإصدار v${versionNo} كإصدار معتمد` : `Version v${versionNo} activated`, 'success');
+      await openDetail(formulaId, scaleKg);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      if (deleteTarget.kind === 'formula') {
+        await apiFetch(`/api/v1/formulations/${deleteTarget.id}`, { method: 'DELETE' });
+        toast(isAr ? 'تم حذف التركيبة بنجاح' : 'Formulation deleted', 'success');
+        if (selectedId === deleteTarget.id) closeDetail();
+        await load();
+      } else if (deleteTarget.kind === 'version' && deleteTarget.parentId) {
+        await apiFetch(`/api/v1/formulations/${deleteTarget.parentId}?versionId=${encodeURIComponent(deleteTarget.id)}`, {
+          method: 'DELETE',
+        });
+        toast(isAr ? 'تم حذف الإصدار بنجاح' : 'Version deleted', 'success');
+        await openDetail(deleteTarget.parentId, scaleKg);
+        void load();
+      } else if (deleteTarget.kind === 'category') {
+        await apiFetch(`/api/v1/formulations?entity=category&id=${encodeURIComponent(deleteTarget.id)}`, {
+          method: 'DELETE',
+        });
+        toast(isAr ? 'تم حذف التصنيف بنجاح' : 'Category deleted', 'success');
+        await load();
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error', 'error');
+    }
+  };
+
+  const handleNewFormulaImageFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast(isAr ? 'يرجى اختيار ملف صورة صالح (JPG / PNG / WebP)' : 'Please choose a valid image file', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast(isAr ? 'الحد الأقصى لحجم الصورة 5 ميجابايت' : 'Max image size is 5 MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setNewFImageFile({ dataUrl: String(reader.result), fileName: file.name, mimeType: file.type });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFormulaImageUpload = (formulaId: string, file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast(isAr ? 'يرجى اختيار ملف صورة صالح' : 'Invalid image file', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast(isAr ? 'الحد الأقصى لحجم الصورة 5 ميجابايت' : 'Max image size is 5 MB', 'error');
+      return;
+    }
+    setUploadingImg(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const dataUrl = String(reader.result);
+        await apiFetch('/api/v1/media', {
+          method: 'POST',
+          body: JSON.stringify({
+            entityType: 'formulation',
+            entityId: formulaId,
+            fileName: file.name,
+            mimeType: file.type,
+            dataUrl,
+            isPrimary: true,
+          }),
+        });
+        setDetail((prev) =>
+          prev && prev.formula && typeof prev.formula === 'object'
+            ? { ...prev, formula: { ...(prev.formula as Record<string, unknown>), image_url: dataUrl } }
+            : prev
+        );
+        toast(isAr ? 'تم رفع وحفظ صورة التركيبة بنجاح' : 'Formulation image saved', 'success');
+        void load();
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'Upload failed', 'error');
+      } finally {
+        setUploadingImg(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   // New Version Modal
   const [versionOpen, setVersionOpen] = useState(false);
@@ -722,7 +930,7 @@ export function FormulationsView() {
         apiFetch<{
           formulations: FormulaRow[];
           tierCounts?: { all: number; vip: number; medium: number; economy: number };
-          categories: { code: string; department: string; name_ar: string; name_en: string }[];
+          categories: { id: string; code: string; department: string; name_ar: string; name_en: string }[];
         }>(
           `/api/v1/formulations?department=${deptFilter}&qualityTier=${qualityFilter}&search=${encodeURIComponent(search || globalSearch)}`
         ),
@@ -826,6 +1034,7 @@ export function FormulationsView() {
 
   const closeDetail = () => {
     setSelectedId(null);
+    setDetailTab('ingredients');
     setDetail(null);
     setDiffResult(null);
     setScaleUnit('kg');
@@ -899,6 +1108,21 @@ export function FormulationsView() {
   };
 
   const totalPct = newF.ingredients.reduce((acc, i) => acc + (Number(i.percentage) || 0), 0);
+  const modalDept = (activeWorld || newF.department) as 'detergents' | 'cosmetics' | 'perfumes';
+  const modalWorld = WORLD_MAP[modalDept];
+  const modalAccent = modalWorld?.hex || 'var(--accent)';
+  const modalPreviewImg = newFImageFile?.dataUrl || newF.imageUrl.trim() || modalWorld?.img || '/images/hero-lab.png';
+  const modalBatchKg = Math.max(0, Number(newF.baseBatchSizeKg) || 0);
+  const modalDensity = Number(newF.densityGPerMl) || 0;
+  const modalVolumeL = modalBatchKg > 0 && modalDensity > 0 ? modalBatchKg / modalDensity : null;
+  const modalEstCostPerKg = newF.ingredients.reduce((acc, ing) => {
+    const raw = rawItems.find((r) => r.id === ing.itemId);
+    const pct = Number(ing.percentage) || 0;
+    const cost = raw ? Number(raw.avg_cost) || 0 : 0;
+    return acc + (pct / 100) * cost;
+  }, 0);
+  const modalEstCostPerL = modalDensity > 0 ? modalEstCostPerKg * modalDensity : null;
+  const modalEstBatchCost = modalEstCostPerKg * modalBatchKg;
 
   const handleCreateFormula = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -914,35 +1138,93 @@ export function FormulationsView() {
           temperatureC: Math.min(300, Math.max(-20, Number(s.temperatureC) || 25)),
           equipment: (s.equipment || '').trim(),
         }));
-      await apiFetch('/api/v1/formulations', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...newF,
-          department: activeWorld || newF.department,
-          ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1, percentage: Number(i.percentage) })),
-          steps: sanitizedSteps,
-        }),
-      });
-      toast(locale === 'ar' ? 'تم إنشاء التركيبة وخطوات التحضير واعتماد الإصدار v1 بنجاح!' : 'Formulation & preparation steps created and v1 approved!', 'success');
+
+      const structuredSpecsParts = [
+        newF.targetPh.trim() ? `pH: ${newF.targetPh.trim()}` : '',
+        newF.targetViscosity.trim() ? `${isAr ? 'اللزوجة' : 'Viscosity'}: ${newF.targetViscosity.trim()}` : '',
+        newF.appearanceAndScent.trim() ? `${isAr ? 'المظهر والرائحة' : 'Appearance/Scent'}: ${newF.appearanceAndScent.trim()}` : '',
+        newF.finalSpecs.trim(),
+      ].filter(Boolean);
+      const composedFinalSpecs = structuredSpecsParts.join(' · ').slice(0, 1000);
+
+      const structuredNotesParts = [
+        newF.shelfLifeMonths.trim() ? `${isAr ? 'الصلاحية' : 'Shelf life'}: ${newF.shelfLifeMonths.trim()} ${isAr ? 'شهر' : 'mo'}` : '',
+        newF.suggestedPackaging.trim() ? `${isAr ? 'العبوة المقترحة' : 'Packaging'}: ${newF.suggestedPackaging.trim()}` : '',
+        newF.storageConditions.trim() ? `${isAr ? 'التخزين' : 'Storage'}: ${newF.storageConditions.trim()}` : '',
+        newF.notes.trim(),
+      ].filter(Boolean);
+      const composedNotes = structuredNotesParts.join(' · ').slice(0, 2000);
+
+      const payload = {
+        code: newF.code,
+        nameAr: newF.nameAr,
+        nameEn: newF.nameEn,
+        department: modalDept,
+        subcategory: newF.subcategory,
+        qualityTier: newF.qualityTier,
+        status: newF.status || 'approved',
+        imageUrl: newFImageFile ? (editingFormulaId ? undefined : '') : newF.imageUrl.trim(),
+        changeSummary: newF.changeSummary.trim() || (isAr ? 'الإصدار المعتمد' : 'Approved formulation'),
+        baseBatchSizeKg: newF.baseBatchSizeKg,
+        densityGPerMl: newF.densityGPerMl,
+        description: newF.description,
+        safetyPrecautions: newF.safetyPrecautions,
+        equipmentRequired: newF.equipmentRequired,
+        finalSpecs: composedFinalSpecs,
+        notes: composedNotes,
+        ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1, percentage: Number(i.percentage) })),
+        steps: sanitizedSteps,
+      };
+
+      let savedId = editingFormulaId || undefined;
+      if (editingFormulaId) {
+        await apiFetch(`/api/v1/formulations/${editingFormulaId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        const created = await apiFetch<{ id?: string }>('/api/v1/formulations', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        savedId = created?.id;
+      }
+
+      if (newFImageFile && savedId) {
+        try {
+          await apiFetch('/api/v1/media', {
+            method: 'POST',
+            body: JSON.stringify({
+              entityType: 'formulation',
+              entityId: savedId,
+              fileName: newFImageFile.fileName,
+              mimeType: newFImageFile.mimeType,
+              dataUrl: newFImageFile.dataUrl,
+              isPrimary: true,
+            }),
+          });
+        } catch {
+          toast(isAr ? 'تم حفظ التركيبة ولكن تعذر رفع الصورة المرفقة' : 'Formula saved, image upload failed', 'error');
+        }
+      }
+
+      toast(
+        editingFormulaId
+          ? isAr ? 'تم حفظ جميع تعديلات التركيبة بنجاح!' : 'Formulation changes saved!'
+          : locale === 'ar' ? 'تم إنشاء التركيبة وخطوات التحضير واعتماد الإصدار v1 بنجاح!' : 'Formulation & preparation steps created and v1 approved!',
+        'success'
+      );
+      const editedTarget = editingFormulaId;
       setCreateOpen(false);
-      setNewF({
-        code: '',
-        nameAr: '',
-        nameEn: '',
-        department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes',
-        subcategory: activeWorld === 'cosmetics' ? 'serum' : activeWorld === 'perfumes' ? 'edp' : 'dish_liquid',
-        qualityTier: 'medium' as FormulationQualityTier,
-        baseBatchSizeKg: '100',
-        densityGPerMl: '1.03',
-        description: '',
-        safetyPrecautions: 'ارتداء القفازات والنظارة الواقية وتهوية منطقة الخلط.',
-        equipmentRequired: 'خلاط ستانلس 316L، مقياس pH رقمي',
-        finalSpecs: 'pH متعادل، مظهر شفاف متجانس',
-        notes: '',
-        ingredients: [{ itemId: rawItems[0]?.id || '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
-        steps: [{ ...DEFAULT_PREP_STEP }],
-      });
-      void load();
+      setEditingFormulaId(null);
+      setNewFImageFile(null);
+      const resetDept = (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes';
+      const firstSub = categories.find((c) => c.department === resetDept)?.code;
+      setNewF(buildEmptyFormula(resetDept, firstSub, rawItems[0]?.id));
+      await load();
+      if (editedTarget && selectedId === editedTarget) {
+        await openDetail(editedTarget, scaleKg);
+      }
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Error', 'error');
     }
@@ -984,12 +1266,20 @@ export function FormulationsView() {
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/api/v1/formulations', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'add_category', ...newCat, department: activeWorld || newCat.department }),
-      });
-      toast(locale === 'ar' ? 'تمت إضافة التصنيف الفرعي بنجاح' : 'Custom subcategory added', 'success');
-      setCatOpen(false);
+      if (editingCatId) {
+        await apiFetch('/api/v1/formulations', {
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'update_category', id: editingCatId, ...newCat }),
+        });
+        toast(isAr ? 'تم تعديل التصنيف الفرعي بنجاح' : 'Category updated', 'success');
+        setEditingCatId(null);
+      } else {
+        await apiFetch('/api/v1/formulations', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'add_category', ...newCat, department: activeWorld || newCat.department }),
+        });
+        toast(locale === 'ar' ? 'تمت إضافة التصنيف الفرعي بنجاح' : 'Custom subcategory added', 'success');
+      }
       setNewCat({ code: '', department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes', nameAr: '', nameEn: '' });
       void load();
     } catch (err) {
@@ -1082,17 +1372,9 @@ export function FormulationsView() {
       {!isDetailPage ? (
         <>
           <SectionHeader
-            title={isAr ? 'محرك التركيبات الصناعية' : 'Industrial Formulation Engine'}
-            subtitle={
-              activeWorld
-                ? isAr
-                  ? `تركيبات ${WORLD_MAP[activeWorld].shortAr} — تغيير حجم الدفعة تلقائيًا، تحويل الكتلة والحجم بالكثافة، وإدارة الإصدارات`
-                  : `${WORLD_MAP[activeWorld].shortEn} formulations — auto-scaling, density mass↔volume & version history`
-                : isAr
-                  ? 'تكبير تلقائي للدفعات، تحويل الكتلة والحجم بالكثافة، وإدارة الإصدارات'
-                  : 'Auto-scaling, density-aware mass↔volume & version diff'
-            }
-            icon={<Icon3D name="formulations" className="h-7 w-7" />}
+            title={isAr ? 'التركيبات الصناعية' : 'Formulations'}
+            subtitle={isAr ? 'المعادلات والتحجيم ودرجات الجودة' : 'Formulas, batch scaling & quality tiers'}
+            icon={<Icon3D name="formulations" className="h-6 w-6" />}
             actions={
               <>
                 <ViewToggle sectionCode="formulations" />
@@ -1107,7 +1389,7 @@ export function FormulationsView() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCreateOpen(true)}
+                  onClick={openCreateModal}
                   className="bravo-btn bravo-btn-primary rounded-xl h-9 px-3.5 text-xs inline-flex items-center gap-1.5"
                 >
                   <Icon3D name="plus" size="sm" glow={false} />
@@ -1117,114 +1399,43 @@ export function FormulationsView() {
             }
           />
 
-      {/* Department Filter Tabs (locked inside dedicated world) + Search */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {activeWorld ? (
-          <DeptBadge department={activeWorld} />
-        ) : (
-          <SegmentedTabs
-            layoutId="formulations-dept-tabs"
-            value={deptFilter}
-            onChange={setDeptFilter}
-            options={[
-              { id: 'all', label: tr('all'), color: 'var(--accent)' },
-              { id: 'detergents', label: tr('detergents'), color: 'var(--dept-detergents)' },
-              { id: 'cosmetics', label: tr('cosmetics'), color: 'var(--dept-cosmetics)' },
-              { id: 'perfumes', label: tr('perfumes'), color: 'var(--dept-perfumes)' },
-            ]}
+      {/* Unified Single Toolbar: Quality Tier Pills + (optional Dept Filter) + Search */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border p-2.5 sm:px-3"
+        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!activeWorld && (
+            <SegmentedTabs
+              layoutId="formulations-dept-tabs"
+              value={deptFilter}
+              onChange={setDeptFilter}
+              options={[
+                { id: 'all', label: tr('all'), color: 'var(--accent)' },
+                { id: 'detergents', label: tr('detergents'), color: 'var(--dept-detergents)' },
+                { id: 'cosmetics', label: tr('cosmetics'), color: 'var(--dept-cosmetics)' },
+                { id: 'perfumes', label: tr('perfumes'), color: 'var(--dept-perfumes)' },
+              ]}
+            />
+          )}
+          <QualityTierFilterDropdown
+            value={qualityFilter}
+            onChange={setQualityFilter}
+            counts={tierCounts}
           />
-        )}
-        <div className="flex gap-2">
+        </div>
+        <div className="flex items-center gap-1.5 w-full sm:w-auto">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void load()}
-            placeholder={locale === 'ar' ? 'ابحث بالكود أو الاسم...' : 'Search code or name...'}
-            className="bravo-input px-3.5 py-2 text-xs w-full sm:w-60"
+            placeholder={locale === 'ar' ? 'بحث بالكود أو الاسم...' : 'Search code or name...'}
+            className="bravo-input px-3 py-1.5 text-xs flex-1 sm:w-52"
           />
-          <button type="button" onClick={() => void load()} className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-bold">
+          <button type="button" onClick={() => void load()} className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-xs font-bold shrink-0">
             {locale === 'ar' ? 'بحث' : 'Search'}
           </button>
-        </div>
-      </div>
-
-      {/* Quality Tier Filter Bar (VIP High / Medium / Commercial Economy) */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border p-2.5 sm:px-3.5"
-        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex items-center gap-2 text-xs font-extrabold" style={{ color: 'var(--text-secondary)' }}>
-          <Icon3D name="award" size="sm" glow={false} />
-          <span>{isAr ? 'تصنيف درجة الجودة:' : 'Quality Tier:'}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              {
-                id: 'all' as const,
-                label: isAr ? 'الكل' : 'All Tiers',
-                count: tierCounts.all,
-                grad: 'linear-gradient(135deg, #475569 0%, #1e293b 100%)',
-                border: 'rgba(148,163,184,0.45)',
-                icon: 'sparkles' as const,
-              },
-              {
-                id: 'vip' as const,
-                label: isAr ? 'عالية VIP' : 'VIP High',
-                count: tierCounts.vip,
-                grad: FORMULATION_QUALITY_TIERS.vip.badgeGradient,
-                border: FORMULATION_QUALITY_TIERS.vip.borderHex,
-                icon: 'award' as const,
-              },
-              {
-                id: 'medium' as const,
-                label: isAr ? 'متوسطة' : 'Medium',
-                count: tierCounts.medium,
-                grad: FORMULATION_QUALITY_TIERS.medium.badgeGradient,
-                border: FORMULATION_QUALITY_TIERS.medium.borderHex,
-                icon: 'star' as const,
-              },
-              {
-                id: 'economy' as const,
-                label: isAr ? 'شعبية تجارية' : 'Commercial',
-                count: tierCounts.economy,
-                grad: FORMULATION_QUALITY_TIERS.economy.badgeGradient,
-                border: FORMULATION_QUALITY_TIERS.economy.borderHex,
-                icon: 'layers' as const,
-              },
-            ]
-          ).map((t) => {
-            const active = qualityFilter === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setQualityFilter(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold transition-all cursor-pointer ${
-                  active ? 'text-white shadow-md scale-[1.02]' : 'hover:opacity-90'
-                }`}
-                style={
-                  active
-                    ? { background: t.grad, borderColor: t.border, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.32), 0 4px 12px -4px rgba(2,6,23,0.45)' }
-                    : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
-                }
-              >
-                <Icon3D name={t.icon} size="xs" glow={false} />
-                <span>{t.label}</span>
-                <span
-                  className="font-num inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-black"
-                  style={
-                    active
-                      ? { background: 'rgba(0,0,0,0.28)', color: '#fff' }
-                      : { background: 'var(--surface-pill)', color: 'var(--text-muted)' }
-                  }
-                >
-                  {fmtNum(t.count, 0)}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -1270,33 +1481,35 @@ export function FormulationsView() {
             >
               <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
                 <FullFrameImage
-                  src={f.image_url || '/images/hero-lab.png'}
+                  src={f.image_url || WORLD_MAP[f.department as IndustrialWorld]?.img || '/images/hero-lab.png'}
                   alt={locale === 'ar' ? f.name_ar : f.name_en}
                   zoomable
                   className="h-full w-full"
                 />
                 <div
                   className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
-                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.5) 0%, rgba(5,7,12,0) 100%)' }}
+                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.52) 0%, rgba(5,7,12,0) 100%)' }}
                 />
-                <div className="pointer-events-none absolute top-3 start-3 z-20 flex items-center gap-1.5">
-                  <DeptBadge department={f.department} />
+                <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex items-center gap-1.5">
+                  {!activeWorld && <DeptBadge department={f.department} />}
                   <span className="rounded-full bg-black/65 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/20">
                     v{f.current_version}
                   </span>
                 </div>
-                <div className="pointer-events-none absolute top-3 end-3 z-20">
+                <div className="pointer-events-none absolute top-2.5 end-2.5 z-20">
                   <StatusBadge status={f.status} />
                 </div>
               </div>
-              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-num text-amber-400 font-bold tracking-wide">{f.code}</span>
+                    <span className="bravo-code-chip" dir="ltr">{f.code}</span>
                     <QualityTierBadge tier={f.quality_tier} size="xs" />
                   </div>
-                  <h3 className="text-base font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
-                  <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description || '—'}</p>
+                  <h3 className="text-[15px] font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
+                  {f.description && (
+                    <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description}</p>
+                  )}
                 </div>
                 <div className="grid grid-cols-3 gap-2 rounded-2xl p-3 text-center border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                   <div>
@@ -1312,14 +1525,31 @@ export function FormulationsView() {
                     <div className="font-num text-xs font-extrabold mt-0.5">{fmtNum(f.ingredient_count, 0)}</div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void openDetail(f.id)}
-                  className="bravo-btn bravo-btn-primary w-full rounded-xl py-2.5 text-xs flex items-center justify-center gap-1.5"
-                >
-                  <Icon3D name="scale" className="h-4 w-4" glow={false} />
-                  {locale === 'ar' ? 'فتح التركيبة والتكبير والإصدارات' : 'Open, Scale & Versions'}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void openDetail(f.id)}
+                    className="bravo-btn bravo-btn-primary flex-1 rounded-xl py-2.5 text-xs flex items-center justify-center gap-1.5"
+                  >
+                    <Icon3D name="scale" className="h-4 w-4" glow={false} />
+                    {locale === 'ar' ? 'فتح التركيبة' : 'Open Formula'}
+                  </button>
+                  <RowActionButtons
+                    size="sm"
+                    disabled={loadingEditId === f.id}
+                    onEdit={() => void openEditFormula(f.id)}
+                    onDelete={() =>
+                      setDeleteTarget({
+                        kind: 'formula',
+                        id: f.id,
+                        name: `${f.code} — ${isAr ? f.name_ar : f.name_en}`,
+                        warning: isAr
+                          ? 'سيتم حذف التركيبة مع كافة إصداراتها ومكوّناتها وخطوات تحضيرها، وتحرير أي حجز مخزني مرتبط بها بأمان.'
+                          : 'Deletes this formulation, all versions, ingredients, and prep steps, releasing any linked stock reservations.',
+                      })
+                    }
+                  />
+                </div>
               </div>
             </div>
             );
@@ -1331,7 +1561,14 @@ export function FormulationsView() {
           enablePrint
           columns={[
             {
-              key: 'img', header: 'الصورة', render: (r) => <ZoomableThumb src={r.image_url} alt={r.name_ar} />,
+              key: 'img',
+              header: 'الصورة',
+              render: (r) => (
+                <ZoomableThumb
+                  src={r.image_url || WORLD_MAP[r.department as IndustrialWorld]?.img || '/images/hero-lab.png'}
+                  alt={r.name_ar}
+                />
+              ),
             },
             { key: 'code', header: 'الكود', sortValue: (r) => r.code, render: (r) => <span className="bravo-code-chip" dir="ltr">{r.code}</span> },
             {
@@ -1350,7 +1587,9 @@ export function FormulationsView() {
               sortValue: (r) => FORMULATION_QUALITY_TIERS[normalizeQualityTier(r.quality_tier)].rank,
               render: (r) => <QualityTierBadge tier={r.quality_tier} compact size="xs" />,
             },
-            { key: 'dept', header: 'القسم', render: (r) => <DeptBadge department={r.department} /> },
+            ...(!activeWorld
+              ? [{ key: 'dept', header: 'القسم', render: (r: FormulaRow) => <DeptBadge department={r.department} /> }]
+              : []),
             {
               key: 'ver', header: 'الإصدار', align: 'center',
               render: (r) => (
@@ -1368,14 +1607,31 @@ export function FormulationsView() {
             {
               key: 'act', header: 'إجراء', align: 'center',
               render: (r) => (
-                <button
-                  type="button"
-                  onClick={() => void openDetail(r.id)}
-                  className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold hover:bg-white/10"
-                  style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}
-                >
-                  <Icon3D name="eye" size="sm" glow={false} /> فتح
-                </button>
+                <div className="inline-flex items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void openDetail(r.id)}
+                    className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold hover:bg-white/10"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}
+                  >
+                    <Icon3D name="eye" size="xs" glow={false} /> {isAr ? 'فتح' : 'Open'}
+                  </button>
+                  <RowActionButtons
+                    size="xs"
+                    disabled={loadingEditId === r.id}
+                    onEdit={() => void openEditFormula(r.id)}
+                    onDelete={() =>
+                      setDeleteTarget({
+                        kind: 'formula',
+                        id: r.id,
+                        name: `${r.code} — ${isAr ? r.name_ar : r.name_en}`,
+                        warning: isAr
+                          ? 'سيتم حذف التركيبة مع كافة إصداراتها ومكوّناتها وخطوات تحضيرها نهائياً.'
+                          : 'Permanently deletes this formulation and all versions.',
+                      })
+                    }
+                  />
+                </div>
               ),
             },
           ]}
@@ -1422,6 +1678,24 @@ export function FormulationsView() {
 
             {detFormula && detScaled && (
               <div className="flex flex-wrap items-center gap-2">
+                <RowActionButtons
+                  size="sm"
+                  showLabels
+                  editLabel={isAr ? 'تعديل التركيبة' : 'Edit Formula'}
+                  deleteLabel={isAr ? 'حذف' : 'Delete'}
+                  disabled={loadingEditId === detFormula.id}
+                  onEdit={() => void openEditFormula(detFormula.id)}
+                  onDelete={() =>
+                    setDeleteTarget({
+                      kind: 'formula',
+                      id: detFormula.id,
+                      name: `${detFormula.code} — ${isAr ? detFormula.name_ar : detFormula.name_en}`,
+                      warning: isAr
+                        ? 'سيتم حذف التركيبة بالكامل مع جميع إصداراتها ومكوّناتها وخطوات التحضير وأي أوامر تشغيل مرتبطة بها.'
+                        : 'Deletes this formulation, all versions, ingredients, SOP steps, and linked orders.',
+                    })
+                  }
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -1486,22 +1760,42 @@ export function FormulationsView() {
                 }}
               >
 
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                  <div className="flex items-start gap-4 min-w-0">
-                    <div
-                      className="w-32 sm:w-44 aspect-[11/6] shrink-0 rounded-2xl overflow-hidden border-2 bg-[#06080d] shadow-lg"
-                      style={{ borderColor: activeAccent }}
-                    >
-                      <ZoomableThumb
-                        src={detFormula.image_url || detWorld?.img || '/images/hero-lab.png'}
-                        alt={isAr ? detFormula.name_ar : detFormula.name_en}
-                        className="h-full w-full"
-                      />
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                      <div
+                        className="w-32 sm:w-44 aspect-[11/6] rounded-2xl overflow-hidden border bg-[#06080d] shadow-md"
+                        style={{ borderColor: `color-mix(in srgb, ${activeAccent} 55%, var(--border-subtle))` }}
+                      >
+                        <ZoomableThumb
+                          src={detFormula.image_url || detWorld?.img || '/images/hero-lab.png'}
+                          alt={isAr ? detFormula.name_ar : detFormula.name_en}
+                          className="h-full w-full"
+                        />
+                      </div>
+                      <label
+                        className="no-print cursor-pointer inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors hover:bg-white/5"
+                        style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)', background: 'var(--bg-surface)' }}
+                      >
+                        <Icon3D name="upload" size="xs" glow={false} />
+                        <span>{uploadingImg ? (isAr ? 'جاري الرفع...' : 'Uploading...') : (isAr ? 'تغيير الصورة' : 'Change photo')}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingImg}
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleFormulaImageUpload(detFormula.id, f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
                     </div>
 
-                    <div className="min-w-0 space-y-2">
+                    <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <DeptBadge department={detFormula.department} />
+                        {!activeWorld && <DeptBadge department={detFormula.department} />}
                         <span
                           className="font-num inline-flex items-center rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
                           style={{
@@ -1582,74 +1876,35 @@ export function FormulationsView() {
                   </div>
                 </div>
 
-                {/* Live Quality Tier Classification Strip (VIP / Medium / Commercial Economy) */}
-                {(() => {
-                  const curTier = normalizeQualityTier(detFormula.quality_tier);
-                  const curMeta = FORMULATION_QUALITY_TIERS[curTier];
-                  return (
-                    <div
-                      className="mt-4 pt-3.5 border-t flex flex-col md:flex-row md:items-center justify-between gap-3"
-                      style={{ borderColor: 'var(--border-subtle)' }}
-                    >
-                      <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-                        <span
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-white shadow-sm"
-                          style={{ background: curMeta.badgeGradient, borderColor: curMeta.borderHex }}
-                        >
-                          <Icon3D
-                            name={curTier === 'vip' ? 'award' : curTier === 'medium' ? 'star' : 'layers'}
-                            size="sm"
-                            glow={false}
-                          />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-                            <span>{isAr ? `درجة جودة التركيبة: ${curMeta.labelAr}` : `Quality Tier: ${curMeta.labelEn}`}</span>
-                            <span
-                              className="font-num rounded-full px-2 py-0.5 text-[10px] font-bold border"
-                              style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
-                            >
-                              {isAr ? `هامش ربح مقترح: ${curMeta.targetMarginHint}` : `Suggested margin: ${curMeta.targetMarginHint}`}
-                            </span>
-                          </div>
-                          <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                            {isAr ? curMeta.taglineAr : curMeta.taglineEn}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0 no-print">
-                        {FORMULATION_QUALITY_TIER_LIST.map((tm) => {
-                          const isCur = tm.code === curTier;
-                          return (
-                            <button
-                              key={tm.code}
-                              type="button"
-                              disabled={qualitySaving || isCur}
-                              onClick={() => void changeFormulaQualityTier(detFormula.id, tm.code)}
-                              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-extrabold transition-all ${
-                                isCur ? 'text-white shadow-sm cursor-default' : 'cursor-pointer hover:opacity-90 disabled:opacity-50'
-                              }`}
-                              style={
-                                isCur
-                                  ? { background: tm.badgeGradient, borderColor: tm.borderHex }
-                                  : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
-                              }
-                            >
-                              <Icon3D
-                                name={tm.code === 'vip' ? 'award' : tm.code === 'medium' ? 'star' : 'layers'}
-                                size="xs"
-                                glow={false}
-                              />
-                              <span>{isAr ? tm.shortAr : tm.shortEn}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
+                {/* Unified 3-Card Quality Tier Selector (identical across all modules) */}
+                <div className="mt-4 pt-3.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <QualityTierSelector
+                    value={detFormula.quality_tier}
+                    disabled={qualitySaving}
+                    compact
+                    onChange={(nextTier) => void changeFormulaQualityTier(detFormula.id, nextTier)}
+                    headerLabel={isAr ? 'درجة جودة التركيبة (التصنيف التجاري)' : 'Formulation Quality Tier'}
+                  />
+                </div>
               </div>
 
+              {/* Clean 4-Tab Detail Navigation (all sections automatically expand when printing) */}
+              <div className="no-print overflow-x-auto">
+                <SegmentedTabs
+                  layoutId="formula-detail-tabs"
+                  value={detailTab}
+                  onChange={(v) => setDetailTab(v as 'ingredients' | 'sop' | 'safety_qc' | 'versions')}
+                  options={[
+                    { id: 'ingredients', label: isAr ? 'الخامات والتحجيم' : 'Ingredients & Scale', icon: <Icon3D name="formulations" size="xs" glow={false} />, badge: detScaled.ingredients.length },
+                    { id: 'sop', label: isAr ? 'خطوات التحضير (SOP)' : 'SOP Steps', icon: <Icon3D name="layers" size="xs" glow={false} />, badge: detSteps.length },
+                    { id: 'safety_qc', label: isAr ? 'الجودة والسلامة' : 'Safety & QC', icon: <Icon3D name="shield" size="xs" glow={false} /> },
+                    { id: 'versions', label: isAr ? 'الإصدارات' : 'Versions', icon: <Icon3D name="history" size="xs" glow={false} />, badge: detVersions.length },
+                  ]}
+                />
+              </div>
+
+              {/* TAB 1: Auto-Scaling + KPI Summary + Scaled Ingredients Table */}
+              <div className={detailTab === 'ingredients' ? 'space-y-5' : 'hidden print:block space-y-5'}>
               {/* 2. Full-Width Interactive Auto-Scaling Engine */}
               <div
                 className="bravo-card p-5 space-y-4 no-print"
@@ -2511,12 +2766,13 @@ export function FormulationsView() {
                   </table>
                 </div>
               </div>
+              </div>
 
-              {/* 5. Preparation Timeline (SOP) & Safety / Equipment / Quality Specs */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+              {/* TAB 2: Preparation Steps Timeline (SOP) */}
+              <div className={detailTab === 'sop' ? 'space-y-5' : 'hidden print:block space-y-5'}>
                 {/* Preparation Steps Timeline — Unified Shell */}
                 <div
-                  className="bravo-table-shell xl:col-span-7"
+                  className="bravo-table-shell"
                   style={{ '--table-accent': activeAccent } as React.CSSProperties}
                 >
                   <div className="bravo-table-bar p-5 pb-4 space-y-3.5">
@@ -2806,12 +3062,13 @@ export function FormulationsView() {
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* Right Column: Safety (GMP) + Equipment Checklist + Final QC Table */}
-                <div className="xl:col-span-5 space-y-5">
+              {/* TAB 3: Safety (GMP) + Equipment Checklist + Final QC Table */}
+              <div className={detailTab === 'safety_qc' ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start' : 'hidden print:block space-y-5'}>
                   {/* Safety Precautions (GMP) — Bold Solid Gradient Header */}
                   <div
-                    className="bravo-table-shell"
+                    className="bravo-table-shell lg:col-span-2"
                     style={{
                       '--table-accent': isFlammableSafety ? '#e11d48' : '#d97706',
                       borderColor: isFlammableSafety ? '#be123c' : '#b45309',
@@ -3038,9 +3295,10 @@ export function FormulationsView() {
                       <p className="p-5 text-xs text-center" style={{ color: 'var(--text-muted)' }}>—</p>
                     )}
                   </div>
-                </div>
               </div>
 
+              {/* TAB 4: Version History & Side-by-Side Diff */}
+              <div className={detailTab === 'versions' ? 'space-y-5' : 'hidden print:block space-y-5'}>
               {/* 6. Version History & Side-by-Side Diff — Unified Luxury Table */}
               <div
                 className="bravo-table-shell"
@@ -3144,6 +3402,31 @@ export function FormulationsView() {
                           <span className="bravo-unit-tag">/ {isAr ? 'كجم' : 'kg'}</span>
                         </span>
                       </div>
+                      <div className="flex items-center justify-end gap-1.5 pt-1">
+                        {Number(detFormula.current_version) !== Number(v.version_no) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleActivateVersion(detFormula.id, v.version_no)}
+                            className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-bold"
+                            style={{ borderColor: activeAccent, color: activeAccent }}
+                          >
+                            {isAr ? 'تفعيل هذا الإصدار' : 'Activate'}
+                          </button>
+                        )}
+                        {detVersions.length > 1 && (
+                          <RowActionButtons
+                            size="xs"
+                            onDelete={() =>
+                              setDeleteTarget({
+                                kind: 'version',
+                                id: v.id,
+                                parentId: detFormula.id,
+                                name: `${detFormula.code} — v${v.version_no}`,
+                              })
+                            }
+                          />
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -3162,6 +3445,7 @@ export function FormulationsView() {
                         </th>
                         <th className="text-start w-44">{isAr ? 'المُعتمِد' : 'Approved By'}</th>
                         <th className="text-center w-32">{isAr ? 'التاريخ' : 'Date'}</th>
+                        <th className="text-center w-28 no-print">{isAr ? 'إجراءات' : 'Actions'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3228,6 +3512,33 @@ export function FormulationsView() {
                                 {formatVersionDate(v.created_at)}
                               </span>
                             </span>
+                          </td>
+                          <td className="text-center whitespace-nowrap no-print">
+                            <div className="inline-flex items-center justify-center gap-1.5">
+                              {Number(detFormula.current_version) !== Number(v.version_no) && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleActivateVersion(detFormula.id, v.version_no)}
+                                  className="rounded-lg border px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
+                                  style={{ borderColor: activeAccent, color: activeAccent }}
+                                >
+                                  {isAr ? 'تفعيل' : 'Activate'}
+                                </button>
+                              )}
+                              {detVersions.length > 1 && (
+                                <RowActionButtons
+                                  size="xs"
+                                  onDelete={() =>
+                                    setDeleteTarget({
+                                      kind: 'version',
+                                      id: v.id,
+                                      parentId: detFormula.id,
+                                      name: `${detFormula.code} — v${v.version_no}`,
+                                    })
+                                  }
+                                />
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -3320,165 +3631,414 @@ export function FormulationsView() {
                   </div>
                 )}
               </div>
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Create New Formulation Modal */}
+      {/* Create / Full Edit Formulation Modal — Harmonized Department Palette + Image Upload + Full Details */}
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title={locale === 'ar' ? 'إنشاء تركيبة صناعية جديدة' : 'Create New Formulation'}
-        subtitle={locale === 'ar' ? 'إدخال المعادلة (100.00%) وطريقة التحضير (خطوات SOP) والسلامة والمواصفات' : 'Define a balanced 100.00% formula, SOP preparation steps, safety & specs'}
+        onClose={() => { setCreateOpen(false); setEditingFormulaId(null); }}
+        title={
+          editingFormulaId
+            ? isAr ? 'تعديل التركيبة الصناعية بالكامل' : 'Edit Full Formulation'
+            : locale === 'ar' ? 'إنشاء تركيبة صناعية جديدة' : 'Create New Formulation'
+        }
+        subtitle={
+          editingFormulaId
+            ? isAr ? 'تعديل مباشر لكل البيانات · الصورة · الحالة · درجة الجودة · المكونات · خطوات التحضير · المواصفات' : 'Edit identity · photo · status · quality tier · ingredients · SOP steps · specs'
+            : locale === 'ar' ? 'الصورة · الهوية · درجة الجودة · المكونات (100%) · خطوات SOP · المواصفات الكاملة' : 'Photo · Identity · Quality tier · 100% formula · SOP steps · Full specs'
+        }
         icon={<Icon3D name="formulations" className="h-5 w-5" glow={false} />}
-        accent="#7c3aed"
-        maxWidth="max-w-4xl"
+        accent={modalAccent}
+        maxWidth="max-w-5xl"
       >
         <form onSubmit={handleCreateFormula} className="space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="font-bold block mb-1">الكود</label>
-              <input required value={newF.code} onChange={(e) => setNewF({ ...newF, code: e.target.value })} placeholder="FM-DET-105" dir="ltr" className="bravo-input w-full px-3 py-2" />
-            </div>
-            <div>
-              <label className="font-bold block mb-1">القسم الرئيسي</label>
-              {activeWorld ? (
-                <div
-                  className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white flex items-center gap-2 border border-white/20"
-                  style={{ background: DEPT_BADGE_META[activeWorld].bg }}
-                >
-                  <Icon3D name="shield" size="sm" glow={false} />
-                  <span className="truncate">{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
-                </div>
-              ) : (
-                <BravoSelect
-                  value={newF.department}
-                  onChange={(e) => {
-                    const dept = e.target.value as 'detergents' | 'cosmetics' | 'perfumes';
-                    const firstSub = categories.find((c) => c.department === dept)?.code || 'general';
-                    setNewF({ ...newF, department: dept, subcategory: firstSub });
-                  }}
-                  className="bravo-input w-full px-3 py-2"
-                >
-                  <option value="detergents">قسم المنظفات</option>
-                  <option value="cosmetics">قسم مستحضرات التجميل</option>
-                  <option value="perfumes">قسم العطور</option>
-                </BravoSelect>
-              )}
-            </div>
-            <div>
-              <label className="font-bold block mb-1">التصنيف الفرعي</label>
-              <BravoSelect value={newF.subcategory} onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })} className="bravo-input w-full px-3 py-2">
-                {categories.filter((c) => c.department === (activeWorld || newF.department)).map((c) => (
-                  <option key={c.code} value={c.code}>{c.name_ar}</option>
-                ))}
-              </BravoSelect>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold block mb-1">الاسم بالعربية</label>
-              <input required value={newF.nameAr} onChange={(e) => setNewF({ ...newF, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" placeholder="منظف أرضيات برائحة الصنوبر" />
-            </div>
-            <div>
-              <label className="font-bold block mb-1">الاسم بالإنجليزية</label>
-              <input required value={newF.nameEn} onChange={(e) => setNewF({ ...newF, nameEn: e.target.value })} dir="ltr" className="bravo-input w-full px-3 py-2" placeholder="Pine Ultra Floor Cleaner" />
-            </div>
-          </div>
-
-          {/* 3-Card Quality Tier Selector (VIP High / Medium / Commercial Economy) */}
-          <div className="space-y-1.5">
-            <label className="font-bold block">
-              {isAr ? 'درجة جودة التركيبة (التصنيف التجاري)' : 'Formulation Quality Tier'}
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {FORMULATION_QUALITY_TIER_LIST.map((tm) => {
-                const selected = newF.qualityTier === tm.code;
-                return (
-                  <button
-                    key={tm.code}
-                    type="button"
-                    onClick={() => setNewF({ ...newF, qualityTier: tm.code })}
-                    className={`rounded-2xl border p-3 text-start transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                      selected ? 'text-white shadow-md scale-[1.01]' : 'hover:opacity-95'
-                    }`}
-                    style={
-                      selected
-                        ? {
-                            background: tm.badgeGradient,
-                            borderColor: tm.borderHex,
-                            boxShadow: `0 10px 22px -12px ${tm.glowRgba}, inset 0 1px 0 rgba(255,255,255,0.32)`,
-                          }
-                        : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
-                    }
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-extrabold text-xs">
-                        <Icon3D
-                          name={tm.code === 'vip' ? 'award' : tm.code === 'medium' ? 'star' : 'layers'}
-                          size="sm"
-                          glow={false}
-                        />
-                        {isAr ? tm.labelAr : tm.labelEn}
-                      </span>
-                      {selected && (
-                        <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[9px] font-black text-white">✓</span>
-                      )}
-                    </div>
-                    <p
-                      className="text-[10.5px] leading-snug"
-                      style={{ color: selected ? 'rgba(255,255,255,0.88)' : 'var(--text-muted)' }}
-                    >
-                      {isAr ? tm.taglineAr : tm.taglineEn}
-                    </p>
-                    <div
-                      className="text-[9.5px] font-num font-bold pt-0.5"
-                      style={{ color: selected ? '#fef3c7' : tm.badgeHex }}
-                    >
-                      {isAr ? `هامش مستهدف: ${tm.targetMarginHint}` : `Target margin: ${tm.targetMarginHint}`}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold block mb-1">وزن التشغيلة القياسية (كجم)</label>
-              <input type="number" step="0.1" required value={newF.baseBatchSizeKg} onChange={(e) => setNewF({ ...newF, baseBatchSizeKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
-            </div>
-            <div>
-              <label className="font-bold block mb-1">الكثافة g/ml (للتحويل إلى لتر)</label>
-              <input type="number" step="0.001" value={newF.densityGPerMl} onChange={(e) => setNewF({ ...newF, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
-            </div>
-          </div>
-
-          {/* Ingredients with live 100% check */}
-          <div className="bravo-table-shell">
-            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-              <span className="font-extrabold text-xs">جدول المكونات (يجب أن يكون المجموع 100%)</span>
+          {/* Section 01: Core Identity + Formulation Photo */}
+          <div
+            className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center gap-2">
                 <span
-                  className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
+                  className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
                   style={{
-                    background:
-                      Math.abs(totalPct - 100) <= 0.01
-                        ? 'linear-gradient(135deg, #059669, #047857)'
-                        : 'linear-gradient(135deg, #e11d48, #9f1239)',
+                    background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                    color: modalAccent,
                   }}
                 >
-                  المجموع: {totalPct.toFixed(2)}%
+                  01
                 </span>
+                <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                  {isAr ? 'البيانات الأساسية وصورة التركيبة' : 'Core Identity & Product Photo'}
+                </span>
+              </div>
+              {editingFormulaId ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {isAr ? 'الحالة:' : 'Status:'}
+                  </span>
+                  <select
+                    value={newF.status || 'approved'}
+                    onChange={(e) => setNewF({ ...newF, status: e.target.value })}
+                    className="bravo-input h-7 px-2 text-[11px] font-bold rounded-lg"
+                  >
+                    <option value="approved">{isAr ? 'معتمدة' : 'Approved'}</option>
+                    <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
+                    <option value="review">{isAr ? 'قيد المراجعة' : 'In Review'}</option>
+                    <option value="archived">{isAr ? 'مؤرشفة' : 'Archived'}</option>
+                  </select>
+                </div>
+              ) : (
+                <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {isAr ? 'الإصدار الأول v1' : 'Initial v1'}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Identity Fields (8 cols) */}
+              <div className="lg:col-span-8 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      {isAr ? 'الكود *' : 'Code *'}
+                    </label>
+                    <input
+                      required
+                      value={newF.code}
+                      onChange={(e) => setNewF({ ...newF, code: e.target.value })}
+                      placeholder={modalDept === 'cosmetics' ? 'FM-COS-205' : modalDept === 'perfumes' ? 'FM-PER-305' : 'FM-DET-105'}
+                      dir="ltr"
+                      className="bravo-input font-num w-full px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      {isAr ? 'القسم الرئيسي' : 'Department'}
+                    </label>
+                    {activeWorld ? (
+                      <div
+                        className="w-full h-[38px] px-3 rounded-xl text-[11px] font-extrabold flex items-center gap-2 border"
+                        style={{
+                          background: `color-mix(in srgb, ${modalAccent} 10%, var(--bg-surface))`,
+                          borderColor: `color-mix(in srgb, ${modalAccent} 36%, var(--border-subtle))`,
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <span className="h-2 w-2 rounded-full shrink-0" style={{ background: modalAccent }} />
+                        <span className="truncate">{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
+                      </div>
+                    ) : (
+                      <BravoSelect
+                        value={newF.department}
+                        onChange={(e) => {
+                          const dept = e.target.value as 'detergents' | 'cosmetics' | 'perfumes';
+                          const firstSub = categories.find((c) => c.department === dept)?.code || 'general';
+                          setNewF({ ...newF, department: dept, subcategory: firstSub });
+                        }}
+                        className="bravo-input w-full px-3 py-2"
+                      >
+                        <option value="detergents">قسم المنظفات</option>
+                        <option value="cosmetics">قسم مستحضرات التجميل</option>
+                        <option value="perfumes">قسم العطور</option>
+                      </BravoSelect>
+                    )}
+                  </div>
+                  <div>
+                    <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      {isAr ? 'التصنيف الفرعي' : 'Subcategory'}
+                    </label>
+                    <BravoSelect value={newF.subcategory} onChange={(e) => setNewF({ ...newF, subcategory: e.target.value })} className="bravo-input w-full px-3 py-2">
+                      {categories.filter((c) => c.department === modalDept).map((c) => (
+                        <option key={c.code} value={c.code}>{c.name_ar}</option>
+                      ))}
+                    </BravoSelect>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      {isAr ? 'الاسم بالعربية *' : 'Arabic Name *'}
+                    </label>
+                    <input
+                      required
+                      value={newF.nameAr}
+                      onChange={(e) => setNewF({ ...newF, nameAr: e.target.value })}
+                      className="bravo-input w-full px-3 py-2"
+                      placeholder={
+                        modalDept === 'cosmetics'
+                          ? 'سيروم فيتامين سي والهيالورونيك'
+                          : modalDept === 'perfumes'
+                            ? 'عطر عود ملكي أو دو بارفان'
+                            : 'منظف أرضيات برائحة الصنوبر'
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                      {isAr ? 'الاسم بالإنجليزية *' : 'English Name *'}
+                    </label>
+                    <input
+                      required
+                      value={newF.nameEn}
+                      onChange={(e) => setNewF({ ...newF, nameEn: e.target.value })}
+                      dir="ltr"
+                      className="bravo-input w-full px-3 py-2"
+                      placeholder={
+                        modalDept === 'cosmetics'
+                          ? 'Vitamin C & Hyaluronic Serum'
+                          : modalDept === 'perfumes'
+                            ? 'Royal Oud Eau de Parfum'
+                            : 'Pine Ultra Floor Cleaner'
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold block mb-1" style={{ color: 'var(--text-secondary)' }}>
+                    {isAr ? 'ملخص الإصدار الأول (سجل الاعتماد)' : 'Initial Version Summary'}
+                  </label>
+                  <input
+                    value={newF.changeSummary}
+                    onChange={(e) => setNewF({ ...newF, changeSummary: e.target.value })}
+                    className="bravo-input w-full px-3 py-2"
+                    placeholder={isAr ? 'الإصدار الأول المعتمد — عينة معملية مجازة' : 'Initial approved formula v1'}
+                  />
+                </div>
+              </div>
+
+              {/* Photo Upload & Live Full-Frame Preview (4 cols) */}
+              <div
+                className="lg:col-span-4 rounded-xl border p-2.5 space-y-2"
+                style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    {isAr ? 'صورة التركيبة / المنتج' : 'Formula Photo'}
+                  </span>
+                  <span className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {newFImageFile
+                      ? isAr ? 'مرفوعة من الجهاز' : 'Uploaded'
+                      : newF.imageUrl.trim()
+                        ? isAr ? 'رابط مخصص' : 'Custom URL'
+                        : isAr ? 'صورة القسم' : 'Default'}
+                  </span>
+                </div>
+                <div className="relative aspect-[11/6] w-full overflow-hidden rounded-lg border bg-[#06080d]" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <FullFrameImage
+                    src={modalPreviewImg}
+                    alt={newF.nameAr || 'Formula preview'}
+                    className="h-full w-full"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label
+                    className="bravo-btn flex-1 cursor-pointer rounded-lg border px-2.5 py-1.5 text-[10.5px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors hover:bg-white/5"
+                    style={{
+                      background: `color-mix(in srgb, ${modalAccent} 12%, var(--bg-elevated))`,
+                      borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <Icon3D name="upload" size="xs" glow={false} />
+                    <span>{isAr ? 'رفع صورة من الجهاز' : 'Upload Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleNewFormulaImageFile(f);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {(newFImageFile || newF.imageUrl.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewFImageFile(null);
+                        setNewF({ ...newF, imageUrl: '' });
+                      }}
+                      className="bravo-btn bravo-btn-ghost rounded-lg border px-2 py-1.5 text-[10px] font-bold shrink-0"
+                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                      title={isAr ? 'إرجاع صورة القسم الافتراضية' : 'Reset to default photo'}
+                    >
+                      {isAr ? 'افتراضي' : 'Reset'}
+                    </button>
+                  )}
+                </div>
+                {newFImageFile ? (
+                  <div className="text-[10px] truncate px-1 font-medium" style={{ color: 'var(--text-muted)' }} dir="ltr">
+                    {newFImageFile.fileName}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={newF.imageUrl}
+                    onChange={(e) => setNewF({ ...newF, imageUrl: e.target.value })}
+                    placeholder={isAr ? 'أو الصق رابط صورة https://...' : 'Or paste image URL...'}
+                    className="bravo-input w-full px-2.5 py-1 text-[10.5px]"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Section 02: Harmonized 3-Card Quality Tier Selector (Calm Subtle Tint — No Clashing Gradients) */}
+          <div
+            className="rounded-2xl border p-3.5 sm:p-4 space-y-2.5"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                style={{
+                  background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                  borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                  color: modalAccent,
+                }}
+              >
+                02
+              </span>
+              <label className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                {isAr ? 'درجة جودة التركيبة (التصنيف التجاري)' : 'Formulation Quality Tier'}
+              </label>
+            </div>
+            <QualityTierSelector
+              value={newF.qualityTier}
+              showHeader={false}
+              onChange={(tier) => setNewF({ ...newF, qualityTier: tier })}
+            />
+          </div>
+
+          {/* Section 03: Batch Size, Density & Live Cost/Volume Preview */}
+          <div
+            className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                style={{
+                  background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                  borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                  color: modalAccent,
+                }}
+              >
+                03
+              </span>
+              <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                {isAr ? 'أبعاد التشغيلة القياسية والتكلفة التقديرية' : 'Standard Batch Dimensions & Live Cost'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'وزن التشغيلة (كجم) *' : 'Batch Weight (kg) *'}
+                </label>
+                <input type="number" step="0.1" min="0.01" required value={newF.baseBatchSizeKg} onChange={(e) => setNewF({ ...newF, baseBatchSizeKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'الكثافة (g/ml)' : 'Density (g/ml)'}
+                </label>
+                <input type="number" step="0.001" min="0.1" value={newF.densityGPerMl} onChange={(e) => setNewF({ ...newF, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+              </div>
+              <div className="rounded-xl border px-3 py-2 text-center" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {isAr ? 'الحجم المكافئ (لتر)' : 'Est. Volume (L)'}
+                </div>
+                <div className="font-num text-xs font-extrabold mt-0.5" style={{ color: 'var(--text-primary)' }}>
+                  {modalVolumeL ? `${fmtNum(modalVolumeL, 2)} L` : '—'}
+                </div>
+              </div>
+              <div className="rounded-xl border px-3 py-2 text-center" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {isAr ? 'تكلفة الكيلو / اللتر' : 'Cost / kg · L'}
+                </div>
+                <div className="font-num text-xs font-extrabold mt-0.5" style={{ color: 'var(--text-primary)' }}>
+                  {fmtMoney(modalEstCostPerKg)}
+                  {modalEstCostPerL !== null ? <span className="opacity-60 text-[10px]"> / {fmtMoney(modalEstCostPerL)}</span> : null}
+                </div>
+              </div>
+              <div className="col-span-2 lg:col-span-1 rounded-xl border px-3 py-2 text-center" style={{ background: `color-mix(in srgb, ${modalAccent} 8%, var(--bg-surface))`, borderColor: `color-mix(in srgb, ${modalAccent} 30%, var(--border-subtle))` }}>
+                <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {isAr ? 'إجمالي التشغيلة' : 'Est. Batch Cost'}
+                </div>
+                <div className="font-num text-xs font-extrabold mt-0.5" style={{ color: modalAccent }}>
+                  {fmtMoney(modalEstBatchCost)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 04: Ingredients Table with live 100% check & weight preview */}
+          <div className="bravo-table-shell">
+            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                  style={{
+                    background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                    color: modalAccent,
+                  }}
+                >
+                  04
+                </span>
+                <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                  {isAr ? 'جدول المكونات (يجب أن يكون المجموع 100%)' : 'Ingredients Table (must equal 100%)'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold"
+                  style={
+                    Math.abs(totalPct - 100) <= 0.01
+                      ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)', color: '#10b981' }
+                      : { background: 'rgba(244,63,94,0.12)', borderColor: 'rgba(244,63,94,0.38)', color: '#fb7185' }
+                  }
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${Math.abs(totalPct - 100) <= 0.01 ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                  {isAr ? `المجموع: ${totalPct.toFixed(2)}%` : `Total: ${totalPct.toFixed(2)}%`}
+                </span>
+                {Math.abs(totalPct - 100) > 0.01 && newF.ingredients.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const arr = [...newF.ingredients];
+                      const lastIdx = arr.length - 1;
+                      const rest = arr.slice(0, lastIdx).reduce((a, b) => a + (Number(b.percentage) || 0), 0);
+                      arr[lastIdx] = { ...arr[lastIdx], percentage: String(Math.max(0, Number((100 - rest).toFixed(2)))) };
+                      setNewF({ ...newF, ingredients: arr });
+                    }}
+                    className="bravo-btn bravo-btn-ghost rounded-lg border px-2 py-1 text-[10.5px] font-bold"
+                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                  >
+                    {isAr ? 'موازنة 100%' : 'Balance 100%'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setNewF({ ...newF, ingredients: [...newF.ingredients, { itemId: rawItems[0]?.id || '', additionOrder: newF.ingredients.length + 1, phase: 'B', percentage: String(Math.max(0, Number((100 - totalPct).toFixed(2)))), notes: '' }] })}
-                  className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20"
-                  style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)' }}
+                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1"
+                  style={{
+                    background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${modalAccent} 42%, var(--border-subtle))`,
+                    color: 'var(--text-primary)',
+                  }}
                 >
-                  + إضافة مكون
+                  <Icon3D name="plus" size="xs" glow={false} />
+                  <span>{isAr ? 'إضافة مكون' : 'Add Material'}</span>
                 </button>
               </div>
             </div>
@@ -3487,15 +4047,18 @@ export function FormulationsView() {
                 <thead>
                   <tr>
                     <th className="w-9 text-center">#</th>
-                    <th className="text-start min-w-[190px]">المادة الخام</th>
+                    <th className="text-start min-w-[185px]">المادة الخام</th>
                     <th className="text-center w-16">الطور</th>
                     <th className="text-center w-28">النسبة %</th>
-                    <th className="text-start min-w-[140px]">ملاحظة الإضافة</th>
+                    <th className="text-center w-24">الوزن (كجم)</th>
+                    <th className="text-start min-w-[130px]">ملاحظة الإضافة</th>
                     <th className="w-11 text-center">حذف</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {newF.ingredients.map((ing, idx) => (
+                  {newF.ingredients.map((ing, idx) => {
+                    const rowKg = ((Number(ing.percentage) || 0) / 100) * modalBatchKg;
+                    return (
                     <tr key={idx}>
                       <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
                         {idx + 1}
@@ -3545,6 +4108,9 @@ export function FormulationsView() {
                           <span className="bravo-input-unit">%</span>
                         </div>
                       </td>
+                      <td className="font-num text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                        {fmtNum(rowKg, rowKg < 1 ? 3 : 2)}
+                      </td>
                       <td>
                         <input
                           value={ing.notes}
@@ -3562,84 +4128,207 @@ export function FormulationsView() {
                           type="button"
                           disabled={newF.ingredients.length <= 1}
                           onClick={() => newF.ingredients.length > 1 && setNewF({ ...newF, ingredients: newF.ingredients.filter((_, i) => i !== idx) })}
-                          className="bravo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-white border border-white/15 disabled:opacity-35"
-                          style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)' }}
+                          className="bravo-btn bravo-btn-ghost inline-flex h-7 w-7 items-center justify-center rounded-lg border text-rose-400 hover:bg-rose-500/12 disabled:opacity-30"
                         >
                           <Icon3D name="trash" size="sm" glow={false} />
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
 
-          {/* Preparation Steps Builder (SOP) */}
+          {/* Section 05: Preparation Steps Builder (SOP) */}
           <PrepStepsEditor
             steps={newF.steps}
             onChange={(nextSteps) => setNewF({ ...newF, steps: nextSteps })}
             isAr={isAr}
-            department={activeWorld || newF.department}
+            department={modalDept}
           />
 
-          {/* Safety, Equipment & Quality Specs */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="font-bold mb-1 flex items-center gap-1">
-                <Icon3D name="shield" size="sm" glow={false} />
-                <span>{isAr ? 'احتياطات السلامة (PPE / ATEX)' : 'Safety Precautions'}</span>
-              </label>
-              <textarea
-                rows={2}
-                value={newF.safetyPrecautions}
-                onChange={(e) => setNewF({ ...newF, safetyPrecautions: e.target.value })}
-                className="bravo-input w-full px-3 py-2"
-                placeholder={isAr ? 'قفازات، نظارة واقية، تهوية...' : 'Gloves, goggles, ventilation...'}
-              />
+          {/* Section 06: Full Technical Details, QC, Packaging, Safety & Notes */}
+          <div
+            className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <span
+                className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                style={{
+                  background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                  borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                  color: modalAccent,
+                }}
+              >
+                06
+              </span>
+              <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                {isAr ? 'المواصفات الفنية (QC) والتعبئة والصلاحية والسلامة' : 'Technical Specs (QC), Packaging, Shelf Life & Safety'}
+              </span>
             </div>
-            <div>
-              <label className="font-bold mb-1 flex items-center gap-1">
-                <Icon3D name="wrench" size="sm" glow={false} />
-                <span>{isAr ? 'المعدات والأدوات المطلوبة' : 'Required Equipment'}</span>
-              </label>
-              <textarea
-                rows={2}
-                value={newF.equipmentRequired}
-                onChange={(e) => setNewF({ ...newF, equipmentRequired: e.target.value })}
-                className="bravo-input w-full px-3 py-2"
-                placeholder={isAr ? 'خلاط ستانلس 316L، مقياس pH...' : '316L mixer, pH meter...'}
-              />
+
+            {/* Structured QC & Packaging Quick Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'الأس الهيدروجيني (pH المستهدف)' : 'Target pH'}
+                </label>
+                <input
+                  value={newF.targetPh}
+                  onChange={(e) => setNewF({ ...newF, targetPh: e.target.value })}
+                  dir="ltr"
+                  className="bravo-input font-num w-full px-3 py-1.5"
+                  placeholder="5.5 – 6.5"
+                />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'اللزوجة المستهدفة (cP)' : 'Target Viscosity (cP)'}
+                </label>
+                <input
+                  value={newF.targetViscosity}
+                  onChange={(e) => setNewF({ ...newF, targetViscosity: e.target.value })}
+                  dir="ltr"
+                  className="bravo-input font-num w-full px-3 py-1.5"
+                  placeholder="2500 – 4500 cP"
+                />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'اللون والمظهر والرائحة' : 'Color, Appearance & Scent'}
+                </label>
+                <input
+                  value={newF.appearanceAndScent}
+                  onChange={(e) => setNewF({ ...newF, appearanceAndScent: e.target.value })}
+                  className="bravo-input w-full px-3 py-1.5"
+                  placeholder={isAr ? 'كريم أبيض ناعم، رائحة عطرية خفيفة...' : 'White silky cream, light floral scent...'}
+                />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'مدة الصلاحية (بالشهور)' : 'Shelf Life (Months)'}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={newF.shelfLifeMonths}
+                  onChange={(e) => setNewF({ ...newF, shelfLifeMonths: e.target.value })}
+                  className="bravo-input font-num w-full px-3 py-1.5"
+                  placeholder="24"
+                />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'العبوة والتغليف المقترح' : 'Suggested Packaging'}
+                </label>
+                <input
+                  value={newF.suggestedPackaging}
+                  onChange={(e) => setNewF({ ...newF, suggestedPackaging: e.target.value })}
+                  className="bravo-input w-full px-3 py-1.5"
+                  placeholder={isAr ? 'عبوة Airless 100 مل / جركن 4 لتر...' : '100 ml bottle / 4L jerrycan...'}
+                />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'شروط التخزين والحفظ' : 'Storage Conditions'}
+                </label>
+                <input
+                  value={newF.storageConditions}
+                  onChange={(e) => setNewF({ ...newF, storageConditions: e.target.value })}
+                  className="bravo-input w-full px-3 py-1.5"
+                  placeholder={isAr ? 'بارد وجاف أقل من 25°C...' : 'Cool dry place below 25°C...'}
+                />
+              </div>
             </div>
-            <div>
-              <label className="font-bold mb-1 flex items-center gap-1">
-                <Icon3D name="check" size="sm" glow={false} />
-                <span>{isAr ? 'المواصفات النهائية (QC)' : 'Final Specifications'}</span>
-              </label>
-              <textarea
-                rows={2}
-                value={newF.finalSpecs}
-                onChange={(e) => setNewF({ ...newF, finalSpecs: e.target.value })}
-                className="bravo-input w-full px-3 py-2"
-                placeholder={isAr ? 'pH متعادل، لزوجة، مظهر...' : 'Target pH, viscosity, clarity...'}
-              />
+
+            {/* Safety, Equipment & Quality Specs Textareas */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div>
+                <label className="font-bold mb-1 flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  <Icon3D name="shield" size="xs" glow={false} />
+                  <span>{isAr ? 'احتياطات السلامة (PPE / ATEX)' : 'Safety Precautions'}</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={newF.safetyPrecautions}
+                  onChange={(e) => setNewF({ ...newF, safetyPrecautions: e.target.value })}
+                  className="bravo-input w-full px-3 py-2"
+                  placeholder={isAr ? 'قفازات، نظارة واقية، تهوية...' : 'Gloves, goggles, ventilation...'}
+                />
+              </div>
+              <div>
+                <label className="font-bold mb-1 flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  <Icon3D name="wrench" size="xs" glow={false} />
+                  <span>{isAr ? 'المعدات والأدوات المطلوبة' : 'Required Equipment'}</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={newF.equipmentRequired}
+                  onChange={(e) => setNewF({ ...newF, equipmentRequired: e.target.value })}
+                  className="bravo-input w-full px-3 py-2"
+                  placeholder={isAr ? 'خلاط ستانلس 316L، مقياس pH...' : '316L mixer, pH meter...'}
+                />
+              </div>
+              <div>
+                <label className="font-bold mb-1 flex items-center gap-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  <Icon3D name="check" size="xs" glow={false} />
+                  <span>{isAr ? 'المواصفات النهائية (QC)' : 'Final Specifications'}</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={newF.finalSpecs}
+                  onChange={(e) => setNewF({ ...newF, finalSpecs: e.target.value })}
+                  className="bravo-input w-full px-3 py-2"
+                  placeholder={isAr ? 'ملاحظات جودة إضافية وفحوصات ميكروبيولوجية...' : 'Extra QC & stability checks...'}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'وصف المنتج وطريقة الاستخدام' : 'Description & Usage'}
+                </label>
+                <textarea value={newF.description} onChange={(e) => setNewF({ ...newF, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" placeholder={isAr ? 'وصف المنتج، الفوائد، ودواعي وطريقة الاستخدام...' : 'Product overview & usage instructions...'} />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'ملاحظات معملية وتصنيعية إضافية' : 'Lab & Production Notes'}
+                </label>
+                <textarea value={newF.notes} onChange={(e) => setNewF({ ...newF, notes: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" placeholder={isAr ? 'ملاحظات التعتيق، الثبات الحراري، بدائل الخامات...' : 'Maceration, thermal stability or substitution notes...'} />
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="font-bold block mb-1">{isAr ? 'وصف المنتج والاستخدام' : 'Description'}</label>
-              <textarea value={newF.description} onChange={(e) => setNewF({ ...newF, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" placeholder={isAr ? 'وصف مختصر للتركيبة واستخدامها...' : 'Short formula overview...'} />
+          <div className="flex items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <span className="text-[11px] font-bold hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
+              {Math.abs(totalPct - 100) <= 0.01
+                ? isAr ? 'المعادلة متوازنة وجاهزة للاعتماد (100.00%)' : 'Formula balanced & ready (100.00%)'
+                : isAr ? `المتبقي لموازنة المعادلة: ${(100 - totalPct).toFixed(2)}%` : `Remaining to balance: ${(100 - totalPct).toFixed(2)}%`}
+            </span>
+            <div className="flex items-center gap-2 ms-auto">
+              <button
+                type="button"
+                onClick={() => { setCreateOpen(false); setEditingFormulaId(null); }}
+                className="bravo-btn bravo-btn-ghost rounded-xl border px-4 py-2 font-bold"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                className="bravo-btn rounded-xl px-5 py-2 font-extrabold text-white border border-white/15 cursor-pointer"
+                style={{ background: modalAccent }}
+              >
+                {editingFormulaId
+                  ? isAr ? 'حفظ جميع التعديلات' : 'Save All Changes'
+                  : isAr ? 'حفظ واعتماد التركيبة' : 'Save & Approve Formula'}
+              </button>
             </div>
-            <div>
-              <label className="font-bold block mb-1">{isAr ? 'ملاحظات معملية إضافية' : 'Lab Notes'}</label>
-              <textarea value={newF.notes} onChange={(e) => setNewF({ ...newF, notes: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" placeholder={isAr ? 'ملاحظات التخزين أو التعتيق أو الثبات...' : 'Storage, maceration or stability notes...'} />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="bravo-btn rounded-xl border px-4 py-2 font-bold" style={{ borderColor: 'var(--border-subtle)' }}>إلغاء</button>
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ واعتماد التركيبة</button>
           </div>
         </form>
       </Modal>
@@ -3651,7 +4340,7 @@ export function FormulationsView() {
         title="إنشاء واعتماد إصدار جديد للتركيبة"
         subtitle="يحفظ سجل الإصدارات السابقة دون تعديل التشغيلات التاريخية — يشمل النسب وطريقة التحضير"
         icon={<Icon3D name="layers" className="h-5 w-5" glow={false} />}
-        accent="#7c3aed"
+        accent={activeAccent}
         maxWidth="max-w-4xl"
       >
         <form onSubmit={handleCreateVersion} className="space-y-3 text-xs">
@@ -3663,13 +4352,12 @@ export function FormulationsView() {
             <div className="bravo-table-bar flex items-center justify-between gap-2">
               <span className="font-extrabold text-xs">جدول نسب الإصدار الجديد</span>
               <span
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white border border-white/20"
-                style={{
-                  background:
-                    Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
-                      ? 'linear-gradient(135deg, #059669, #047857)'
-                      : 'linear-gradient(135deg, #d97706, #b45309)',
-                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold"
+                style={
+                  Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
+                    ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)', color: '#10b981' }
+                    : { background: 'rgba(245,158,11,0.12)', borderColor: 'rgba(245,158,11,0.38)', color: '#fbbf24' }
+                }
               >
                 المجموع: {verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0).toFixed(2)}%
               </span>
@@ -3738,52 +4426,124 @@ export function FormulationsView() {
         </form>
       </Modal>
 
-      {/* Custom Subcategory Modal */}
+      {/* Custom Subcategory Modal — Add, Edit & Delete */}
       <Modal
         open={catOpen}
-        onClose={() => setCatOpen(false)}
-        title="إضافة تصنيف فرعي جديد"
-        subtitle="تنظيم التركيبات داخل أحد الأقسام الصناعية الثلاثة"
+        onClose={() => { setCatOpen(false); setEditingCatId(null); }}
+        title={editingCatId ? (isAr ? 'تعديل التصنيف الفرعي' : 'Edit Subcategory') : (isAr ? 'إدارة التصنيفات الفرعية' : 'Manage Subcategories')}
+        subtitle={isAr ? 'إضافة أو تعديل أو حذف تصنيفات التركيبات' : 'Add, edit, or delete formulation subcategories'}
         icon={<Icon3D name="grid" className="h-5 w-5" glow={false} />}
-        accent="#0d9488"
-        maxWidth="max-w-md"
+        accent={modalAccent}
+        maxWidth="max-w-lg"
       >
-        <form onSubmit={handleAddCategory} className="space-y-3 text-xs">
-          <div>
-            <label className="font-bold block mb-1">القسم الرئيسي</label>
-            {activeWorld ? (
-              <div
-                className="w-full px-3 py-2 rounded-xl text-[11px] font-extrabold text-white flex items-center gap-2 border border-white/20"
-                style={{ background: DEPT_BADGE_META[activeWorld].bg }}
-              >
-                <Icon3D name="shield" size="sm" glow={false} />
-                <span>{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
+        <div className="space-y-4 text-xs">
+          <form onSubmit={handleAddCategory} className="space-y-3 rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+            <div>
+              <label className="font-bold block mb-1">القسم الرئيسي</label>
+              {activeWorld ? (
+                <div
+                  className="w-full h-[38px] px-3 rounded-xl text-[11px] font-extrabold flex items-center gap-2 border"
+                  style={{
+                    background: `color-mix(in srgb, ${modalAccent} 10%, var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${modalAccent} 36%, var(--border-subtle))`,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <span className="h-2 w-2 rounded-full shrink-0" style={{ background: modalAccent }} />
+                  <span>{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
+                </div>
+              ) : (
+                <BravoSelect value={newCat.department} onChange={(e) => setNewCat({ ...newCat, department: e.target.value as 'detergents' | 'cosmetics' | 'perfumes' })} className="bravo-input w-full px-3 py-2">
+                  <option value="detergents">المنظفات</option>
+                  <option value="cosmetics">مستحضرات التجميل</option>
+                  <option value="perfumes">العطور</option>
+                </BravoSelect>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="font-bold block mb-1">الكود البرمجي</label>
+                <input required dir="ltr" value={newCat.code} onChange={(e) => setNewCat({ ...newCat, code: e.target.value })} placeholder="car_shampoo" className="bravo-input w-full px-3 py-2" />
               </div>
-            ) : (
-              <BravoSelect value={newCat.department} onChange={(e) => setNewCat({ ...newCat, department: e.target.value as 'detergents' | 'cosmetics' | 'perfumes' })} className="bravo-input w-full px-3 py-2">
-                <option value="detergents">المنظفات</option>
-                <option value="cosmetics">مستحضرات التجميل</option>
-                <option value="perfumes">العطور</option>
-              </BravoSelect>
-            )}
-          </div>
-          <div>
-            <label className="font-bold block mb-1">الكود البرمجي</label>
-            <input required dir="ltr" value={newCat.code} onChange={(e) => setNewCat({ ...newCat, code: e.target.value })} placeholder="car_shampoo" className="bravo-input w-full px-3 py-2" />
-          </div>
-          <div>
-            <label className="font-bold block mb-1">الاسم بالعربية</label>
-            <input required value={newCat.nameAr} onChange={(e) => setNewCat({ ...newCat, nameAr: e.target.value })} placeholder="شامبو سيارات بالفوم" className="bravo-input w-full px-3 py-2" />
-          </div>
-          <div>
-            <label className="font-bold block mb-1">الاسم بالإنجليزية</label>
-            <input required dir="ltr" value={newCat.nameEn} onChange={(e) => setNewCat({ ...newCat, nameEn: e.target.value })} placeholder="Snow Foam Car Shampoo" className="bravo-input w-full px-3 py-2" />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2">إضافة</button>
-          </div>
-        </form>
+              <div>
+                <label className="font-bold block mb-1">الاسم بالعربية</label>
+                <input required value={newCat.nameAr} onChange={(e) => setNewCat({ ...newCat, nameAr: e.target.value })} placeholder="شامبو سيارات بالفوم" className="bravo-input w-full px-3 py-2" />
+              </div>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">الاسم بالإنجليزية</label>
+              <input required dir="ltr" value={newCat.nameEn} onChange={(e) => setNewCat({ ...newCat, nameEn: e.target.value })} placeholder="Snow Foam Car Shampoo" className="bravo-input w-full px-3 py-2" />
+            </div>
+            <div className="flex justify-end gap-2">
+              {editingCatId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCatId(null);
+                    setNewCat({ code: '', department: (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes', nameAr: '', nameEn: '' });
+                  }}
+                  className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 border"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  {isAr ? 'إلغاء التعديل' : 'Cancel'}
+                </button>
+              )}
+              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 py-1.5">
+                {editingCatId ? (isAr ? 'حفظ التعديل' : 'Save') : (isAr ? 'إضافة تصنيف' : 'Add')}
+              </button>
+            </div>
+          </form>
+
+          {categories.filter((c) => !activeWorld || c.department === activeWorld).length > 0 && (
+            <div className="space-y-1.5 max-h-56 overflow-y-auto">
+              <div className="text-[11px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
+                {isAr ? 'التصنيفات الحالية (يمكنك التعديل أو الحذف):' : 'Existing subcategories:'}
+              </div>
+              {categories
+                .filter((c) => !activeWorld || c.department === activeWorld)
+                .map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                    style={{ background: 'var(--bg-surface)', borderColor: editingCatId === c.id ? modalAccent : 'var(--border-subtle)' }}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">{isAr ? c.name_ar : c.name_en}</div>
+                      <div className="font-num text-[10px]" dir="ltr" style={{ color: 'var(--text-muted)' }}>{c.code}</div>
+                    </div>
+                    <RowActionButtons
+                      size="xs"
+                      onEdit={() => {
+                        setEditingCatId(c.id);
+                        setNewCat({
+                          code: c.code,
+                          department: c.department as 'detergents' | 'cosmetics' | 'perfumes',
+                          nameAr: c.name_ar,
+                          nameEn: c.name_en,
+                        });
+                      }}
+                      onDelete={() =>
+                        setDeleteTarget({
+                          kind: 'category',
+                          id: c.id,
+                          name: `${c.name_ar} (${c.code})`,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
       </Modal>
+
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        itemName={deleteTarget?.name}
+        warning={deleteTarget?.warning}
+      />
     </div>
   );
 }

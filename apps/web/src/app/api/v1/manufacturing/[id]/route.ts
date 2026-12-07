@@ -5,8 +5,10 @@ import {
   completeManufacturingOrder,
   convertShortagesToPurchaseRequest,
   createReworkOrder,
+  deleteManufacturingOrder,
   getManufacturingOrderDetail,
   issueMaterialsAndStartMo,
+  updateManufacturingOrder,
   updateMoStage,
 } from '@bravo/services';
 import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
@@ -41,4 +43,19 @@ export const POST = withApi(async (req, { params }) => {
     default:
       return NextResponse.json({ error: { code: 'UNKNOWN_ACTION', message: 'Unsupported manufacturing action' } }, { status: 400 });
   }
+});
+
+export const PATCH = withApi(async (req, { params }) => {
+  const ctx = await requireAuth(req);
+  const { id } = await params;
+  const scope = extractDepartmentScope(req);
+  const body = await req.json();
+  return NextResponse.json(await updateManufacturingOrder(ctx, id, body, undefined, scope));
+});
+
+export const DELETE = withApi(async (req, { params }) => {
+  const ctx = await requireAuth(req);
+  const { id } = await params;
+  const scope = extractDepartmentScope(req);
+  return NextResponse.json(await deleteManufacturingOrder(ctx, id, undefined, scope));
 });

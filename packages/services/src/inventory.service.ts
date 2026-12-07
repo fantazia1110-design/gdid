@@ -571,3 +571,244 @@ export async function adjustStock(
     return { adjId, direction: 'out', ...res };
   }
 }
+
+export async function updateItem(
+  ctx: AuthContext,
+  itemId: string,
+  input: {
+    code?: string;
+    barcode?: string;
+    nameAr?: string;
+    nameEn?: string;
+    itemType?: string;
+    categoryCode?: string;
+    uomCode?: string;
+    densityGPerMl?: string | number | null;
+    allocationPolicy?: string;
+    purchasePrice?: string | number;
+    avgCost?: string | number;
+    salePrice?: string | number;
+    minStock?: string | number;
+    maxStock?: string | number;
+    defaultWarehouseId?: string | null;
+    rackLocation?: string;
+    imageUrl?: string;
+    isActive?: boolean;
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'inventory', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.items WHERE id = $1', [itemId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Item not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'الصنف');
+
+  const nextCode = input.code?.trim() ? input.code.trim().toUpperCase() : String(ex.code);
+  if (nextCode !== String(ex.code)) {
+    const dup = await conn.queryRaw('SELECT id FROM public.items WHERE code = $1 AND id <> $2', [nextCode, itemId]);
+    if (dup.length > 0) throw new DomainError('DUPLICATE_CODE', `Item code '${nextCode}' already exists.`, 409);
+  }
+
+  let nextDensity: string | null = ex.density_g_ml ? String(ex.density_g_ml) : null;
+  if (input.densityGPerMl !== undefined) {
+    nextDensity =
+      input.densityGPerMl === null || String(input.densityGPerMl).trim() === ''
+        ? null
+        : toDec(input.densityGPerMl).gt(0)
+          ? toDec(input.densityGPerMl).toFixed(6)
+          : null;
+  }
+
+  await conn.queryRaw(
+    `UPDATE public.items
+     SET code = $1, barcode = $2, name_ar = $3, name_en = $4, item_type = $5,
+         category_code = $6, uom_code = $7, density_g_ml = $8, allocation_policy = $9,
+         purchase_price = $10, avg_cost = $11, sale_price = $12,
+         min_stock = $13, max_stock = $14, default_warehouse_id = $15,
+         rack_location = $16, image_url = $17, is_active = $18,
+         version = version + 1, updated_at = NOW()
+     WHERE id = $19`,
+    [
+      nextCode,
+      input.barcode !== undefined ? input.barcode.trim() : ex.barcode,
+      input.nameAr?.trim() || ex.name_ar,
+      input.nameEn !== undefined ? input.nameEn.trim() : ex.name_en,
+      input.itemType?.trim() || ex.item_type,
+      input.categoryCode !== undefined ? input.categoryCode.trim() : ex.category_code,
+      input.uomCode?.trim() || ex.uom_code,
+      nextDensity,
+      input.allocationPolicy?.trim() || ex.allocation_policy,
+      input.purchasePrice !== undefined ? roundMoney(input.purchasePrice, 4) : ex.purchase_price,
+      input.avgCost !== undefined ? roundMoney(input.avgCost, 4) : (input.purchasePrice !== undefined ? roundMoney(input.purchasePrice, 4) : ex.avg_cost),
+      input.salePrice !== undefined ? roundMoney(input.salePrice, 4) : ex.sale_price,
+      input.minStock !== undefined ? roundQty(input.minStock, 4) : ex.min_stock,
+      input.maxStock !== undefined ? roundQty(input.maxStock, 4) : ex.max_stock,
+      input.defaultWarehouseId !== undefined ? (input.defaultWarehouseId || null) : ex.default_warehouse_id,
+      input.rackLocation !== undefined ? input.rackLocation.trim() : ex.rack_location,
+      input.imageUrl !== undefined ? input.imageUrl.trim() : ex.image_url,
+      input.isActive !== undefined ? input.isActive : ex.is_active,
+      itemId,
+    ]
+  );
+
+  await recordAudit(conn, ctx, { action: 'ITEM_UPDATED', module: 'inventory', entityType: 'item', entityId: itemId, after: { code: nextCode, nameAr: input.nameAr ?? ex.name_ar } });
+  const updated = await conn.queryRaw('SELECT * FROM public.items WHERE id = $1', [itemId]);
+  return updated[0];
+}
+
+export async function deleteItem(
+  ctx: AuthContext,
+  itemId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'inventory', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string }>(
+    'SELECT id, code, name_ar, department FROM public.items WHERE id = $1',
+    [itemId]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Item not found', 404);
+  assertSameDepartment(ex.department, departmentScope, 'الصنف');
+
+  // Clean dependent foreign-key references cleanly before removing item
+  await conn.queryRaw('UPDATE public.formulations SET finished_item_id = NULL WHERE finished_item_id = $1', [itemId]);
+  await conn.queryRaw('UPDATE public.qc_inspections SET item_id = NULL WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.stock_reservations WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.stock_movements WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.mo_materials WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('UPDATE public.manufacturing_orders SET finished_item_id = NULL WHERE finished_item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.formulation_ingredients WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.po_items WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.invoice_items WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.supplier_price_history WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.stock_batches WHERE item_id = $1', [itemId]);
+  await conn.queryRaw('DELETE FROM public.items WHERE id = $1', [itemId]);
+
+  await recordAudit(conn, ctx, { action: 'ITEM_DELETED', module: 'inventory', entityType: 'item', entityId: itemId, before: { code: ex.code, nameAr: ex.name_ar } });
+  return { deleted: true, id: itemId, code: ex.code };
+}
+
+export async function updateWarehouse(
+  ctx: AuthContext,
+  warehouseId: string,
+  input: { code?: string; nameAr?: string; nameEn?: string; location?: string; managerName?: string; isActive?: boolean },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'inventory', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.warehouses WHERE id = $1', [warehouseId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'المستودع');
+
+  const nextCode = input.code?.trim() ? input.code.trim().toUpperCase() : String(ex.code);
+  await conn.queryRaw(
+    `UPDATE public.warehouses SET code = $1, name_ar = $2, name_en = $3, location = $4, manager_name = $5, is_active = $6 WHERE id = $7`,
+    [
+      nextCode,
+      input.nameAr?.trim() || ex.name_ar,
+      input.nameEn !== undefined ? input.nameEn.trim() : ex.name_en,
+      input.location !== undefined ? input.location.trim() : ex.location,
+      input.managerName !== undefined ? input.managerName.trim() : ex.manager_name,
+      input.isActive !== undefined ? input.isActive : ex.is_active,
+      warehouseId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'WAREHOUSE_UPDATED', module: 'inventory', entityType: 'warehouse', entityId: warehouseId, after: { code: nextCode } });
+  const updated = await conn.queryRaw('SELECT * FROM public.warehouses WHERE id = $1', [warehouseId]);
+  return updated[0];
+}
+
+export async function deleteWarehouse(
+  ctx: AuthContext,
+  warehouseId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'inventory', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string }>(
+    'SELECT id, code, name_ar, department FROM public.warehouses WHERE id = $1',
+    [warehouseId]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Warehouse not found', 404);
+  assertSameDepartment(ex.department, departmentScope, 'المستودع');
+
+  await conn.queryRaw('UPDATE public.items SET default_warehouse_id = NULL WHERE default_warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('UPDATE public.invoices SET warehouse_id = NULL WHERE warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('DELETE FROM public.purchase_orders WHERE warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('DELETE FROM public.stock_reservations WHERE warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('DELETE FROM public.stock_movements WHERE warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('DELETE FROM public.manufacturing_orders WHERE warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('DELETE FROM public.stock_batches WHERE warehouse_id = $1', [warehouseId]);
+  await conn.queryRaw('DELETE FROM public.warehouses WHERE id = $1', [warehouseId]);
+
+  await recordAudit(conn, ctx, { action: 'WAREHOUSE_DELETED', module: 'inventory', entityType: 'warehouse', entityId: warehouseId, before: { code: ex.code, nameAr: ex.name_ar } });
+  return { deleted: true, id: warehouseId };
+}
+
+export async function updateStockBatch(
+  ctx: AuthContext,
+  batchId: string,
+  input: { lotNumber?: string; expiryDate?: string | null; qtyOnHand?: string | number; unitCost?: string | number; status?: string; notes?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'inventory', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>(
+    `SELECT b.*, i.department AS item_dept FROM public.stock_batches b JOIN public.items i ON i.id = b.item_id WHERE b.id = $1`,
+    [batchId]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Batch not found', 404);
+  assertSameDepartment(String(ex.item_dept ?? ''), departmentScope, 'التشغيلة');
+
+  await conn.queryRaw(
+    `UPDATE public.stock_batches
+     SET lot_number = $1, expiry_date = $2, qty_on_hand = $3, unit_cost = $4, status = $5, notes = $6, version = version + 1
+     WHERE id = $7`,
+    [
+      input.lotNumber?.trim() || ex.lot_number,
+      input.expiryDate !== undefined ? (input.expiryDate || null) : ex.expiry_date,
+      input.qtyOnHand !== undefined ? roundQty(input.qtyOnHand, 4) : ex.qty_on_hand,
+      input.unitCost !== undefined ? roundMoney(input.unitCost, 4) : ex.unit_cost,
+      input.status?.trim() || ex.status,
+      input.notes !== undefined ? input.notes : ex.notes,
+      batchId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'BATCH_UPDATED', module: 'inventory', entityType: 'stock_batch', entityId: batchId, after: { lotNumber: input.lotNumber ?? ex.lot_number } });
+  const updated = await conn.queryRaw('SELECT * FROM public.stock_batches WHERE id = $1', [batchId]);
+  return updated[0];
+}
+
+export async function deleteStockBatch(
+  ctx: AuthContext,
+  batchId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'inventory', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; lot_number: string; item_dept: string }>(
+    `SELECT b.id, b.lot_number, i.department AS item_dept FROM public.stock_batches b JOIN public.items i ON i.id = b.item_id WHERE b.id = $1`,
+    [batchId]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Batch not found', 404);
+  assertSameDepartment(ex.item_dept, departmentScope, 'التشغيلة');
+
+  await conn.queryRaw('UPDATE public.qc_inspections SET batch_id = NULL WHERE batch_id = $1', [batchId]);
+  await conn.queryRaw('DELETE FROM public.stock_reservations WHERE batch_id = $1', [batchId]);
+  await conn.queryRaw('DELETE FROM public.stock_movements WHERE batch_id = $1', [batchId]);
+  await conn.queryRaw('DELETE FROM public.stock_batches WHERE id = $1', [batchId]);
+  await recordAudit(conn, ctx, { action: 'BATCH_DELETED', module: 'inventory', entityType: 'stock_batch', entityId: batchId, before: { lotNumber: ex.lot_number } });
+  return { deleted: true, id: batchId };
+}

@@ -97,3 +97,91 @@ export async function enrollCourseBuyer(
   }
   return { id, accessLicenseKey: accessKey, amountPaid: amount };
 }
+
+export async function updateCourseOrBook(
+  ctx: AuthContext,
+  id: string,
+  input: {
+    code?: string;
+    titleAr?: string;
+    titleEn?: string;
+    contentType?: string;
+    category?: string;
+    description?: string;
+    price?: string | number;
+    currencyCode?: string;
+    coverUrl?: string;
+    resourceUrl?: string;
+    lessonsCount?: number;
+    isPublished?: boolean;
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'courses', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.courses WHERE id = $1', [id]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Course or book not found', 404);
+  if (ex.category && ['detergents', 'cosmetics', 'perfumes'].includes(String(ex.category))) {
+    assertSameDepartment(String(ex.category), departmentScope, 'الدورة / الكتاب');
+  }
+
+  await conn.queryRaw(
+    `UPDATE public.courses
+     SET code = $1, title_ar = $2, title_en = $3, content_type = $4, category = $5,
+         description = $6, price = $7, currency_code = $8, cover_url = $9,
+         resource_url = $10, lessons_count = $11, is_published = $12
+     WHERE id = $13`,
+    [
+      input.code?.trim() ? input.code.trim().toUpperCase() : ex.code,
+      input.titleAr?.trim() || ex.title_ar,
+      input.titleEn !== undefined ? input.titleEn.trim() : ex.title_en,
+      input.contentType?.trim() || ex.content_type,
+      input.category !== undefined ? input.category.trim() : ex.category,
+      input.description !== undefined ? input.description : ex.description,
+      input.price !== undefined ? roundMoney(input.price, 4) : ex.price,
+      input.currencyCode?.trim() || ex.currency_code,
+      input.coverUrl !== undefined ? input.coverUrl.trim() : ex.cover_url,
+      input.resourceUrl !== undefined ? input.resourceUrl.trim() : ex.resource_url,
+      input.lessonsCount !== undefined ? Math.max(0, Number(input.lessonsCount) || 0) : ex.lessons_count,
+      input.isPublished !== undefined ? input.isPublished : ex.is_published,
+      id,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'COURSE_UPDATED', module: 'courses', entityType: 'course', entityId: id, after: { titleAr: input.titleAr ?? ex.title_ar } });
+  return (await conn.queryRaw('SELECT * FROM public.courses WHERE id = $1', [id]))[0];
+}
+
+export async function deleteCourseOrBook(
+  ctx: AuthContext,
+  id: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'courses', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; title_ar: string; category?: string }>('SELECT id, code, title_ar, category FROM public.courses WHERE id = $1', [id]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Course or book not found', 404);
+  if (ex.category && ['detergents', 'cosmetics', 'perfumes'].includes(ex.category)) {
+    assertSameDepartment(ex.category, departmentScope, 'الدورة / الكتاب');
+  }
+  await conn.queryRaw('DELETE FROM public.courses WHERE id = $1', [id]);
+  await recordAudit(conn, ctx, { action: 'COURSE_DELETED', module: 'courses', entityType: 'course', entityId: id, before: { code: ex.code, titleAr: ex.title_ar } });
+  return { deleted: true, id };
+}
+
+export async function deleteCourseEnrollment(
+  ctx: AuthContext,
+  enrollmentId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'courses', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; buyer_name: string }>('SELECT id, buyer_name FROM public.course_enrollments WHERE id = $1', [enrollmentId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Enrollment not found', 404);
+  await conn.queryRaw('DELETE FROM public.course_enrollments WHERE id = $1', [enrollmentId]);
+  await recordAudit(conn, ctx, { action: 'ENROLLMENT_DELETED', module: 'courses', entityType: 'course_enrollment', entityId: enrollmentId, before: { buyerName: rows[0].buyer_name } });
+  return { deleted: true, id: enrollmentId };
+}

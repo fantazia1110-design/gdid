@@ -192,3 +192,27 @@ export async function restoreTargetedBackup(
   await recordAudit(conn, ctx, { action: 'BACKUP_TARGETED_RESTORE', module: 'backups', entityType: 'backup', entityId: backupId, after: { tablesToRestore, restoredRows } });
   return { backupId, restoredTables: tablesToRestore, restoredRows };
 }
+
+export async function deleteBackupRecord(
+  ctx: AuthContext,
+  backupId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'backups', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; file_path: string; filename?: string }>('SELECT * FROM public.backups WHERE id = $1', [backupId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Backup not found', 404);
+  const fp = String(ex.file_path ?? '');
+  if (backupId === '4212b003-d655-4faf-96f2-c9b471a7fa82' || fp.includes('1796609483908-4212b0')) {
+    throw new DomainError('PROTECTED_BACKUP', 'هذه النسخة الاحتياطية المرجعية محمية للرجوع الآمن.', 403);
+  }
+  await conn.queryRaw('DELETE FROM public.backups WHERE id = $1', [backupId]);
+  try {
+    if (fp && fs.existsSync(fp)) fs.unlinkSync(fp);
+  } catch {
+    // Non-fatal if file already removed
+  }
+  await recordAudit(conn, ctx, { action: 'BACKUP_DELETED', module: 'backups', entityType: 'backup', entityId: backupId, before: { filePath: fp } });
+  return { deleted: true, id: backupId };
+}

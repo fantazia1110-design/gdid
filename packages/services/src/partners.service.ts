@@ -99,3 +99,91 @@ export async function getPartnerStatement(
 
   return { partner, invoices: invs, payments: pays, statement };
 }
+
+export async function updatePartner(
+  ctx: AuthContext,
+  partnerId: string,
+  input: {
+    code?: string;
+    partnerType?: string;
+    name?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    countryCode?: string;
+    currencyCode?: string;
+    taxId?: string;
+    creditLimit?: string | number;
+    rating?: number;
+    notes?: string;
+    isActive?: boolean;
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'partners', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.partners WHERE id = $1', [partnerId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Partner not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'العميل / المورد');
+
+  await conn.queryRaw(
+    `UPDATE public.partners
+     SET code = $1, partner_type = $2, name = $3, phone = $4, email = $5,
+         address = $6, country_code = $7, currency_code = $8, tax_id = $9,
+         credit_limit = $10, rating = $11, notes = $12, is_active = $13,
+         version = version + 1
+     WHERE id = $14`,
+    [
+      input.code?.trim() ? input.code.trim().toUpperCase() : ex.code,
+      input.partnerType?.trim() || ex.partner_type,
+      input.name?.trim() || ex.name,
+      input.phone !== undefined ? input.phone.trim() : ex.phone,
+      input.email !== undefined ? input.email.trim() : ex.email,
+      input.address !== undefined ? input.address.trim() : ex.address,
+      input.countryCode?.trim() || ex.country_code,
+      input.currencyCode?.trim() || ex.currency_code,
+      input.taxId !== undefined ? input.taxId.trim() : ex.tax_id,
+      input.creditLimit !== undefined ? roundMoney(input.creditLimit, 4) : ex.credit_limit,
+      input.rating !== undefined ? Math.max(1, Math.min(5, Number(input.rating) || 5)) : ex.rating,
+      input.notes !== undefined ? input.notes : ex.notes,
+      input.isActive !== undefined ? input.isActive : ex.is_active,
+      partnerId,
+    ]
+  );
+
+  await recordAudit(conn, ctx, { action: 'PARTNER_UPDATED', module: 'partners', entityType: 'partner', entityId: partnerId, after: { name: input.name ?? ex.name } });
+  const updated = await conn.queryRaw('SELECT * FROM public.partners WHERE id = $1', [partnerId]);
+  return updated[0];
+}
+
+export async function deletePartner(
+  ctx: AuthContext,
+  partnerId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'partners', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; name: string; department: string }>(
+    'SELECT id, code, name, department FROM public.partners WHERE id = $1',
+    [partnerId]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Partner not found', 404);
+  assertSameDepartment(ex.department, departmentScope, 'العميل / المورد');
+
+  await conn.queryRaw('UPDATE public.items SET preferred_supplier_id = NULL WHERE preferred_supplier_id = $1', [partnerId]);
+  await conn.queryRaw('UPDATE public.invoices SET partner_id = NULL WHERE partner_id = $1', [partnerId]);
+  await conn.queryRaw('UPDATE public.payments SET partner_id = NULL WHERE partner_id = $1', [partnerId]);
+  await conn.queryRaw('UPDATE public.sales_orders SET customer_id = NULL WHERE customer_id = $1', [partnerId]);
+  await conn.queryRaw('UPDATE public.course_enrollments SET partner_id = NULL WHERE partner_id = $1', [partnerId]);
+  await conn.queryRaw('DELETE FROM public.supplier_price_history WHERE supplier_id = $1', [partnerId]);
+  await conn.queryRaw('DELETE FROM public.supplier_quotes WHERE supplier_id = $1', [partnerId]);
+  await conn.queryRaw('DELETE FROM public.purchase_orders WHERE supplier_id = $1', [partnerId]);
+  await conn.queryRaw('DELETE FROM public.partners WHERE id = $1', [partnerId]);
+
+  await recordAudit(conn, ctx, { action: 'PARTNER_DELETED', module: 'partners', entityType: 'partner', entityId: partnerId, before: { code: ex.code, name: ex.name } });
+  return { deleted: true, id: partnerId };
+}

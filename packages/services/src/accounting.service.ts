@@ -451,3 +451,134 @@ export async function toggleFiscalPeriod(
   await recordAudit(conn, ctx, { action: close ? 'FISCAL_PERIOD_CLOSED' : 'FISCAL_PERIOD_REOPENED', module: 'accounting', entityType: 'fiscal_period', entityId: periodId });
   return { periodId, status: close ? 'closed' : 'open' };
 }
+
+export async function updateAccount(
+  ctx: AuthContext,
+  accountId: string,
+  input: { code?: string; nameAr?: string; nameEn?: string; accountType?: string; normalBalance?: string; parentCode?: string | null; isActive?: boolean; isSimplifiedVisible?: boolean },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'accounting', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.accounts WHERE id = $1', [accountId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Account not found', 404);
+
+  const nextCode = input.code?.trim() || String(ex.code);
+  if (nextCode !== String(ex.code)) {
+    const dup = await conn.queryRaw('SELECT id FROM public.accounts WHERE code = $1 AND id <> $2', [nextCode, accountId]);
+    if (dup.length > 0) throw new DomainError('DUPLICATE_CODE', `Account code '${nextCode}' already exists.`, 409);
+  }
+
+  await conn.queryRaw(
+    `UPDATE public.accounts
+     SET code = $1, name_ar = $2, name_en = $3, account_type = $4, normal_balance = $5,
+         parent_code = $6, is_active = $7, is_simplified_visible = $8
+     WHERE id = $9`,
+    [
+      nextCode,
+      input.nameAr?.trim() || ex.name_ar,
+      input.nameEn !== undefined ? input.nameEn.trim() : ex.name_en,
+      input.accountType?.trim() || ex.account_type,
+      input.normalBalance?.trim() || ex.normal_balance,
+      input.parentCode !== undefined ? (input.parentCode || null) : ex.parent_code,
+      input.isActive !== undefined ? input.isActive : ex.is_active,
+      input.isSimplifiedVisible !== undefined ? input.isSimplifiedVisible : ex.is_simplified_visible,
+      accountId,
+    ]
+  );
+  if (nextCode !== String(ex.code)) {
+    await conn.queryRaw('UPDATE public.journal_lines SET account_code = $1 WHERE account_code = $2', [nextCode, String(ex.code)]);
+  }
+  await recordAudit(conn, ctx, { action: 'ACCOUNT_UPDATED', module: 'accounting', entityType: 'account', entityId: accountId, after: { code: nextCode } });
+  return (await conn.queryRaw('SELECT * FROM public.accounts WHERE id = $1', [accountId]))[0];
+}
+
+export async function deleteAccount(
+  ctx: AuthContext,
+  accountId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'accounting', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; name_ar: string }>('SELECT id, code, name_ar FROM public.accounts WHERE id = $1', [accountId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Account not found', 404);
+  const used = await conn.queryRaw<{ c: string }>('SELECT COUNT(*)::text AS c FROM public.journal_lines WHERE account_code = $1', [rows[0].code]);
+  if (Number(used[0]?.c ?? 0) > 0) {
+    throw new DomainError('ACCOUNT_IN_USE', `الحساب (${rows[0].code}) مرتبط بـ ${used[0].c} سطر قيد — احذف القيود المرتبطة أولاً أو عطّل الحساب من التعديل.`, 409);
+  }
+  await conn.queryRaw('DELETE FROM public.accounts WHERE id = $1', [accountId]);
+  await recordAudit(conn, ctx, { action: 'ACCOUNT_DELETED', module: 'accounting', entityType: 'account', entityId: accountId, before: { code: rows[0].code, nameAr: rows[0].name_ar } });
+  return { deleted: true, id: accountId };
+}
+
+export async function updateJournalEntry(
+  ctx: AuthContext,
+  entryId: string,
+  input: { entryDate?: string; description?: string; lines?: JournalLineInput[] },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'accounting', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.journal_entries WHERE id = $1', [entryId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Journal entry not found', 404);
+  if (ex.department && departmentScope) {
+    assertSameDepartment(String(ex.department), departmentScope, 'القيد المحاسبي');
+  }
+
+  let totalDebit = String(ex.total_debit);
+  let totalCredit = String(ex.total_credit);
+  if (input.lines && input.lines.length > 0) {
+    const check = validateDoubleEntryLines(input.lines);
+    if (!check.isBalanced) {
+      throw new DomainError('UNBALANCED_JOURNAL', `القيد غير متوازن (المدين ${check.totalDebit} ≠ الدائن ${check.totalCredit}).`, 400);
+    }
+    totalDebit = check.totalDebit;
+    totalCredit = check.totalCredit;
+    await conn.queryRaw('DELETE FROM public.journal_lines WHERE entry_id = $1', [entryId]);
+    for (const l of input.lines) {
+      await conn.queryRaw(
+        `INSERT INTO public.journal_lines (id, entry_id, account_code, cost_center_code, partner_id, description, debit, credit)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [generateUuid(), entryId, l.accountCode, l.costCenterCode ?? null, l.partnerId ?? null, l.description ?? '', roundMoney(l.debit, 4), roundMoney(l.credit, 4)]
+      );
+    }
+  }
+
+  await conn.queryRaw(
+    `UPDATE public.journal_entries SET entry_date = $1, description = $2, total_debit = $3, total_credit = $4 WHERE id = $5`,
+    [
+      input.entryDate?.trim() || ex.entry_date,
+      input.description !== undefined ? input.description.trim() : ex.description,
+      totalDebit,
+      totalCredit,
+      entryId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'JOURNAL_UPDATED', module: 'accounting', entityType: 'journal_entry', entityId: entryId, after: { entryNo: ex.entry_no, description: input.description ?? ex.description } });
+  return (await conn.queryRaw('SELECT * FROM public.journal_entries WHERE id = $1', [entryId]))[0];
+}
+
+export async function deleteJournalEntry(
+  ctx: AuthContext,
+  entryId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'accounting', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; entry_no: string; department: string | null }>('SELECT id, entry_no, department FROM public.journal_entries WHERE id = $1', [entryId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Journal entry not found', 404);
+  if (rows[0].department && departmentScope) {
+    assertSameDepartment(rows[0].department, departmentScope, 'القيد المحاسبي');
+  }
+  await conn.queryRaw('UPDATE public.invoices SET journal_entry_id = NULL WHERE journal_entry_id = $1', [entryId]);
+  await conn.queryRaw('UPDATE public.payments SET journal_entry_id = NULL WHERE journal_entry_id = $1', [entryId]);
+  await conn.queryRaw('UPDATE public.journal_entries SET reversed_by_id = NULL WHERE reversed_by_id = $1', [entryId]);
+  await conn.queryRaw('UPDATE public.journal_entries SET reverses_id = NULL WHERE reverses_id = $1', [entryId]);
+  await conn.queryRaw('DELETE FROM public.journal_entries WHERE id = $1', [entryId]);
+  await recordAudit(conn, ctx, { action: 'JOURNAL_DELETED', module: 'accounting', entityType: 'journal_entry', entityId: entryId, before: { entryNo: rows[0].entry_no } });
+  return { deleted: true, id: entryId };
+}

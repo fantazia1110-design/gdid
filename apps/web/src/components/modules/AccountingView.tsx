@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
-import { DataTable, KpiCard, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, KpiCard, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface AcctBalance {
   code: string; name_ar: string; name_en: string; account_type: string;
@@ -39,6 +39,8 @@ export function AccountingView() {
   const [expForm, setExpForm] = useState({ description: 'مصاريف كهرباء ومياه المصنع', amount: '1200', accountCode: '5210', payAccountCode: '1110' });
   const [revModal, setRevModal] = useState<{ id: string; entryNo: string } | null>(null);
   const [revReason, setRevReason] = useState('تصحيح قيد مرحّل بقيد عكسي موثق');
+  const [editTarget, setEditTarget] = useState<{ entity: 'account' | 'journal'; row: Record<string, unknown> } | null>(null);
+  const [delTarget, setDelTarget] = useState<{ entity: 'account' | 'journal'; id: string; name: string } | null>(null);
 
   const load = async () => {
     try {
@@ -121,8 +123,8 @@ export function AccountingView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="النظام المحاسبي المتكامل (القيد المزدوج)"
-        subtitle="الوضعان المبسط والمتقدم · دليل حسابات شجري · قيود مرحّلة غير قابلة للتعديل (عكس موثق فقط) · ميزان المراجعة · قائمة الدخل · الميزانية العمومية"
+        title="المحاسبة والمالية"
+        subtitle="القيود، الحسابات والقوائم المالية"
         accentVar="var(--dept-accounting)"
         icon={<Icon3D name="accounting" className="h-7 w-7" />}
         actions={
@@ -206,6 +208,12 @@ export function AccountingView() {
                       <Icon3D name="reset" size="xs" glow={false} /> عكس القيد
                     </button>
                   )}
+                  <RowActionButtons
+                    size="xs"
+                    className="no-print"
+                    onEdit={() => setEditTarget({ entity: 'journal', row: j as unknown as Record<string, unknown> })}
+                    onDelete={() => setDelTarget({ entity: 'journal', id: j.id, name: `${j.entry_no} — ${j.description}` })}
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-1">
@@ -233,6 +241,16 @@ export function AccountingView() {
             { key: 'tp', header: 'التصنيف', render: (r) => <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-bold">{r.account_type}</span> },
             { key: 'dr', header: 'مدين', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.sum_debit)}</span> },
             { key: 'cr', header: 'دائن', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.sum_credit)}</span> },
+            {
+              key: 'act', header: 'إجراءات', align: 'center',
+              render: (r) => (
+                <RowActionButtons
+                  size="xs"
+                  onEdit={() => setEditTarget({ entity: 'account', row: r as unknown as Record<string, unknown> })}
+                  onDelete={() => setDelTarget({ entity: 'account', id: r.id, name: `${r.code} — ${r.name_ar}` })}
+                />
+              ),
+            },
           ]}
         />
       )}
@@ -752,6 +770,80 @@ export function AccountingView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تأكيد العكس</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={
+          editTarget?.entity === 'journal'
+            ? `تعديل القيد: ${String(editTarget.row.entry_no || '')}`
+            : `تعديل الحساب: ${String(editTarget?.row.code || '')}`
+        }
+        initialValues={
+          editTarget?.entity === 'journal'
+            ? {
+                entryDate: String(editTarget.row.entry_date || '').slice(0, 10),
+                description: String(editTarget.row.description || ''),
+              }
+            : {
+                code: String(editTarget?.row.code || ''),
+                nameAr: String(editTarget?.row.name_ar || ''),
+                accountType: String(editTarget?.row.account_type || 'expense'),
+                parentCode: String(editTarget?.row.parent_code || ''),
+              }
+        }
+        fields={
+          editTarget?.entity === 'journal'
+            ? [
+                { key: 'entryDate', label: 'تاريخ القيد', type: 'date', required: true, fullWidth: true },
+                { key: 'description', label: 'البيان / الوصف', type: 'textarea', required: true, fullWidth: true },
+              ]
+            : [
+                { key: 'code', label: 'رقم الحساب', required: true },
+                {
+                  key: 'accountType', label: 'التصنيف', type: 'select',
+                  options: [
+                    { value: 'asset', label: 'أصول (asset)' },
+                    { value: 'liability', label: 'خصوم (liability)' },
+                    { value: 'equity', label: 'حقوق ملكية (equity)' },
+                    { value: 'revenue', label: 'إيرادات (revenue)' },
+                    { value: 'cogs', label: 'تكلفة مبيعات (cogs)' },
+                    { value: 'expense', label: 'مصروفات (expense)' },
+                  ],
+                },
+                { key: 'nameAr', label: 'اسم الحساب بالعربية', required: true, fullWidth: true },
+                { key: 'parentCode', label: 'كود الحساب الأب (اختياري)', fullWidth: true },
+              ]
+        }
+        onSave={async (v) => {
+          if (!editTarget) return;
+          try {
+            await apiFetch('/api/v1/accounting', { method: 'PATCH', body: JSON.stringify({ entity: editTarget.entity, id: editTarget.row.id, ...v }) });
+            toast('تم حفظ التعديلات المحاسبية بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delTarget)}
+        onClose={() => setDelTarget(null)}
+        itemName={delTarget?.name}
+        onConfirm={async () => {
+          if (!delTarget) return;
+          try {
+            await apiFetch(`/api/v1/accounting?entity=${delTarget.entity}&id=${encodeURIComponent(delTarget.id)}`, { method: 'DELETE' });
+            toast('تم الحذف بنجاح', 'success');
+            setDelTarget(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

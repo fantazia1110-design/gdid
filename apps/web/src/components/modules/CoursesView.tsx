@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
-import { DataTable, DeptBadge, FullFrameImage, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface CourseRow {
   id: string; code: string; content_type: string; title_ar: string; title_en: string;
@@ -20,6 +20,8 @@ export function CoursesView() {
   const [sellTarget, setSellTarget] = useState<CourseRow | null>(null);
   const [buyer, setBuyer] = useState({ buyerName: '', buyerEmail: '' });
   const [addOpen, setAddOpen] = useState(false);
+  const [editCourse, setEditCourse] = useState<CourseRow | null>(null);
+  const [delTarget, setDelTarget] = useState<{ kind: 'course' | 'enrollment'; id: string; name: string } | null>(null);
   const [form, setForm] = useState({ code: '', contentType: 'course', titleAr: '', titleEn: '', category: (activeWorld || 'perfumes') as string, price: '1800', description: '', lessonsCount: '18' });
 
   const load = async () => {
@@ -72,8 +74,8 @@ export function CoursesView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="أكاديمية الدورات والكتب الصناعية الرقمية"
-        subtitle="قسم مستقل لبيع الكورسات والكتب العلمية · إصدار مفاتيح وصول رقمية مرخّصة · قيد إيرادات محاسبي تلقائي"
+        title="الدورات والكتب الرقمية"
+        subtitle="إدارة وبيع المحتوى التدريبي وتراخيص الوصول"
         icon={<Icon3D name="courses" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -93,8 +95,8 @@ export function CoursesView() {
                 className="h-full w-full"
               />
               <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/48 to-transparent" />
-              <div className="pointer-events-none absolute top-3 start-3 z-20 flex gap-1.5">
-                <DeptBadge department={c.category} />
+              <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex gap-1.5">
+                {!activeWorld && <DeptBadge department={c.category} />}
                 <span className="rounded-lg bg-black/70 backdrop-blur-md border border-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
                   {c.content_type === 'book' ? 'كتاب PDF' : `دورة (${c.lessons_count} درس)`}
                 </span>
@@ -105,11 +107,18 @@ export function CoursesView() {
                 <h3 className="font-extrabold text-sm leading-snug">{c.title_ar}</h3>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>{c.description}</p>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <span className="font-num text-base font-extrabold" style={{ color: 'var(--accent)' }}>{fmtMoney(c.price, c.currency_code)}</span>
-                <button type="button" onClick={() => setSellTarget(c)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1">
-                  <Icon3D name="purchasing" className="h-4 w-4" /> بيع وإصدار ترخيص
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => setSellTarget(c)} className="bravo-btn bravo-btn-primary rounded-xl px-3 py-1.5 text-xs inline-flex items-center gap-1">
+                    <Icon3D name="purchasing" className="h-3.5 w-3.5" /> بيع
+                  </button>
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => setEditCourse(c)}
+                    onDelete={() => setDelTarget({ kind: 'course', id: c.id, name: `${c.code} — ${c.title_ar}` })}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -126,6 +135,15 @@ export function CoursesView() {
             { key: 'b', header: 'المشتري', render: (r) => <div><div className="font-bold">{r.buyer_name}</div><div className="text-[10px] opacity-60">{r.buyer_email}</div></div> },
             { key: 'a', header: 'المبلغ', align: 'end', render: (r) => <span className="font-num font-bold text-emerald-400">{fmtMoney(r.amount_paid)}</span> },
             { key: 's', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'act', header: 'حذف', align: 'center',
+              render: (r) => (
+                <RowActionButtons
+                  size="xs"
+                  onDelete={() => setDelTarget({ kind: 'enrollment', id: r.id, name: `${r.buyer_name} — ${r.access_license_key}` })}
+                />
+              ),
+            },
           ]}
         />
       </div>
@@ -201,6 +219,67 @@ export function CoursesView() {
           </div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editCourse)}
+        onClose={() => setEditCourse(null)}
+        title={`تعديل المحتوى: ${editCourse?.title_ar || ''}`}
+        initialValues={{
+          code: editCourse?.code || '',
+          contentType: editCourse?.content_type || 'course',
+          titleAr: editCourse?.title_ar || '',
+          titleEn: editCourse?.title_en || '',
+          price: editCourse?.price ? Number(editCourse.price) : 0,
+          lessonsCount: editCourse?.lessons_count ?? 0,
+          coverUrl: editCourse?.cover_url || '',
+          description: editCourse?.description || '',
+        }}
+        fields={[
+          { key: 'code', label: 'الكود', required: true },
+          {
+            key: 'contentType', label: 'نوع المحتوى', type: 'select',
+            options: [
+              { value: 'course', label: 'دورة تدريبية' },
+              { value: 'book', label: 'كتاب PDF' },
+              { value: 'bundle', label: 'باقة شاملة' },
+            ],
+          },
+          { key: 'titleAr', label: 'العنوان بالعربية', required: true },
+          { key: 'titleEn', label: 'العنوان بالإنجليزية' },
+          { key: 'price', label: 'السعر', type: 'number', required: true },
+          { key: 'lessonsCount', label: 'عدد الدروس / الصفحات', type: 'number' },
+          { key: 'coverUrl', label: 'رابط صورة الغلاف', fullWidth: true },
+          { key: 'description', label: 'الوصف', type: 'textarea', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editCourse) return;
+          try {
+            await apiFetch('/api/v1/courses', { method: 'PATCH', body: JSON.stringify({ id: editCourse.id, ...v }) });
+            toast('تم تحديث الدورة / الكتاب بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delTarget)}
+        onClose={() => setDelTarget(null)}
+        itemName={delTarget?.name}
+        onConfirm={async () => {
+          if (!delTarget) return;
+          try {
+            await apiFetch(`/api/v1/courses?entity=${delTarget.kind}&id=${encodeURIComponent(delTarget.id)}`, { method: 'DELETE' });
+            toast(delTarget.kind === 'course' ? 'تم حذف المحتوى بنجاح' : 'تم حذف الترخيص بنجاح', 'success');
+            setDelTarget(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

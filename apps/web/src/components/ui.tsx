@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertTriangle,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -11,10 +12,13 @@ import {
   ChevronRight,
   ChevronDown,
   Check,
+  Loader2,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { matchesDigitAgnostic } from '@/lib/numeral-engine';
-import { FORMULATION_QUALITY_TIERS, normalizeQualityTier } from '@bravo/core/client';
+import { FORMULATION_QUALITY_TIERS, normalizeQualityTier, type FormulationQualityTier } from '@bravo/core/client';
 import { assetUrl } from '@/lib/static-preview';
 import { Icon3D, type Icon3DName } from './Icons3D';
 import { WORLD_MAP } from '@/lib/worlds';
@@ -258,7 +262,7 @@ export function SectionHeader({
   icon?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
-  const { activeWorld, locale, activeSection, sectionTheming } = useApp();
+  const { activeWorld, activeSection, sectionTheming } = useApp();
   const isGlobalSys = ['control_plane', 'sync_center', 'update_center', 'settings'].includes(activeSection);
   const wCfg = activeWorld && !isGlobalSys ? WORLD_MAP[activeWorld] : null;
   const secTheme = getSectionTheme(activeSection, activeWorld);
@@ -266,66 +270,60 @@ export function SectionHeader({
   const color = useSec ? secTheme.accent : accentVar || wCfg?.hex || 'var(--accent)';
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between pb-4 border-b"
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className="group relative mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between pb-3 border-b"
       style={{
         borderColor: useSec
-          ? `color-mix(in srgb, ${secTheme.accent} 32%, var(--border-subtle))`
+          ? `color-mix(in srgb, ${secTheme.accent} 22%, var(--border-subtle))`
           : 'var(--border-subtle)',
       }}
     >
       {useSec && (
-        <motion.span
+        <span
           aria-hidden="true"
-          initial={{ scaleX: 0, opacity: 0 }}
-          animate={{ scaleX: 1, opacity: 0.9 }}
-          transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full origin-center transition-opacity duration-300 group-hover:opacity-100"
+          className="pointer-events-none absolute inset-x-0 -bottom-px h-[1.5px] rounded-full opacity-65"
           style={{
-            background: `linear-gradient(90deg, transparent 0%, ${secTheme.bright} 28%, ${secTheme.accent} 55%, transparent 100%)`,
+            background: `linear-gradient(90deg, transparent 0%, ${secTheme.accent} 50%, transparent 100%)`,
           }}
         />
       )}
-      <div className="flex items-start gap-3.5 min-w-0">
+      <div className="flex items-center gap-3 min-w-0">
         {icon && (
           <div
-            className="bravo-icon-tile-3d h-12 w-12 rounded-2xl text-white transition-all duration-300 group-hover:scale-[1.06] group-hover:-rotate-2"
+            className="bravo-icon-tile-3d h-10 w-10 rounded-xl text-white transition-transform duration-200 group-hover:scale-[1.04]"
             style={
               useSec
                 ? {
                     background: secTheme.gradient,
-                    borderColor: 'rgba(255,255,255,0.34)',
-                    boxShadow: `0 12px 28px -10px ${secTheme.glow}, inset 0 1.5px 0 rgba(255,255,255,0.44), inset 0 -2.5px 0 rgba(0,0,0,0.28)`,
+                    borderColor: 'rgba(255,255,255,0.28)',
+                    boxShadow: `0 8px 18px -10px ${secTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.36)`,
                   }
                 : {
                     background: solidGradientFor(color).bg,
                     borderColor: solidGradientFor(color).border,
-                    boxShadow: `${solidGradientFor(color).shadow}, inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2.5px 0 rgba(0,0,0,0.28)`,
+                    boxShadow: `0 8px 18px -10px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.34)`,
                   }
             }
           >
             {icon}
           </div>
         )}
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0">
           {kicker && (
             <div
-              className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] ${useSec ? 'bravo-section-kicker' : ''}`}
-              style={useSec ? undefined : { color }}
+              className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-75"
+              style={{ color }}
             >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
               {kicker}
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-tight">
-              {title}
-            </h1>
-          </div>
+          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-snug truncate">
+            {title}
+          </h1>
           {subtitle && (
-            <p className="text-xs sm:text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-[11.5px] sm:text-xs leading-snug max-w-2xl truncate sm:whitespace-normal" style={{ color: 'var(--text-muted)' }}>
               {subtitle}
             </p>
           )}
@@ -588,58 +586,673 @@ export function DeptBadge({ department }: { department: string }) {
 /**
  * Gleaming 3D badge indicating a formulation's industrial quality tier:
  * - `vip`     → جودة عالية VIP (Royal Amber Gold)
- * - `medium`  → جودة متوسطة قياسية (Sapphire Blue)
- * - `economy` → جودة شعبية تجارية (Emerald Teal)
+ * Unified Single-Source Quality Tier Visual System across the entire ERP:
+ * - `economy` → اقتصادي · جودة شعبية تجارية · 50%  (#10b981)
+ * - `medium`  → متوازن · جودة متوسطة · 75%         (#0284c7)
+ * - `vip`     → الأعلى · جودة عالية VIP · 100%      (#d97706)
  */
+export interface UnifiedQualityVisual {
+  code: FormulationQualityTier;
+  icon: Icon3DName;
+  color: string;
+  colorStrong: string;
+  gradient: string;
+  border: string;
+  glow: string;
+  pct: number;
+  tagAr: string;
+  tagEn: string;
+  tagFr: string;
+  titleAr: string;
+  titleEn: string;
+  titleFr: string;
+  shortAr: string;
+  shortEn: string;
+  shortFr: string;
+  descAr: string;
+  descEn: string;
+  marginHint: string;
+}
+
+export const QUALITY_TIER_UNIFIED_LIST: UnifiedQualityVisual[] = [
+  {
+    code: 'economy',
+    icon: 'layers',
+    color: '#10b981',
+    colorStrong: '#047857',
+    gradient: 'linear-gradient(135deg, #10b981 0%, #059669 55%, #047857 100%)',
+    border: 'rgba(16, 185, 129, 0.55)',
+    glow: 'rgba(16, 185, 129, 0.28)',
+    pct: 50,
+    tagAr: 'اقتصادي',
+    tagEn: 'Economy',
+    tagFr: 'Économique',
+    titleAr: 'جودة شعبية تجارية',
+    titleEn: 'Commercial Economy',
+    titleFr: 'Qualité Commerciale',
+    shortAr: 'شعبية تجارية',
+    shortEn: 'Economy',
+    shortFr: 'Éco',
+    descAr: 'اقتصادي يناسب ميزانيتك والجملة والتوزيع',
+    descEn: 'Cost-effective for mass distribution',
+    marginHint: FORMULATION_QUALITY_TIERS.economy.targetMarginHint,
+  },
+  {
+    code: 'medium',
+    icon: 'star',
+    color: '#0ea5e9',
+    colorStrong: '#0369a1',
+    gradient: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #0369a1 100%)',
+    border: 'rgba(14, 165, 233, 0.55)',
+    glow: 'rgba(14, 165, 233, 0.28)',
+    pct: 75,
+    tagAr: 'متوازن',
+    tagEn: 'Balanced',
+    tagFr: 'Équilibré',
+    titleAr: 'جودة متوسطة',
+    titleEn: 'Standard Medium',
+    titleFr: 'Qualité Standard',
+    shortAr: 'متوسطة',
+    shortEn: 'Medium',
+    shortFr: 'Standard',
+    descAr: 'توازن مثالي بين الجودة والسعر',
+    descEn: 'Ideal balance of performance & price',
+    marginHint: FORMULATION_QUALITY_TIERS.medium.targetMarginHint,
+  },
+  {
+    code: 'vip',
+    icon: 'award',
+    color: '#f59e0b',
+    colorStrong: '#b45309',
+    gradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 55%, #b45309 100%)',
+    border: 'rgba(245, 158, 11, 0.62)',
+    glow: 'rgba(245, 158, 11, 0.34)',
+    pct: 100,
+    tagAr: 'الأعلى',
+    tagEn: 'Top Tier',
+    tagFr: 'Supérieur',
+    titleAr: 'جودة عالية VIP',
+    titleEn: 'High Quality VIP',
+    titleFr: 'Haute Qualité VIP',
+    shortAr: 'عالية VIP',
+    shortEn: 'VIP',
+    shortFr: 'VIP',
+    descAr: 'فخامة وأداء بلا منازع وخامات أولى',
+    descEn: 'Luxury concentration & top-grade actives',
+    marginHint: FORMULATION_QUALITY_TIERS.vip.targetMarginHint,
+  },
+];
+
+export function getQualityTierVisual(tier?: string | null): UnifiedQualityVisual {
+  const code = normalizeQualityTier(tier);
+  return QUALITY_TIER_UNIFIED_LIST.find((q) => q.code === code) || QUALITY_TIER_UNIFIED_LIST[1];
+}
+
 export function QualityTierBadge({
   tier,
   compact = false,
   size = 'sm',
+  showPct = false,
 }: {
   tier?: string | null;
   compact?: boolean;
   size?: 'xs' | 'sm' | 'md';
+  showPct?: boolean;
 }) {
-  const { locale } = useApp();
-  const code = normalizeQualityTier(tier);
-  const meta = FORMULATION_QUALITY_TIERS[code];
+  const { locale, fmtNum } = useApp();
+  const vis = getQualityTierVisual(tier);
   const label =
     locale === 'en'
       ? compact
-        ? meta.shortEn
-        : meta.labelEn
+        ? vis.shortEn
+        : vis.titleEn
       : locale === 'fr'
         ? compact
-          ? meta.shortFr
-          : meta.labelFr
+          ? vis.shortFr
+          : vis.titleFr
         : compact
-          ? meta.shortAr
-          : meta.labelAr;
-  const iconName: Icon3DName = code === 'vip' ? 'award' : code === 'medium' ? 'star' : 'layers';
+          ? vis.shortAr
+          : vis.titleAr;
   const sizeCls =
     size === 'xs'
       ? 'px-2 py-0.5 text-[10px] gap-1'
       : size === 'md'
         ? 'px-3 py-1 text-[11.5px] gap-1.5'
-        : 'px-2.5 py-0.5 text-[11px] gap-1.5';
-  const iconCls = size === 'xs' ? 'h-3 w-3' : size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
+        : 'px-2.5 py-0.5 text-[10.5px] gap-1.5';
+  const iconCls = size === 'xs' ? 'h-3 w-3' : size === 'md' ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5';
 
   return (
     <span
-      title={locale === 'ar' ? `${meta.labelAr} — ${meta.taglineAr}` : `${meta.labelEn} — ${meta.taglineEn}`}
-      className={`bravo-badge-hover inline-flex items-center rounded-full border font-extrabold whitespace-nowrap text-white ${sizeCls}`}
+      title={locale === 'ar' ? `${vis.titleAr} (${vis.pct}%) — ${vis.descAr}` : `${vis.titleEn} (${vis.pct}%) — ${vis.descEn}`}
+      className={`inline-flex items-center rounded-lg border font-extrabold whitespace-nowrap text-white ${sizeCls}`}
       style={{
-        background: meta.badgeGradient,
-        borderColor: meta.borderHex,
-        boxShadow:
-          code === 'vip'
-            ? `0 4px 12px -4px ${meta.glowRgba}, inset 0 1px 0 rgba(255,255,255,0.42)`
-            : 'inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 6px -2px rgba(2,6,23,0.45)',
+        background: vis.gradient,
+        borderColor: 'rgba(255,255,255,0.28)',
+        boxShadow: `0 3px 10px -4px ${vis.glow}, inset 0 1px 0 rgba(255,255,255,0.26)`,
       }}
     >
-      <Icon3D name={iconName} className={iconCls} glow={false} />
+      <Icon3D name={vis.icon} className={iconCls} glow={false} />
       <span>{label}</span>
+      {showPct && (
+        <span className="font-num rounded bg-black/22 px-1 py-px text-[9px] font-black text-white">
+          {fmtNum(vis.pct, 0)}%
+        </span>
+      )}
     </span>
+  );
+}
+
+/**
+ * Shared portal positioning helper for Quality Tier dropdown popovers.
+ * Automatically flips upward near viewport bottom and never clips inside modals.
+ */
+function useFloatingPopoverRect(
+  open: boolean,
+  triggerRef: React.RefObject<HTMLButtonElement | null>,
+  minWidth = 320,
+  estHeight = 290
+) {
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; flipUp: boolean } | null>(null);
+
+  const update = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(vw - 16, Math.max(rect.width, minWidth));
+    const isRtl = document.documentElement.dir === 'rtl';
+    let left = isRtl ? rect.right - width : rect.left;
+    left = Math.max(8, Math.min(vw - width - 8, left));
+    const spaceBelow = vh - rect.bottom - 10;
+    const spaceAbove = rect.top - 10;
+    const flipUp = spaceBelow < estHeight && spaceAbove > spaceBelow;
+    const top = flipUp ? Math.max(8, rect.top - 6) : Math.min(vh - 8, rect.bottom + 6);
+    setPos({ top, left, width, flipUp });
+  }, [triggerRef, minWidth, estHeight]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    update();
+    const onResize = () => update();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, true);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onResize, true);
+    };
+  }, [open, update]);
+
+  return pos;
+}
+
+/**
+ * Single Unified High-Clarity Quality Tier Dropdown Selector used everywhere
+ * (Formulations Modal, Formulation Detail Switcher, Costing Wizard Steps 1 & 3).
+ */
+export function QualityTierSelector({
+  value,
+  onChange,
+  disabled = false,
+  compact = false,
+  showHeader = true,
+  headerLabel,
+  showMarginHint = true,
+}: {
+  value?: string | null;
+  onChange: (tier: FormulationQualityTier) => void;
+  disabled?: boolean;
+  compact?: boolean;
+  showHeader?: boolean;
+  headerLabel?: string;
+  showMarginHint?: boolean;
+}) {
+  const { locale, rtl, fmtNum } = useApp();
+  const isAr = locale === 'ar';
+  const isFr = locale === 'fr';
+  const current = getQualityTierVisual(value);
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const pos = useFloatingPopoverRect(open, triggerRef, 330, 310);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const idx = QUALITY_TIER_UNIFIED_LIST.findIndex((q) => q.code === current.code);
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        const next = QUALITY_TIER_UNIFIED_LIST[(idx + step + QUALITY_TIER_UNIFIED_LIST.length) % QUALITY_TIER_UNIFIED_LIST.length];
+        if (next && !disabled) onChange(next.code);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, current.code, disabled, onChange]);
+
+  const curTag = isAr ? current.tagAr : isFr ? current.tagFr : current.tagEn;
+  const curTitle = isAr ? current.titleAr : isFr ? current.titleFr : current.titleEn;
+  const curDesc = isAr ? current.descAr : current.descEn;
+
+  return (
+    <div className="space-y-1.5">
+      {showHeader && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+            {headerLabel || (isAr ? 'درجة جودة التركيبة' : isFr ? 'Niveau de qualité' : 'Formulation Quality Tier')}
+          </label>
+          {showMarginHint && (
+            <span className="font-num text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+              {isAr ? `هامش مستهدف: ${current.marginHint}` : `Target margin: ${current.marginHint}`}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Sleek High-Clarity Dropdown Trigger */}
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => !disabled && setOpen((v) => !v)}
+        className={`relative w-full rounded-xl border ${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} text-start flex items-center justify-between gap-3 transition-all overflow-hidden ${
+          disabled ? 'opacity-60 cursor-wait' : 'cursor-pointer hover:brightness-[1.03]'
+        }`}
+        style={{
+          background: `linear-gradient(${rtl ? '270deg' : '90deg'}, color-mix(in srgb, ${current.color} 15%, var(--bg-surface)) 0%, var(--bg-surface) 70%)`,
+          borderColor: open ? current.color : current.border,
+          boxShadow: open
+            ? `0 0 0 2px ${current.glow}, 0 8px 20px -12px ${current.glow}`
+            : `0 4px 12px -8px ${current.glow}`,
+        }}
+      >
+        {/* Crisp Start Color Accent Bar */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 start-0 w-1"
+          style={{ background: current.gradient }}
+        />
+
+        <div className="flex items-center gap-3 min-w-0 ps-1">
+          {/* Vivid Solid Icon Tile */}
+          <span
+            className={`inline-flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-xl text-white border border-white/25`}
+            style={{
+              background: current.gradient,
+              boxShadow: `0 4px 12px -4px ${current.glow}, inset 0 1px 0 rgba(255,255,255,0.3)`,
+            }}
+          >
+            <Icon3D name={current.icon} size="sm" glow={false} />
+          </span>
+
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs sm:text-[13px] font-extrabold truncate" style={{ color: 'var(--text-primary)' }}>
+                {curTitle}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-extrabold text-white shrink-0"
+                style={{ background: current.gradient }}
+              >
+                <span>{curTag}</span>
+                <span className="font-num opacity-95">· {fmtNum(current.pct, 0)}%</span>
+              </span>
+            </div>
+            <div className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+              {curDesc}
+              {showMarginHint && !showHeader ? ` · ${isAr ? 'هامش' : 'Margin'}: ${current.marginHint}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:flex flex-col items-end gap-1 w-20">
+            <span className="font-num text-[10px] font-extrabold" style={{ color: current.color }}>
+              {fmtNum(current.pct, 0)}%
+            </span>
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'var(--bg-elevated)' }}>
+              <div className="h-full rounded-full" style={{ width: `${current.pct}%`, background: current.gradient }} />
+            </div>
+          </div>
+          <span
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+          </span>
+        </div>
+      </button>
+
+      {/* Portal Floating Dropdown Menu */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && pos && (
+              <motion.div
+                ref={menuRef}
+                role="listbox"
+                aria-label={headerLabel || 'Quality tier options'}
+                initial={{ opacity: 0, y: pos.flipUp ? 6 : -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: pos.flipUp ? 4 : -4, scale: 0.98 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="bravo-popover fixed z-[9999] rounded-2xl border p-2 space-y-1.5 shadow-2xl"
+                style={{
+                  top: pos.top,
+                  left: pos.left,
+                  width: pos.width,
+                  transform: pos.flipUp ? 'translateY(-100%)' : undefined,
+                  borderColor: 'var(--border-medium)',
+                  background: 'var(--bg-surface)',
+                }}
+              >
+                <div
+                  className="px-2.5 py-1 flex items-center justify-between text-[10.5px] font-extrabold border-b"
+                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                >
+                  <span>{isAr ? 'اختر درجة جودة التركيبة' : isFr ? 'Choisir la qualité' : 'Select Quality Tier'}</span>
+                  <span>{isAr ? '٣ مستويات' : '3 tiers'}</span>
+                </div>
+
+                {QUALITY_TIER_UNIFIED_LIST.map((q) => {
+                  const selected = current.code === q.code;
+                  const tag = isAr ? q.tagAr : isFr ? q.tagFr : q.tagEn;
+                  const title = isAr ? q.titleAr : isFr ? q.titleFr : q.titleEn;
+                  const desc = isAr ? q.descAr : q.descEn;
+                  return (
+                    <button
+                      key={q.code}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        if (!selected) onChange(q.code);
+                        setOpen(false);
+                      }}
+                      className="relative w-full rounded-xl border p-2.5 text-start flex items-center gap-3 transition-all cursor-pointer overflow-hidden hover:brightness-[1.04]"
+                      style={
+                        selected
+                          ? {
+                              background: `color-mix(in srgb, ${q.color} 15%, var(--bg-elevated))`,
+                              borderColor: q.color,
+                              boxShadow: `inset 0 0 0 1px ${q.border}`,
+                            }
+                          : {
+                              background: 'var(--bg-elevated)',
+                              borderColor: 'var(--border-subtle)',
+                            }
+                      }
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 start-0 w-1"
+                        style={{ background: q.gradient, opacity: selected ? 1 : 0.65 }}
+                      />
+
+                      <span
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white border border-white/25 ms-1"
+                        style={{
+                          background: q.gradient,
+                          boxShadow: `0 4px 10px -4px ${q.glow}`,
+                        }}
+                      >
+                        <Icon3D name={q.icon} size="sm" glow={false} />
+                      </span>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                              {title}
+                            </span>
+                            <span
+                              className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold text-white"
+                              style={{ background: q.gradient }}
+                            >
+                              {tag}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-num text-[11px] font-black" style={{ color: q.color }}>
+                              {fmtNum(q.pct, 0)}%
+                            </span>
+                            {selected && (
+                              <span
+                                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white"
+                                style={{ background: q.gradient }}
+                              >
+                                <Check className="h-3 w-3 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                          <span className="truncate">{desc}</span>
+                          {showMarginHint && (
+                            <span className="font-num font-bold shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                              {isAr ? `هامش: ${q.marginHint}` : `Margin: ${q.marginHint}`}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+                          <div className="h-full rounded-full" style={{ width: `${q.pct}%`, background: q.gradient }} />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+    </div>
+  );
+}
+
+/**
+ * Matching Unified Quality Tier Filter Dropdown (with "All" + live counts)
+ * used in list toolbars such as FormulationsView.
+ */
+export function QualityTierFilterDropdown({
+  value,
+  onChange,
+  counts,
+}: {
+  value: 'all' | FormulationQualityTier;
+  onChange: (next: 'all' | FormulationQualityTier) => void;
+  counts: { all: number; economy: number; medium: number; vip: number };
+}) {
+  const { locale, fmtNum } = useApp();
+  const isAr = locale === 'ar';
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const pos = useFloatingPopoverRect(open, triggerRef, 270, 260);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const activeVis = value === 'all' ? null : getQualityTierVisual(value);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-xl border h-9 px-3 text-xs font-extrabold transition-all cursor-pointer"
+        style={
+          activeVis
+            ? {
+                background: activeVis.gradient,
+                borderColor: 'rgba(255,255,255,0.28)',
+                color: '#ffffff',
+                boxShadow: `0 4px 12px -5px ${activeVis.glow}`,
+              }
+            : {
+                background: 'var(--bg-surface)',
+                borderColor: open ? 'var(--accent)' : 'var(--border-medium)',
+                color: 'var(--text-primary)',
+              }
+        }
+      >
+        <Icon3D name={activeVis ? activeVis.icon : 'award'} size="xs" glow={false} />
+        <span>
+          {activeVis
+            ? `${isAr ? activeVis.titleAr : activeVis.titleEn}`
+            : isAr ? 'درجة الجودة: الكل' : 'Quality: All'}
+        </span>
+        <span
+          className="font-num inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[10px] font-black"
+          style={
+            activeVis
+              ? { background: 'rgba(0,0,0,0.25)', color: '#ffffff' }
+              : { background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }
+          }
+        >
+          {fmtNum(counts[value], 0)}
+        </span>
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && pos && (
+              <motion.div
+                ref={menuRef}
+                role="listbox"
+                initial={{ opacity: 0, y: pos.flipUp ? 6 : -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: pos.flipUp ? 4 : -4, scale: 0.98 }}
+                transition={{ duration: 0.15, ease: 'easeOut' }}
+                className="bravo-popover fixed z-[9999] rounded-2xl border p-1.5 space-y-1 shadow-2xl"
+                style={{
+                  top: pos.top,
+                  left: pos.left,
+                  width: pos.width,
+                  transform: pos.flipUp ? 'translateY(-100%)' : undefined,
+                  borderColor: 'var(--border-medium)',
+                  background: 'var(--bg-surface)',
+                }}
+              >
+                {/* All Tiers option */}
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={value === 'all'}
+                  onClick={() => {
+                    onChange('all');
+                    setOpen(false);
+                  }}
+                  className="w-full rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer transition-colors"
+                  style={
+                    value === 'all'
+                      ? { background: 'color-mix(in srgb, var(--accent) 14%, var(--bg-elevated))', borderColor: 'var(--accent)', color: 'var(--text-primary)' }
+                      : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                  }
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-6 w-6 rounded-lg inline-flex items-center justify-center border" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                      <Icon3D name="sparkles" size="xs" glow={false} />
+                    </span>
+                    <span>{isAr ? 'جميع درجات الجودة' : 'All Quality Tiers'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="font-num text-[10.5px] font-black px-1.5 py-0.5 rounded-md" style={{ background: 'var(--bg-surface)' }}>
+                      {fmtNum(counts.all, 0)}
+                    </span>
+                    {value === 'all' && <Check className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />}
+                  </span>
+                </button>
+
+                {QUALITY_TIER_UNIFIED_LIST.map((q) => {
+                  const selected = value === q.code;
+                  return (
+                    <button
+                      key={q.code}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        onChange(q.code);
+                        setOpen(false);
+                      }}
+                      className="w-full rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer transition-all"
+                      style={
+                        selected
+                          ? { background: `color-mix(in srgb, ${q.color} 16%, var(--bg-elevated))`, borderColor: q.color, color: 'var(--text-primary)' }
+                          : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                      }
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span
+                          className="h-6 w-6 rounded-lg inline-flex items-center justify-center text-white shrink-0"
+                          style={{ background: q.gradient }}
+                        >
+                          <Icon3D name={q.icon} size="xs" glow={false} />
+                        </span>
+                        <span className="truncate">{isAr ? q.titleAr : q.titleEn}</span>
+                        <span className="font-num text-[10px] font-black shrink-0" style={{ color: q.color }}>
+                          {fmtNum(q.pct, 0)}%
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        <span
+                          className="font-num text-[10.5px] font-black px-1.5 py-0.5 rounded-md text-white"
+                          style={{ background: q.gradient }}
+                        >
+                          {fmtNum(counts[q.code], 0)}
+                        </span>
+                        {selected && <Check className="h-3.5 w-3.5" style={{ color: q.color }} />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+    </>
   );
 }
 
@@ -2173,6 +2786,16 @@ export function FullFrameImage({
   return <div className={`bravo-img-stage ${className}`}>{inner}</div>;
 }
 
+const GENERIC_DEPT_IMG_RE =
+  /(?:^|\/)images\/dept-(?:detergents|cosmetics|perfumes)\.(?:jpg|jpeg|png|webp)(?:[?#].*)?$/i;
+
+/** Returns true only when an item carries its own uploaded/unique image rather than repeating the shared department showcase photo. */
+export function hasCustomImage(url?: string | null): boolean {
+  const s = (url || '').trim();
+  if (!s) return false;
+  return !GENERIC_DEPT_IMG_RE.test(s);
+}
+
 export function ZoomableThumb({
   src,
   alt,
@@ -2207,5 +2830,369 @@ export function ZoomableThumb({
         <Icon3D name="zoom_in" size="sm" glow={false} />
       </span>
     </button>
+  );
+}
+
+/**
+ * Unified Edit + Delete inline action buttons used across every table row,
+ * grid card, and detail page header in BRAVO ERP.
+ */
+export function RowActionButtons({
+  onEdit,
+  onDelete,
+  editLabel,
+  deleteLabel,
+  showLabels = false,
+  size = 'xs',
+  disabled = false,
+  className = '',
+}: {
+  onEdit?: () => void;
+  onDelete?: () => void;
+  editLabel?: string;
+  deleteLabel?: string;
+  showLabels?: boolean;
+  size?: 'xs' | 'sm';
+  disabled?: boolean;
+  className?: string;
+}) {
+  const { locale } = useApp();
+  const isAr = locale === 'ar';
+  const eLabel = editLabel || (isAr ? 'تعديل' : 'Edit');
+  const dLabel = deleteLabel || (isAr ? 'حذف' : 'Delete');
+  const btnCls =
+    size === 'sm'
+      ? showLabels
+        ? 'h-8 px-2.5 text-[11px] gap-1.5 rounded-xl'
+        : 'h-8 w-8 rounded-xl'
+      : showLabels
+        ? 'h-7 px-2 text-[10.5px] gap-1 rounded-lg'
+        : 'h-7 w-7 rounded-lg';
+  const iconCls = size === 'sm' ? 'h-3.5 w-3.5' : 'h-3 w-3';
+
+  return (
+    <div
+      className={`inline-flex items-center justify-center gap-1.5 shrink-0 ${className}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {onEdit && (
+        <button
+          type="button"
+          disabled={disabled}
+          title={eLabel}
+          aria-label={eLabel}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit();
+          }}
+          className={`inline-flex items-center justify-center border font-extrabold transition-all cursor-pointer disabled:opacity-50 ${btnCls}`}
+          style={{
+            background: 'color-mix(in srgb, #0284c7 14%, var(--bg-surface))',
+            borderColor: 'color-mix(in srgb, #0ea5e9 45%, var(--border-subtle))',
+            color: '#0ea5e9',
+          }}
+        >
+          <Pencil className={iconCls} />
+          {showLabels && <span>{eLabel}</span>}
+        </button>
+      )}
+      {onDelete && (
+        <button
+          type="button"
+          disabled={disabled}
+          title={dLabel}
+          aria-label={dLabel}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          className={`inline-flex items-center justify-center border font-extrabold transition-all cursor-pointer disabled:opacity-50 ${btnCls}`}
+          style={{
+            background: 'color-mix(in srgb, #e11d48 14%, var(--bg-surface))',
+            borderColor: 'color-mix(in srgb, #f43f5e 48%, var(--border-subtle))',
+            color: '#f43f5e',
+          }}
+        >
+          <Trash2 className={iconCls} />
+          {showLabels && <span>{dLabel}</span>}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Shared high-clarity confirmation dialog for deleting any record.
+ */
+export function ConfirmDeleteModal({
+  open,
+  onClose,
+  onConfirm,
+  title,
+  itemName,
+  warning,
+  busy = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => Promise<void> | void;
+  title?: string;
+  itemName?: string;
+  warning?: string;
+  busy?: boolean;
+}) {
+  const { locale } = useApp();
+  const isAr = locale === 'ar';
+  const [internalBusy, setInternalBusy] = useState(false);
+  const loading = busy || internalBusy;
+
+  const handleConfirm = async () => {
+    if (loading) return;
+    setInternalBusy(true);
+    try {
+      await onConfirm();
+    } finally {
+      setInternalBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => !loading && onClose()}
+      title={title || (isAr ? 'تأكيد الحذف' : 'Confirm Delete')}
+      maxWidth="max-w-md"
+    >
+      <div className="space-y-4">
+        <div
+          className="rounded-2xl border p-4 flex items-start gap-3"
+          style={{
+            background: 'color-mix(in srgb, #e11d48 10%, var(--bg-surface))',
+            borderColor: 'color-mix(in srgb, #f43f5e 45%, var(--border-subtle))',
+          }}
+        >
+          <span
+            className="h-10 w-10 rounded-xl shrink-0 inline-flex items-center justify-center text-white"
+            style={{ background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)' }}
+          >
+            <AlertTriangle className="h-5 w-5" />
+          </span>
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+              {isAr ? 'هل أنت متأكد من حذف هذا السجل؟' : 'Are you sure you want to delete this record?'}
+            </div>
+            {itemName && (
+              <div
+                className="inline-block max-w-full truncate rounded-lg border px-2.5 py-1 text-xs font-extrabold"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
+              >
+                {itemName}
+              </div>
+            )}
+            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              {warning || (isAr ? 'سيتم الحذف بشكل نهائي مع تنظيف الروابط التابعة بأمان.' : 'This action permanently deletes the record and cleans up dependent links safely.')}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onClose}
+            className="bravo-btn-ghost px-4 py-2 text-xs font-bold rounded-xl border"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            {isAr ? 'إلغاء' : 'Cancel'}
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleConfirm}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl text-white cursor-pointer transition-all hover:brightness-110 disabled:opacity-60"
+            style={{
+              background: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 55%, #be123c 100%)',
+              boxShadow: '0 6px 16px -6px rgba(225, 29, 72, 0.55)',
+            }}
+          >
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            <span>{isAr ? 'تأكيد الحذف' : 'Delete'}</span>
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export interface QuickEditField {
+  key: string;
+  label: string;
+  type?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'checkbox' | 'password';
+  options?: { value: string; label: string }[];
+  step?: string;
+  placeholder?: string;
+  required?: boolean;
+  fullWidth?: boolean;
+  hint?: string;
+}
+
+/**
+ * Unified, responsive 2-column executive edit modal used across every ERP module
+ * so editing any record has the exact same clear styling & UX.
+ */
+export function QuickEditModal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  fields,
+  initialValues,
+  onSave,
+  saveLabel,
+  maxWidth = 'max-w-2xl',
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  fields: QuickEditField[];
+  initialValues: Record<string, string | number | boolean | null | undefined>;
+  onSave: (values: Record<string, string | boolean>) => Promise<void>;
+  saveLabel?: string;
+  maxWidth?: string;
+}) {
+  const { locale } = useApp();
+  const isAr = locale === 'ar';
+  const [vals, setVals] = useState<Record<string, string | boolean>>({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const next: Record<string, string | boolean> = {};
+    for (const f of fields) {
+      const raw = initialValues[f.key];
+      if (f.type === 'checkbox') {
+        next[f.key] = Boolean(raw);
+      } else {
+        next[f.key] = raw === null || raw === undefined ? '' : String(raw);
+      }
+    }
+    setVals(next);
+  }, [open, fields, initialValues]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave(vals);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={() => !saving && onClose()} title={title} maxWidth={maxWidth}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {subtitle && (
+          <p className="text-xs -mt-1" style={{ color: 'var(--text-muted)' }}>
+            {subtitle}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {fields.map((f) => {
+            const v = vals[f.key];
+            const spanCls = f.fullWidth || f.type === 'textarea' ? 'sm:col-span-2' : '';
+            if (f.type === 'checkbox') {
+              return (
+                <label
+                  key={f.key}
+                  className={`${spanCls} flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 cursor-pointer`}
+                  style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <span className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
+                    {f.label}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(v)}
+                    onChange={(e) => setVals((prev) => ({ ...prev, [f.key]: e.target.checked }))}
+                    className="h-4 w-4 accent-sky-500 cursor-pointer"
+                  />
+                </label>
+              );
+            }
+            return (
+              <div key={f.key} className={`${spanCls} space-y-1`}>
+                <label className="block text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                  {f.label}
+                  {f.required && <span className="text-rose-500 ms-1">*</span>}
+                </label>
+                {f.type === 'textarea' ? (
+                  <textarea
+                    rows={3}
+                    value={String(v ?? '')}
+                    placeholder={f.placeholder}
+                    required={f.required}
+                    onChange={(e) => setVals((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    className="bravo-input w-full text-xs resize-y"
+                  />
+                ) : f.type === 'select' ? (
+                  <select
+                    value={String(v ?? '')}
+                    required={f.required}
+                    onChange={(e) => setVals((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    className="bravo-input w-full text-xs"
+                  >
+                    {(f.options || []).map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type={f.type || 'text'}
+                    step={f.type === 'number' ? f.step || 'any' : undefined}
+                    value={String(v ?? '')}
+                    placeholder={f.placeholder}
+                    required={f.required}
+                    onChange={(e) => setVals((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    className={`bravo-input w-full text-xs ${f.type === 'number' ? 'font-num' : ''}`}
+                  />
+                )}
+                {f.hint && (
+                  <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    {f.hint}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onClose}
+            className="bravo-btn-ghost px-4 py-2 text-xs font-bold rounded-xl border"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            {isAr ? 'إلغاء' : 'Cancel'}
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="bravo-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl"
+          >
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            <span>{saveLabel || (isAr ? 'حفظ التعديلات' : 'Save Changes')}</span>
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

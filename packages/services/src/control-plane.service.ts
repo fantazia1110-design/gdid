@@ -848,3 +848,29 @@ export async function verifyLicenseOfflineEndpoint(
     lastSeenMonotonicMs: opts.lastSeenMonotonicMs ?? null,
   });
 }
+
+export async function deleteSupportTicket(
+  ctx: AuthContext,
+  ticketId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  assertSuperAdmin(ctx);
+  const central = await manager.getCentral();
+  const rows = await central.queryRaw<{ id: string; subject: string }>('SELECT id, subject FROM public.support_tickets WHERE id = $1', [ticketId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Support ticket not found', 404);
+  await central.queryRaw('DELETE FROM public.support_tickets WHERE id = $1', [ticketId]);
+  return { deleted: true, id: ticketId };
+}
+
+export async function deleteTenantDevice(
+  ctx: AuthContext,
+  deviceId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  assertSuperAdmin(ctx);
+  const central = await manager.getCentral();
+  const rows = await central.queryRaw<{ id: string; device_name: string }>('SELECT id, device_name FROM public.devices WHERE id = $1', [deviceId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Device not found', 404);
+  await central.queryRaw('DELETE FROM public.devices WHERE id = $1', [deviceId]);
+  return { deleted: true, id: deviceId };
+}

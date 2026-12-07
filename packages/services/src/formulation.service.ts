@@ -449,3 +449,434 @@ export async function createCustomCategory(
   );
   return { id, ...input, department: dep, colorHex: color };
 }
+
+export async function updateFormulation(
+  ctx: AuthContext,
+  formulationId: string,
+  input: {
+    code?: string;
+    nameAr?: string;
+    nameEn?: string;
+    subcategory?: string;
+    qualityTier?: string;
+    status?: string;
+    description?: string;
+    imageUrl?: string;
+    baseBatchSizeKg?: string | number;
+    densityGPerMl?: string | number | null;
+    safetyPrecautions?: string;
+    equipmentRequired?: string;
+    finalSpecs?: string;
+    notes?: string;
+    changeSummary?: string;
+    targetVersionNo?: number;
+    ingredients?: {
+      itemId: string;
+      additionOrder: number;
+      phase?: string;
+      percentage: string | number;
+      notes?: string;
+    }[];
+    steps?: {
+      stepNo: number;
+      title: string;
+      instruction: string;
+      stirringMinutes: number;
+      stirringRpm: number;
+      temperatureC: number;
+      equipment?: string;
+    }[];
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  const fRows = await conn.queryRaw<{
+    id: string; code: string; name_ar: string; name_en: string; department: string;
+    subcategory: string; quality_tier: string; description: string; image_url: string;
+    base_batch_size_kg: string; density_g_ml: string | null; current_version: number;
+    status: string; safety_precautions: string; equipment_required: string; final_specs: string; notes: string;
+  }>('SELECT * FROM public.formulations WHERE id = $1', [formulationId]);
+  const existing = fRows[0];
+  if (!existing) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(existing.department, departmentScope, 'التركيبة');
+
+  const nextCode = input.code !== undefined && input.code.trim() ? input.code.trim().toUpperCase() : existing.code;
+  if (nextCode !== existing.code) {
+    const dup = await conn.queryRaw('SELECT id FROM public.formulations WHERE code = $1 AND id <> $2', [nextCode, formulationId]);
+    if (dup.length > 0) throw new DomainError('DUPLICATE_CODE', `Formulation code '${nextCode}' already exists.`, 409);
+  }
+
+  const nextBatchKg =
+    input.baseBatchSizeKg !== undefined && String(input.baseBatchSizeKg).trim() !== ''
+      ? roundQty(toDec(input.baseBatchSizeKg).gt(0) ? input.baseBatchSizeKg : existing.base_batch_size_kg, 4)
+      : existing.base_batch_size_kg;
+
+  const hasDensityInput = input.densityGPerMl !== undefined;
+  let nextDensity: string | null = existing.density_g_ml;
+  if (hasDensityInput) {
+    if (input.densityGPerMl === null || String(input.densityGPerMl).trim() === '') {
+      nextDensity = null;
+    } else {
+      const d = toDec(input.densityGPerMl);
+      nextDensity = d.gt(0) ? d.toFixed(6) : null;
+    }
+  }
+
+  const nextQuality = input.qualityTier !== undefined ? normalizeQualityTier(input.qualityTier) : normalizeQualityTier(existing.quality_tier);
+  const nextStatus = input.status !== undefined && input.status.trim() ? input.status.trim() : existing.status;
+  const nextNameAr = input.nameAr !== undefined && input.nameAr.trim() ? input.nameAr.trim() : existing.name_ar;
+  const nextNameEn = input.nameEn !== undefined ? input.nameEn.trim() : existing.name_en;
+  const nextSubcat = input.subcategory !== undefined ? input.subcategory.trim() : existing.subcategory;
+  const nextDesc = input.description !== undefined ? input.description : existing.description;
+  const nextSafety = input.safetyPrecautions !== undefined ? input.safetyPrecautions : existing.safety_precautions;
+  const nextEquip = input.equipmentRequired !== undefined ? input.equipmentRequired : existing.equipment_required;
+  const nextSpecs = input.finalSpecs !== undefined ? input.finalSpecs : existing.final_specs;
+  const nextNotes = input.notes !== undefined ? input.notes : existing.notes;
+  const deptKey = existing.department as keyof typeof INDUSTRIAL_DEPARTMENTS;
+  const defaultImg = INDUSTRIAL_DEPARTMENTS[deptKey]?.heroImage || existing.image_url;
+  const nextImage = input.imageUrl !== undefined ? (input.imageUrl.trim() || defaultImg) : existing.image_url;
+
+  const targetVerNo = input.targetVersionNo ?? Number(existing.current_version);
+  const verRows = await conn.queryRaw<{ id: string; version_no: number; change_summary: string }>(
+    'SELECT id, version_no, change_summary FROM public.formulation_versions WHERE formulation_id = $1 AND version_no = $2',
+    [formulationId, targetVerNo]
+  );
+  const activeVer = verRows[0];
+
+  let computedDensity = nextDensity;
+
+  if (input.ingredients && activeVer) {
+    if (input.ingredients.length === 0) {
+      throw new DomainError('EMPTY_INGREDIENTS', 'يجب إضافة مكوّن واحد على الأقل للتركيبة.', 400);
+    }
+    const pctCheck = validatePercentagesSum(input.ingredients);
+    if (!pctCheck.isBalanced) {
+      throw new DomainError(
+        'PERCENTAGES_NOT_100',
+        `مجموع نسب المكوّنات يجب أن يساوي 100.00%. المجموع الحالي: ${pctCheck.totalPct}% (الفرق ${pctCheck.delta}%).`,
+        400,
+        pctCheck
+      );
+    }
+
+    const enriched = [];
+    for (let idx = 0; idx < input.ingredients.length; idx++) {
+      const ing = input.ingredients[idx];
+      const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
+        'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+        [ing.itemId]
+      );
+      const it = itRows[0];
+      if (!it) throw new DomainError('ITEM_NOT_FOUND', `Ingredient item '${ing.itemId}' not found.`, 404);
+      assertSameDepartment(it.department, existing.department, `المكوّن (${it.code})`);
+      enriched.push({
+        itemId: it.id,
+        itemCode: it.code,
+        itemName: it.name_ar,
+        additionOrder: ing.additionOrder || idx + 1,
+        phase: ing.phase || 'A',
+        percentage: ing.percentage,
+        unitCostPerKg: it.avg_cost,
+        densityGPerMl: it.density_g_ml,
+        notes: ing.notes ?? '',
+      });
+    }
+
+    const scaled = scaleFormulation(enriched, nextBatchKg, nextDensity);
+    computedDensity = scaled.formulaDensityGPerMl;
+
+    await conn.queryRaw('DELETE FROM public.formulation_ingredients WHERE version_id = $1', [activeVer.id]);
+    for (const ing of scaled.ingredients) {
+      await conn.queryRaw(
+        `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, density_g_ml, unit_cost_snapshot, notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [generateUuid(), activeVer.id, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.densityGPerMl, ing.unitCostPerKg, ing.notes ?? '']
+      );
+    }
+
+    await conn.queryRaw(
+      `UPDATE public.formulation_versions
+       SET total_pct = $1, cost_per_kg = $2, cost_per_liter = $3, change_summary = $4
+       WHERE id = $5`,
+      [scaled.totalPercentage, scaled.costPerKg, scaled.costPerLiter, input.changeSummary?.trim() || activeVer.change_summary, activeVer.id]
+    );
+  } else if (activeVer && (input.baseBatchSizeKg !== undefined || hasDensityInput || input.changeSummary !== undefined)) {
+    const curIngs = await conn.queryRaw<{
+      item_id: string; item_code: string; item_name_ar: string; addition_order: number; phase: string;
+      percentage: string; avg_cost: string; density_g_ml: string | null; notes: string;
+    }>(
+      `SELECT fi.item_id, i.code AS item_code, i.name_ar AS item_name_ar, fi.addition_order, fi.phase,
+              fi.percentage::text, i.avg_cost::text, i.density_g_ml::text, fi.notes
+       FROM public.formulation_ingredients fi
+       JOIN public.items i ON i.id = fi.item_id
+       WHERE fi.version_id = $1 ORDER BY fi.addition_order ASC`,
+      [activeVer.id]
+    );
+    if (curIngs.length > 0) {
+      const scaled = scaleFormulation(
+        curIngs.map((x) => ({
+          itemId: x.item_id,
+          itemCode: x.item_code,
+          itemName: x.item_name_ar,
+          additionOrder: x.addition_order,
+          phase: x.phase,
+          percentage: x.percentage,
+          unitCostPerKg: x.avg_cost,
+          densityGPerMl: x.density_g_ml,
+          notes: x.notes,
+        })),
+        nextBatchKg,
+        nextDensity
+      );
+      computedDensity = scaled.formulaDensityGPerMl;
+      await conn.queryRaw(
+        `UPDATE public.formulation_versions
+         SET cost_per_kg = $1, cost_per_liter = $2, change_summary = $3
+         WHERE id = $4`,
+        [scaled.costPerKg, scaled.costPerLiter, input.changeSummary?.trim() || activeVer.change_summary, activeVer.id]
+      );
+    } else if (input.changeSummary !== undefined) {
+      await conn.queryRaw('UPDATE public.formulation_versions SET change_summary = $1 WHERE id = $2', [input.changeSummary.trim(), activeVer.id]);
+    }
+  }
+
+  if (input.steps && activeVer) {
+    await conn.queryRaw('DELETE FROM public.formulation_steps WHERE version_id = $1', [activeVer.id]);
+    for (let idx = 0; idx < input.steps.length; idx++) {
+      const st = input.steps[idx];
+      if (!st.title?.trim() && !st.instruction?.trim()) continue;
+      await conn.queryRaw(
+        `INSERT INTO public.formulation_steps (id, version_id, step_no, title, instruction, stirring_minutes, stirring_rpm, temperature_c, equipment)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          generateUuid(),
+          activeVer.id,
+          st.stepNo || idx + 1,
+          st.title?.trim() || `خطوة ${idx + 1}`,
+          st.instruction?.trim() || '',
+          Math.max(0, Number(st.stirringMinutes) || 0),
+          Math.max(0, Number(st.stirringRpm) || 0),
+          Number(st.temperatureC) || 25,
+          st.equipment?.trim() || '',
+        ]
+      );
+    }
+  }
+
+  await conn.queryRaw(
+    `UPDATE public.formulations
+     SET code = $1, name_ar = $2, name_en = $3, subcategory = $4, quality_tier = $5,
+         status = $6, description = $7, image_url = $8, base_batch_size_kg = $9,
+         density_g_ml = $10, safety_precautions = $11, equipment_required = $12,
+         final_specs = $13, notes = $14, version = version + 1, updated_at = NOW()
+     WHERE id = $15`,
+    [
+      nextCode, nextNameAr, nextNameEn, nextSubcat, nextQuality,
+      nextStatus, nextDesc, nextImage, nextBatchKg,
+      computedDensity, nextSafety, nextEquip,
+      nextSpecs, nextNotes, formulationId,
+    ]
+  );
+
+  await recordAudit(conn, ctx, {
+    action: 'FORMULATION_UPDATED',
+    module: 'formulations',
+    entityType: 'formulation',
+    entityId: formulationId,
+    before: { code: existing.code, nameAr: existing.name_ar, qualityTier: existing.quality_tier },
+    after: { code: nextCode, nameAr: nextNameAr, qualityTier: nextQuality, status: nextStatus, updatedIngredients: Boolean(input.ingredients), updatedSteps: Boolean(input.steps) },
+  });
+
+  return getFormulationDetail(ctx, formulationId, undefined, manager, departmentScope);
+}
+
+export async function deleteFormulation(
+  ctx: AuthContext,
+  formulationId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+
+  const fRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string }>(
+    'SELECT id, code, name_ar, department FROM public.formulations WHERE id = $1',
+    [formulationId]
+  );
+  const existing = fRows[0];
+  if (!existing) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(existing.department, departmentScope, 'التركيبة');
+
+  // Safely release reservations & delete any linked MOs referencing this formulation (FK has no CASCADE)
+  const linkedMos = await conn.queryRaw<{ id: string }>('SELECT id FROM public.manufacturing_orders WHERE formulation_id = $1', [formulationId]);
+  for (const mo of linkedMos) {
+    const resRows = await conn.queryRaw<{ batch_id: string; qty_reserved: string }>(
+      `SELECT batch_id, qty_reserved::text FROM public.stock_reservations WHERE mo_id = $1 AND status = 'active'`,
+      [mo.id]
+    );
+    for (const r of resRows) {
+      await conn.queryRaw(
+        'UPDATE public.stock_batches SET qty_reserved = GREATEST(0, qty_reserved - $1), version = version + 1 WHERE id = $2',
+        [r.qty_reserved, r.batch_id]
+      );
+    }
+    await conn.queryRaw('UPDATE public.qc_inspections SET mo_id = NULL WHERE mo_id = $1', [mo.id]);
+    await conn.queryRaw('UPDATE public.purchase_requests SET source_mo_id = NULL WHERE source_mo_id = $1', [mo.id]);
+    await conn.queryRaw('DELETE FROM public.manufacturing_orders WHERE id = $1', [mo.id]);
+  }
+
+  await conn.queryRaw('UPDATE public.costing_scenarios SET formulation_id = NULL WHERE formulation_id = $1', [formulationId]);
+  await conn.queryRaw('UPDATE public.qc_inspections SET formulation_id = NULL WHERE formulation_id = $1', [formulationId]);
+  await conn.queryRaw(`DELETE FROM public.media_assets WHERE entity_type = 'formulation' AND entity_id = $1`, [formulationId]);
+  await conn.queryRaw('DELETE FROM public.formulations WHERE id = $1', [formulationId]);
+
+  await recordAudit(conn, ctx, {
+    action: 'FORMULATION_DELETED',
+    module: 'formulations',
+    entityType: 'formulation',
+    entityId: formulationId,
+    before: { code: existing.code, nameAr: existing.name_ar, removedOrders: linkedMos.length },
+  });
+
+  return { deleted: true, id: formulationId, code: existing.code, removedOrders: linkedMos.length };
+}
+
+export async function activateFormulationVersion(
+  ctx: AuthContext,
+  formulationId: string,
+  versionNo: number,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const fRows = await conn.queryRaw<{ id: string; code: string; department: string }>(
+    'SELECT id, code, department FROM public.formulations WHERE id = $1',
+    [formulationId]
+  );
+  if (!fRows[0]) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(fRows[0].department, departmentScope, 'التركيبة');
+
+  const vRows = await conn.queryRaw<{ id: string; version_no: number }>(
+    'SELECT id, version_no FROM public.formulation_versions WHERE formulation_id = $1 AND version_no = $2',
+    [formulationId, versionNo]
+  );
+  if (!vRows[0]) throw new DomainError('NOT_FOUND', `Version v${versionNo} not found`, 404);
+
+  await conn.queryRaw(`UPDATE public.formulation_versions SET status = 'archived' WHERE formulation_id = $1 AND status = 'approved'`, [formulationId]);
+  await conn.queryRaw(`UPDATE public.formulation_versions SET status = 'approved', approved_by = $1, approved_at = NOW() WHERE id = $2`, [ctx.fullName, vRows[0].id]);
+  await conn.queryRaw('UPDATE public.formulations SET current_version = $1, version = version + 1, updated_at = NOW() WHERE id = $2', [versionNo, formulationId]);
+
+  await recordAudit(conn, ctx, {
+    action: 'FORMULATION_VERSION_ACTIVATED',
+    module: 'formulations',
+    entityType: 'formulation',
+    entityId: formulationId,
+    after: { code: fRows[0].code, activeVersion: versionNo },
+  });
+
+  return { id: formulationId, activeVersion: versionNo };
+}
+
+export async function deleteFormulationVersion(
+  ctx: AuthContext,
+  formulationId: string,
+  versionId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const fRows = await conn.queryRaw<{ id: string; code: string; department: string; current_version: number }>(
+    'SELECT id, code, department, current_version FROM public.formulations WHERE id = $1',
+    [formulationId]
+  );
+  if (!fRows[0]) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
+  assertSameDepartment(fRows[0].department, departmentScope, 'التركيبة');
+
+  const versions = await conn.queryRaw<{ id: string; version_no: number }>(
+    'SELECT id, version_no FROM public.formulation_versions WHERE formulation_id = $1 ORDER BY version_no DESC',
+    [formulationId]
+  );
+  if (versions.length <= 1) {
+    throw new DomainError('LAST_VERSION', 'لا يمكن حذف الإصدار الوحيد للتركيبة — يمكنك حذف التركيبة بالكامل بدلاً من ذلك.', 400);
+  }
+  const target = versions.find((v) => v.id === versionId);
+  if (!target) throw new DomainError('NOT_FOUND', 'Version not found', 404);
+
+  const fallback = versions.find((v) => v.id !== versionId)!;
+  await conn.queryRaw('UPDATE public.manufacturing_orders SET version_id = $1 WHERE version_id = $2', [fallback.id, target.id]);
+  await conn.queryRaw('DELETE FROM public.formulation_versions WHERE id = $1', [target.id]);
+
+  if (Number(fRows[0].current_version) === Number(target.version_no)) {
+    await conn.queryRaw(`UPDATE public.formulation_versions SET status = 'approved' WHERE id = $1`, [fallback.id]);
+    await conn.queryRaw('UPDATE public.formulations SET current_version = $1, version = version + 1, updated_at = NOW() WHERE id = $2', [fallback.version_no, formulationId]);
+  }
+
+  await recordAudit(conn, ctx, {
+    action: 'FORMULATION_VERSION_DELETED',
+    module: 'formulations',
+    entityType: 'formulation_version',
+    entityId: versionId,
+    before: { code: fRows[0].code, versionNo: target.version_no },
+  });
+
+  return { deleted: true, versionId, versionNo: target.version_no };
+}
+
+export async function updateCustomCategory(
+  ctx: AuthContext,
+  id: string,
+  input: { nameAr?: string; nameEn?: string; code?: string; colorHex?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; department: string; name_ar: string; name_en: string; color_hex: string }>(
+    'SELECT * FROM public.categories WHERE id = $1',
+    [id]
+  );
+  const existing = rows[0];
+  if (!existing) throw new DomainError('NOT_FOUND', 'Category not found', 404);
+  assertSameDepartment(existing.department, departmentScope, 'التصنيف');
+
+  const nextCode = input.code?.trim() ? input.code.trim().toLowerCase().replace(/\s+/g, '_') : existing.code;
+  const nextAr = input.nameAr?.trim() || existing.name_ar;
+  const nextEn = input.nameEn !== undefined ? input.nameEn.trim() : existing.name_en;
+  const nextColor = input.colorHex?.trim() || existing.color_hex;
+
+  await conn.queryRaw(
+    'UPDATE public.categories SET code = $1, name_ar = $2, name_en = $3, color_hex = $4 WHERE id = $5',
+    [nextCode, nextAr, nextEn, nextColor, id]
+  );
+  if (nextCode !== existing.code) {
+    await conn.queryRaw('UPDATE public.formulations SET subcategory = $1 WHERE department = $2 AND subcategory = $3', [nextCode, existing.department, existing.code]);
+  }
+  await recordAudit(conn, ctx, { action: 'CATEGORY_UPDATED', module: 'formulations', entityType: 'category', entityId: id, after: { code: nextCode, nameAr: nextAr } });
+  return { id, code: nextCode, name_ar: nextAr, name_en: nextEn, color_hex: nextColor };
+}
+
+export async function deleteCustomCategory(
+  ctx: AuthContext,
+  id: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'formulations', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string }>(
+    'SELECT id, code, name_ar, department FROM public.categories WHERE id = $1',
+    [id]
+  );
+  const existing = rows[0];
+  if (!existing) throw new DomainError('NOT_FOUND', 'Category not found', 404);
+  assertSameDepartment(existing.department, departmentScope, 'التصنيف');
+
+  await conn.queryRaw('DELETE FROM public.categories WHERE id = $1', [id]);
+  await recordAudit(conn, ctx, { action: 'CATEGORY_DELETED', module: 'formulations', entityType: 'category', entityId: id, before: { code: existing.code, nameAr: existing.name_ar } });
+  return { deleted: true, id };
+}

@@ -334,3 +334,155 @@ export async function receivePurchaseOrder(
 
   return { poId, poNo: po.po_no, invoiceId: invId, invoiceNo: invNo, journalEntryNo: je.entryNo, createdBatches };
 }
+
+export async function updatePurchaseRequest(
+  ctx: AuthContext,
+  id: string,
+  input: { status?: string; notes?: string; items?: unknown[] },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'purchasing', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.purchase_requests WHERE id = $1', [id]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Purchase request not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'طلب الشراء');
+
+  await conn.queryRaw(
+    'UPDATE public.purchase_requests SET status = $1, notes = $2, items_json = $3 WHERE id = $4',
+    [
+      input.status?.trim() || ex.status,
+      input.notes !== undefined ? input.notes : ex.notes,
+      input.items !== undefined ? JSON.stringify(input.items) : ex.items_json,
+      id,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'PR_UPDATED', module: 'purchasing', entityType: 'purchase_request', entityId: id });
+  return (await conn.queryRaw('SELECT * FROM public.purchase_requests WHERE id = $1', [id]))[0];
+}
+
+export async function deletePurchaseRequest(
+  ctx: AuthContext,
+  id: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'purchasing', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; request_no: string; department: string }>(
+    'SELECT id, request_no, department FROM public.purchase_requests WHERE id = $1',
+    [id]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Purchase request not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'طلب الشراء');
+
+  await conn.queryRaw('UPDATE public.supplier_quotes SET request_id = NULL WHERE request_id = $1', [id]);
+  await conn.queryRaw('UPDATE public.purchase_orders SET request_id = NULL WHERE request_id = $1', [id]);
+  await conn.queryRaw('DELETE FROM public.purchase_requests WHERE id = $1', [id]);
+  await recordAudit(conn, ctx, { action: 'PR_DELETED', module: 'purchasing', entityType: 'purchase_request', entityId: id, before: { requestNo: rows[0].request_no } });
+  return { deleted: true, id };
+}
+
+export async function updateSupplierQuote(
+  ctx: AuthContext,
+  id: string,
+  input: { totalAmount?: string | number; leadTimeDays?: number; currencyCode?: string; status?: string; notes?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'purchasing', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.supplier_quotes WHERE id = $1', [id]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Supplier quote not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'عرض سعر المورد');
+
+  await conn.queryRaw(
+    'UPDATE public.supplier_quotes SET total_amount = $1, lead_time_days = $2, currency_code = $3, status = $4, notes = $5 WHERE id = $6',
+    [
+      input.totalAmount !== undefined ? roundMoney(input.totalAmount, 4) : ex.total_amount,
+      input.leadTimeDays !== undefined ? Number(input.leadTimeDays) : ex.lead_time_days,
+      input.currencyCode?.trim() || ex.currency_code,
+      input.status?.trim() || ex.status,
+      input.notes !== undefined ? input.notes : ex.notes,
+      id,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'QUOTE_UPDATED', module: 'purchasing', entityType: 'supplier_quote', entityId: id });
+  return (await conn.queryRaw('SELECT * FROM public.supplier_quotes WHERE id = $1', [id]))[0];
+}
+
+export async function deleteSupplierQuote(
+  ctx: AuthContext,
+  id: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'purchasing', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; quote_no: string; department: string }>(
+    'SELECT id, quote_no, department FROM public.supplier_quotes WHERE id = $1',
+    [id]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Supplier quote not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'عرض سعر المورد');
+
+  await conn.queryRaw('DELETE FROM public.supplier_quotes WHERE id = $1', [id]);
+  await recordAudit(conn, ctx, { action: 'QUOTE_DELETED', module: 'purchasing', entityType: 'supplier_quote', entityId: id, before: { quoteNo: rows[0].quote_no } });
+  return { deleted: true, id };
+}
+
+export async function updatePurchaseOrder(
+  ctx: AuthContext,
+  id: string,
+  input: { status?: string; expectedDate?: string | null; subtotal?: string | number; tax?: string | number; total?: string | number; notes?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'purchasing', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.purchase_orders WHERE id = $1', [id]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Purchase order not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'أمر الشراء');
+
+  const nextSub = input.subtotal !== undefined ? roundMoney(input.subtotal, 4) : String(ex.subtotal);
+  const nextTax = input.tax !== undefined ? roundMoney(input.tax, 4) : String(ex.tax);
+  const nextTot = input.total !== undefined ? roundMoney(input.total, 4) : (input.subtotal !== undefined || input.tax !== undefined ? roundMoney(add(nextSub, nextTax), 4) : String(ex.total));
+
+  await conn.queryRaw(
+    'UPDATE public.purchase_orders SET status = $1, expected_date = $2, subtotal = $3, tax = $4, total = $5, notes = $6 WHERE id = $7',
+    [
+      input.status?.trim() || ex.status,
+      input.expectedDate !== undefined ? (input.expectedDate || null) : ex.expected_date,
+      nextSub,
+      nextTax,
+      nextTot,
+      input.notes !== undefined ? input.notes : ex.notes,
+      id,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'PO_UPDATED', module: 'purchasing', entityType: 'purchase_order', entityId: id });
+  return (await conn.queryRaw('SELECT * FROM public.purchase_orders WHERE id = $1', [id]))[0];
+}
+
+export async function deletePurchaseOrder(
+  ctx: AuthContext,
+  id: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'purchasing', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; po_no: string; department: string }>(
+    'SELECT id, po_no, department FROM public.purchase_orders WHERE id = $1',
+    [id]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Purchase order not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'أمر الشراء');
+
+  await conn.queryRaw('DELETE FROM public.purchase_orders WHERE id = $1', [id]);
+  await recordAudit(conn, ctx, { action: 'PO_DELETED', module: 'purchasing', entityType: 'purchase_order', entityId: id, before: { poNo: rows[0].po_no } });
+  return { deleted: true, id };
+}

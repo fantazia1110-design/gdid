@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface QcRow {
   id: string; inspection_no: string; inspection_type: string; item_code: string | null; item_name_ar: string | null;
@@ -17,6 +17,8 @@ export function QcView() {
   const [rows, setRows] = useState<QcRow[]>([]);
   const [batches, setBatches] = useState<{ id: string; lot_number: string; item_id: string; item_name_ar: string; status: string }[]>([]);
   const [newOpen, setNewOpen] = useState(false);
+  const [editRow, setEditRow] = useState<QcRow | null>(null);
+  const [delRow, setDelRow] = useState<QcRow | null>(null);
   const [form, setForm] = useState({
     inspectionType: 'incoming' as 'incoming' | 'in_process' | 'final',
     batchId: '', notes: '', phMeasured: '6.8', viscosityMeasured: '2600 cP', odorOk: true,
@@ -95,8 +97,8 @@ export function QcView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="مراقبة الجودة وعزل التشغيلات (QC)"
-        subtitle="فحص الوارد · فحص أثناء التشغيل · فحص المنتج النهائي — عزل تلقائي (Quarantine) عند رفض أي تشغيلة"
+        title="مراقبة الجودة (QC)"
+        subtitle="فحص واعتماد أو عزل التشغيلات"
         accentVar="var(--dept-detergents)"
         icon={<Icon3D name="qc" className="h-7 w-7" />}
         actions={
@@ -144,6 +146,11 @@ export function QcView() {
                 >
                   <Icon3D name="toast_error" className="h-3.5 w-3.5" glow={false} /> رفض وعزل
                 </button>
+                <RowActionButtons
+                  size="xs"
+                  onEdit={() => setEditRow(r)}
+                  onDelete={() => setDelRow(r)}
+                />
               </div>
             ),
           },
@@ -174,6 +181,68 @@ export function QcView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء الفحص</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editRow)}
+        onClose={() => setEditRow(null)}
+        title={`تعديل فحص الجودة: ${editRow?.inspection_no || ''}`}
+        initialValues={{
+          inspectionType: editRow?.inspection_type || 'incoming',
+          lotNumber: editRow?.lot_number || '',
+          status: editRow?.status || 'pending',
+          inspectorName: editRow?.inspector_name || '',
+          notes: editRow?.notes || '',
+        }}
+        fields={[
+          {
+            key: 'inspectionType', label: 'نوع الفحص', type: 'select',
+            options: [
+              { value: 'incoming', label: 'وارد خامات' },
+              { value: 'in_process', label: 'أثناء التشغيل' },
+              { value: 'final', label: 'منتج نهائي' },
+            ],
+          },
+          { key: 'lotNumber', label: 'رقم التشغيلة / اللوت' },
+          {
+            key: 'status', label: 'الحالة / القرار', type: 'select',
+            options: [
+              { value: 'pending', label: 'قيد الفحص' },
+              { value: 'approved', label: 'معتمد' },
+              { value: 'rejected', label: 'مرفوض ومعزول' },
+            ],
+          },
+          { key: 'inspectorName', label: 'اسم المفتش' },
+          { key: 'notes', label: 'ملاحظات المختبر', type: 'textarea', fullWidth: true },
+        ]}
+        onSave={async (v) => {
+          if (!editRow) return;
+          try {
+            await apiFetch('/api/v1/qc', { method: 'PATCH', body: JSON.stringify({ id: editRow.id, ...v }) });
+            toast('تم تعديل فحص الجودة بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delRow)}
+        onClose={() => setDelRow(null)}
+        itemName={delRow ? `${delRow.inspection_no} — ${delRow.item_name_ar || delRow.lot_number || ''}` : ''}
+        onConfirm={async () => {
+          if (!delRow) return;
+          try {
+            await apiFetch(`/api/v1/qc?id=${encodeURIComponent(delRow.id)}`, { method: 'DELETE' });
+            toast('تم حذف فحص الجودة بنجاح', 'success');
+            setDelRow(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

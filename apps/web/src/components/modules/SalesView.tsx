@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 interface InvLine {
   id: string; item_id: string | null; description: string; qty: string; uom_code: string; unit_price: string; line_total: string;
@@ -42,6 +42,8 @@ export function SalesView() {
     paidAmount: '0', paymentMethod: 'credit' as 'cash' | 'card' | 'transfer' | 'credit', notes: '',
   });
   const [printInv, setPrintInv] = useState<InvRow | null>(null);
+  const [editInv, setEditInv] = useState<InvRow | null>(null);
+  const [delInv, setDelInv] = useState<InvRow | null>(null);
 
   const load = async () => {
     try {
@@ -152,8 +154,8 @@ export function SalesView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="المبيعات ونظام الفواتير الموحد (7 أنواع)"
-        subtitle="فواتير بيع · ضريبية · إيصالات POS · عروض أسعار · مرتجعات · فواتير شراء — طباعة PDF رسمية وترحيل محاسبي تلقائي"
+        title="المبيعات والفواتير"
+        subtitle="الفواتير وعروض الأسعار والمرتجعات"
         icon={<Icon3D name="sales" className="h-7 w-7" />}
         actions={
           <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -200,6 +202,11 @@ export function SalesView() {
                       <Icon3D name="reset" size="sm" glow={false} />
                     </button>
                   )}
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => setEditInv(r)}
+                    onDelete={() => setDelInv(r)}
+                  />
                 </div>
               );
             },
@@ -338,6 +345,75 @@ export function SalesView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إصدار المستند</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editInv)}
+        onClose={() => setEditInv(null)}
+        title={`تعديل المستند: ${editInv?.invoice_no || ''}`}
+        initialValues={{
+          partnerName: editInv?.partner_name || '',
+          paymentMethod: editInv?.payment_method || 'cash',
+          status: editInv?.status || 'issued',
+          discount: editInv ? Number(editInv.discount || 0) : 0,
+          taxPct: editInv ? Number(editInv.tax_pct || 0) : 0,
+          paidAmount: editInv ? Number(editInv.paid_amount || 0) : 0,
+          total: editInv ? Number(editInv.total || 0) : 0,
+        }}
+        fields={[
+          { key: 'partnerName', label: 'اسم العميل / المورد', required: true, fullWidth: true },
+          {
+            key: 'paymentMethod', label: 'طريقة الدفع', type: 'select',
+            options: [
+              { value: 'cash', label: 'نقدي' },
+              { value: 'card', label: 'بطاقة' },
+              { value: 'transfer', label: 'تحويل بنكي' },
+              { value: 'credit', label: 'آجل' },
+            ],
+          },
+          {
+            key: 'status', label: 'الحالة', type: 'select',
+            options: [
+              { value: 'draft', label: 'مسودة' },
+              { value: 'issued', label: 'صادرة' },
+              { value: 'partial', label: 'مدفوعة جزئياً' },
+              { value: 'paid', label: 'مدفوعة بالكامل' },
+              { value: 'cancelled', label: 'ملغاة' },
+            ],
+          },
+          { key: 'discount', label: 'الخصم', type: 'number' },
+          { key: 'taxPct', label: 'نسبة الضريبة %', type: 'number' },
+          { key: 'total', label: 'الإجمالي النهائي', type: 'number' },
+          { key: 'paidAmount', label: 'المبلغ المدفوع', type: 'number' },
+        ]}
+        onSave={async (v) => {
+          if (!editInv) return;
+          try {
+            await apiFetch('/api/v1/sales', { method: 'PATCH', body: JSON.stringify({ entity: 'invoice', id: editInv.id, ...v }) });
+            toast('تم تعديل الفاتورة بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delInv)}
+        onClose={() => setDelInv(null)}
+        itemName={delInv ? `${delInv.invoice_no} — ${delInv.partner_name}` : ''}
+        onConfirm={async () => {
+          if (!delInv) return;
+          try {
+            await apiFetch(`/api/v1/sales?entity=invoice&id=${encodeURIComponent(delInv.id)}`, { method: 'DELETE' });
+            toast('تم حذف المستند بنجاح', 'success');
+            setDelInv(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

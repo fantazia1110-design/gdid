@@ -550,3 +550,190 @@ export async function posCheckout(
 
   return { invoice, shiftId };
 }
+
+export async function updateInvoice(
+  ctx: AuthContext,
+  invoiceId: string,
+  input: {
+    partnerName?: string;
+    paymentMethod?: string;
+    status?: string;
+    discount?: string | number;
+    taxPct?: string | number;
+    paidAmount?: string | number;
+    total?: string | number;
+    notes?: string;
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'sales', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.invoices WHERE id = $1', [invoiceId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Invoice not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'الفاتورة');
+
+  const nextSubtotal = toDec(String(ex.subtotal ?? 0));
+  const nextDiscount = input.discount !== undefined ? toDec(input.discount) : toDec(String(ex.discount ?? 0));
+  const nextTaxPct = input.taxPct !== undefined ? toDec(input.taxPct) : toDec(String(ex.tax_pct ?? 0));
+  const taxable = nextSubtotal.minus(nextDiscount).gt(0) ? nextSubtotal.minus(nextDiscount) : toDec(0);
+  const nextTaxAmt = input.discount !== undefined || input.taxPct !== undefined ? mul(taxable, div(nextTaxPct, 100)) : toDec(String(ex.tax_amount ?? 0));
+  const nextTotal =
+    input.total !== undefined
+      ? toDec(input.total)
+      : input.discount !== undefined || input.taxPct !== undefined
+        ? add(taxable, nextTaxAmt)
+        : toDec(String(ex.total ?? 0));
+  const fx = toDec(String(ex.exchange_rate ?? 1));
+  const nextTotalBase = mul(nextTotal, fx.gt(0) ? fx : 1);
+  const nextPaid = input.paidAmount !== undefined ? toDec(input.paidAmount) : toDec(String(ex.paid_amount ?? 0));
+  const nextStatus =
+    input.status?.trim() ||
+    (nextPaid.gte(nextTotal) && nextTotal.gt(0) ? 'paid' : nextPaid.gt(0) ? 'partial' : String(ex.status));
+
+  await conn.queryRaw(
+    `UPDATE public.invoices
+     SET partner_name = $1, payment_method = $2, status = $3,
+         discount = $4, tax_pct = $5, tax_amount = $6,
+         total = $7, total_base = $8, paid_amount = $9, notes = $10
+     WHERE id = $11`,
+    [
+      input.partnerName !== undefined ? input.partnerName.trim() : ex.partner_name,
+      input.paymentMethod?.trim() || ex.payment_method,
+      nextStatus,
+      roundMoney(nextDiscount, 4),
+      roundMoney(nextTaxPct, 4),
+      roundMoney(nextTaxAmt, 4),
+      roundMoney(nextTotal, 4),
+      roundMoney(nextTotalBase, 4),
+      roundMoney(nextPaid, 4),
+      input.notes !== undefined ? input.notes : ex.notes,
+      invoiceId,
+    ]
+  );
+
+  await recordAudit(conn, ctx, { action: 'INVOICE_UPDATED', module: 'sales', entityType: 'invoice', entityId: invoiceId, after: { invoiceNo: ex.invoice_no, status: nextStatus } });
+  return (await conn.queryRaw('SELECT * FROM public.invoices WHERE id = $1', [invoiceId]))[0];
+}
+
+export async function deleteInvoice(
+  ctx: AuthContext,
+  invoiceId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'sales', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; invoice_no: string; department: string }>(
+    'SELECT id, invoice_no, department FROM public.invoices WHERE id = $1',
+    [invoiceId]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Invoice not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'الفاتورة');
+
+  await conn.queryRaw('UPDATE public.payments SET invoice_id = NULL WHERE invoice_id = $1', [invoiceId]);
+  await conn.queryRaw('DELETE FROM public.invoices WHERE id = $1', [invoiceId]);
+  await recordAudit(conn, ctx, { action: 'INVOICE_DELETED', module: 'sales', entityType: 'invoice', entityId: invoiceId, before: { invoiceNo: rows[0].invoice_no } });
+  return { deleted: true, id: invoiceId };
+}
+
+export async function updateSalesOrder(
+  ctx: AuthContext,
+  orderId: string,
+  input: { orderKind?: string; status?: string; total?: string | number; shippingAddress?: string; trackingNo?: string; notes?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'sales', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.sales_orders WHERE id = $1', [orderId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Sales order not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'طلب البيع');
+
+  await conn.queryRaw(
+    `UPDATE public.sales_orders
+     SET order_kind = $1, status = $2, total = $3, shipping_address = $4, tracking_no = $5, notes = $6
+     WHERE id = $7`,
+    [
+      input.orderKind?.trim() || ex.order_kind,
+      input.status?.trim() || ex.status,
+      input.total !== undefined ? roundMoney(input.total, 4) : ex.total,
+      input.shippingAddress !== undefined ? input.shippingAddress.trim() : ex.shipping_address,
+      input.trackingNo !== undefined ? input.trackingNo.trim() : ex.tracking_no,
+      input.notes !== undefined ? input.notes : ex.notes,
+      orderId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'SALES_ORDER_UPDATED', module: 'sales', entityType: 'sales_order', entityId: orderId });
+  return (await conn.queryRaw('SELECT * FROM public.sales_orders WHERE id = $1', [orderId]))[0];
+}
+
+export async function deleteSalesOrder(
+  ctx: AuthContext,
+  orderId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'sales', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; order_no: string; department: string }>(
+    'SELECT id, order_no, department FROM public.sales_orders WHERE id = $1',
+    [orderId]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Sales order not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'طلب البيع');
+
+  await conn.queryRaw('DELETE FROM public.sales_orders WHERE id = $1', [orderId]);
+  await recordAudit(conn, ctx, { action: 'SALES_ORDER_DELETED', module: 'sales', entityType: 'sales_order', entityId: orderId, before: { orderNo: rows[0].order_no } });
+  return { deleted: true, id: orderId };
+}
+
+export async function updatePayment(
+  ctx: AuthContext,
+  paymentId: string,
+  input: { amount?: string | number; method?: string; referenceNo?: string; notes?: string },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'sales', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.payments WHERE id = $1', [paymentId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Payment not found', 404);
+  assertSameDepartment(String(ex.department ?? ''), departmentScope, 'الدفعة المالية');
+
+  await conn.queryRaw(
+    'UPDATE public.payments SET amount = $1, method = $2, reference_no = $3, notes = $4 WHERE id = $5',
+    [
+      input.amount !== undefined ? roundMoney(input.amount, 4) : ex.amount,
+      input.method?.trim() || ex.method,
+      input.referenceNo !== undefined ? input.referenceNo.trim() : ex.reference_no,
+      input.notes !== undefined ? input.notes : ex.notes,
+      paymentId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'PAYMENT_UPDATED', module: 'sales', entityType: 'payment', entityId: paymentId });
+  return (await conn.queryRaw('SELECT * FROM public.payments WHERE id = $1', [paymentId]))[0];
+}
+
+export async function deletePayment(
+  ctx: AuthContext,
+  paymentId: string,
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'sales', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; payment_no: string; department: string }>(
+    'SELECT id, payment_no, department FROM public.payments WHERE id = $1',
+    [paymentId]
+  );
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Payment not found', 404);
+  assertSameDepartment(rows[0].department, departmentScope, 'الدفعة المالية');
+
+  await conn.queryRaw('DELETE FROM public.payments WHERE id = $1', [paymentId]);
+  await recordAudit(conn, ctx, { action: 'PAYMENT_DELETED', module: 'sales', entityType: 'payment', entityId: paymentId, before: { paymentNo: rows[0].payment_no } });
+  return { deleted: true, id: paymentId };
+}

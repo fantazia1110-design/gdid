@@ -111,3 +111,66 @@ export async function deleteCostingScenario(
   await conn.queryRaw('DELETE FROM public.costing_scenarios WHERE id = $1', [id]);
   return { deleted: true, id };
 }
+
+export async function updateCostingScenario(
+  ctx: AuthContext,
+  id: string,
+  input: {
+    name?: string;
+    targetMarginPct?: string | number;
+    sellingPrice?: string | number;
+    notes?: string;
+    recalcInput?: CostingEngineInput;
+  },
+  manager: MultiTenantDbManager = getDbManager(),
+  departmentScope?: string
+) {
+  requirePerm(ctx, 'costing', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const dep = normalizeDepartment(departmentScope);
+  const rows = await conn.queryRaw<{
+    id: string; name: string; department: string; formula_department: string | null; input_json: string; result_json: string;
+  }>(
+    `SELECT cs.*, f.department AS formula_department
+     FROM public.costing_scenarios cs
+     LEFT JOIN public.formulations f ON f.id = cs.formulation_id
+     WHERE cs.id = $1`,
+    [id]
+  );
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Costing scenario not found', 404);
+  if (dep) assertSameDepartment(ex.formula_department || ex.department, dep, 'سيناريو التكلفة');
+
+  let nextInput: Record<string, unknown> = {};
+  let nextResult: Record<string, unknown> = {};
+  try { nextInput = JSON.parse(ex.input_json || '{}'); } catch { nextInput = {}; }
+  try { nextResult = JSON.parse(ex.result_json || '{}'); } catch { nextResult = {}; }
+
+  const nextName = input.name?.trim() || ex.name;
+  if (input.notes !== undefined) nextInput.notes = input.notes;
+  if (input.targetMarginPct !== undefined && String(input.targetMarginPct).trim() !== '') {
+    nextInput.desiredMarginPct = Number(input.targetMarginPct);
+  }
+  if (input.sellingPrice !== undefined && String(input.sellingPrice).trim() !== '') {
+    nextInput.sellingPricePerUnit = Number(input.sellingPrice);
+  }
+  if (input.recalcInput) {
+    nextInput = { ...input.recalcInput, scenarioName: nextName };
+    nextResult = calculateCosting(input.recalcInput) as unknown as Record<string, unknown>;
+  } else if (input.targetMarginPct !== undefined || input.sellingPrice !== undefined) {
+    try {
+      if (nextInput.orderWeightKg && nextInput.unitWeightGrams) {
+        nextResult = calculateCosting(nextInput as unknown as CostingEngineInput) as unknown as Record<string, unknown>;
+      }
+    } catch {
+      // Keep saved result intact if partial payload
+    }
+  }
+
+  await conn.queryRaw(
+    'UPDATE public.costing_scenarios SET name = $1, input_json = $2, result_json = $3 WHERE id = $4',
+    [nextName, JSON.stringify(nextInput), JSON.stringify(nextResult), id]
+  );
+  await recordAudit(conn, ctx, { action: 'COSTING_SCENARIO_UPDATED', module: 'costing', entityType: 'costing_scenario', entityId: id, after: { name: nextName } });
+  return { id, name: nextName, input: nextInput, result: nextResult };
+}

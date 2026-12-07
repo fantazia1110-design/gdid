@@ -556,3 +556,97 @@ export async function createCustomRole(
   );
   return { id, code: input.code.trim().toLowerCase(), nameAr: input.nameAr, nameEn: input.nameEn };
 }
+
+export async function updateTenantUser(
+  ctx: AuthContext,
+  userId: string,
+  input: { fullName?: string; email?: string; roleCode?: string; phone?: string; password?: string; isActive?: boolean },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'users', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.users WHERE id = $1', [userId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'User not found', 404);
+
+  const nextEmail = input.email?.trim().toLowerCase() || String(ex.email);
+  if (nextEmail !== String(ex.email)) {
+    const dup = await conn.queryRaw('SELECT id FROM public.users WHERE lower(email) = $1 AND id <> $2', [nextEmail, userId]);
+    if (dup.length > 0) throw new DomainError('DUPLICATE_EMAIL', 'البريد الإلكتروني مستخدم بالفعل.', 409);
+  }
+  const nextPwHash = input.password && input.password.trim().length >= 6 ? hashPassword(input.password.trim()) : ex.password_hash;
+
+  await conn.queryRaw(
+    `UPDATE public.users
+     SET full_name = $1, email = $2, role_code = $3, phone = $4, password_hash = $5, is_active = $6
+     WHERE id = $7`,
+    [
+      input.fullName?.trim() || ex.full_name,
+      nextEmail,
+      input.roleCode?.trim() || ex.role_code,
+      input.phone !== undefined ? input.phone.trim() : ex.phone,
+      nextPwHash,
+      input.isActive !== undefined ? input.isActive : ex.is_active,
+      userId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'USER_UPDATED', module: 'users', entityType: 'user', entityId: userId, after: { email: nextEmail, roleCode: input.roleCode ?? ex.role_code } });
+  return { id: userId, email: nextEmail, full_name: input.fullName?.trim() || ex.full_name, role_code: input.roleCode?.trim() || ex.role_code };
+}
+
+export async function deleteTenantUser(
+  ctx: AuthContext,
+  userId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'users', 'delete');
+  if (ctx.userId === userId) {
+    throw new DomainError('SELF_DELETE_BLOCKED', 'لا يمكنك حذف حسابك النشط الحالي.', 400);
+  }
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; email: string; full_name: string }>('SELECT id, email, full_name FROM public.users WHERE id = $1', [userId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'User not found', 404);
+
+  await conn.queryRaw('DELETE FROM public.users WHERE id = $1', [userId]);
+  await recordAudit(conn, ctx, { action: 'USER_DELETED', module: 'users', entityType: 'user', entityId: userId, before: { email: rows[0].email, fullName: rows[0].full_name } });
+  return { deleted: true, id: userId };
+}
+
+export async function updateCustomRole(
+  ctx: AuthContext,
+  roleId: string,
+  input: { nameAr?: string; nameEn?: string; permissions?: PermissionMatrix },
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'users', 'edit');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<Record<string, unknown>>('SELECT * FROM public.roles WHERE id = $1', [roleId]);
+  const ex = rows[0];
+  if (!ex) throw new DomainError('NOT_FOUND', 'Role not found', 404);
+  await conn.queryRaw(
+    'UPDATE public.roles SET name_ar = $1, name_en = $2, permissions_json = $3 WHERE id = $4',
+    [
+      input.nameAr?.trim() || ex.name_ar,
+      input.nameEn !== undefined ? input.nameEn.trim() : ex.name_en,
+      input.permissions !== undefined ? JSON.stringify(input.permissions) : ex.permissions_json,
+      roleId,
+    ]
+  );
+  await recordAudit(conn, ctx, { action: 'ROLE_UPDATED', module: 'users', entityType: 'role', entityId: roleId });
+  return (await conn.queryRaw('SELECT * FROM public.roles WHERE id = $1', [roleId]))[0];
+}
+
+export async function deleteCustomRole(
+  ctx: AuthContext,
+  roleId: string,
+  manager: MultiTenantDbManager = getDbManager()
+) {
+  requirePerm(ctx, 'users', 'delete');
+  const conn = await openVerifiedTenant(ctx, manager);
+  const rows = await conn.queryRaw<{ id: string; code: string; is_system: boolean }>('SELECT id, code, is_system FROM public.roles WHERE id = $1', [roleId]);
+  if (!rows[0]) throw new DomainError('NOT_FOUND', 'Role not found', 404);
+  if (rows[0].is_system) throw new DomainError('SYSTEM_ROLE', 'لا يمكن حذف دور نظام أساسي.', 400);
+  await conn.queryRaw('DELETE FROM public.roles WHERE id = $1', [roleId]);
+  await recordAudit(conn, ctx, { action: 'ROLE_DELETED', module: 'users', entityType: 'role', entityId: roleId, before: { code: rows[0].code } });
+  return { deleted: true, id: roleId };
+}

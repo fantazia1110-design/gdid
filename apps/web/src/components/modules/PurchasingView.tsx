@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { DataTable, Modal, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 export function PurchasingView() {
   const { apiFetch, fmtMoney, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
@@ -22,6 +22,8 @@ export function PurchasingView() {
   const [poForm, setPoForm] = useState({ supplierId: '', warehouseId: '', itemId: '', uomCode: 'kg', qty: '50', unitPrice: '80', taxPct: '14', notes: '' });
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [qForm, setQForm] = useState({ supplierId: '', itemId: '', qty: '100', unitPrice: '78', leadTimeDays: '4' });
+  const [editTarget, setEditTarget] = useState<{ entity: 'po' | 'request' | 'quote'; row: Record<string, unknown> } | null>(null);
+  const [delTarget, setDelTarget] = useState<{ entity: 'po' | 'request' | 'quote'; id: string; name: string } | null>(null);
 
   const load = async () => {
     try {
@@ -115,8 +117,8 @@ export function PurchasingView() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="المشتريات والموردون وسلسلة الإمداد"
-        subtitle="طلبات شراء (من التصنيع أو يدوية) · مقارنة عروض أسعار · أوامر شراء · استلام مخزني آلي مع QC وسجل تاريخ الأسعار"
+        title="المشتريات والموردون"
+        subtitle="طلبات وعروض وأوامر الشراء والاستلام"
         icon={<Icon3D name="purchasing" className="h-7 w-7" />}
         actions={
           <>
@@ -150,11 +152,20 @@ export function PurchasingView() {
             { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'act', header: 'إجراء', align: 'center',
-              render: (r) => r.status !== 'received' ? (
-                <button type="button" onClick={() => void receivePo(r.id)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
-                  <Icon3D name="package_check" className="h-4 w-4" glow={false} /> استلام + فاتورة + QC
-                </button>
-              ) : <span className="text-[11px] text-emerald-400 font-bold">تم الاستلام ✓</span>,
+              render: (r) => (
+                <div className="inline-flex items-center justify-center gap-1.5">
+                  {r.status !== 'received' ? (
+                    <button type="button" onClick={() => void receivePo(r.id)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
+                      <Icon3D name="package_check" className="h-3.5 w-3.5" glow={false} /> استلام
+                    </button>
+                  ) : <span className="text-[10.5px] text-emerald-400 font-bold">مستلم ✓</span>}
+                  <RowActionButtons
+                    size="xs"
+                    onEdit={() => setEditTarget({ entity: 'po', row: r as unknown as Record<string, unknown> })}
+                    onDelete={() => setDelTarget({ entity: 'po', id: r.id, name: `${r.po_no} — ${r.supplier_name}` })}
+                  />
+                </div>
+              ),
             },
           ]}
         />
@@ -168,6 +179,16 @@ export function PurchasingView() {
             { key: 'lines', header: 'الأصناف المطلوبة', render: (r) => <div className="space-y-0.5 text-[11px]">{(r.items || []).map((l, i) => <div key={i}>{l.itemName || l.item_name_ar}: <strong className="font-num">{fmtNum(l.qty, 2)}</strong></div>)}</div> },
             { key: 'notes', header: 'المصدر / ملاحظات', render: (r) => r.source_mo_no ? `من MO: ${r.source_mo_no}` : (r.notes || '—') },
             { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'act', header: 'إجراء', align: 'center',
+              render: (r) => (
+                <RowActionButtons
+                  size="xs"
+                  onEdit={() => setEditTarget({ entity: 'request', row: r as unknown as Record<string, unknown> })}
+                  onDelete={() => setDelTarget({ entity: 'request', id: r.id, name: r.request_no })}
+                />
+              ),
+            },
           ]}
         />
       )}
@@ -182,6 +203,16 @@ export function PurchasingView() {
             { key: 'pr', header: 'الإجمالي', align: 'end', sortValue: (r) => Number(r.total_amount), render: (r) => <span className="font-num font-bold text-amber-400">{fmtMoney(r.total_amount, r.currency_code)}</span> },
             { key: 'lt', header: 'التوريد (يوم)', align: 'center', render: (r) => <span className="font-num">{r.lead_time_days} يوم</span> },
             { key: 'st', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'act', header: 'إجراء', align: 'center',
+              render: (r) => (
+                <RowActionButtons
+                  size="xs"
+                  onEdit={() => setEditTarget({ entity: 'quote', row: r as unknown as Record<string, unknown> })}
+                  onDelete={() => setDelTarget({ entity: 'quote', id: r.id, name: `${r.quote_no} — ${r.supplier_name}` })}
+                />
+              ),
+            },
           ]}
         />
       )}
@@ -230,6 +261,111 @@ export function PurchasingView() {
           <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ العرض</button></div>
         </form>
       </Modal>
+
+      <QuickEditModal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={
+          editTarget?.entity === 'po'
+            ? `تعديل أمر الشراء: ${String(editTarget.row.po_no || '')}`
+            : editTarget?.entity === 'quote'
+              ? `تعديل عرض السعر: ${String(editTarget.row.quote_no || '')}`
+              : `تعديل طلب الشراء: ${String(editTarget?.row.request_no || '')}`
+        }
+        initialValues={
+          editTarget?.entity === 'po'
+            ? {
+                status: String(editTarget.row.status || 'ordered'),
+                total: Number(editTarget.row.total || 0),
+                notes: String(editTarget.row.notes || ''),
+              }
+            : editTarget?.entity === 'quote'
+              ? {
+                  totalAmount: Number(editTarget.row.total_amount || 0),
+                  leadTimeDays: Number(editTarget.row.lead_time_days || 1),
+                  status: String(editTarget.row.status || 'received'),
+                  notes: String(editTarget.row.notes || ''),
+                }
+              : {
+                  status: String(editTarget?.row.status || 'pending'),
+                  notes: String(editTarget?.row.notes || ''),
+                }
+        }
+        fields={
+          editTarget?.entity === 'po'
+            ? [
+                {
+                  key: 'status', label: 'الحالة', type: 'select',
+                  options: [
+                    { value: 'draft', label: 'مسودة' },
+                    { value: 'ordered', label: 'صادر' },
+                    { value: 'approved', label: 'معتمد' },
+                    { value: 'received', label: 'مستلم' },
+                    { value: 'cancelled', label: 'ملغي' },
+                  ],
+                },
+                { key: 'total', label: 'الإجمالي', type: 'number' },
+                { key: 'notes', label: 'ملاحظات', type: 'textarea', fullWidth: true },
+              ]
+            : editTarget?.entity === 'quote'
+              ? [
+                  { key: 'totalAmount', label: 'إجمالي العرض', type: 'number', required: true },
+                  { key: 'leadTimeDays', label: 'مدة التوريد (يوم)', type: 'number', required: true },
+                  {
+                    key: 'status', label: 'الحالة', type: 'select', fullWidth: true,
+                    options: [
+                      { value: 'received', label: 'مستلم' },
+                      { value: 'approved', label: 'مقبول' },
+                      { value: 'rejected', label: 'مرفوض' },
+                    ],
+                  },
+                  { key: 'notes', label: 'ملاحظات', type: 'textarea', fullWidth: true },
+                ]
+              : [
+                  {
+                    key: 'status', label: 'الحالة', type: 'select', fullWidth: true,
+                    options: [
+                      { value: 'pending', label: 'قيد المراجعة' },
+                      { value: 'approved', label: 'معتمد' },
+                      { value: 'ordered', label: 'تم الطلب' },
+                      { value: 'cancelled', label: 'ملغي' },
+                    ],
+                  },
+                  { key: 'notes', label: 'ملاحظات', type: 'textarea', fullWidth: true },
+                ]
+        }
+        onSave={async (v) => {
+          if (!editTarget) return;
+          try {
+            await apiFetch('/api/v1/purchasing', {
+              method: 'PATCH',
+              body: JSON.stringify({ entity: editTarget.entity, id: editTarget.row.id, ...v }),
+            });
+            toast('تم حفظ التعديلات بنجاح', 'success');
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+            throw e;
+          }
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(delTarget)}
+        onClose={() => setDelTarget(null)}
+        itemName={delTarget?.name}
+        onConfirm={async () => {
+          if (!delTarget) return;
+          try {
+            await apiFetch(`/api/v1/purchasing?entity=${delTarget.entity}&id=${encodeURIComponent(delTarget.id)}`, { method: 'DELETE' });
+            toast('تم الحذف بنجاح', 'success');
+            setDelTarget(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }

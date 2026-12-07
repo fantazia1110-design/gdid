@@ -387,12 +387,10 @@ export function DashboardView() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-[22px] border p-5 sm:p-6 lg:p-7 bg-[#06080d]"
+        className="relative overflow-hidden rounded-[20px] border p-4 sm:p-5 bg-[#06080d]"
         style={{
-          borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 54%, var(--border-subtle))` : 'var(--border-medium)',
-          boxShadow: worldCfg
-            ? `0 22px 54px -24px ${worldCfg.glow}, 0 18px 40px -24px rgba(0,0,0,0.72)`
-            : '0 22px 52px -26px rgba(0,0,0,0.72)',
+          borderColor: worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 40%, var(--border-subtle))` : 'var(--border-medium)',
+          boxShadow: '0 14px 36px -24px rgba(0,0,0,0.72)',
         }}
       >
         {/* Soft Ambient Blurred World Backdrop — fills wide screens seamlessly */}
@@ -421,9 +419,9 @@ export function DashboardView() {
           }}
         />
 
-        {/* Responsive 2-Column Editorial Hero: Identity on Start + Full Uncropped 11:6 Photo Stage on End */}
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-5 lg:gap-7">
-          <div className="lg:col-span-6 xl:col-span-7 flex flex-col justify-between gap-5 min-w-0">
+        {/* Responsive 2-Column Editorial Hero: Identity on Start + Single Iconic Full Uncropped 11:6 Photo on End */}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-6">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col justify-between gap-3.5 min-w-0">
             {/* Top: Clear Section & World Identity */}
             <div className="flex items-center gap-3.5 max-w-xl">
               <span
@@ -490,8 +488,8 @@ export function DashboardView() {
             </div>
           </div>
 
-          {/* Dedicated Full-Frame Uncropped Studio Photo Window (100% visible on every screen size) */}
-          <div className="lg:col-span-6 xl:col-span-5 w-full">
+          {/* Dedicated Single Full-Frame Uncropped Studio Photo Window */}
+          <div className="lg:col-span-5 xl:col-span-4 w-full max-w-[390px] lg:ms-auto">
             <div
               className="rounded-2xl overflow-hidden border shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)]"
               style={{
@@ -1190,8 +1188,8 @@ export function DashboardView() {
                               <div
                                 className="h-9 w-16 rounded-xl overflow-hidden border bg-[#06080d]"
                                 style={{
-                                  borderColor: `color-mix(in srgb, ${item.color} 55%, transparent)`,
-                                  boxShadow: isActive ? `0 0 12px -2px ${item.color}` : undefined,
+                                  borderColor: `color-mix(in srgb, ${item.color} 50%, transparent)`,
+                                  boxShadow: isActive ? `0 0 10px -2px ${item.color}` : undefined,
                                 }}
                               >
                                 <FullFrameImage src={item.img} alt={item.name} className="h-full w-full" />
@@ -1375,34 +1373,34 @@ export function DashboardView() {
                 </button>
               </div>
 
-              {/* Solid Full-Color Summary Strip */}
+              {/* Calm Neutral Summary Strip */}
               <div className="relative z-10 grid grid-cols-3 gap-2">
                 <div
-                  className="rounded-xl border border-white/15 px-2.5 py-2.5 text-center text-white shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)' }}
+                  className="rounded-xl border px-2.5 py-2 text-center"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  <div className="text-[9.5px] font-bold text-white/85">
+                  <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
                     {isAr ? 'الإجمالي' : 'Total'}
                   </div>
-                  <div className="font-num text-sm font-black mt-0.5 text-white">{moStats.total}</div>
+                  <div className="font-num text-sm font-black mt-0.5" style={{ color: 'var(--text-primary)' }}>{moStats.total}</div>
                 </div>
                 <div
-                  className="rounded-xl border border-amber-400/50 px-2.5 py-2.5 text-center text-white shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                  className="rounded-xl border px-2.5 py-2 text-center"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'color-mix(in srgb, #f59e0b 32%, var(--border-subtle))' }}
                 >
-                  <div className="text-[9.5px] font-bold text-white/90">
+                  <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
                     {isAr ? 'قيد التشغيل' : 'Active'}
                   </div>
-                  <div className="font-num text-sm font-black text-white mt-0.5">{moStats.inProgress}</div>
+                  <div className="font-num text-sm font-black mt-0.5 text-amber-500">{moStats.inProgress}</div>
                 </div>
                 <div
-                  className="rounded-xl border border-emerald-400/50 px-2.5 py-2.5 text-center text-white shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #059669 0%, #065f46 100%)' }}
+                  className="rounded-xl border px-2.5 py-2 text-center"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'color-mix(in srgb, #10b981 32%, var(--border-subtle))' }}
                 >
-                  <div className="text-[9.5px] font-bold text-white/90">
+                  <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
                     {isAr ? 'مكتمل' : 'Done'}
                   </div>
-                  <div className="font-num text-sm font-black text-white mt-0.5">{moStats.completed}</div>
+                  <div className="font-num text-sm font-black mt-0.5 text-emerald-500">{moStats.completed}</div>
                 </div>
               </div>
 
@@ -1469,7 +1467,7 @@ export function DashboardView() {
                           className="flex flex-wrap items-center justify-between gap-2 pt-2.5 ps-2 border-t"
                           style={{ borderColor: 'var(--border-subtle)' }}
                         >
-                          <DeptBadge department={mo.department} />
+                          {!worldCfg ? <DeptBadge department={mo.department} /> : <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>أمر إنتاج</span>}
                           <div className="inline-flex items-center gap-1.5 font-num text-[10.5px] font-bold">
                             <span
                               className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5"
@@ -1569,27 +1567,27 @@ export function DashboardView() {
                 </button>
               </div>
 
-              {/* Solid Full-Color Summary Strip */}
+              {/* Calm Neutral Summary Strip */}
               <div className="relative z-10 grid grid-cols-2 gap-2">
                 <div
-                  className="rounded-xl border border-amber-400/50 px-3 py-2.5 flex items-center justify-between text-white shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                  className="rounded-xl border px-3 py-2 flex items-center justify-between"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'color-mix(in srgb, #f59e0b 32%, var(--border-subtle))' }}
                 >
-                  <span className="text-[10.5px] font-bold text-white/95">
+                  <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-secondary)' }}>
                     {isAr ? 'نقص مخزون' : 'Low Stock'}
                   </span>
-                  <span className="font-num text-sm font-black text-white">
+                  <span className="font-num text-sm font-black text-amber-500">
                     {data.lowStockItems.length}
                   </span>
                 </div>
                 <div
-                  className="rounded-xl border border-rose-400/50 px-3 py-2.5 flex items-center justify-between text-white shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+                  className="rounded-xl border px-3 py-2 flex items-center justify-between"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'color-mix(in srgb, #f43f5e 32%, var(--border-subtle))' }}
                 >
-                  <span className="text-[10.5px] font-bold text-white/95">
+                  <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-secondary)' }}>
                     {isAr ? 'قرب الصلاحية' : 'Expiring'}
                   </span>
-                  <span className="font-num text-sm font-black text-white">
+                  <span className="font-num text-sm font-black text-rose-500">
                     {data.expiryAlerts.length}
                   </span>
                 </div>
@@ -1798,15 +1796,16 @@ export function DashboardView() {
 
               {/* Solid Full-Color Summary Strip */}
               <div
-                className="relative z-10 rounded-xl border border-white/20 px-3.5 py-2.5 flex items-center justify-between gap-2 text-white shadow-xs"
+                className="relative z-10 rounded-xl border px-3.5 py-2 flex items-center justify-between gap-2"
                 style={{
-                  background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #020617) 100%)',
+                  background: 'var(--bg-elevated)',
+                  borderColor: 'color-mix(in srgb, var(--accent) 32%, var(--border-subtle))',
                 }}
               >
-                <span className="text-[10.5px] font-bold text-white/95">
+                <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-secondary)' }}>
                   {isAr ? 'إجمالي أحدث الفواتير' : 'Displayed Total'}
                 </span>
-                <span className="font-num text-xs sm:text-[13.5px] font-black whitespace-nowrap text-white">
+                <span className="font-num text-xs sm:text-[13.5px] font-black whitespace-nowrap" style={{ color: 'var(--accent-bright)' }}>
                   {fmtMoney(invoiceStats.totalAmount)}
                 </span>
               </div>

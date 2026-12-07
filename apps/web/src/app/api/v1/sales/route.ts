@@ -3,10 +3,16 @@ import {
   closePosShift,
   createInvoice,
   createSalesOrderOrQuote,
+  deleteInvoice,
+  deletePayment,
+  deleteSalesOrder,
   listSalesAndInvoices,
   openPosShift,
   posCheckout,
   recordStandalonePayment,
+  updateInvoice,
+  updatePayment,
+  updateSalesOrder,
 } from '@bravo/services';
 import { extractDepartmentScope, requireAuth, withApi } from '@/lib/api-helpers';
 
@@ -35,4 +41,27 @@ export const POST = withApi(async (req) => {
     default:
       return NextResponse.json(await createInvoice(ctx, body, { departmentScope: scope }), { status: 201 });
   }
+});
+
+export const PATCH = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
+  const body = await req.json();
+  const id = String(body?.id ?? '');
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (body?.entity === 'order') return NextResponse.json(await updateSalesOrder(ctx, id, body, undefined, scope));
+  if (body?.entity === 'payment') return NextResponse.json(await updatePayment(ctx, id, body, undefined, scope));
+  return NextResponse.json(await updateInvoice(ctx, id, body, undefined, scope));
+});
+
+export const DELETE = withApi(async (req) => {
+  const ctx = await requireAuth(req);
+  const scope = extractDepartmentScope(req);
+  const sp = req.nextUrl.searchParams;
+  const id = sp.get('id');
+  const entity = sp.get('entity') ?? 'invoice';
+  if (!id) return NextResponse.json({ error: { code: 'BAD_REQUEST', message: 'Missing id' } }, { status: 400 });
+  if (entity === 'order') return NextResponse.json(await deleteSalesOrder(ctx, id, undefined, scope));
+  if (entity === 'payment') return NextResponse.json(await deletePayment(ctx, id, undefined, scope));
+  return NextResponse.json(await deleteInvoice(ctx, id, undefined, scope));
 });

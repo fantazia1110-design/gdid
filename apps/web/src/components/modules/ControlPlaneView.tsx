@@ -3,19 +3,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { WORLD_CURRENCIES } from '@bravo/core/client';
-import { getCurrencyName, getCurrencyShortLabel } from '@/lib/currency-meta';
 import { matchesDigitAgnostic } from '@/lib/numeral-engine';
 import { FONT_SCALE_PRESETS } from '@/lib/typography';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import {
   BravoSelect,
+  ConfirmDeleteModal,
   CurrencyBadge,
   DataTable,
   DeptBadge,
   KpiCard,
   Modal,
+  RowActionButtons,
   SectionHeader,
   SegmentedTabs,
   SpotlightCard,
@@ -324,32 +324,16 @@ export function ControlPlaneView() {
     setActiveSection,
     openSettingsTab,
     locale,
-    setLocale,
-    numeralStyle,
     effectiveNumeralStyle,
-    setNumeralStyle,
-    numeralPolicy,
-    updateNumeralPolicy,
     units,
     containerUnits,
     cartonUnits,
-    unitLabelDisplay,
-    setUnitLabelDisplay,
     fontScale,
-    setFontScale,
     textClarity,
-    setTextClarity,
     activeCurrency,
-    setActiveCurrency,
-    currencyPolicy,
     currencyDisplayLocale,
-    updateCurrencyPolicy,
-    resetCurrencyPolicy,
     usdRates,
     fxMeta,
-    fxSyncing,
-    setAutoSyncFx,
-    refreshFxRates,
     visual,
     updateVisualPolicy,
     sectionTheming,
@@ -410,6 +394,7 @@ export function ControlPlaneView() {
 
   // New Support Ticket modal
   const [ticketOpen, setTicketOpen] = useState(false);
+  const [cpDelete, setCpDelete] = useState<{ entity: 'ticket' | 'device'; id: string; name: string } | null>(null);
   const [ticketForm, setTicketForm] = useState({
     tenantId: '',
     subject: '',
@@ -607,8 +592,8 @@ export function ControlPlaneView() {
     <div className="space-y-6">
       <SectionHeader
         kicker={`SaaS Control Plane · v${stats.latestVersion}`}
-        title="لوحة مالك المنصة — النظام المركزي"
-        subtitle="إدارة الشركات وقواعد PostgreSQL المستقلة · الباقات والتراخيص Ed25519 · سجل التعديلات المركزي الحي لجميع الوحدات · الإصدارات وسياسة المظهر والحركة"
+        title="النظام المركزي"
+        subtitle="الشركات، التراخيص، السجل المركزي والإصدارات"
         accentVar="var(--accent)"
         icon={<Icon3D name="control_plane" className="h-7 w-7" />}
         actions={
@@ -1079,22 +1064,28 @@ export function ControlPlaneView() {
                               {d.platform} · v{d.app_version}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void act(
-                                { action: 'toggle_device', deviceId: d.id, block: !d.is_blocked },
-                                d.is_blocked ? 'تم فك حظر الجهاز وتوثيق التعديل' : 'تم حظر الجهاز وتوثيق التعديل'
-                              )
-                            }
-                            className={`bravo-btn text-[10px] font-extrabold px-2.5 py-1 rounded-lg border shrink-0 ${
-                              d.is_blocked
-                                ? 'border-rose-500/45 text-rose-300 bg-rose-500/10'
-                                : 'border-emerald-500/45 text-emerald-300 bg-emerald-500/10'
-                            }`}
-                          >
-                            {d.is_blocked ? 'محظور' : 'نشط'}
-                          </button>
+                          <div className="inline-flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void act(
+                                  { action: 'toggle_device', deviceId: d.id, block: !d.is_blocked },
+                                  d.is_blocked ? 'تم فك حظر الجهاز وتوثيق التعديل' : 'تم حظر الجهاز وتوثيق التعديل'
+                                )
+                              }
+                              className={`bravo-btn text-[10px] font-extrabold px-2.5 py-1 rounded-lg border shrink-0 ${
+                                d.is_blocked
+                                  ? 'border-rose-500/45 text-rose-300 bg-rose-500/10'
+                                  : 'border-emerald-500/45 text-emerald-300 bg-emerald-500/10'
+                              }`}
+                            >
+                              {d.is_blocked ? 'محظور' : 'نشط'}
+                            </button>
+                            <RowActionButtons
+                              size="xs"
+                              onDelete={() => setCpDelete({ entity: 'device', id: d.id, name: `${d.tenant_slug} — ${d.device_name}` })}
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1458,491 +1449,89 @@ export function ControlPlaneView() {
                 className="grid grid-cols-1 xl:grid-cols-12 gap-5 text-xs"
               >
                 {/* Global Currency, Gleam, Language & Typography Central Policy Panel */}
-                <SpotlightCard spotColor="#f59e0b" className="p-5 sm:p-6 xl:col-span-12 space-y-5">
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="flex items-center gap-2.5 min-w-0">
+                {/* Unified Summary Hub — avoids duplicating the full Currency/Numeral/Units forms that live in SettingsView */}
+                <SpotlightCard spotColor="#f59e0b" className="p-5 xl:col-span-12 space-y-4">
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white border border-white/25 shadow-sm"
-                        style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 60%, #78350f 100%)' }}
+                        className="bravo-icon-tile-3d h-10 w-10 rounded-xl shrink-0 text-white border border-white/20"
+                        style={{ background: 'linear-gradient(135deg, #f59e0b, #b45309)' }}
                       >
-                        <Icon3D name="coins" size="md" glow={false} />
+                        <Icon3D name="sliders" size="sm" glow={false} />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-extrabold">السياسة المركزية للعملات والشارات واللغة والخطوط</h3>
+                        <h3 className="text-sm font-extrabold">ملخص السياسات العامة (تُدار من شاشة الإعدادات)</h3>
                         <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          تحكم موحّد في عملة البرنامج (14 عملة مربوطة بالدولار)، شارات الأسعار، سرعة وشدة اللمعان، لغة الشارة (AR/EN/FR)، وضوح النصوص، وحجم الخط — كل تعديل يُوثَّق فوريًا في سجل النظام المركزي
+                          مصدر واحد موحّد للعملات والأرقام والخطوط والوحدات — أي تعديل يُسجَّل تلقائيًا في السجل المركزي
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div
-                        className="rounded-xl border px-3 py-1.5 inline-flex items-center gap-2 text-sm font-black"
-                        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)' }}
-                      >
-                        <span className="text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>معاينة:</span>
-                        {fmtMoney(196756)}
+                  </div>
+
+                  <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    {/* Currencies & FX summary */}
+                    <div className="rounded-2xl border p-3.5 flex flex-col justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold">العملات وأسعار الصرف</span>
+                        <CurrencyBadge
+                          code={activeCurrency}
+                          size="xs"
+                          gleam
+                          live={fxMeta.isLive}
+                          usdRate={activeCurrency === 'USD' ? 1 : usdRates[activeCurrency] || 1}
+                          locale={currencyDisplayLocale}
+                        />
+                      </div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        التحديث من الدولار: <strong style={{ color: fxMeta.autoSync ? '#34d399' : 'var(--text-secondary)' }}>{fxMeta.autoSync ? 'تلقائي مفعّل' : 'يدوي'}</strong>
                       </div>
                       <button
                         type="button"
                         onClick={() => openSettingsTab('fx')}
-                        className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1.5"
+                        className="bravo-btn bravo-btn-ghost w-full rounded-xl py-1.5 text-[11px] font-extrabold justify-center"
                       >
-                        <span>استوديو الصرف الكامل</span>
-                        <Icon3D name="arrow_go" size="sm" glow={false} />
+                        إدارة العملات والأسعار ←
                       </button>
+                    </div>
+
+                    {/* Appearance, Language, Fonts & Numerals summary */}
+                    <div className="rounded-2xl border p-3.5 flex flex-col justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold">اللغة والأرقام والخطوط</span>
+                        <span className="bravo-code-chip uppercase">{locale} · {fontScale}%</span>
+                      </div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        الأرقام: <strong style={{ color: 'var(--text-primary)' }}>{effectiveNumeralStyle === 'arabic_indic' ? 'عربية (١٢٣)' : 'إنجليزية (123)'}</strong> · الوضوح: <strong style={{ color: 'var(--text-primary)' }}>{textClarity === 'high' ? 'عالٍ' : 'قياسي'}</strong>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          resetCurrencyPolicy();
-                          toast('تمت استعادة السياسة الافتراضية لشارات العملات وتوثيقها مركزيًا', 'info');
-                          window.setTimeout(() => void load(true), 240);
-                        }}
-                        className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1"
+                        onClick={() => openSettingsTab('engines')}
+                        className="bravo-btn bravo-btn-ghost w-full rounded-xl py-1.5 text-[11px] font-extrabold justify-center"
                       >
-                        <Icon3D name="reset" size="sm" glow={false} />
-                        <span>افتراضي</span>
+                        فتح محركات الإعدادات ←
                       </button>
                     </div>
-                  </div>
 
-                  {/* Row 1: Active Global Currency + USD Live Sync */}
-                  <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-                    <div className="lg:col-span-5 flex flex-wrap items-center gap-2.5">
-                      <span className="text-[11px] font-extrabold shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                        العملة النشطة:
-                      </span>
-                      <div className="flex-1 min-w-[190px]">
-                        <BravoSelect
-                          value={activeCurrency}
-                          onChange={(e) => {
-                            setActiveCurrency(e.target.value);
-                            window.setTimeout(() => void load(true), 240);
-                          }}
-                          className="bravo-input w-full px-3 py-2 text-xs font-extrabold"
-                        >
-                          {WORLD_CURRENCIES.map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {currencyDisplayLocale === 'en'
-                                ? `${c.code} — ${c.nameEn}`
-                                : `${getCurrencyName(c.code, currencyDisplayLocale)} (${getCurrencyShortLabel(c.code, currencyDisplayLocale)})`}
-                            </option>
-                          ))}
-                        </BravoSelect>
+                    {/* Units, Containers & Cartons summary */}
+                    <div className="rounded-2xl border p-3.5 flex flex-col justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold">الوحدات والعبوات والكراتين</span>
+                        <span className="bravo-code-chip font-num">{units.length} وحدة</span>
                       </div>
-                      <CurrencyBadge
-                        code={activeCurrency}
-                        size="sm"
-                        gleam
-                        live={fxMeta.isLive}
-                        usdRate={activeCurrency === 'USD' ? 1 : usdRates[activeCurrency] || 1}
-                        locale={currencyDisplayLocale}
-                      />
-                    </div>
-
-                    <div className="lg:col-span-7 flex flex-wrap items-center lg:justify-end gap-2">
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        عبوات: <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{containerUnits.length}</strong> · كراتين: <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{cartonUnits.length}</strong>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setAutoSyncFx(!fxMeta.autoSync);
-                          toast(!fxMeta.autoSync ? 'تم تفعيل التحديث التلقائي للأسعار' : 'تم إيقاف التحديث التلقائي للأسعار', 'success');
-                          window.setTimeout(() => void load(true), 240);
-                        }}
-                        className="rounded-xl border px-3 py-2 text-[11px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
-                        style={
-                          fxMeta.autoSync
-                            ? { background: 'rgba(16,185,129,0.16)', borderColor: 'rgba(52,211,153,0.48)', color: '#6ee7b7' }
-                            : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
-                        }
+                        onClick={() => openSettingsTab('units')}
+                        className="bravo-btn bravo-btn-ghost w-full rounded-xl py-1.5 text-[11px] font-extrabold justify-center"
                       >
-                        <span className={fxMeta.autoSync ? 'bravo-currency-live-dot' : 'h-2 w-2 rounded-full bg-slate-400'} />
-                        <span>التحديث التلقائي من الدولار: {fxMeta.autoSync ? 'مفعّل' : 'موقوف'}</span>
+                        إدارة الوحدات والعبوات ←
                       </button>
-                      <button
-                        type="button"
-                        disabled={fxSyncing}
-                        onClick={async () => {
-                          await refreshFxRates();
-                          window.setTimeout(() => void load(true), 280);
-                        }}
-                        className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-[11px] font-extrabold inline-flex items-center gap-1.5 disabled:opacity-60"
-                      >
-                        <Icon3D name="refresh" size="sm" glow={false} className={`.5 .5 ${fxSyncing ? 'animate-spin' : ''}`} />
-                        <span>{fxSyncing ? 'جارٍ المزامنة...' : 'مزامنة أسعار الصرف الآن'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Row 2: Currency Chip / Gleam / Speed / Intensity Controls */}
-                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !currencyPolicy.showChips;
-                        updateCurrencyPolicy({ showChips: next }, next ? 'تفعيل شارة العملة في كل البرنامج' : 'إيقاف شارة العملة (عرض نصي)');
-                        toast(next ? 'تم تفعيل شارة العملة بجانب كل سعر' : 'تم التحويل للعرض النصي النظيف', 'success');
-                        window.setTimeout(() => void load(true), 240);
-                      }}
-                      className="bravo-tile-interactive rounded-2xl border p-3.5 ps-4 text-start cursor-pointer flex items-start justify-between gap-2.5"
-                      style={{
-                        background: 'var(--bg-elevated)',
-                        borderColor: currencyPolicy.showChips ? 'rgba(52,211,153,0.48)' : 'var(--border-subtle)',
-                        '--tile-accent': currencyPolicy.showChips ? '#10b981' : '#64748b',
-                      } as React.CSSProperties}
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="font-extrabold text-[11.5px]">إظهار شارة العملة في كل مكان</div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                          {currencyPolicy.showChips ? 'مفعّلة بجانب 155+ سعر وحقل إدخال' : 'عرض نصي عادي بدون كبسولة'}
-                        </div>
-                      </div>
-                      <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.showChips ? 'bg-emerald-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
-                        <span className="h-4 w-4 rounded-full bg-white shadow" />
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !currencyPolicy.gleamEnabled;
-                        updateCurrencyPolicy({ gleamEnabled: next }, next ? 'تفعيل لمعان شارات العملات المتحرك' : 'تثبيت لمعان شارات العملات (بدون حركة)');
-                        toast(next ? 'تم تفعيل اللمعان المعدني المتحرّك' : 'تم تثبيت اللمعان الزجاجي بدون حركة', 'success');
-                        window.setTimeout(() => void load(true), 240);
-                      }}
-                      className="bravo-tile-interactive rounded-2xl border p-3.5 ps-4 text-start cursor-pointer flex items-start justify-between gap-2.5"
-                      style={{
-                        background: 'var(--bg-elevated)',
-                        borderColor: currencyPolicy.gleamEnabled ? 'rgba(251,191,36,0.52)' : 'var(--border-subtle)',
-                        '--tile-accent': currencyPolicy.gleamEnabled ? '#f59e0b' : '#64748b',
-                      } as React.CSSProperties}
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="font-extrabold text-[11.5px]">اللمعان المعدني المتحرّك</div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                          {currencyPolicy.gleamEnabled ? 'شعاع مائل ناعم خالي من الرعشة' : 'بريق معدني ثابت فقط'}
-                        </div>
-                      </div>
-                      <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.gleamEnabled ? 'bg-amber-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
-                        <span className="h-4 w-4 rounded-full bg-white shadow" />
-                      </span>
-                    </button>
-
-                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                      <div className="flex items-center justify-between text-[11px] font-extrabold">
-                        <span>سرعة اللمعان</span>
-                        <span className="font-num text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                          {currencyPolicy.gleamSpeed === 'calm' ? '9.5s' : currencyPolicy.gleamSpeed === 'lively' ? '3.6s' : '5.6s'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {([
-                          { id: 'calm', label: 'هادئ' },
-                          { id: 'balanced', label: 'متوازن' },
-                          { id: 'lively', label: 'نشيط' },
-                        ] as const).map((sp) => (
-                          <button
-                            key={sp.id}
-                            type="button"
-                            onClick={() => {
-                              updateCurrencyPolicy({ gleamSpeed: sp.id }, `تغيير سرعة لمعان العملات إلى (${sp.label})`);
-                              window.setTimeout(() => void load(true), 240);
-                            }}
-                            className={`bravo-btn rounded-lg py-1.5 text-[10.5px] font-extrabold border ${currencyPolicy.gleamSpeed === sp.id ? 'bravo-btn-primary border-transparent' : ''}`}
-                            style={currencyPolicy.gleamSpeed === sp.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                          >
-                            {sp.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                      <div className="text-[11px] font-extrabold">شدة وسطوع اللمعان</div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {([
-                          { id: 'soft', label: 'خفيف' },
-                          { id: 'rich', label: 'فاخر' },
-                          { id: 'brilliant', label: 'قوي' },
-                        ] as const).map((it) => (
-                          <button
-                            key={it.id}
-                            type="button"
-                            onClick={() => {
-                              updateCurrencyPolicy({ gleamIntensity: it.id }, `تغيير شدة لمعان العملات إلى (${it.label})`);
-                              window.setTimeout(() => void load(true), 240);
-                            }}
-                            className={`bravo-btn rounded-lg py-1.5 text-[10.5px] font-extrabold border ${currencyPolicy.gleamIntensity === it.id ? 'bravo-btn-primary border-transparent' : ''}`}
-                            style={currencyPolicy.gleamIntensity === it.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                          >
-                            {it.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row 3: Badge Language + UI Language + High-Clarity Text + Global Font Scale */}
-                  <div className="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-3 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="xl:col-span-5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-extrabold me-1" style={{ color: 'var(--text-secondary)' }}>
-                        لغة شارة العملة:
-                      </span>
-                      {([
-                        { id: 'auto', label: 'تلقائي (AR/EN/FR)' },
-                        { id: 'ar', label: 'عربي فقط' },
-                        { id: 'en', label: 'English' },
-                        { id: 'fr', label: 'Français' },
-                      ] as const).map((lg) => (
-                        <button
-                          key={lg.id}
-                          type="button"
-                          onClick={() => {
-                            updateCurrencyPolicy({ badgeLanguage: lg.id }, `تحديد لغة شارات العملات: ${lg.label}`);
-                            window.setTimeout(() => void load(true), 240);
-                          }}
-                          className={`bravo-btn rounded-lg px-2.5 py-1.5 text-[10.5px] font-extrabold border ${currencyPolicy.badgeLanguage === lg.id ? 'bravo-btn-primary border-transparent' : ''}`}
-                          style={currencyPolicy.badgeLanguage === lg.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                        >
-                          {lg.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="xl:col-span-7 flex flex-wrap items-center xl:justify-end gap-2">
-                      <div className="inline-flex items-center gap-1 rounded-xl border p-1" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                        {([
-                          { id: 'ar', label: 'العربية' },
-                          { id: 'en', label: 'EN' },
-                          { id: 'fr', label: 'FR' },
-                        ] as const).map((loc) => (
-                          <button
-                            key={loc.id}
-                            type="button"
-                            onClick={() => {
-                              setLocale(loc.id);
-                              window.setTimeout(() => void load(true), 240);
-                            }}
-                            className={`rounded-lg px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${locale === loc.id ? 'bravo-btn-primary' : ''}`}
-                          >
-                            {loc.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div
-                        className="inline-flex items-center gap-1 rounded-xl border p-1"
-                        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                        data-numeral-raw="true"
-                        title="محرك الأرقام التلقائي: يوحّد جميع الأرقام الحالية والجديدة في البرنامج كله ويحوّل الإدخال العربي تلقائيًا"
-                      >
-                        <span className="text-[10px] font-bold px-1.5" style={{ color: 'var(--text-muted)' }}>
-                          الأرقام:
-                        </span>
-                        {([
-                          { id: 'auto', label: `تلقائي (${effectiveNumeralStyle === 'arabic_indic' ? '١٢٣' : '123'})` },
-                          { id: 'arabic_indic', label: '١٢٣ عربي' },
-                          { id: 'western', label: '123 إنجليزي' },
-                        ] as const).map((ns) => (
-                          <button
-                            key={ns.id}
-                            type="button"
-                            onClick={() => {
-                              setNumeralStyle(ns.id);
-                              toast(
-                                ns.id === 'auto'
-                                  ? 'تم تفعيل نظام الأرقام التلقائي حسب لغة البرنامج'
-                                  : ns.id === 'arabic_indic'
-                                    ? 'تم تثبيت الأرقام العربية المشرقية في كل البرنامج'
-                                    : 'تم تثبيت الأرقام الإنجليزية القياسية في كل البرنامج',
-                                'success'
-                              );
-                              window.setTimeout(() => void load(true), 240);
-                            }}
-                            className={`rounded-lg px-2 py-1 text-[10.5px] font-extrabold cursor-pointer ${numeralStyle === ns.id ? 'bravo-btn-primary' : ''}`}
-                          >
-                            {ns.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = textClarity === 'high' ? 'standard' : 'high';
-                          setTextClarity(next);
-                          toast(next === 'high' ? 'تم تفعيل وضع توضيح النصوص الفائق' : 'تم التحويل للوضوح القياسي', 'success');
-                          window.setTimeout(() => void load(true), 240);
-                        }}
-                        className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-[10.5px] font-extrabold inline-flex items-center gap-1.5"
-                      >
-                        <Icon3D name="type_font" size="sm" glow={false} />
-                        <span>وضوح النصوص: {textClarity === 'high' ? 'فائق ✓' : 'قياسي'}</span>
-                      </button>
-
-                      <div className="inline-flex items-center gap-1">
-                        <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>الخط:</span>
-                        {FONT_SCALE_PRESETS.map((p) => (
-                          <button
-                            key={p.value}
-                            type="button"
-                            onClick={() => setFontScale(p.value)}
-                            className={`rounded-lg px-2 py-1 font-num text-[10px] font-extrabold border cursor-pointer ${fontScale === p.value ? 'bravo-btn-primary border-transparent' : ''}`}
-                            style={fontScale === p.value ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                          >
-                            {p.value}%
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Quick Arabic Numeral Shape + Units/Packaging Central Controls */}
-                      <div
-                        className="w-full grid grid-cols-1 lg:grid-cols-2 gap-3 pt-3 mt-1 border-t"
-                        style={{ borderColor: 'var(--border-subtle)' }}
-                      >
-                        <div
-                          className="rounded-xl border p-3 space-y-2"
-                          style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                          data-numeral-raw="1"
-                        >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[11px] font-black">شكل الأرقام العربية والفواصل والدقة</span>
-                            <button
-                              type="button"
-                              onClick={() => openSettingsTab('engines')}
-                              className="text-[10px] font-extrabold text-amber-400 hover:underline cursor-pointer"
-                            >
-                              استوديو الأرقام الكامل ←
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                            <span style={{ color: 'var(--text-muted)' }}>عشري عربي:</span>
-                            {(
-                              [
-                                { id: 'momayyez', label: '٫ (٢٤٩٫٧٥)' },
-                                { id: 'dot', label: '. (٢٤٩.٧٥)' },
-                                { id: 'comma', label: ', (٢٤٩,٧٥)' },
-                              ] as const
-                            ).map((d) => (
-                              <button
-                                key={d.id}
-                                type="button"
-                                onClick={() => {
-                                  updateNumeralPolicy({ arabicDecimalSep: d.id });
-                                  window.setTimeout(() => void load(true), 240);
-                                }}
-                                className={`rounded-lg px-2 py-0.5 font-num font-extrabold border cursor-pointer ${
-                                  numeralPolicy.arabicDecimalSep === d.id ? 'bravo-btn-primary border-transparent' : ''
-                                }`}
-                                style={numeralPolicy.arabicDecimalSep === d.id ? undefined : { borderColor: 'var(--border-subtle)' }}
-                              >
-                                {d.label}
-                              </button>
-                            ))}
-                            <span className="ms-1" style={{ color: 'var(--text-muted)' }}>%:</span>
-                            {(
-                              [
-                                { id: 'standard', label: '%' },
-                                { id: 'arabic', label: '٪' },
-                              ] as const
-                            ).map((pc) => (
-                              <button
-                                key={pc.id}
-                                type="button"
-                                onClick={() => {
-                                  updateNumeralPolicy({ arabicPercentSign: pc.id });
-                                  window.setTimeout(() => void load(true), 240);
-                                }}
-                                className={`rounded-lg px-2 py-0.5 font-num font-extrabold border cursor-pointer ${
-                                  numeralPolicy.arabicPercentSign === pc.id ? 'bravo-btn-primary border-transparent' : ''
-                                }`}
-                                style={numeralPolicy.arabicPercentSign === pc.id ? undefined : { borderColor: 'var(--border-subtle)' }}
-                              >
-                                {pc.label}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                            <span style={{ color: 'var(--text-muted)' }}>فاصل الآلاف:</span>
-                            {(
-                              [
-                                { id: 'auto', label: 'تلقائي' },
-                                { id: 'arabic_comma', label: '٬' },
-                                { id: 'comma', label: ',' },
-                                { id: 'space', label: 'مسافة' },
-                                { id: 'none', label: 'بدون' },
-                              ] as const
-                            ).map((th) => (
-                              <button
-                                key={th.id}
-                                type="button"
-                                onClick={() => {
-                                  updateNumeralPolicy({ thousandsSep: th.id });
-                                  window.setTimeout(() => void load(true), 240);
-                                }}
-                                className={`rounded-lg px-2 py-0.5 font-extrabold border cursor-pointer ${
-                                  numeralPolicy.thousandsSep === th.id ? 'bravo-btn-primary border-transparent' : ''
-                                }`}
-                                style={numeralPolicy.thousandsSep === th.id ? undefined : { borderColor: 'var(--border-subtle)' }}
-                              >
-                                {th.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div
-                          className="rounded-xl border p-3 space-y-2"
-                          style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
-                        >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[11px] font-black">
-                              وحدات القياس والعبوات والكراتين ({units.length})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => openSettingsTab('units')}
-                              className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[10px] font-extrabold cursor-pointer"
-                            >
-                              + إضافة / إدارة الوحدات والعبوات ←
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            <span>عبوات وجراكن وبراميل: <strong className="font-num text-violet-300">{containerUnits.length}</strong></span>
-                            <span>·</span>
-                            <span>كراتين وباليتات: <strong className="font-num text-emerald-300">{cartonUnits.length}</strong></span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1 text-[10px]">
-                            <span style={{ color: 'var(--text-muted)' }}>عرض الوحدة:</span>
-                            {(
-                              [
-                                { id: 'auto', label: 'تلقائي' },
-                                { id: 'name_ar', label: 'عربي' },
-                                { id: 'code', label: 'كود' },
-                                { id: 'both', label: 'الاثنان' },
-                              ] as const
-                            ).map((ud) => (
-                              <button
-                                key={ud.id}
-                                type="button"
-                                onClick={() => {
-                                  setUnitLabelDisplay(ud.id);
-                                  window.setTimeout(() => void load(true), 240);
-                                }}
-                                className={`rounded-lg px-2 py-0.5 font-extrabold border cursor-pointer ${
-                                  unitLabelDisplay === ud.id ? 'bravo-btn-primary border-transparent' : ''
-                                }`}
-                                style={unitLabelDisplay === ud.id ? undefined : { borderColor: 'var(--border-subtle)' }}
-                              >
-                                {ud.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </SpotlightCard>
 
-                {/* Global Motion, Hover & Spotlight Policy Panel */}
                 <SpotlightCard spotColor="var(--accent)" className="p-5 sm:p-6 xl:col-span-6 space-y-4">
                   <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                     <div className="flex items-center gap-2.5">
@@ -2157,6 +1746,10 @@ export function ControlPlaneView() {
                                   تم الحل ✓
                                 </button>
                               )}
+                              <RowActionButtons
+                                size="xs"
+                                onDelete={() => setCpDelete({ entity: 'ticket', id: tk.id, name: tk.subject })}
+                              />
                             </div>
                           </div>
                         </div>
@@ -2580,6 +2173,23 @@ export function ControlPlaneView() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDeleteModal
+        open={Boolean(cpDelete)}
+        onClose={() => setCpDelete(null)}
+        itemName={cpDelete?.name}
+        onConfirm={async () => {
+          if (!cpDelete) return;
+          try {
+            await apiFetch(`/api/v1/control-plane?entity=${cpDelete.entity}&id=${encodeURIComponent(cpDelete.id)}`, { method: 'DELETE' });
+            toast(cpDelete.entity === 'ticket' ? 'تم حذف التذكرة بنجاح' : 'تم حذف الجهاز بنجاح', 'success');
+            setCpDelete(null);
+            await load();
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Error', 'error');
+          }
+        }}
+      />
     </div>
   );
 }
