@@ -11,7 +11,6 @@ import {
   FileSpreadsheet,
   FlaskConical,
   Layers,
-  Lock,
   Plus,
   Printer,
   RotateCcw,
@@ -356,9 +355,7 @@ export function CostingView() {
   const [editScen, setEditScen] = useState<SavedScenario | null>(null);
   const [delScen, setDelScen] = useState<SavedScenario | null>(null);
 
-  // ==================== STRICT SEQUENTIAL TABS ====================
-  // 0 = only Tab 1 unlocked; 1 = Tab 1..2; 2 = Tab 1..3; 3 = Tab 1..4; 4 = All (incl. Summary + Analytics)
-  const [confirmedStep, setConfirmedStep] = useState<number>(0);
+  // ==================== OPEN FREE-NAVIGATION TABS ====================
   const [activeTab, setActiveTab] = useState<TabId>('formula');
 
   // ==================== TAB 1: FORMULA & DATA ====================
@@ -432,7 +429,6 @@ export function CostingView() {
       const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg';
       const nextUnit: OrderUnit = activeWorld === 'perfumes' ? 'L' : 'kg';
       const nextSec = activeWorld ? getWorldTitle(activeWorld, 'ar') : 'تصنيع صناعي';
-      setConfirmedStep(0);
       setActiveTab('formula');
       setName('');
       setCode('');
@@ -706,65 +702,36 @@ export function CostingView() {
             unitLabel: 'صافي القطعة الواحدة',
           };
 
-  // ==================== STRICT SEQUENTIAL VALIDATION ====================
+  // ==================== LIVE COMPLETION INDICATORS (ALL TABS ALWAYS OPEN) ====================
   const step1Valid = name.trim().length > 0;
-  const step2Valid = step1Valid && allIngsValid && isPctBalanced && ingCalc.rawCostPerKg > 0;
-  const step3Valid = step2Valid; // Operating costs may validly be 0 after review
-  const step4Valid = step3Valid && safeOrderSize > 0 && safeUnitWeightG > 0 && netUnits > 0 && safeSellingPrice > 0;
+  const step2Valid = allIngsValid && isPctBalanced && ingCalc.rawCostPerKg > 0;
+  const step3Valid = true; // Operating costs are optional (may be 0)
+  const hasOperatingEntered =
+    opCalc.factoryTotal + opCalc.packPerUnit + opCalc.cartonUnitPrice + opCalc.customTotal + wastePct + taxPct > 0;
+  const step4Valid = safeOrderSize > 0 && safeUnitWeightG > 0 && netUnits > 0 && safeSellingPrice > 0;
+  const hasCalculatedOutcome = netUnits > 0 && safeSellingPrice > 0 && opCalc.grandTotalCost > 0;
+  const isAllReady = step1Valid && step2Valid && step4Valid;
 
-  const step1Done = step1Valid && confirmedStep >= 1;
-  const step2Unlocked = step1Done;
-  const step2Done = step2Unlocked && step2Valid && confirmedStep >= 2;
-  const step3Unlocked = step2Done;
-  const step3Done = step3Unlocked && step3Valid && confirmedStep >= 3;
-  const step4Unlocked = step3Done;
-  const step4Done = step4Unlocked && step4Valid && confirmedStep >= 4;
-  const step5Unlocked = step4Done;
+  const step1Done = step1Valid;
+  const step2Done = step2Valid;
+  const step3Done = hasOperatingEntered;
+  const step4Done = step4Valid;
 
-  const completedCount = [step1Done, step2Done, step3Done, step4Done, step5Unlocked].filter(Boolean).length;
+  const completedCount = [step1Done, step2Done, step3Done, step4Done, isAllReady].filter(Boolean).length;
 
-  // If user edits an earlier tab and breaks its validation, bounce back if somehow on a locked tab
-  useEffect(() => {
-    if (activeTab === 'ingredients' && !step2Unlocked) setActiveTab('formula');
-    else if (activeTab === 'operating' && !step3Unlocked) setActiveTab(step2Unlocked ? 'ingredients' : 'formula');
-    else if (activeTab === 'pricing' && !step4Unlocked) setActiveTab(step3Unlocked ? 'operating' : step2Unlocked ? 'ingredients' : 'formula');
-    else if ((activeTab === 'summary' || activeTab === 'analytics') && !step5Unlocked) {
-      setActiveTab(step4Unlocked ? 'pricing' : step3Unlocked ? 'operating' : step2Unlocked ? 'ingredients' : 'formula');
-    }
-  }, [activeTab, step2Unlocked, step3Unlocked, step4Unlocked, step5Unlocked]);
-
-  const advanceStep = (stepNo: 1 | 2 | 3 | 4) => {
-    if (stepNo === 1 && !step1Valid) {
-      toast('أدخل اسم التركيبة أولاً لفتح تاب المكونات والخامات', 'error');
-      return;
-    }
-    if (stepNo === 2 && !step2Valid) {
-      toast('أكمل أسماء الخامات وتأكد من توازن النسب 100% وسعر أكبر من صفر', 'error');
-      return;
-    }
-    if (stepNo === 3 && !step3Valid) {
-      toast('أكمل الخطوات السابقة أولاً', 'error');
-      return;
-    }
-    if (stepNo === 4 && !step4Valid) {
-      toast('أدخل حجم الطلبية ووزن القطعة وعدد القطع وسعر البيع (أكبر من صفر)', 'error');
-      return;
-    }
-    setConfirmedStep((prev) => Math.max(prev, stepNo));
-    const nextMap: Record<1 | 2 | 3 | 4, { tab: TabId; msg: string }> = {
-      1: { tab: 'ingredients', msg: 'تم اعتماد التركيبة — تم فتح «المكونات والخامات»' },
-      2: { tab: 'operating', msg: 'تم اعتماد الخامات — تم فتح «تكاليف التشغيل والهادر»' },
-      3: { tab: 'pricing', msg: 'تم اعتماد تكاليف التشغيل — تم فتح «الطلبية والتسعير»' },
-      4: { tab: 'summary', msg: 'اكتملت جميع الخطوات — تم فتح «الملخص» و«الإحصائيات»' },
+  const goToNextTab = (stepNo: 1 | 2 | 3 | 4) => {
+    const nextMap: Record<1 | 2 | 3 | 4, TabId> = {
+      1: 'ingredients',
+      2: 'operating',
+      3: 'pricing',
+      4: 'summary',
     };
-    setActiveTab(nextMap[stepNo].tab);
-    toast(nextMap[stepNo].msg, 'success');
+    setActiveTab(nextMap[stepNo]);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // ==================== ACTIONS ====================
   const resetAll = () => {
-    setConfirmedStep(0);
     setActiveTab('formula');
     setName('');
     setCode('');
@@ -786,13 +753,11 @@ export function CostingView() {
     setSellingPrice(0);
     setTargetPct(30);
     setTargetMoney(0);
-    toast('تم بدء حساب جديد — أكمل التاب ١ للمتابعة بالترتيب', 'info');
+    toast('تم تفريغ الحاسبة لبدء حساب جديد', 'info');
   };
 
   const loadExample = () => {
     const ex = getExampleForWorld(activeWorld);
-    setConfirmedStep(0);
-    setActiveTab('formula');
     setName(ex.name);
     setCode(ex.code);
     setSectionLabel(ex.section);
@@ -813,7 +778,7 @@ export function CostingView() {
     setSellingPrice(ex.sellingPrice);
     setTargetPct(30);
     setTargetMoney(0);
-    toast(`تم تعبئة مثال «${ex.name}» — راجع كل تاب واعتمدها بالترتيب`, 'info');
+    toast(`تم تعبئة مثال «${ex.name}» — يمكنك التنقل بحرية بين جميع التابات`, 'success');
   };
 
   const importFormula = async (f: FormulaRef) => {
@@ -868,10 +833,8 @@ export function CostingView() {
       setUnitWeightG(unitW);
       setCountMode('auto');
       setSellingPrice(0);
-      setConfirmedStep(0);
-      setActiveTab('formula');
       setImportOpen(false);
-      toast(`تم استيراد «${fm.name_ar}» بأسعار المخزون الحية — راجع واعتمد كل تاب بالترتيب`, 'success');
+      toast(`تم استيراد «${fm.name_ar}» بأسعار المخزون الحية — يمكنك التنقل بين جميع التابات`, 'success');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'تعذر استيراد التركيبة', 'error');
     }
@@ -1027,8 +990,8 @@ export function CostingView() {
   });
 
   const saveScenario = async () => {
-    if (!step4Valid) {
-      toast('أكمل الخطوات الأربع أولاً قبل حفظ السيناريو', 'error');
+    if (!isAllReady) {
+      toast('أدخل اسم التركيبة والخامات (100%) وحجم الطلبية ووزن القطعة وسعر البيع قبل الحفظ', 'error');
       return;
     }
     setSaving(true);
@@ -1102,7 +1065,6 @@ export function CostingView() {
       Number(inp.sellingPricePerUnit || s.result?.effectiveSellingPrice || s.result?.suggestedSellingPrice || 0)
     );
     setTargetPct(Number(inp.desiredMarginPct) || 30);
-    setConfirmedStep(4);
     setActiveTab('summary');
     toast(`تم تحميل السيناريو «${s.name}» — يمكنك مراجعة أو تعديل أي تاب`, 'success');
   };
@@ -1295,13 +1257,12 @@ export function CostingView() {
     ).id;
   }, [scenarios]);
 
-  // ==================== TABS META ====================
+  // ==================== TABS META (ALL TABS OPEN) ====================
   const tabsMeta: {
     id: TabId;
     stepNo?: number;
     label: string;
     shortSub: string;
-    unlocked: boolean;
     done: boolean;
     icon: React.ReactNode;
     badge?: string;
@@ -1312,7 +1273,6 @@ export function CostingView() {
       stepNo: 1,
       label: 'التركيبة والبيانات',
       shortSub: 'الاسم والصورة والجودة',
-      unlocked: true,
       done: step1Done,
       icon: <FlaskConical className="h-3.5 w-3.5" />,
     },
@@ -1321,7 +1281,6 @@ export function CostingView() {
       stepNo: 2,
       label: 'المكونات والخامات',
       shortSub: 'النسب والأسعار والتكلفة',
-      unlocked: step2Unlocked,
       done: step2Done,
       icon: <Layers className="h-3.5 w-3.5" />,
     },
@@ -1330,7 +1289,6 @@ export function CostingView() {
       stepNo: 3,
       label: 'تكاليف التشغيل',
       shortSub: 'مرافق وعبوات والهادر',
-      unlocked: step3Unlocked,
       done: step3Done,
       icon: <Wrench className="h-3.5 w-3.5" />,
     },
@@ -1339,7 +1297,6 @@ export function CostingView() {
       stepNo: 4,
       label: 'الطلبية والتسعير',
       shortSub: 'الحجم والقطع والربح',
-      unlocked: step4Unlocked,
       done: step4Done,
       icon: <Tag className="h-3.5 w-3.5" />,
     },
@@ -1347,9 +1304,8 @@ export function CostingView() {
       id: 'summary',
       stepNo: 5,
       label: 'الملخص والنتيجة',
-      shortSub: step5Unlocked ? summaryTheme.badgeLabel : 'الربح أو الخسارة',
-      unlocked: step5Unlocked,
-      done: step5Unlocked,
+      shortSub: hasCalculatedOutcome ? summaryTheme.badgeLabel : 'الربح أو الخسارة',
+      done: hasCalculatedOutcome,
       icon: outcome === 'loss' ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />,
       isOutcomeTab: true,
     },
@@ -1357,7 +1313,6 @@ export function CostingView() {
       id: 'analytics',
       label: 'الإحصائيات والرسوم',
       shortSub: 'رسوم بيانية تفاعلية',
-      unlocked: step5Unlocked,
       done: false,
       icon: <BarChart3 className="h-3.5 w-3.5" />,
     },
@@ -1365,14 +1320,13 @@ export function CostingView() {
       id: 'scenarios',
       label: 'السيناريوهات',
       shortSub: 'مقارنة المحفوظة',
-      unlocked: true,
       done: false,
       icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
       badge: fmtNum(scenarios.length, 0),
     },
   ];
 
-  // Shared solid step footer helper
+  // Shared solid step navigation footer (always unlocked)
   const renderStepFooter = (
     stepNo: 1 | 2 | 3 | 4,
     nextLabel: string,
@@ -1390,7 +1344,7 @@ export function CostingView() {
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
-          {done ? 'حالة التاب:' : 'المتطلبات:'}
+          حالة التاب:
         </span>
         {checks.map((c, i) => (
           <span
@@ -1426,28 +1380,15 @@ export function CostingView() {
         )}
         <button
           type="button"
-          disabled={!valid}
-          onClick={() => advanceStep(stepNo)}
-          className={`bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-2 transition-all ${
-            valid ? 'text-white shadow-md hover:brightness-110 cursor-pointer' : 'cursor-not-allowed'
-          }`}
-          style={
-            valid
-              ? { background: done ? SOLID_GREEN : ACCENT_GRAD, borderColor: done ? SOLID_GREEN_DEEP : ACCENT_DEEP }
-              : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
-          }
+          onClick={() => goToNextTab(stepNo)}
+          className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-2 text-white shadow-md hover:brightness-110 cursor-pointer transition-all"
+          style={{
+            background: done ? SOLID_GREEN : ACCENT_GRAD,
+            borderColor: done ? SOLID_GREEN_DEEP : ACCENT_DEEP,
+          }}
         >
-          {valid ? (
-            <>
-              <span>{done ? `الانتقال إلى «${nextLabel}»` : `اعتماد وفتح «${nextLabel}»`}</span>
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </>
-          ) : (
-            <>
-              <Lock className="h-3.5 w-3.5" />
-              <span>أكمل المتطلبات لفتح «{nextLabel}»</span>
-            </>
-          )}
+          <span>التالي: {nextLabel}</span>
+          <ArrowLeft className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
@@ -1507,55 +1448,49 @@ export function CostingView() {
             <span
               className="font-num inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold text-white shadow-xs"
               style={
-                completedCount === 5
+                hasCalculatedOutcome
                   ? { background: summaryTheme.grad, borderColor: summaryTheme.deep }
                   : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP }
               }
             >
-              {completedCount === 5 && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+              {isAllReady && <Check className="h-3.5 w-3.5 stroke-[3]" />}
               <span>
                 {fmtNum(completedCount, 0)} / {fmtNum(5, 0)} مكتملة
               </span>
             </span>
-            {(confirmedStep > 0 || name.trim().length > 0) && (
-              <button
-                type="button"
-                onClick={resetAll}
-                className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>جديد</span>
-              </button>
-            )}
-            {step5Unlocked && (
-              <>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void saveScenario()}
-                  className="bravo-btn rounded-xl border px-3.5 py-1.5 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
-                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>{saving ? 'جاري الحفظ...' : 'حفظ كسيناريو'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span>PDF</span>
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={resetAll}
+              className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>جديد</span>
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void saveScenario()}
+              className="bravo-btn rounded-xl border px-3.5 py-1.5 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
+              style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{saving ? 'جاري الحفظ...' : 'حفظ كسيناريو'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>PDF</span>
+            </button>
           </div>
         }
       />
 
-      {/* ==================== UNIFIED SEQUENTIAL TABS BAR (SINGLE SOURCE) ==================== */}
+      {/* ==================== UNIFIED OPEN TABS BAR (SINGLE SOURCE) ==================== */}
       <div
         className="bravo-card p-3 sm:p-4 space-y-3 no-print"
         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
@@ -1566,16 +1501,16 @@ export function CostingView() {
             className="h-full rounded-full transition-all duration-300"
             style={{
               width: `${(completedCount / 5) * 100}%`,
-              background: completedCount === 5 ? summaryTheme.grad : ACCENT_GRAD,
+              background: hasCalculatedOutcome ? summaryTheme.grad : ACCENT_GRAD,
             }}
           />
         </div>
 
-        {/* 7 Clean Solid Tabs */}
+        {/* 7 Clean Solid Open Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
           {tabsMeta.map((t) => {
             const isActive = activeTab === t.id;
-            const isOutcomeColored = t.isOutcomeTab && t.unlocked;
+            const isOutcomeColored = Boolean(t.isOutcomeTab && hasCalculatedOutcome);
             const activeBg = isOutcomeColored ? summaryTheme.grad : ACCENT_GRAD;
             const activeBorder = isOutcomeColored ? summaryTheme.deep : ACCENT_DEEP;
 
@@ -1583,16 +1518,9 @@ export function CostingView() {
               <button
                 key={t.id}
                 type="button"
-                disabled={!t.unlocked}
-                onClick={() => t.unlocked && setActiveTab(t.id)}
-                title={
-                  t.unlocked
-                    ? t.label
-                    : `مقفولة — أكمل التاب السابقة أولاً لفتح «${t.label}»`
-                }
-                className={`rounded-xl border-2 px-2.5 py-2.5 text-start transition-all flex items-start gap-2 ${
-                  t.unlocked ? 'cursor-pointer hover:brightness-105' : 'cursor-not-allowed'
-                }`}
+                onClick={() => setActiveTab(t.id)}
+                title={t.label}
+                className="rounded-xl border-2 px-2.5 py-2.5 text-start transition-all flex items-start gap-2 cursor-pointer hover:brightness-105"
                 style={
                   isActive
                     ? { background: activeBg, borderColor: activeBorder, color: '#ffffff' }
@@ -1600,7 +1528,7 @@ export function CostingView() {
                       ? { background: 'var(--bg-surface)', borderColor: summaryTheme.border, color: 'var(--text-primary)' }
                       : t.done
                         ? { background: 'var(--bg-surface)', borderColor: SOLID_GREEN_DEEP, color: 'var(--text-primary)' }
-                        : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                        : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
                 }
               >
                 <span
@@ -1608,18 +1536,14 @@ export function CostingView() {
                   style={
                     isActive
                       ? { background: '#0f172a', borderColor: '#ffffff', color: '#ffffff' }
-                      : !t.unlocked
-                        ? { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
-                        : isOutcomeColored
-                          ? { background: summaryTheme.grad, borderColor: summaryTheme.deep, color: '#ffffff' }
-                          : t.done
-                            ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP, color: '#ffffff' }
-                            : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
+                      : isOutcomeColored
+                        ? { background: summaryTheme.grad, borderColor: summaryTheme.deep, color: '#ffffff' }
+                        : t.done
+                          ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP, color: '#ffffff' }
+                          : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
                   }
                 >
-                  {!t.unlocked ? (
-                    <Lock className="h-3 w-3" />
-                  ) : t.done && !t.isOutcomeTab ? (
+                  {t.done && !t.isOutcomeTab ? (
                     <Check className="h-3.5 w-3.5 stroke-[3]" />
                   ) : t.stepNo ? (
                     fmtNum(t.stepNo, 0)
@@ -1631,7 +1555,7 @@ export function CostingView() {
                   <span className="flex items-center justify-between gap-1">
                     <span
                       className="block text-[11px] font-extrabold leading-tight truncate"
-                      style={{ color: isActive ? '#ffffff' : t.unlocked ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                      style={{ color: isActive ? '#ffffff' : 'var(--text-primary)' }}
                     >
                       {t.label}
                     </span>
@@ -1660,7 +1584,7 @@ export function CostingView() {
                             : 'var(--text-muted)',
                     }}
                   >
-                    {!t.unlocked ? 'مقفولة' : t.shortSub}
+                    {t.shortSub}
                   </span>
                 </span>
               </button>
@@ -1997,13 +1921,13 @@ export function CostingView() {
       )}
 
       {/* ==================== TAB 2: المكونات والخامات ==================== */}
-      {activeTab === 'ingredients' && step2Unlocked && (
+      {activeTab === 'ingredients' && (
         <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm sm:text-base font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                المكونات والمواد الخام — {name}
+                المكونات والمواد الخام — {name || 'تركيبة جديدة'}
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                 أدخل أسماء الخامات ونسبها (المجموع {fmtNum(100, 0)}%) وسعر كل {unitAr(orderUnit)} — يتم تحديد حجم الطلبية الفعلي في التاب ٤
@@ -2246,7 +2170,7 @@ export function CostingView() {
       )}
 
       {/* ==================== TAB 3: تكاليف التشغيل والتغليف والهادر ==================== */}
-      {activeTab === 'operating' && step3Unlocked && (
+      {activeTab === 'operating' && (
         <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
           {/* Solid Grand Strip */}
           <div
@@ -2602,7 +2526,7 @@ export function CostingView() {
       )}
 
       {/* ==================== TAB 4: الطلبية والتسعير ==================== */}
-      {activeTab === 'pricing' && step4Unlocked && (
+      {activeTab === 'pricing' && (
         <div className="bravo-card p-5 sm:p-6 space-y-5 no-print">
           {/* Section A: Order Size, Unit Weight & Unit Count */}
           <div
@@ -3033,8 +2957,54 @@ export function CostingView() {
       )}
 
       {/* ==================== TAB 5: الملخص والنتيجة (DYNAMIC ALL-GREEN PROFIT / ALL-RED LOSS!) ==================== */}
-      {step5Unlocked && (
-        <div className={activeTab === 'summary' ? 'space-y-5' : 'hidden print:block space-y-5'}>
+      <div className={activeTab === 'summary' ? 'space-y-5' : 'hidden print:block space-y-5'}>
+        {!isAllReady && (
+          <div
+            className="rounded-2xl border-2 px-4 py-3 text-white flex flex-wrap items-center justify-between gap-3 text-xs no-print"
+            style={{ background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }}
+          >
+            <div className="font-extrabold">
+              بعض البيانات الأساسية لم تكتمل بعد — ستتحدّث أرقام الملخص ولون الربح/الخسارة تلقائياً فور إدخالها:
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!step1Valid && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('formula')}
+                  className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
+                >
+                  ١. اسم التركيبة
+                </button>
+              )}
+              {!step2Valid && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('ingredients')}
+                  className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
+                >
+                  ٢. الخامات (100%)
+                </button>
+              )}
+              {!step4Valid && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('pricing')}
+                  className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
+                >
+                  ٤. الطلبية وسعر البيع
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={loadExample}
+                className="rounded-lg px-2.5 py-1 text-[11px] font-black text-white border border-white cursor-pointer hover:brightness-110"
+                style={{ background: '#0f172a' }}
+              >
+                تعبئة مثال تجريبي
+              </button>
+            </div>
+          </div>
+        )}
           {/* Hero Outcome Banner — ALL GREEN when profit, ALL RED when loss */}
           <div
             className="rounded-3xl border-2 p-5 sm:p-6 text-white shadow-lg space-y-5"
@@ -3059,7 +3029,7 @@ export function CostingView() {
                 </div>
 
                 <div>
-                  <h2 className="text-lg sm:text-xl font-black text-white">{name}</h2>
+                  <h2 className="text-lg sm:text-xl font-black text-white">{name || 'تركيبة بدون اسم'}</h2>
                   <p className="text-xs mt-0.5" style={{ color: summaryTheme.subText }}>
                     {summaryTheme.headline} ·{' '}
                     <span className="font-num font-extrabold text-white">
@@ -3303,12 +3273,38 @@ export function CostingView() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+      </div>
 
       {/* ==================== TAB 6: الإحصائيات والرسوم البيانية ==================== */}
-      {activeTab === 'analytics' && step5Unlocked && (
+      {activeTab === 'analytics' && (
         <div className="space-y-5 no-print">
+          {!hasCalculatedOutcome && (
+            <div
+              className="rounded-2xl border-2 px-4 py-3 text-white flex flex-wrap items-center justify-between gap-3 text-xs"
+              style={{ background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }}
+            >
+              <span className="font-extrabold">
+                أدخل الخامات وحجم الطلبية وسعر البيع لتظهر الرسوم البيانية بالكامل، أو جرّب مثالاً سريعاً:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('pricing')}
+                  className="rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-black cursor-pointer hover:brightness-95"
+                >
+                  الطلبية والتسعير
+                </button>
+                <button
+                  type="button"
+                  onClick={loadExample}
+                  className="rounded-lg px-2.5 py-1 text-[11px] font-black text-white border border-white cursor-pointer hover:brightness-110"
+                  style={{ background: '#0f172a' }}
+                >
+                  تعبئة مثال تجريبي
+                </button>
+              </div>
+            </div>
+          )}
           {/* Top 4 Quick Ratio Tiles */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-white text-center">
             <div className="rounded-2xl p-4 shadow-sm" style={{ background: SOLID_SKY }}>
