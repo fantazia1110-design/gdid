@@ -3,6 +3,7 @@ export * from './cache';
 export * from './pagination';
 export * from './realtime';
 export * from './network-license.service';
+export * from './tunnel-automation.service';
 export * from './auth.service';
 export * from './control-plane.service';
 export * from './inventory.service';

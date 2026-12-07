@@ -7,10 +7,16 @@ import { MultiTenantDbManager, resetCachedKeyring } from '@bravo/db';
 import { seedAll } from '../packages/db/src/seed';
 import {
   activateOfflineLicenseKey,
+  applyByoPostgresAuto,
+  buildAutoLauncherScript,
+  configureAutoFolderSync,
   decodeOfflineLicenseString,
   encodeOfflineLicenseString,
   exportEncryptedSyncBundle,
   generateOfflineLicenseKey,
+  getAllNetworkAutomationStatus,
+  getByoDbStatus,
+  getCloudflaredDownloadInfo,
   getNetworkHubInfo,
   getOfflineLicenseStatus,
   getTenantPresence,
@@ -18,9 +24,14 @@ import {
   maskPostgresUrlHint,
   OFFLINE_LICENSE_PREFIX,
   publishRealtimeEvent,
+  resetByoPostgresToLocal,
   resetRealtimeBusForTests,
+  runAutoFolderSyncOnce,
   saveNetworkHubConfig,
+  stopAllNetworkAutomation,
   subscribeTenantRealtime,
+  testByoPostgresAuto,
+  validateSyncFolderPath,
   verifyOfflineLicenseString,
   type AuthContext,
   type RealtimeEvent,
@@ -73,6 +84,7 @@ describe('Zero-Cost Local-First: Real-Time SSE, Network Hub, Encrypted Bundles, 
   }, 60_000);
 
   afterAll(async () => {
+    stopAllNetworkAutomation();
     resetRealtimeBusForTests();
     await mgr.closeAll();
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -307,5 +319,130 @@ describe('Zero-Cost Local-First: Real-Time SSE, Network Hub, Encrypted Bundles, 
       expect(pathD.length).toBeGreaterThan(100);
       expect(pathD.startsWith('M')).toBe(true);
     }
+  });
+
+  it('6) Auto Folder Sync: validates forbidden OS/backup paths, encrypts passphrase at rest, auto-exports & auto-imports across branches with tenant isolation', async () => {
+    // Reject dangerous system & protected backup folders
+    expect(() => validateSyncFolderPath('/etc/passwd', tmpDir, 'bravo-elite')).toThrow(/نظام التشغيل|FORBIDDEN/i);
+    expect(() => validateSyncFolderPath(path.join(tmpDir, 'backups'), tmpDir, 'bravo-elite')).toThrow(/محمي|FORBIDDEN/i);
+    expect(() => validateSyncFolderPath(path.join(tmpDir, 'keys'), tmpDir, 'bravo-elite')).toThrow(/محمي|FORBIDDEN/i);
+    expect(() => validateSyncFolderPath(path.join(tmpDir, '.git'), tmpDir, 'bravo-elite')).toThrow(/\.git|FORBIDDEN/i);
+
+    const sharedDriveDir = path.join(tmpDir, 'mock-google-drive-sync');
+    // Enable on Branch CAIRO-1 with encrypted shared passphrase
+    const cfgA = await configureAutoFolderSync(
+      ownerCtx,
+      {
+        enabled: true,
+        folderPath: sharedDriveDir,
+        intervalMinutes: 5,
+        branchCode: 'CAIRO-1',
+        passphrase: 'SharedBranchSecret@2027',
+        runImmediately: false,
+      },
+      mgr
+    );
+    expect(cfgA.enabled).toBe(true);
+    expect(cfgA.hasPassphrase).toBe(true);
+    expect(cfgA.watcherActive).toBe(true);
+    // Passphrase must NEVER be returned in plaintext in public config
+    expect(JSON.stringify(cfgA)).not.toContain('SharedBranchSecret@2027');
+
+    // Verify stored row in DB does NOT contain plaintext passphrase
+    const conn = await mgr.getTenant('bravo-elite');
+    const rawRow = await conn.queryRaw<{ value_json: string }>(
+      `SELECT value_json FROM public.settings WHERE engine = 'network' AND key = 'auto_folder_sync'`
+    );
+    expect(rawRow[0].value_json).not.toContain('SharedBranchSecret@2027');
+
+    // Insert a partner on CAIRO-1 and run auto-sync export
+    const pId = generateUuid();
+    await conn.queryRaw(
+      `INSERT INTO public.partners (id, code, partner_type, department, name, phone, currency_code, credit_limit)
+       VALUES ($1,'AUTO-BR-777','customer','detergents','عميل المزامنة التلقائية','+201112223334','EGP','2000')`,
+      [pId]
+    );
+    const expRun = await runAutoFolderSyncOnce(ownerCtx, { forceExport: true }, mgr);
+    expect(expRun.exportedFile).toBeTruthy();
+    expect(fs.existsSync(path.join(sharedDriveDir, expRun.exportedFile!))).toBe(true);
+
+    // Drop a foreign tenant's encrypted bundle into the SAME shared folder -> must be skipped strictly!
+    const foreignBundle = await exportEncryptedSyncBundle(otherTenantCtx, { passphrase: 'SharedBranchSecret@2027', branchCode: 'FOREIGN' }, mgr);
+    fs.writeFileSync(path.join(sharedDriveDir, 'bravo-sync-elegance-maison-FOREIGN-test.bravosync.json'), JSON.stringify(foreignBundle), 'utf8');
+
+    // Simulate Branch ALEX-2 receiving CAIRO-1's file automatically: remove partner locally & switch branchCode + reset appliedHashes
+    await conn.queryRaw(`DELETE FROM public.partners WHERE id = $1`, [pId]);
+    const parsedStored = JSON.parse(rawRow[0].value_json);
+    parsedStored.branchCode = 'ALEX-2';
+    parsedStored.appliedHashes = [];
+    parsedStored.autoExport = false;
+    await conn.queryRaw(
+      `UPDATE public.settings SET value_json = $1 WHERE engine = 'network' AND key = 'auto_folder_sync'`,
+      [JSON.stringify(parsedStored)]
+    );
+
+    const impRun = await runAutoFolderSyncOnce(ownerCtx, { forceExport: false }, mgr);
+    expect(impRun.importedFiles).toBe(1);
+    expect(impRun.partnersInserted).toBe(1);
+    expect(impRun.skippedFiles).toBeGreaterThanOrEqual(1); // foreign tenant bundle skipped
+    expect(impRun.errors).toEqual([]);
+
+    // Second run is 100% idempotent (0 re-imported)
+    const impRun2 = await runAutoFolderSyncOnce(ownerCtx, { forceExport: false }, mgr);
+    expect(impRun2.importedFiles).toBe(0);
+
+    // Stop scheduler cleanly
+    const stopped = await configureAutoFolderSync(ownerCtx, { enabled: false }, mgr);
+    expect(stopped.enabled).toBe(false);
+    expect(stopped.watcherActive).toBe(false);
+  });
+
+  it('7) Auto BYO PostgreSQL: rejects invalid URLs cleanly, saves mode-0600 byo-db.env without exposing passwords, and resets to local PGlite', async () => {
+    const badProbe = await testByoPostgresAuto(ownerCtx, 'http://not-postgres.example.com');
+    expect(badProbe.ok).toBe(false);
+    expect(badProbe.errorCode).toBe('INVALID_URL');
+
+    const { status } = await applyByoPostgresAuto(
+      ownerCtx,
+      {
+        provider: 'neon',
+        connectionString: 'postgresql://neon_user:UltraSecretPw99@ep-auto.eu-central-1.aws.neon.tech:5432/bravo_live?sslmode=require',
+        verifyFirst: false,
+      },
+      mgr
+    );
+    expect(status.configured).toBe(true);
+    expect(status.hostHint).toBe('ep-auto.eu-central-1.aws.neon.tech:5432/bravo_live');
+    expect(JSON.stringify(status)).not.toContain('UltraSecretPw99');
+    expect(fs.existsSync(status.configFilePath)).toBe(true);
+
+    const mode = fs.statSync(status.configFilePath).mode & 0o777;
+    expect(mode).toBe(0o600);
+
+    const reset = await resetByoPostgresToLocal(ownerCtx, mgr);
+    expect(reset.configured).toBe(false);
+    expect(fs.existsSync(reset.configFilePath)).toBe(false);
+    expect((await getByoDbStatus(ownerCtx, mgr)).provider).toBe('none');
+  });
+
+  it('8) Generates valid 1-click OS auto-launcher scripts (.bat / .sh) & combined automation status snapshot', async () => {
+    const cfWin = buildAutoLauncherScript({ tool: 'cloudflare', osKind: 'windows', port: 3000, tenantSlug: 'bravo-elite', branchCode: 'MAIN' });
+    expect(cfWin.fileName.endsWith('.bat')).toBe(true);
+    expect(cfWin.content).toContain('cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3000');
+    expect(cfWin.content).toContain('winget install');
+
+    const tsUnix = buildAutoLauncherScript({ tool: 'tailscale', osKind: 'unix', port: 3000, tenantSlug: 'bravo-elite', branchCode: 'ALEX' });
+    expect(tsUnix.fileName.endsWith('.sh')).toBe(true);
+    expect(tsUnix.content).toContain('tailscale serve --bg');
+
+    expect(getCloudflaredDownloadInfo('linux', 'x64').supported).toBe(true);
+    expect(getCloudflaredDownloadInfo('win32', 'x64').url).toContain('cloudflared-windows-amd64.exe');
+
+    const all = await getAllNetworkAutomationStatus(ownerCtx, 3000, mgr);
+    expect(all.cloudflare).toBeDefined();
+    expect(all.tailscale).toBeDefined();
+    expect(all.byoDb).toBeDefined();
+    expect(all.folderSync).toBeDefined();
+    expect(all.suggestedFolders.length).toBeGreaterThanOrEqual(1);
   });
 });

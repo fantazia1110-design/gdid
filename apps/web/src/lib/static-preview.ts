@@ -1037,6 +1037,13 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
       },
       presence: { peersCount: 1, uniqueUsers: 1, peers: [], recentEvents: [] },
       realtimeStats: { activeConnections: 1, redisPubSubEnabled: false, redisBridgeActive: false },
+      automation: {
+        cloudflare: { installed: false, binaryPath: null, running: false, starting: false, autoRestart: true, publicUrl: null, pid: null, startedAt: null, restartCount: 0, lastError: null, recentLogs: [], installSupported: true, downloadUrl: null },
+        tailscale: { installed: false, binaryPath: null, backendState: 'NotInstalled', ip: null, dnsName: null, publicUrl: null, authUrl: null, peersOnline: 0, servingActive: false, lastError: null },
+        byoDb: { configured: false, provider: 'none', hostHint: '', configFilePath: 'data/config/byo-db.env', activeDriver: 'pglite', restartRequired: false, appliedAt: null, appliedBy: null, lastTestOk: null, lastTestLatencyMs: null, lastServerVersion: null },
+        folderSync: { enabled: false, folderPath: `data/sync-share/${tenantSlug}`, intervalMinutes: 5, branchCode: 'MAIN', autoExport: true, autoImport: true, hasPassphrase: false, lastExportAt: null, lastImportAt: null, lastCheckAt: null, lastError: null, filesExported: 0, filesImported: 0, watcherActive: false, recentLogs: [] },
+        suggestedFolders: [{ id: 'local_default', labelAr: 'مجلد المزامنة الافتراضي', provider: 'local', path: `data/sync-share/${tenantSlug}`, exists: false }],
+      },
     });
   }
   if (path === '/api/v1/licenses/offline' && method === 'GET') {

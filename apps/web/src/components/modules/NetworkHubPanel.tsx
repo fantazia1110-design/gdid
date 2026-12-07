@@ -79,6 +79,72 @@ interface NetworkHubData {
     redisPubSubEnabled: boolean;
     redisBridgeActive: boolean;
   };
+  automation?: {
+    cloudflare: {
+      installed: boolean;
+      binaryPath: string | null;
+      running: boolean;
+      starting: boolean;
+      autoRestart: boolean;
+      publicUrl: string | null;
+      pid: number | null;
+      startedAt: string | null;
+      restartCount: number;
+      lastError: string | null;
+      recentLogs: string[];
+      installSupported: boolean;
+      downloadUrl: string | null;
+    };
+    tailscale: {
+      installed: boolean;
+      binaryPath: string | null;
+      backendState: 'NotInstalled' | 'Running' | 'NeedsLogin' | 'Stopped' | 'Unknown';
+      ip: string | null;
+      dnsName: string | null;
+      publicUrl: string | null;
+      authUrl: string | null;
+      peersOnline: number;
+      servingActive: boolean;
+      lastError: string | null;
+    };
+    byoDb: {
+      configured: boolean;
+      provider: string;
+      hostHint: string;
+      configFilePath: string;
+      activeDriver: 'pglite' | 'postgres';
+      restartRequired: boolean;
+      appliedAt: string | null;
+      appliedBy: string | null;
+      lastTestOk: boolean | null;
+      lastTestLatencyMs: number | null;
+      lastServerVersion: string | null;
+    };
+    folderSync: {
+      enabled: boolean;
+      folderPath: string;
+      intervalMinutes: number;
+      branchCode: string;
+      autoExport: boolean;
+      autoImport: boolean;
+      hasPassphrase: boolean;
+      lastExportAt: string | null;
+      lastImportAt: string | null;
+      lastCheckAt: string | null;
+      lastError: string | null;
+      filesExported: number;
+      filesImported: number;
+      watcherActive: boolean;
+      recentLogs: { at: string; action: 'export' | 'import' | 'skip' | 'error'; fileName: string; detail: string }[];
+    };
+    suggestedFolders: {
+      id: string;
+      labelAr: string;
+      provider: 'local' | 'gdrive' | 'onedrive' | 'dropbox' | 'icloud';
+      path: string;
+      exists: boolean;
+    }[];
+  };
 }
 
 interface OfflineLicenseStatusData {
@@ -194,6 +260,38 @@ export function NetworkHubPanel() {
   } | null>(null);
   const bundleInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Zero-CLI Automation state (Cloudflare, Tailscale, BYO DB, Auto Folder Sync)
+  const [cfBusy, setCfBusy] = useState(false);
+  const [cfAutoRestart, setCfAutoRestart] = useState(true);
+  const [showCfManual, setShowCfManual] = useState(false);
+  const [tsBusy, setTsBusy] = useState(false);
+  const [showTsManual, setShowTsManual] = useState(false);
+  const [byoBusy, setByoBusy] = useState(false);
+  const [byoProvider, setByoProvider] = useState<'neon' | 'supabase' | 'aiven' | 'self_hosted'>('neon');
+  const [byoConnUrl, setByoConnUrl] = useState('');
+  const [byoInitSchema, setByoInitSchema] = useState(true);
+  const [byoProbe, setByoProbe] = useState<{
+    ok: boolean;
+    latencyMs: number;
+    host: string;
+    database: string;
+    sslActive: boolean;
+    serverVersion: string | null;
+    errorMessage?: string;
+  } | null>(null);
+  const [showByoManual, setShowByoManual] = useState(false);
+
+  const [fsBusy, setFsBusy] = useState(false);
+  const [fsForm, setFsForm] = useState({
+    folderPath: '',
+    intervalMinutes: '5',
+    branchCode: 'MAIN',
+    autoExport: true,
+    autoImport: true,
+    passphrase: '',
+  });
+  const [showManualBundle, setShowManualBundle] = useState(false);
+
   // Offline prefetch & sample offline doc number
   const [prefetching, setPrefetching] = useState(false);
   const [sampleDocNo, setSampleDocNo] = useState('');
@@ -256,6 +354,20 @@ export function NetworkHubPanel() {
           autoRealtimeRefresh: netRes.config.autoRealtimeRefresh,
         });
         setSelectedQrUrl((prev) => prev || netRes.primaryUrl);
+        if (netRes.automation?.folderSync) {
+          const fsCfg = netRes.automation.folderSync;
+          setFsForm((prev) => ({
+            ...prev,
+            folderPath: prev.folderPath || fsCfg.folderPath,
+            intervalMinutes: String(fsCfg.intervalMinutes || 5),
+            branchCode: fsCfg.branchCode || netRes.config.branchCode || 'MAIN',
+            autoExport: fsCfg.autoExport,
+            autoImport: fsCfg.autoImport,
+          }));
+        }
+        if (netRes.automation?.cloudflare) {
+          setCfAutoRestart(netRes.automation.cloudflare.autoRestart);
+        }
       }
       if (licRes) {
         setLicInfo(licRes);
@@ -367,6 +479,238 @@ export function NetworkHubPanel() {
       toast('تم إلغاء نافذة التثبيت — يمكنك التثبيت في أي وقت', 'info');
     } else {
       toast('لتثبيت التطبيق: افتح الرابط مباشرة في Chrome أو Edge ثم اضغط أيقونة التثبيت في شريط العنوان (أو "إضافة للشاشة الرئيسية" في الموبايل)', 'info');
+    }
+  };
+
+  // --- Zero-CLI Automation Handlers ---
+  const downloadAutoLauncher = async (tool: 'cloudflare' | 'tailscale', osKind: 'windows' | 'unix') => {
+    try {
+      const res = await apiFetch<{ script: { fileName: string; content: string; mimeType: string } }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'build_launcher', tool, osKind, branchCode: cfgForm.branchCode }),
+      });
+      const blob = new Blob([res.script.content], { type: res.script.mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.script.fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(`تم تحميل ملف التشغيل التلقائي (${res.script.fileName}) — شغّله بدبل كليك`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر إنشاء ملف التشغيل', 'error');
+    }
+  };
+
+  const handleInstallCloudflare = async () => {
+    setCfBusy(true);
+    try {
+      const res = await apiFetch<{ binaryPath: string; bytes: number }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'install_cloudflare' }),
+      });
+      toast(`تم تثبيت cloudflared تلقائيًا (${(res.bytes / 1048576).toFixed(1)} MB)`, 'success');
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر تثبيت cloudflared تلقائيًا', 'error');
+    } finally {
+      setCfBusy(false);
+    }
+  };
+
+  const handleStartCloudflare = async (autoInstall: boolean) => {
+    setCfBusy(true);
+    try {
+      const res = await apiFetch<{ cloudflare: { running: boolean; publicUrl: string | null } }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'start_cloudflare', autoRestart: cfAutoRestart, autoInstall }),
+      });
+      if (res.cloudflare.publicUrl) {
+        setSelectedQrUrl(res.cloudflare.publicUrl);
+        toast(`النفق شغال تلقائيًا الآن! تم حفظ الرابط وتحديث كود QR: ${res.cloudflare.publicUrl}`, 'success');
+      } else {
+        toast('بدأ تشغيل النفق في الخلفية — اضغط «تحديث الحالة» بعد ثوانٍ لالتقاط الرابط', 'info');
+      }
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر تشغيل نفق Cloudflare', 'error');
+    } finally {
+      setCfBusy(false);
+    }
+  };
+
+  const handleStopCloudflare = async () => {
+    setCfBusy(true);
+    try {
+      await apiFetch('/api/v1/network', { method: 'POST', body: JSON.stringify({ action: 'stop_cloudflare' }) });
+      toast('تم إيقاف نفق Cloudflare بنجاح', 'info');
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر إيقاف النفق', 'error');
+    } finally {
+      setCfBusy(false);
+    }
+  };
+
+  const handleStartTailscale = async () => {
+    setTsBusy(true);
+    try {
+      const res = await apiFetch<{ tailscale: { backendState: string; publicUrl: string | null; authUrl: string | null } }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'start_tailscale' }),
+      });
+      if (res.tailscale.backendState === 'NeedsLogin' && res.tailscale.authUrl) {
+        toast('Tailscale جاهز — اضغط زر «تسجيل الدخول» لإكمال الربط في المتصفح', 'info');
+      } else if (res.tailscale.publicUrl) {
+        setSelectedQrUrl(res.tailscale.publicUrl);
+        toast(`تمت مشاركة البرنامج عبر Tailscale وتحديث كود QR: ${res.tailscale.publicUrl}`, 'success');
+      } else {
+        toast('تم تحديث حالة Tailscale بنجاح', 'success');
+      }
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر تشغيل Tailscale تلقائيًا', 'error');
+    } finally {
+      setTsBusy(false);
+    }
+  };
+
+  const handleStopTailscale = async () => {
+    setTsBusy(true);
+    try {
+      await apiFetch('/api/v1/network', { method: 'POST', body: JSON.stringify({ action: 'stop_tailscale' }) });
+      toast('تم إيقاف مشاركة Tailscale Serve', 'info');
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر الإيقاف', 'error');
+    } finally {
+      setTsBusy(false);
+    }
+  };
+
+  const handleTestByoDb = async () => {
+    if (!byoConnUrl.trim()) {
+      toast('الصق رابط اتصال PostgreSQL أولًا (من Neon أو Supabase)', 'warning');
+      return;
+    }
+    setByoBusy(true);
+    setByoProbe(null);
+    try {
+      const res = await apiFetch<{ probe: NonNullable<typeof byoProbe> }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'test_byo_db', connectionString: byoConnUrl.trim() }),
+      });
+      setByoProbe(res.probe);
+      toast(
+        res.probe.ok
+          ? `الاتصال ناجح! (${res.probe.latencyMs}ms — ${res.probe.database})`
+          : res.probe.errorMessage || 'فشل الاتصال بقاعدة البيانات',
+        res.probe.ok ? 'success' : 'error'
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'فشل اختبار الاتصال', 'error');
+    } finally {
+      setByoBusy(false);
+    }
+  };
+
+  const handleApplyByoDb = async (verifyFirst: boolean) => {
+    if (!byoConnUrl.trim()) {
+      toast('الصق رابط اتصال PostgreSQL أولًا', 'warning');
+      return;
+    }
+    setByoBusy(true);
+    try {
+      const res = await apiFetch<{ probe: typeof byoProbe; status: { hostHint: string } }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'apply_byo_db',
+          provider: byoProvider,
+          connectionString: byoConnUrl.trim(),
+          verifyFirst,
+          initSchema: verifyFirst && byoInitSchema,
+        }),
+      });
+      if (res.probe) setByoProbe(res.probe);
+      setByoConnUrl(''); // Clear raw password from browser memory immediately after saving!
+      toast(`تم حفظ إعدادات PostgreSQL تلقائيًا وإخفاء كلمة السر (${res.status.hostHint}). أعد تشغيل الخادم للتبديل للسحابة.`, 'success');
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر حفظ إعدادات قاعدة البيانات', 'error');
+    } finally {
+      setByoBusy(false);
+    }
+  };
+
+  const handleResetByoDb = async () => {
+    setByoBusy(true);
+    try {
+      await apiFetch('/api/v1/network', { method: 'POST', body: JSON.stringify({ action: 'reset_byo_db' }) });
+      setByoProbe(null);
+      toast('تمت العودة للوضع المحلي المجاني (PGlite) وحذف ملف byo-db.env', 'info');
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر الإلغاء', 'error');
+    } finally {
+      setByoBusy(false);
+    }
+  };
+
+  const handleSaveFolderSync = async (enabled: boolean, runImmediately = false) => {
+    setFsBusy(true);
+    try {
+      await apiFetch('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'configure_folder_sync',
+          enabled,
+          folderPath: fsForm.folderPath.trim() || undefined,
+          intervalMinutes: Number(fsForm.intervalMinutes) || 5,
+          branchCode: fsForm.branchCode.trim() || cfgForm.branchCode || 'MAIN',
+          autoExport: fsForm.autoExport,
+          autoImport: fsForm.autoImport,
+          passphrase: fsForm.passphrase.trim() || undefined,
+          runImmediately,
+        }),
+      });
+      setFsForm((p) => ({ ...p, passphrase: '' }));
+      toast(
+        enabled
+          ? `تم تفعيل المزامنة المشفّرة التلقائية كل ${fsForm.intervalMinutes} دقيقة + مراقبة المجلد فوريًا!`
+          : 'تم إيقاف المزامنة التلقائية للمجلد',
+        enabled ? 'success' : 'info'
+      );
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'تعذر ضبط المزامنة التلقائية', 'error');
+    } finally {
+      setFsBusy(false);
+    }
+  };
+
+  const handleRunFolderSyncNow = async (forceExport: boolean) => {
+    setFsBusy(true);
+    try {
+      const res = await apiFetch<{
+        exportedFile: string | null;
+        importedFiles: number;
+        partnersInserted: number;
+        opsApplied: number;
+        skippedFiles: number;
+        errors: string[];
+      }>('/api/v1/network', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'run_folder_sync_now', forceExport }),
+      });
+      toast(
+        `اكتملت الدورة: ${res.exportedFile ? 'تم تصدير حزمة' : 'لا تغييرات للتصدير'} · استيراد ${res.importedFiles} ملف (${res.partnersInserted} شريك / ${res.opsApplied} عملية) · متخطى ${res.skippedFiles}`,
+        res.errors.length > 0 ? 'warning' : 'success'
+      );
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'فشلت دورة المزامنة', 'error');
+    } finally {
+      setFsBusy(false);
     }
   };
 
@@ -891,29 +1235,61 @@ export function NetworkHubPanel() {
         )}
       </div>
 
-      {/* SECTION 3: Zero-Cost External Access & Encrypted Branch Sync Bundles */}
+      {/* SECTION 3: Zero-Cost AUTOMATIC External Access & Branch Sync (Zero CLI!) */}
       <div
         className="rounded-2xl border p-5 space-y-4"
         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
       >
-        <div className="flex items-center gap-2.5">
-          <Icon3D name="globe" size="md" />
-          <div>
-            <h3 className="text-sm font-black">3) الدخول أونلاين من خارج الشركة وربط الفروع مجانًا ($0)</h3>
-            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              كل شركة تختار الطريقة المجانية المناسبة لها بدون أي سيرفر مركزي مدفوع عليك — سواء لمتابعة المدير من الموبايل أو ربط عدة فروع.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Icon3D name="globe" size="md" />
+            <div>
+              <h3 className="text-sm font-black">3) التشغيل التلقائي للربط الخارجي والفروع مجانًا ($0 — بدون كتابة أوامر)</h3>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                تشغيل وإيقاف تلقائي بزر واحد لـ Cloudflare Tunnel و Tailscale وربط Neon/Supabase ومزامنة مجلد Google Drive / OneDrive المشفّرة بالخلفية.
+              </p>
+            </div>
           </div>
+          <span
+            className="rounded-xl border px-3 py-1 text-[10.5px] font-black"
+            style={{ background: '#047857', borderColor: '#065f46', color: '#ffffff' }}
+          >
+            تلقائي 100% · بدون Terminal
+          </span>
         </div>
 
-        {/* Mode selector buttons (solid opaque labeled) */}
+        {/* Mode selector buttons with live status badges (solid opaque labeled) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {(
             [
-              { id: 'cloudflare', label: 'Cloudflare Tunnel (مجاني)', sub: 'رابط HTTPS مباشر لموبايل المدير' },
-              { id: 'tailscale', label: 'Tailscale VPN (مجاني)', sub: 'شبكة مشفرة حتى 100 جهاز/فرع' },
-              { id: 'byo_db', label: 'سحابة العميل (BYO DB)', sub: 'Neon / Supabase مجاني للشركة' },
-              { id: 'bundle', label: 'مزامنة ملفات مشفّرة', sub: 'AES-256-GCM عبر Drive / USB' },
+              {
+                id: 'cloudflare',
+                label: 'Cloudflare Tunnel',
+                sub: 'تشغيل نفق HTTPS تلقائيًا',
+                badge: hub?.automation?.cloudflare.running ? 'يعمل الآن' : hub?.automation?.cloudflare.installed ? 'مثبّت' : 'تلقائي',
+                badgeBg: hub?.automation?.cloudflare.running ? '#059669' : '#334155',
+              },
+              {
+                id: 'tailscale',
+                label: 'Tailscale VPN',
+                sub: 'مشاركة مشفّرة تلقائيًا',
+                badge: hub?.automation?.tailscale.backendState === 'Running' ? 'متصل' : hub?.automation?.tailscale.installed ? 'مثبّت' : 'تلقائي',
+                badgeBg: hub?.automation?.tailscale.backendState === 'Running' ? '#059669' : '#334155',
+              },
+              {
+                id: 'byo_db',
+                label: 'Neon / Supabase',
+                sub: 'فحص وحفظ وتهيئة تلقائيًا',
+                badge: hub?.automation?.byoDb.configured ? 'مربوط' : 'محلي PGlite',
+                badgeBg: hub?.automation?.byoDb.configured ? '#2563eb' : '#334155',
+              },
+              {
+                id: 'bundle',
+                label: 'مزامنة Drive / USB',
+                sub: 'مراقبة وتشفير تلقائي بالخلفية',
+                badge: hub?.automation?.folderSync.enabled ? 'نشط بالخلفية' : 'متوقف',
+                badgeBg: hub?.automation?.folderSync.enabled ? '#059669' : '#334155',
+              },
             ] as const
           ).map((t) => {
             const active = remoteTab === t.id;
@@ -929,8 +1305,13 @@ export function NetworkHubPanel() {
                     : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
                 }
               >
-                <div className="text-xs font-black">{t.label}</div>
-                <div className="text-[10px] mt-0.5" style={{ color: active ? '#f8fafc' : 'var(--text-muted)' }}>
+                <div className="flex items-center justify-between gap-1.5 w-full">
+                  <span className="text-xs font-black">{t.label}</span>
+                  <span className="rounded-md px-1.5 py-0.5 text-[9px] font-black" style={{ background: active ? '#0f172a' : t.badgeBg, color: '#ffffff' }}>
+                    {t.badge}
+                  </span>
+                </div>
+                <div className="text-[10px] mt-1" style={{ color: active ? '#f8fafc' : 'var(--text-muted)' }}>
                   {t.sub}
                 </div>
               </button>
@@ -938,80 +1319,637 @@ export function NetworkHubPanel() {
           })}
         </div>
 
+        {/* 3A) Auto Cloudflare Tunnel */}
         {remoteTab === 'cloudflare' && (
           <div className="rounded-xl border p-4 space-y-3" style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}>
-            <div className="text-xs font-black">تشغيل نفق Cloudflare Tunnel مجاني في أمر واحد (بدون فتح منافذ راوتر):</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-black">التشغيل التلقائي لنفق Cloudflare (يحفظ الرابط ويحدّث QR تلقائيًا)</div>
+                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  الحالة:{' '}
+                  <strong>
+                    {hub?.automation?.cloudflare.running
+                      ? `يعمل الآن (PID ${hub.automation.cloudflare.pid})`
+                      : hub?.automation?.cloudflare.installed
+                        ? 'أداة cloudflared مثبّتة وجاهزة للتشغيل الفوري'
+                        : 'أداة cloudflared غير مثبّتة بعد — يمكن تثبيتها تلقائيًا بضغطة زر'}
+                  </strong>
+                </div>
+              </div>
+              <span
+                className="rounded-lg px-2.5 py-1 text-[10.5px] font-black"
+                style={{
+                  background: hub?.automation?.cloudflare.running ? '#059669' : '#475569',
+                  color: '#ffffff',
+                }}
+              >
+                {hub?.automation?.cloudflare.running ? 'ONLINE · HTTPS' : 'متوقف'}
+              </span>
+            </div>
+
+            {hub?.automation?.cloudflare.publicUrl && (
+              <div
+                className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2"
+                style={{ background: '#065f46', borderColor: '#047857', color: '#ffffff' }}
+              >
+                <div className="text-xs">
+                  <div className="font-black">الرابط المباشر النشط (تم ربطه بـ QR تلقائيًا):</div>
+                  <div className="font-mono text-[11px] break-all select-all" dir="ltr">
+                    {hub.automation.cloudflare.publicUrl}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void copyText(hub.automation?.cloudflare.publicUrl || '', 'رابط Cloudflare المباشر')}
+                  className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer"
+                  style={{ background: '#0f172a', borderColor: '#1e293b', color: '#ffffff' }}
+                >
+                  نسخ الرابط
+                </button>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
-              <code className="flex-1 min-w-[220px] rounded-lg border px-3 py-2 text-[11px] font-mono break-all" dir="ltr" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                {hub?.commands.cloudflareQuick || 'cloudflared tunnel --url http://localhost:3000'}
-              </code>
+              {!hub?.automation?.cloudflare.running ? (
+                <button
+                  type="button"
+                  disabled={cfBusy}
+                  onClick={() => void handleStartCloudflare(true)}
+                  className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+                >
+                  <Icon3D name="rocket" size="xs" glow={false} />
+                  <span>
+                    {cfBusy
+                      ? 'جاري التثبيت/التشغيل التلقائي...'
+                      : hub?.automation?.cloudflare.installed
+                        ? 'تشغيل النفق تلقائيًا الآن'
+                        : 'تثبيت وتشغيل النفق تلقائيًا الآن'}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={cfBusy}
+                  onClick={() => void handleStopCloudflare()}
+                  className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold cursor-pointer"
+                  style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                >
+                  {cfBusy ? 'جاري الإيقاف...' : 'إيقاف النفق الآن'}
+                </button>
+              )}
+
+              {!hub?.automation?.cloudflare.installed && (
+                <button
+                  type="button"
+                  disabled={cfBusy}
+                  onClick={() => void handleInstallCloudflare()}
+                  className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                >
+                  تثبيت cloudflared فقط
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => void copyText(hub?.commands.cloudflareQuick || 'cloudflared tunnel --url http://localhost:3000', 'أمر Cloudflare')}
-                className="bravo-btn bravo-btn-primary rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer"
+                onClick={() => setCfAutoRestart((v) => !v)}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{
+                  background: cfAutoRestart ? '#1d4ed8' : '#475569',
+                  borderColor: cfAutoRestart ? '#1e40af' : '#334155',
+                  color: '#ffffff',
+                }}
               >
-                نسخ الأمر السريع
+                إعادة اتصال تلقائية: {cfAutoRestart ? 'مفعّلة' : 'معطّلة'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void downloadAutoLauncher('cloudflare', 'windows')}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+              >
+                ملف تشغيل Windows (.bat)
+              </button>
+              <button
+                type="button"
+                onClick={() => void downloadAutoLauncher('cloudflare', 'unix')}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+              >
+                ملف تشغيل Mac/Linux (.sh)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCfManual((v) => !v)}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+              >
+                {showCfManual ? 'إخفاء الأمر اليدوي' : 'عرض الأمر اليدوي'}
               </button>
             </div>
-            <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              لدومين ثابت مجاني: الصق الرابط الناتج (`https://...trycloudflare.com` أو دومينك) في خانة &quot;رابط النفق الخارجي&quot; بالأسفل واحفظه ليتحدث كود QR تلقائيًا.
-            </div>
+
+            {hub?.automation?.cloudflare.lastError && (
+              <div className="rounded-lg border px-3 py-2 text-[11px] font-bold" style={{ background: '#9f1239', borderColor: '#881337', color: '#ffffff' }}>
+                آخر تنبيه: {hub.automation.cloudflare.lastError}
+              </div>
+            )}
+
+            {showCfManual && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <code className="flex-1 min-w-[220px] rounded-lg border px-3 py-2 text-[11px] font-mono break-all" dir="ltr" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  {hub?.commands.cloudflareQuick || 'cloudflared tunnel --url http://localhost:3000'}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copyText(hub?.commands.cloudflareQuick || 'cloudflared tunnel --url http://localhost:3000', 'أمر Cloudflare')}
+                  className="bravo-btn bravo-btn-primary rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer"
+                >
+                  نسخ الأمر
+                </button>
+              </div>
+            )}
           </div>
         )}
 
+        {/* 3B) Auto Tailscale VPN */}
         {remoteTab === 'tailscale' && (
           <div className="rounded-xl border p-4 space-y-3" style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}>
-            <div className="text-xs font-black">ربط أجهزة الشركة والفروع بشبكة Tailscale الخاصة المشفّرة (مجاني حتى 100 جهاز):</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-black">التشغيل والمشاركة التلقائية عبر Tailscale VPN (مجاني حتى 100 جهاز وفرع)</div>
+                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  الحالة: <strong>{hub?.automation?.tailscale.backendState || 'NotInstalled'}</strong>
+                  {hub?.automation?.tailscale.ip ? ` · IP: ${hub.automation.tailscale.ip}` : ''}
+                  {hub?.automation?.tailscale.dnsName ? ` · DNS: ${hub.automation.tailscale.dnsName}` : ''}
+                  {hub?.automation?.tailscale.installed ? ` · أجهزة متصلة: ${hub.automation.tailscale.peersOnline}` : ''}
+                </div>
+              </div>
+              <span
+                className="rounded-lg px-2.5 py-1 text-[10.5px] font-black"
+                style={{
+                  background: hub?.automation?.tailscale.backendState === 'Running' ? '#059669' : '#475569',
+                  color: '#ffffff',
+                }}
+              >
+                {hub?.automation?.tailscale.backendState === 'Running' ? 'VPN متصل' : 'جاهز للإعداد'}
+              </span>
+            </div>
+
+            {hub?.automation?.tailscale.authUrl && hub.automation.tailscale.backendState === 'NeedsLogin' && (
+              <div className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2" style={{ background: '#b45309', borderColor: '#92400e', color: '#ffffff' }}>
+                <span className="text-xs font-black">يلزم تسجيل الدخول مرة واحدة لربط الجهاز بشبكة Tailscale الخاصة بك:</span>
+                <a
+                  href={hub.automation.tailscale.authUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold"
+                  style={{ background: '#0f172a', borderColor: '#1e293b', color: '#ffffff' }}
+                >
+                  فتح رابط تسجيل الدخول
+                </a>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
-              <code className="flex-1 min-w-[220px] rounded-lg border px-3 py-2 text-[11px] font-mono break-all" dir="ltr" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                {hub?.commands.tailscaleServe || 'tailscale up && tailscale serve --bg http://localhost:3000'}
-              </code>
               <button
                 type="button"
-                onClick={() => void copyText(hub?.commands.tailscaleServe || 'tailscale up && tailscale serve --bg http://localhost:3000', 'أمر Tailscale')}
-                className="bravo-btn bravo-btn-primary rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer"
+                disabled={tsBusy}
+                onClick={() => void handleStartTailscale()}
+                className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
               >
-                نسخ أمر Tailscale
+                <Icon3D name="shield" size="xs" glow={false} />
+                <span>{tsBusy ? 'جاري الفحص والمشاركة...' : 'تشغيل ومشاركة Tailscale تلقائيًا'}</span>
+              </button>
+              {hub?.automation?.tailscale.servingActive && (
+                <button
+                  type="button"
+                  disabled={tsBusy}
+                  onClick={() => void handleStopTailscale()}
+                  className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                  style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                >
+                  إيقاف المشاركة
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void downloadAutoLauncher('tailscale', 'windows')}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+              >
+                ملف تثبيت وتشغيل Windows (.bat)
+              </button>
+              <button
+                type="button"
+                onClick={() => void downloadAutoLauncher('tailscale', 'unix')}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+              >
+                ملف تثبيت وتشغيل Mac/Linux (.sh)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTsManual((v) => !v)}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+              >
+                {showTsManual ? 'إخفاء الأمر اليدوي' : 'عرض الأمر اليدوي'}
               </button>
             </div>
-            <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              بمجرد تشغيل Tailscale على الجهاز الرئيسي، سيكتشف البرنامج عنوان <span className="font-mono">100.x.x.x</span> تلقائيًا في قائمة العناوين بالأعلى بعلامة <strong>VPN</strong>.
-            </div>
+
+            {showTsManual && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <code className="flex-1 min-w-[220px] rounded-lg border px-3 py-2 text-[11px] font-mono break-all" dir="ltr" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  {hub?.commands.tailscaleServe || 'tailscale up && tailscale serve --bg http://localhost:3000'}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copyText(hub?.commands.tailscaleServe || 'tailscale up && tailscale serve --bg http://localhost:3000', 'أمر Tailscale')}
+                  className="bravo-btn bravo-btn-primary rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer"
+                >
+                  نسخ الأمر
+                </button>
+              </div>
+            )}
           </div>
         )}
 
+        {/* 3C) Auto BYO PostgreSQL (Neon / Supabase / Aiven) */}
         {remoteTab === 'byo_db' && (
           <div className="rounded-xl border p-4 space-y-3" style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}>
-            <div className="text-xs font-black">ربط حساب PostgreSQL المجاني الخاص بالعميل (Neon / Supabase — ليبقى شغالًا حتى لو جهاز المكتب مطفي):</div>
-            <pre
-              className="rounded-lg border p-3 text-[10.5px] font-mono overflow-x-auto leading-relaxed"
-              dir="ltr"
-              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-            >
-              {hub?.commands.byoEnvTemplate || ''}
-            </pre>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                أمان: البرنامج لا يخزن أو يعرض كلمة سر قاعدة البيانات كنص مكشوف — يُحفظ اسم المضيف فقط وتُوضع كلمة السر داخل ملف <span className="font-mono">.env</span> المحلي.
-              </span>
+              <div>
+                <div className="text-xs font-black">معالج الربط التلقائي بقاعدة العميل المجانية (Neon / Supabase)</div>
+                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  الصق رابط اتصال PostgreSQL واحد فقط ← يختبر الاتصال تلقائيًا + ينشئ جميع الجداول + يحفظ ملف <span className="font-mono">byo-db.env</span> محميًا (<span className="font-mono">0600</span>) بدون كشف كلمة السر.
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <a
+                  href="https://console.neon.tech"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold"
+                  style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+                >
+                  حساب Neon مجاني
+                </a>
+                <a
+                  href="https://supabase.com/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold"
+                  style={{ background: '#1d4ed8', borderColor: '#1e40af', color: '#ffffff' }}
+                >
+                  حساب Supabase مجاني
+                </a>
+              </div>
+            </div>
+
+            {hub?.automation?.byoDb.configured && (
+              <div className="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 text-xs" style={{ background: '#1e3a8a', borderColor: '#1e40af', color: '#ffffff' }}>
+                <div>
+                  <div className="font-black">
+                    تم حفظ قاعدة بيانات سحابية ({hub.automation.byoDb.provider}): <span className="font-mono" dir="ltr">{hub.automation.byoDb.hostHint}</span>
+                  </div>
+                  <div className="text-[10.5px]">
+                    {hub.automation.byoDb.restartRequired
+                      ? 'أعد تشغيل البرنامج مع تحميل ملف data/config/byo-db.env للتبديل الكامل من PGlite إلى PostgreSQL.'
+                      : 'PostgreSQL نشط الآن!'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={byoBusy}
+                  onClick={() => void handleResetByoDb()}
+                  className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
+                  style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                >
+                  الرجوع للمحلي (PGlite)
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+              <div className="lg:col-span-3">
+                <label className="block text-[10.5px] font-bold mb-1">المزوّد المجاني</label>
+                <BravoSelect
+                  value={byoProvider}
+                  onValueChange={(v) => setByoProvider(v as typeof byoProvider)}
+                  options={[
+                    { value: 'neon', label: 'Neon (مجاني)' },
+                    { value: 'supabase', label: 'Supabase (مجاني)' },
+                    { value: 'aiven', label: 'Aiven PostgreSQL' },
+                    { value: 'self_hosted', label: 'PostgreSQL خاص' },
+                  ]}
+                />
+              </div>
+              <div className="lg:col-span-9">
+                <label className="block text-[10.5px] font-bold mb-1">رابط الاتصال (Connection String — يُمسح من المتصفح فور الحفظ)</label>
+                <input
+                  type="password"
+                  value={byoConnUrl}
+                  onChange={(e) => setByoConnUrl(e.target.value)}
+                  placeholder="postgresql://user:password@ep-xxxx.neon.tech:5432/neondb?sslmode=require"
+                  className="bravo-input w-full rounded-xl px-3 py-2 text-xs font-mono"
+                  dir="ltr"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => void copyText(hub?.commands.byoEnvTemplate || '', 'قالب ملف .env')}
-                className="bravo-btn bravo-btn-primary rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer"
+                disabled={byoBusy}
+                onClick={() => void handleTestByoDb()}
+                className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
               >
-                نسخ قالب .env
+                {byoBusy ? 'جاري الفحص...' : '1) اختبار الاتصال تلقائيًا'}
+              </button>
+              <button
+                type="button"
+                disabled={byoBusy}
+                onClick={() => void handleApplyByoDb(true)}
+                className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+              >
+                {byoInitSchema ? '2) حفظ وتهيئة الجداول تلقائيًا' : '2) فحص وحفظ تلقائيًا'}
+              </button>
+              <button
+                type="button"
+                disabled={byoBusy}
+                onClick={() => void handleApplyByoDb(false)}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#d97706', borderColor: '#b45309', color: '#ffffff' }}
+              >
+                حفظ ملف الإعداد بدون فحص الآن
+              </button>
+              <button
+                type="button"
+                onClick={() => setByoInitSchema((v) => !v)}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: byoInitSchema ? '#0f766e' : '#475569', borderColor: '#115e59', color: '#ffffff' }}
+              >
+                إنشاء الجداول تلقائيًا: {byoInitSchema ? 'نعم' : 'لا'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowByoManual((v) => !v)}
+                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+              >
+                {showByoManual ? 'إخفاء قالب .env' : 'عرض قالب .env اليدوي'}
               </button>
             </div>
+
+            {byoProbe && (
+              <div
+                className="rounded-xl border p-3 text-xs space-y-1"
+                style={{
+                  background: byoProbe.ok ? '#065f46' : '#9f1239',
+                  borderColor: byoProbe.ok ? '#047857' : '#881337',
+                  color: '#ffffff',
+                }}
+              >
+                <div className="font-black">
+                  {byoProbe.ok
+                    ? `اتصال ناجح (${byoProbe.latencyMs}ms · SSL: ${byoProbe.sslActive ? 'مشفّر' : 'محلي'})`
+                    : `فشل الاتصال (${byoProbe.latencyMs}ms)`}
+                </div>
+                {byoProbe.ok ? (
+                  <div className="font-mono text-[11px]" dir="ltr">
+                    {byoProbe.host} · {byoProbe.serverVersion || 'PostgreSQL'}
+                  </div>
+                ) : (
+                  <div className="text-[11px]">{byoProbe.errorMessage}</div>
+                )}
+              </div>
+            )}
+
+            {showByoManual && (
+              <div className="space-y-2 pt-1">
+                <pre className="rounded-lg border p-3 text-[10.5px] font-mono overflow-x-auto leading-relaxed" dir="ltr" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  {hub?.commands.byoEnvTemplate || ''}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => void copyText(hub?.commands.byoEnvTemplate || '', 'قالب ملف .env')}
+                  className="bravo-btn bravo-btn-primary rounded-xl px-3 py-1.5 text-xs font-extrabold cursor-pointer"
+                >
+                  نسخ قالب .env
+                </button>
+              </div>
+            )}
           </div>
         )}
 
+        {/* 3D) Automatic Encrypted Folder Sync (Google Drive / OneDrive / Dropbox / USB) + Manual fallback */}
         {remoteTab === 'bundle' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Export */}
-            <div className="rounded-xl border p-4 space-y-3" style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}>
-              <div className="text-xs font-black">تصدير حزمة مزامنة مشفّرة (AES-256-GCM + SHA-256)</div>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                أرسل الملف الناتج (<span className="font-mono">.bravosync.json</span>) لأي فرع آخر عبر Google Drive أو OneDrive أو واتساب أو فلاشة USB مجانًا.
+          <div className="space-y-4">
+            <div className="rounded-xl border p-4 space-y-3" style={{ background: 'var(--bg-base)', borderColor: hub?.automation?.folderSync.enabled ? '#059669' : 'var(--border-subtle)' }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-black">المزامنة التلقائية بالخلفية عبر مجلد مشترك (Google Drive / OneDrive / Dropbox / USB)</div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    البرنامج يصدّر تعديلات هذا الفرع مشفّرة تلقائيًا (<span className="font-mono">AES-256-GCM</span>) ويراقب المجلد لحظيًا لاستيراد ملفات الفروع الأخرى بدون أي تدخل يدوي أو تكرار فواتير!
+                  </div>
+                </div>
+                <span
+                  className="rounded-lg px-2.5 py-1 text-[10.5px] font-black"
+                  style={{
+                    background: hub?.automation?.folderSync.enabled ? '#059669' : '#475569',
+                    color: '#ffffff',
+                  }}
+                >
+                  {hub?.automation?.folderSync.enabled
+                    ? `نشط كل ${hub.automation.folderSync.intervalMinutes} د${hub.automation.folderSync.watcherActive ? ' · مراقبة فورية' : ''}`
+                    : 'متوقف'}
+                </span>
+              </div>
+
+              {/* 1-click suggested Drive / OneDrive / Local folders */}
+              {hub?.automation?.suggestedFolders && hub.automation.suggestedFolders.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>اختيار مجلد جاهز بضغطة واحدة:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {hub.automation.suggestedFolders.map((sf) => (
+                      <button
+                        key={sf.id}
+                        type="button"
+                        onClick={() => setFsForm((p) => ({ ...p, folderPath: sf.path }))}
+                        className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[10.5px] font-extrabold cursor-pointer"
+                        style={
+                          fsForm.folderPath === sf.path
+                            ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
+                            : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
+                        }
+                      >
+                        {sf.labelAr}{sf.exists ? ' (مكتشف)' : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+                <div className="lg:col-span-5">
+                  <label className="block text-[10.5px] font-bold mb-1">مسار المجلد المشترك (Drive / OneDrive / محلي)</label>
+                  <input
+                    type="text"
+                    value={fsForm.folderPath}
+                    onChange={(e) => setFsForm((p) => ({ ...p, folderPath: e.target.value }))}
+                    placeholder="اتركه فارغًا للمجلد الافتراضي"
+                    className="bravo-input w-full rounded-xl px-3 py-2 text-xs font-mono"
+                    dir="ltr"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-[10.5px] font-bold mb-1">كود هذا الفرع</label>
+                  <input
+                    type="text"
+                    value={fsForm.branchCode}
+                    onChange={(e) => setFsForm((p) => ({ ...p, branchCode: e.target.value.toUpperCase() }))}
+                    placeholder="MAIN"
+                    className="bravo-input w-full rounded-xl px-3 py-2 text-xs font-mono"
+                    dir="ltr"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-[10.5px] font-bold mb-1">فترة المزامنة</label>
+                  <BravoSelect
+                    value={fsForm.intervalMinutes}
+                    onValueChange={(v) => setFsForm((p) => ({ ...p, intervalMinutes: v }))}
+                    options={[
+                      { value: '1', label: 'كل دقيقة' },
+                      { value: '5', label: 'كل 5 دقائق' },
+                      { value: '15', label: 'كل 15 دقيقة' },
+                      { value: '30', label: 'كل 30 دقيقة' },
+                      { value: '60', label: 'كل ساعة' },
+                    ]}
+                  />
+                </div>
+                <div className="lg:col-span-3">
+                  <label className="block text-[10.5px] font-bold mb-1">
+                    كلمة سر التشفير المشتركة {hub?.automation?.folderSync.hasPassphrase ? '(محفوظة ومشفّرة)' : '(اختياري)'}
+                  </label>
+                  <input
+                    type="password"
+                    value={fsForm.passphrase}
+                    onChange={(e) => setFsForm((p) => ({ ...p, passphrase: e.target.value }))}
+                    placeholder={hub?.automation?.folderSync.hasPassphrase ? 'اتركه لإبقاء الحالية' : 'نفس كلمة السر في كل الفروع'}
+                    className="bravo-input w-full rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!hub?.automation?.folderSync.enabled ? (
+                  <button
+                    type="button"
+                    disabled={fsBusy}
+                    onClick={() => void handleSaveFolderSync(true, true)}
+                    className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                    style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+                  >
+                    <Icon3D name="sync_center" size="xs" glow={false} />
+                    <span>{fsBusy ? 'جاري التفعيل...' : 'تفعيل المزامنة التلقائية الآن'}</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={fsBusy}
+                      onClick={() => void handleSaveFolderSync(true, false)}
+                      className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                    >
+                      حفظ وتحديث الجدول
+                    </button>
+                    <button
+                      type="button"
+                      disabled={fsBusy}
+                      onClick={() => void handleSaveFolderSync(false, false)}
+                      className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                      style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                    >
+                      إيقاف المزامنة التلقائية
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={fsBusy}
+                  onClick={() => void handleRunFolderSyncNow(true)}
+                  className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+                  style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+                >
+                  {fsBusy ? 'جاري المزامنة...' : 'مزامنة المجلد الآن (تصدير + استيراد)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowManualBundle((v) => !v)}
+                  className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+                  style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+                >
+                  {showManualBundle ? 'إخفاء التصدير/الاستيراد اليدوي' : 'تصدير/استيراد يدوي (واتساب/USB)'}
+                </button>
+              </div>
+
+              {/* Stats & recent automatic logs */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div className="rounded-lg border px-3 py-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>حزم مُصدّرة: </span>
+                  <strong className="font-num">{fmtNum(hub?.automation?.folderSync.filesExported ?? 0, 0)}</strong>
+                </div>
+                <div className="rounded-lg border px-3 py-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>حزم مُستوردة: </span>
+                  <strong className="font-num">{fmtNum(hub?.automation?.folderSync.filesImported ?? 0, 0)}</strong>
+                </div>
+                <div className="rounded-lg border px-3 py-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>آخر تصدير: </span>
+                  <strong className="font-num">
+                    {hub?.automation?.folderSync.lastExportAt
+                      ? new Date(hub.automation.folderSync.lastExportAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+                      : '—'}
+                  </strong>
+                </div>
+                <div className="rounded-lg border px-3 py-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>آخر استيراد: </span>
+                  <strong className="font-num">
+                    {hub?.automation?.folderSync.lastImportAt
+                      ? new Date(hub.automation.folderSync.lastImportAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+                      : '—'}
+                  </strong>
+                </div>
+              </div>
+
+              {hub?.automation?.folderSync.recentLogs && hub.automation.folderSync.recentLogs.length > 0 && (
+                <div className="pt-2 border-t space-y-1 text-[10.5px]" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="font-black" style={{ color: 'var(--text-muted)' }}>سجل المزامنة التلقائية الأخير:</div>
+                  {hub.automation.folderSync.recentLogs.slice(0, 5).map((lg, idx) => (
+                    <div key={`${lg.at}-${idx}`} className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold">
+                        [{lg.action.toUpperCase()}] {lg.detail}
+                      </span>
+                      <span className="font-num shrink-0" style={{ color: 'var(--text-muted)' }}>
+                        {new Date(lg.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {showManualBundle && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Export */}
+                <div className="rounded-xl border p-4 space-y-3" style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="text-xs font-black">تصدير يدوي لحزمة مشفّرة (AES-256-GCM + SHA-256)</div>
+                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    أرسل الملف الناتج (<span className="font-mono">.bravosync.json</span>) عبر واتساب أو فلاشة USB مجانًا.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
@@ -1091,6 +2029,8 @@ export function NetworkHubPanel() {
                 </div>
               )}
             </div>
+          </div>
+            )}
           </div>
         )}
 

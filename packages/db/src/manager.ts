@@ -164,11 +164,49 @@ export class MultiTenantDbManager {
   private cacheHits = 0;
   private ddlSkippedReopens = 0;
 
+  private loadSavedByoEnvFile(dataDir: string): void {
+    if (process.env.BRAVO_DB_DRIVER) return; // Explicit process env always wins
+    const envFile = path.join(dataDir, 'config', 'byo-db.env');
+    if (!fs.existsSync(envFile)) return;
+    try {
+      const raw = fs.readFileSync(envFile, 'utf8');
+      const allowedKeys = new Set([
+        'BRAVO_DB_DRIVER',
+        'BRAVO_CENTRAL_DATABASE_URL',
+        'BRAVO_TENANT_DATABASE_URL_TEMPLATE',
+        'BRAVO_PGBOUNCER_MODE',
+        'BRAVO_SKIP_BOOT_DDL',
+      ]);
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eq = trimmed.indexOf('=');
+        if (eq <= 0) continue;
+        const key = trimmed.slice(0, eq).trim();
+        if (!allowedKeys.has(key) || process.env[key]) continue;
+        let val = trimmed.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          try {
+            val = JSON.parse(val) as string;
+          } catch {
+            val = val.slice(1, -1);
+          }
+        }
+        process.env[key] = val;
+      }
+    } catch {
+      // Non-fatal — stays safely on local PGlite
+    }
+  }
+
   constructor(options?: MultiTenantDbManagerOptions) {
+    this.dataDir = options?.dataDir ?? getDataDir();
+    if (!options?.driver) {
+      this.loadSavedByoEnvFile(this.dataDir);
+    }
     this.driver =
       options?.driver ??
       (process.env.BRAVO_DB_DRIVER === 'postgres' ? 'postgres' : 'pglite');
-    this.dataDir = options?.dataDir ?? getDataDir();
 
     const defaultMaxTenants = this.driver === 'postgres' ? 64 : 16;
     this.maxOpenTenants = Math.max(
