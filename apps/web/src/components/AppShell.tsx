@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  MoreHorizontal,
   Check,
   ChevronDown,
 } from 'lucide-react';
@@ -184,7 +183,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { key: 'platform', label: tr('groupPlatform') },
   ];
 
-  const mobileTabs: NavSectionId[] = ['dashboard', 'formulations', 'inventory', 'pos'];
+  const mobileTabs: Array<{
+    id: NavSectionId;
+    iconName: 'dashboard' | 'formulations' | 'inventory' | 'pos';
+    label: { ar: string; en: string; fr: string };
+  }> = [
+    { id: 'dashboard', iconName: 'dashboard', label: { ar: 'الرئيسية', en: 'Home', fr: 'Accueil' } },
+    { id: 'formulations', iconName: 'formulations', label: { ar: 'التركيبات', en: 'Formulas', fr: 'Formules' } },
+    { id: 'inventory', iconName: 'inventory', label: { ar: 'المخازن', en: 'Stock', fr: 'Stock' } },
+    { id: 'pos', iconName: 'pos', label: { ar: 'الكاشير', en: 'POS', fr: 'Caisse' } },
+  ];
+  const isMoreSectionActive = !mobileTabs.some((t) => t.id === activeSection);
   const graceDays = license?.verification.daysUntilGraceExpiry ?? 15;
   const roleLabelMap: Record<string, { ar: string; en: string }> = {
     super_admin: { ar: 'مالك المنصة', en: 'Platform Owner' },
@@ -1355,38 +1364,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Workspace Canvas — 0ms instant switch (pure GPU .bravo-page-enter) + mobile safe-area clearance */}
         <main
-          className={`flex-1 w-full min-w-0 mx-auto ${containerMaxClass} px-3 sm:px-5 lg:px-7 xl:px-8 py-4 sm:py-6 lg:py-7 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-10`}
+          className={`flex-1 w-full min-w-0 mx-auto ${containerMaxClass} px-3 sm:px-5 lg:px-7 xl:px-8 py-4 sm:py-6 lg:py-7 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10`}
         >
           <div className="min-w-0">{children}</div>
         </main>
       </div>
 
-      {/* Mobile Floating Bottom Dock (<640px) — solid opaque buttons + iOS/Android safe-area support */}
+      {/* Mobile Executive Bottom Navigation Dock (<640px) — full untruncated labels, cohesive 3D icons, solid opaque pills, safe-area aware */}
       <nav
         aria-label={locale === 'ar' ? 'التنقل السريع' : 'Quick navigation'}
-        className="sm:hidden fixed inset-x-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 h-[62px] rounded-2xl border transform-gpu grid grid-cols-5 items-center gap-1 px-1.5 shadow-2xl no-print"
+        className="sm:hidden fixed inset-x-2 bottom-[max(0.45rem,env(safe-area-inset-bottom))] z-30 min-h-[68px] py-1.5 px-1.5 rounded-2xl border transform-gpu grid grid-cols-5 items-stretch gap-1 overflow-hidden shadow-2xl no-print"
         style={{
           background: 'var(--bg-glass-strong)',
           borderColor: 'var(--border-medium)',
+          boxShadow: '0 14px 36px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-subtle)',
         }}
       >
-        {mobileTabs.map((id) => {
-          const item = NAV_ITEMS.find((n) => n.id === id)!;
-          const active = activeSection === id;
-          const secT = getSectionTheme(id, activeWorld);
+        {/* Subtle luminous top section-accent hairline matching top header */}
+        {sectionTheming && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-90"
+            style={{ background: activeSecTheme.gradient }}
+          />
+        )}
+        {mobileTabs.map((tab) => {
+          const item = NAV_ITEMS.find((n) => n.id === tab.id)!;
+          const active = activeSection === tab.id;
+          const secT = getSectionTheme(tab.id, activeWorld);
+          const fullTitle = tr(item.labelKey);
+          const dockLabel = tab.label[locale] ?? tab.label.ar;
           return (
             <button
-              key={id}
+              key={tab.id}
               type="button"
-              onPointerEnter={() => prefetchSectionChunk(id)}
-              onFocus={() => prefetchSectionChunk(id)}
-              onClick={() => setActiveSection(id)}
-              className="relative h-12 flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight font-extrabold min-w-0 rounded-xl border cursor-pointer"
+              title={fullTitle}
+              aria-label={fullTitle}
+              aria-current={active ? 'page' : undefined}
+              onPointerEnter={() => prefetchSectionChunk(tab.id)}
+              onFocus={() => prefetchSectionChunk(tab.id)}
+              onClick={() => setActiveSection(tab.id)}
+              className="relative min-h-[54px] px-0.5 py-1.5 flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-transform duration-150 active:scale-[0.96]"
               style={
                 active
                   ? {
                       color: '#ffffff',
-                      borderColor: 'rgba(255,255,255,0.25)',
+                      borderColor: 'rgba(255,255,255,0.32)',
                       background: sectionTheming ? secT.deep : 'var(--accent-deep)',
                     }
                   : {
@@ -1400,31 +1423,62 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <motion.span
                   layoutId="mobile-dock-pill"
                   transition={{ type: 'spring', stiffness: 560, damping: 38, mass: 0.65 }}
-                  className="absolute inset-0 rounded-xl border border-white/25"
+                  className="absolute inset-0 rounded-xl border border-white/30"
                   style={{
                     background: sectionTheming
                       ? secT.gradient
                       : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
                     boxShadow: sectionTheming
-                      ? `0 8px 18px -8px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.3)`
-                      : '0 8px 18px -8px color-mix(in srgb, var(--accent) 75%, transparent)',
+                      ? `0 6px 16px -6px ${secT.glow}, inset 0 1px 0 rgba(255,255,255,0.38)`
+                      : '0 6px 16px -6px color-mix(in srgb, var(--accent) 75%, transparent)',
                   }}
                 />
               )}
-              <span className="relative z-10">{item.icon}</span>
-              <span className={`relative z-10 truncate max-w-full px-1 ${active ? 'font-extrabold text-white' : ''}`}>
-                {tr(item.labelKey)}
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 h-[3px] w-5 rounded-full bg-white/95 -mt-0.5"
+                />
+              )}
+              <span className="relative z-10 flex items-center justify-center">
+                <Icon3D name={tab.iconName} size="sm" glow={false} />
               </span>
+              <span
+                className={`relative z-10 w-full text-center whitespace-normal break-words leading-[1.15] tracking-normal text-[10.5px] min-[390px]:text-[11px] font-extrabold px-0.5 ${
+                  active ? 'text-white' : ''
+                }`}
+              >
+                {dockLabel}
+              </span>
+              {!active && sectionTheming && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 end-1.5 h-1.5 w-1.5 rounded-full"
+                  style={{ background: secT.accent }}
+                />
+              )}
             </button>
           );
         })}
         <button
           type="button"
+          title={locale === 'ar' ? 'جميع الأقسام والأدوات' : 'All modules & tools'}
+          aria-label={tr('more')}
+          aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(true)}
-          className="h-12 flex flex-col items-center justify-center gap-0.5 text-[10px] leading-tight font-extrabold rounded-xl border cursor-pointer"
+          className="relative min-h-[54px] px-0.5 py-1.5 flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-transform duration-150 active:scale-[0.96]"
           style={
-            drawerOpen
-              ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
+            drawerOpen || isMoreSectionActive
+              ? {
+                  background: sectionTheming
+                    ? activeSecTheme.gradient
+                    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                  borderColor: 'rgba(255,255,255,0.32)',
+                  color: '#ffffff',
+                  boxShadow: sectionTheming
+                    ? `0 6px 16px -6px ${activeSecTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.38)`
+                    : '0 6px 16px -6px color-mix(in srgb, var(--accent) 75%, transparent)',
+                }
               : {
                   background: 'var(--bg-elevated)',
                   borderColor: 'var(--border-subtle)',
@@ -1432,8 +1486,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
           }
         >
-          <MoreHorizontal className="h-4.5 w-4.5" />
-          <span className="truncate max-w-full px-1">{tr('more')}</span>
+          {(drawerOpen || isMoreSectionActive) && (
+            <span
+              aria-hidden="true"
+              className="relative z-10 h-[3px] w-5 rounded-full bg-white/95 -mt-0.5"
+            />
+          )}
+          <span className="relative z-10 flex items-center justify-center">
+            <Icon3D name="grid" size="sm" glow={false} />
+          </span>
+          <span
+            className={`relative z-10 w-full text-center whitespace-normal break-words leading-[1.15] text-[10.5px] min-[390px]:text-[11px] font-extrabold px-0.5 ${
+              drawerOpen || isMoreSectionActive ? 'text-white' : ''
+            }`}
+          >
+            {tr('more')}
+          </span>
+          {!drawerOpen && !isMoreSectionActive && (pendingCount > 0 || realtimePendingRefresh) && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 end-1.5 h-2 w-2 rounded-full border border-white"
+              style={{ background: pendingCount > 0 ? '#f59e0b' : '#10b981' }}
+            />
+          )}
         </button>
       </nav>
 
