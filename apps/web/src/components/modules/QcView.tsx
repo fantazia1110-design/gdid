@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildQcCertificateBundle, deptLabel } from '@/lib/document-templates';
 import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, BravoSelect } from '../ui';
 
 interface QcRow {
@@ -13,7 +14,7 @@ interface QcRow {
 }
 
 export function QcView() {
-  const { apiFetch, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, activeCurrency, locale, fmtMoneyText, fmtNum, toast, tenantSwitchCounter } = useApp();
   const [rows, setRows] = useState<QcRow[]>([]);
   const [batches, setBatches] = useState<{ id: string; lot_number: string; item_id: string; item_name_ar: string; status: string }[]>([]);
   const [newOpen, setNewOpen] = useState(false);
@@ -102,9 +103,14 @@ export function QcView() {
         accentVar="var(--dept-detergents)"
         icon={<Icon3D name="qc" className="h-7 w-7" />}
         actions={
-          <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-            <Icon3D name="plus" size="sm" glow={false} /> فحص جودة جديد
-          </button>
+          <>
+            <button type="button" onClick={() => void downloadExport('qc', 'xlsx')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
+            </button>
+            <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+              <Icon3D name="plus" size="sm" glow={false} /> فحص جودة جديد
+            </button>
+          </>
         }
       />
 
@@ -129,7 +135,28 @@ export function QcView() {
           {
             key: 'act', header: 'اعتماد / عزل', align: 'center',
             render: (r) => (
-              <div className="inline-flex gap-1.5">
+              <div className="inline-flex flex-wrap justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPrintPreview(
+                      buildQcCertificateBundle(r, {
+                        companyName: user?.companyName || 'BRAVO ERP 2027',
+                        tenantSlug: user?.tenantSlug,
+                        printedBy: user?.fullName,
+                        departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                        currencyCode: activeCurrency,
+                        locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                        fmtMoneyText,
+                        fmtNum,
+                      })
+                    )
+                  }
+                  title="طباعة شهادة التحليل (COA / PDF)"
+                  className="bravo-btn bravo-btn-ghost rounded-lg px-2 py-1 text-[10.5px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Icon3D name="printer" size="xs" glow={false} /> شهادة COA
+                </button>
                 <button
                   type="button"
                   onClick={() => void decide(r.id, 'approved')}

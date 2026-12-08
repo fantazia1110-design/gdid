@@ -23,6 +23,8 @@ import { assetUrl } from '@/lib/static-preview';
 import { Icon3D, type Icon3DName } from './Icons3D';
 import { WORLD_MAP } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
+import { buildGenericTableBundle, deptLabel, statusInfo } from '@/lib/document-templates';
+import { downloadCsvFile, downloadXlsxFile } from '@/lib/print-engine';
 import {
   formatUsdPegLabel,
   getCurrencyCoinLabel,
@@ -2078,14 +2080,56 @@ export interface DataColumn<T> {
   key: string;
   header: string;
   sortValue?: (row: T) => string | number;
+  exportValue?: (row: T) => string | number;
   render: (row: T) => React.ReactNode;
   align?: 'start' | 'center' | 'end';
   defaultVisible?: boolean;
+  excludeFromExport?: boolean;
+}
+
+const SKIP_EXPORT_COL_KEYS = new Set(['act', 'action', 'actions', 'img', 'image', 'thumb', 'photo', 'avatar', 'select']);
+const SKIP_EXPORT_COL_HEADERS = /^(إجراء|إجراءات|اعتماد|الصورة|صورة|actions?|image|photo)$/i;
+
+function isNonExportableColumn<T>(col: DataColumn<T>): boolean {
+  if (col.excludeFromExport) return true;
+  if (SKIP_EXPORT_COL_KEYS.has(col.key.toLowerCase())) return true;
+  if (SKIP_EXPORT_COL_HEADERS.test(col.header.trim())) return true;
+  return false;
+}
+
+function extractReactNodeText(node: React.ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) {
+    return node.map(extractReactNodeText).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  if (React.isValidElement(node)) {
+    const props = node.props as Record<string, unknown>;
+    if (props.className && typeof props.className === 'string' && props.className.includes('no-print')) return '';
+    if (typeof node.type === 'function' || typeof node.type === 'object') {
+      if (typeof props.label === 'string' && props.label) return props.label;
+      if (typeof props.status === 'string' && props.status) return statusInfo(props.status).ar;
+      if (typeof props.department === 'string' && props.department) return deptLabel(props.department);
+      if (typeof props.tier === 'string' && props.tier) {
+        const meta = FORMULATION_QUALITY_TIERS[normalizeQualityTier(props.tier)];
+        return meta?.labelAr || props.tier;
+      }
+      if (typeof props.code === 'string' && props.code) return props.code;
+    }
+    if (node.type === 'button' || node.type === 'input' || node.type === 'svg' || node.type === 'img') {
+      if (node.type === 'button' && props.children) return extractReactNodeText(props.children as React.ReactNode);
+      return '';
+    }
+    if (props.children !== undefined) {
+      return extractReactNodeText(props.children as React.ReactNode);
+    }
+  }
+  return '';
 }
 
 /**
  * Adaptive Enterprise Data Table:
- * - Desktop/Tablet (`md:`+): Frosted container, refined sticky header, directional sort indicators, column chooser, multi-select, pill pagination.
+ * - Desktop/Tablet (`md:`+): Frosted container, refined sticky header, directional sort indicators, column chooser, multi-select, pill pagination, isolated PDF/Excel/CSV export.
  * - Mobile (`<md`): Spacious interactive touch cards.
  */
 export function DataTable<T extends object>({
@@ -2095,6 +2139,8 @@ export function DataTable<T extends object>({
   pageSize = 15,
   mobileCard,
   enablePrint,
+  enableExport = true,
+  exportTitle,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -2102,7 +2148,10 @@ export function DataTable<T extends object>({
   pageSize?: number;
   mobileCard?: (row: T) => React.ReactNode;
   enablePrint?: boolean;
+  enableExport?: boolean;
+  exportTitle?: string;
 }) {
+  const { user, activeWorld, activeCurrency, locale, fmtMoneyText, fmtNum, fmtUnit, openPrintPreview, toast, activeSection } = useApp();
   const [sortKey, setSortKey] = useState<string>('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(
@@ -2270,16 +2319,98 @@ export function DataTable<T extends object>({
               </span>
             )}
           </div>
-          <div className="relative flex items-center gap-2">
-            {enablePrint && (
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
-              >
-                <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة
-              </button>
-            )}
+          <div className="relative flex flex-wrap items-center gap-1.5">
+            {(enablePrint || (enableExport && sorted.length > 0)) && (() => {
+              const buildTableBundle = () => {
+                const expCols = visibleCols.filter((c) => !isNonExportableColumn(c));
+                const targetRows =
+                  selected.size > 0
+                    ? sorted.filter((r, i) => selected.has(String((r as Record<string, unknown>).id ?? i)))
+                    : sorted;
+                const secTitle = exportTitle || (typeof document !== 'undefined' ? document.querySelector('main h1')?.textContent?.trim() : '') || 'تقرير جدولي';
+                const secTheme = getSectionTheme(activeSection, activeWorld);
+                const hdrs = expCols.map((c) => c.header);
+                const dataRows = targetRows.map((row) =>
+                  expCols.map((c) => {
+                    if (c.exportValue) return c.exportValue(row);
+                    const rendered = extractReactNodeText(c.render(row));
+                    if (rendered) return rendered;
+                    if (c.sortValue) return c.sortValue(row);
+                    return '';
+                  })
+                );
+                return {
+                  title: secTitle,
+                  hdrs,
+                  dataRows,
+                  count: targetRows.length,
+                  bundle: buildGenericTableBundle({
+                    title: secTitle,
+                    subtitle: selected.size > 0
+                      ? `سجلات محددة: ${targetRows.length} من ${sorted.length}`
+                      : `إجمالي السجلات: ${targetRows.length}`,
+                    headers: hdrs,
+                    rows: dataRows,
+                    accentHex: secTheme.accent,
+                    ctx: {
+                      companyName: user?.companyName || 'BRAVO ERP 2027',
+                      tenantSlug: user?.tenantSlug,
+                      printedBy: user?.fullName,
+                      departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                      currencyCode: activeCurrency,
+                      locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                      fmtMoneyText,
+                      fmtNum,
+                      fmtUnit,
+                    },
+                  }),
+                };
+              };
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openPrintPreview(buildTableBundle().bundle)}
+                    title={selected.size > 0 ? `طباعة / PDF (${selected.size} محدد)` : 'معاينة وطباعة الجدول فقط (PDF)'}
+                    className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    <Icon3D name="printer" className="h-3.5 w-3.5" glow={false} />
+                    <span>طباعة / PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = buildTableBundle();
+                      if (t.bundle.xlsxSheets) {
+                        downloadXlsxFile(t.bundle.doc.fileName, t.bundle.xlsxSheets, {
+                          title: t.title,
+                          company: user?.companyName || 'BRAVO ERP 2027',
+                          creator: user?.fullName || 'BRAVO ERP 2027',
+                        });
+                        toast(`تم تصدير ${t.count} سجل إلى Excel (.xlsx)`, 'success');
+                      }
+                    }}
+                    title={selected.size > 0 ? `تصدير Excel (${selected.size} محدد)` : 'تصدير الجدول إلى Excel أصلي (.xlsx)'}
+                    className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    <Icon3D name="download" className="h-3.5 w-3.5" glow={false} />
+                    <span>Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = buildTableBundle();
+                      downloadCsvFile(t.bundle.doc.fileName, t.hdrs, t.dataRows);
+                      toast(`تم تصدير ${t.count} سجل إلى CSV`, 'success');
+                    }}
+                    title="تصدير CSV (UTF-8)"
+                    className="bravo-btn bravo-btn-ghost hidden sm:inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-bold"
+                  >
+                    <span>CSV</span>
+                  </button>
+                </>
+              );
+            })()}
             <button
               ref={colBtnRef}
               type="button"
@@ -2427,11 +2558,12 @@ export function DataTable<T extends object>({
                 </th>
                 {visibleCols.map((c) => {
                   const isSorted = sortKey === c.key;
+                  const hideInPrint = isNonExportableColumn(c);
                   return (
                     <th
                       key={c.key}
                       data-sorted={isSorted ? 'true' : undefined}
-                      className="text-center"
+                      className={`text-center${hideInPrint ? ' no-print' : ''}`}
                     >
                       {c.sortValue ? (
                         <button
@@ -2481,7 +2613,7 @@ export function DataTable<T extends object>({
                     {visibleCols.map((c) => (
                       <td
                         key={c.key}
-                        className="text-center"
+                        className={`text-center${isNonExportableColumn(c) ? ' no-print' : ''}`}
                       >
                         {c.render(row)}
                       </td>

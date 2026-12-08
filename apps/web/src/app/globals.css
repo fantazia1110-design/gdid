@@ -3107,14 +3107,96 @@ body {
   color: #0f172a;
 }
 
+/* Isolated Print Fallback Host — hidden on screen, sole visible element during document print */
+#bravo-print-host {
+  display: none;
+}
+
 @media print {
-  body {
+  @page {
+    size: A4 portrait;
+    margin: 11mm;
+  }
+
+  /* When isolated Print Studio / print host is active, suppress the ENTIRE app screen! */
+  html[data-bravo-print-doc="1"],
+  html[data-bravo-print-doc="1"] body {
     background: #ffffff !important;
     color: #0f172a !important;
-    font-size: 11pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
   }
-  .no-print, nav, aside, header {
+  html[data-bravo-print-doc="1"] body > *:not(#bravo-print-host) {
     display: none !important;
+  }
+  html[data-bravo-print-doc="1"] #bravo-print-host {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  /* Safety net: if user hits raw Ctrl+P while ANY modal is open, print ONLY the modal — never the background screen */
+  html:not([data-bravo-print-doc="1"]) body:has(.bravo-modal-backdrop:not(.no-print)) > *:not(.bravo-modal-backdrop) {
+    display: none !important;
+  }
+  html:not([data-bravo-print-doc="1"]) .bravo-modal-backdrop:not(.no-print) {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  html:not([data-bravo-print-doc="1"]) .bravo-modal-panel {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    transform: none !important;
+  }
+  html:not([data-bravo-print-doc="1"]) .bravo-modal-body {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 8px 0 !important;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .no-print,
+  nav,
+  aside,
+  header,
+  .bravo-shell-sidebar,
+  .bravo-shell-topbar,
+  .bravo-modal-close,
+  .bravo-popover,
+  input[type="search"] {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
   }
   .bravo-card,
   .bravo-table-shell {
@@ -3123,7 +3205,12 @@ body {
     box-shadow: none !important;
     backdrop-filter: none !important;
     color: #0f172a !important;
+    overflow: visible !important;
     break-inside: avoid;
+  }
+  .bravo-table-scroll {
+    overflow: visible !important;
+    max-height: none !important;
   }
   .bravo-table-shell::before {
     display: none !important;
@@ -3132,11 +3219,21 @@ body {
     background: #f8fafc !important;
     border-bottom: 1px solid #cbd5e1 !important;
   }
+  .bravo-table thead {
+    display: table-header-group !important;
+  }
+  .bravo-table tfoot {
+    display: table-row-group !important;
+  }
+  .bravo-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
   .bravo-table thead th {
     position: static !important;
     background: #f1f5f9 !important;
     color: #0f172a !important;
-    border-bottom: 1.5px solid #94a3b8 !important;
+    border-bottom: 1.5px solid #475569 !important;
     border-inline-end: 1px solid #cbd5e1 !important;
     backdrop-filter: none !important;
   }
@@ -3154,13 +3251,13 @@ body {
   .bravo-table tfoot td {
     background: #e2e8f0 !important;
     color: #0f172a !important;
-    border-top: 2px solid #475569 !important;
+    border-top: 2px solid #0f172a !important;
     border-inline-end: 1px solid #cbd5e1 !important;
   }
   .bravo-code-chip {
     background: #f1f5f9 !important;
     border-color: #cbd5e1 !important;
-    color: #334155 !important;
+    color: #0f172a !important;
   }
   .bravo-curr-chip,
   .bravo-currency-badge {
@@ -3179,6 +3276,7 @@ body {
   }
   * {
     color-adjust: exact !important;
+    print-color-adjust: exact !important;
     -webkit-print-color-adjust: exact !important;
   }
 }

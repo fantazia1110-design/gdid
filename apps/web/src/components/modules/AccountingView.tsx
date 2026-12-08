@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildAccountingPackBundle, buildJournalVoucherBundle, deptLabel } from '@/lib/document-templates';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
 import {
   BravoSelect,
@@ -25,7 +26,7 @@ interface AcctBalance {
 }
 
 export function AccountingView() {
-  const { apiFetch, fmtMoney, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, locale, fmtMoney, fmtMoneyText, fmtNum, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter } = useApp();
   const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const [tab, setTab] = useState<'journals' | 'coa' | 'trial' | 'pnl' | 'bs' | 'cf' | 'periods'>('journals');
   const [mode, setMode] = useState<'full' | 'simplified'>('full');
@@ -167,8 +168,49 @@ export function AccountingView() {
                 { id: 'full', label: 'كامل (Double-Entry)' },
               ]}
             />
-            <button type="button" onClick={() => window.print()} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Icon3D name="printer" className="h-4 w-4" /> طباعة
+            <button
+              type="button"
+              onClick={() => void downloadExport('accounting', 'xlsx')}
+              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!data) {
+                  toast('جاري تحميل القوائم المالية...', 'info');
+                  return;
+                }
+                openPrintPreview(
+                  buildAccountingPackBundle(
+                    {
+                      activeTab: tab,
+                      accounts: data.accounts,
+                      journals: data.journals,
+                      trialBalance: data.trialBalance,
+                      incomeStatement: data.incomeStatement,
+                      balanceSheet: data.balanceSheet,
+                      cashFlow: data.cashFlow,
+                    },
+                    {
+                      companyName: user?.companyName || 'BRAVO ERP 2027',
+                      tenantSlug: user?.tenantSlug,
+                      printedBy: user?.fullName,
+                      departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                      currencyCode: activeCurrency,
+                      locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                      fmtMoneyText,
+                      fmtNum,
+                    }
+                  )
+                );
+              }}
+              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <Icon3D name="printer" className="h-4 w-4" /> طباعة / PDF
             </button>
             <button type="button" onClick={() => setJOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
               <Icon3D name="plus" size="sm" glow={false} /> قيد يومية جديد
@@ -252,6 +294,27 @@ export function AccountingView() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-num text-[11px] opacity-65">{String(j.entry_date).slice(0, 10)} · {j.created_by}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPrintPreview(
+                        buildJournalVoucherBundle(j, {
+                          companyName: user?.companyName || 'BRAVO ERP 2027',
+                          tenantSlug: user?.tenantSlug,
+                          printedBy: user?.fullName,
+                          departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                          currencyCode: activeCurrency,
+                          locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                          fmtMoneyText,
+                          fmtNum,
+                        })
+                      )
+                    }
+                    title="طباعة سند القيد (PDF / Excel)"
+                    className="bravo-btn bravo-btn-ghost rounded-lg px-2 py-1 text-[10.5px] font-bold inline-flex items-center gap-1 no-print"
+                  >
+                    <Icon3D name="printer" size="xs" glow={false} /> سند قيد
+                  </button>
                   {j.status === 'posted' && (
                     <button type="button" onClick={() => setRevModal({ id: j.id, entryNo: j.entry_no })} className="bravo-btn rounded-lg border border-amber-500/40 text-amber-300 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 no-print">
                       <Icon3D name="reset" size="xs" glow={false} /> عكس القيد

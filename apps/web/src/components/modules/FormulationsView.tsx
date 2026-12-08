@@ -12,6 +12,8 @@ import {
   type IndustrialDepartmentCode,
 } from '@bravo/core/client';
 import { useApp } from '../AppContext';
+import { buildFormulationBatchBundle, deptLabel } from '@/lib/document-templates';
+import { downloadXlsxFile } from '@/lib/print-engine';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
 import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
@@ -670,7 +672,7 @@ interface ItemOption {
 }
 
 export function FormulationsView() {
-  const { apiFetch, locale, rtl, fmtMoney, fmtNum, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
+  const { apiFetch, openPrintPreview, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
   const isLightTheme = visual.theme === 'light_professional';
   const isAr = locale === 'ar';
   const [deptFilter, setDeptFilter] = useState<string>(activeWorld || focusDepartment || 'all');
@@ -1110,11 +1112,54 @@ export function FormulationsView() {
     void openDetail(detFormula.id, targetKg);
   };
 
+  const makeBatchBundle = () => {
+    if (!detFormula || !detScaled) return null;
+    const tierMeta = detFormula.quality_tier
+      ? FORMULATION_QUALITY_TIERS[normalizeQualityTier(detFormula.quality_tier)]
+      : null;
+    const detWorldCfg = detFormula.department
+      ? WORLD_MAP[detFormula.department as IndustrialWorld]
+      : undefined;
+    return buildFormulationBatchBundle(
+      {
+        formula: detFormula,
+        qualityTierLabel: tierMeta?.labelAr,
+        accentHex: detWorldCfg?.hex,
+        scaled: detScaled,
+        steps: detSteps,
+        versions: detVersions,
+      },
+      {
+        companyName: user?.companyName || 'BRAVO ERP 2027',
+        tenantSlug: user?.tenantSlug,
+        printedBy: user?.fullName,
+        departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+        currencyCode: activeCurrency,
+        locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+        fmtMoneyText,
+        fmtNum,
+        fmtUnit,
+      }
+    );
+  };
+
+  const exportScaledXlsx = () => {
+    const b = makeBatchBundle();
+    if (!b || !b.xlsxSheets) return;
+    downloadXlsxFile(b.doc.fileName, b.xlsxSheets, {
+      title: b.doc.title,
+      company: user?.companyName || 'BRAVO ERP 2027',
+      creator: user?.fullName || 'BRAVO ERP 2027',
+    });
+    toast(isAr ? 'تم تصدير ورقة التشغيلة بصيغة Excel أصلي (.xlsx)' : 'Exported scaled batch sheet (.xlsx)', 'success');
+  };
+
   const exportScaledCsv = () => {
     if (!detFormula || !detScaled) return;
     const esc = (v: string | number) => {
       const s = String(v ?? '');
-      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
     };
     const headers = isAr
       ? ['الترتيب', 'الطور', 'كود المادة', 'المادة الخام', 'النسبة %', 'الوزن (جم)', 'الوزن (كجم)', 'الحجم (مل)', 'الحجم (لتر)', 'الكثافة', 'التكلفة']
@@ -1824,19 +1869,29 @@ export function FormulationsView() {
                 </button>
                 <button
                   type="button"
-                  onClick={exportScaledCsv}
-                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3.5 text-xs font-bold inline-flex items-center gap-1.5"
+                  onClick={exportScaledXlsx}
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <Icon3D name="download" size="sm" glow={false} />
-                  <span>{isAr ? 'تصدير CSV' : 'Export CSV'}</span>
+                  <span>{isAr ? 'Excel (.xlsx)' : 'Export XLSX'}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={exportScaledCsv}
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <span>CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const b = makeBatchBundle();
+                    if (b) openPrintPreview(b);
+                  }}
                   className="bravo-btn bravo-btn-primary rounded-xl h-9 px-4 text-xs inline-flex items-center gap-1.5"
                 >
                   <Icon3D name="printer" className="h-4 w-4" glow={false} />
-                  <span>{isAr ? 'طباعة PDF' : 'Print PDF'}</span>
+                  <span>{isAr ? 'طباعة / PDF' : 'Print / PDF'}</span>
                 </button>
               </div>
             )}

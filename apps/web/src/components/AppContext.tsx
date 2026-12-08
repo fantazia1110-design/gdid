@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bravoFetch } from '@/lib/static-preview';
+import type { PrintBundle } from '@/lib/print-engine';
 import {
   BUILTIN_UNITS,
   DEFAULT_NUMERAL_POLICY,
@@ -438,7 +439,10 @@ interface AppContextValue {
   toasts: ToastItem[];
   dismissToast: (id: string) => void;
   apiFetch: <T = unknown>(url: string, init?: RequestInit & { cacheKey?: string; skipWorldScope?: boolean }) => Promise<T>;
-  downloadExport: (dataset: string, format: 'xls' | 'csv') => Promise<void>;
+  downloadExport: (dataset: string, format?: 'xlsx' | 'xls' | 'csv') => Promise<void>;
+  activePrintBundle: PrintBundle | null;
+  openPrintPreview: (bundle: PrintBundle) => void;
+  closePrintPreview: () => void;
   completeLogin: (payload: {
     token?: string;
     user: SessionUser;
@@ -557,6 +561,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [tenantSwitchCounter, setTenantSwitchCounter] = useState(0);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; caption?: string } | null>(null);
+  const [activePrintBundle, setActivePrintBundle] = useState<PrintBundle | null>(null);
+  const openPrintPreview = useCallback((bundle: PrintBundle) => setActivePrintBundle(bundle), []);
+  const closePrintPreview = useCallback(() => setActivePrintBundle(null), []);
   const [globalSearch, setGlobalSearch] = useState('');
   const [focusDepartment, setFocusDepartment] = useState('all');
 
@@ -1655,7 +1662,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const downloadExport = useCallback(
-    async (dataset: string, format: 'xls' | 'csv') => {
+    async (dataset: string, format: 'xlsx' | 'xls' | 'csv' = 'xlsx') => {
       try {
         const headers: Record<string, string> = {};
         const tok = authTokenRef.current || readSafeStorage('session', SESSION_TOKEN_STORAGE_KEY);
@@ -1672,16 +1679,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `BRAVO_${dataset}${w ? `_${w}` : ''}_${user?.tenantSlug || 'report'}.${format}`;
+        const cd = res.headers.get('content-disposition') || '';
+        const cdMatch = cd.match(/filename="?([^";\n]+)"?/i);
+        const fallbackExt = format === 'csv' ? 'csv' : format === 'xls' ? 'xls' : 'xlsx';
+        const fileName = cdMatch?.[1] || `BRAVO_${dataset}${w ? `_${w}` : ''}_${user?.tenantSlug || 'report'}.${fallbackExt}`;
+        a.download = fileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        toast(
+          locale === 'ar'
+            ? `تم تنزيل الملف بنجاح (${fileName})`
+            : `Downloaded export (${fileName})`,
+          'success'
+        );
       } catch (e) {
         toast(e instanceof Error ? e.message : 'Export failed', 'error');
       }
     },
-    [toast, user?.tenantSlug]
+    [locale, toast, user?.tenantSlug]
   );
 
   const refreshAuth = useCallback(async () => {
@@ -2343,6 +2360,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       dismissToast,
       apiFetch,
       downloadExport,
+      activePrintBundle,
+      openPrintPreview,
+      closePrintPreview,
       completeLogin,
       refreshAuth,
       logoutUser,
@@ -2417,6 +2437,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       convertAmount,
       apiFetch,
       downloadExport,
+      activePrintBundle,
+      openPrintPreview,
+      closePrintPreview,
       setTheme,
       toast,
       dismissToast,

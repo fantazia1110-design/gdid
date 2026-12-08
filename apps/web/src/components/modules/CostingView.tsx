@@ -50,6 +50,8 @@ import {
 } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildCostingSheetBundle, deptLabel } from '@/lib/document-templates';
+import { downloadXlsxFile } from '@/lib/print-engine';
 import { WORLD_MAP, getWorldTitle, type IndustrialWorld } from '@/lib/worlds';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
 import {
@@ -483,6 +485,9 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
 export function CostingView() {
   const {
     apiFetch,
+    openPrintPreview,
+    user,
+    locale,
     fmtMoney,
     fmtMoneyText,
     fmtNum,
@@ -1652,39 +1657,75 @@ export function CostingView() {
     }
   };
 
+  const makeCostingBundle = () =>
+    buildCostingSheetBundle(
+      {
+        code: code || undefined,
+        name: name || 'دراسة تكلفة وتسعير',
+        orderSizeLabel: `${fmtNum(safeOrderSize, 2)} ${unitAr(orderUnit)}`,
+        totalOrderKg,
+        unitMeasureLabel: `${fmtNum(safeUnitWeightInput, 0)} ${itemMeasureLabel}`,
+        netUnits,
+        cartonsCount,
+        productUnitLabel,
+        packUnitLabel,
+        totalRawCost: ingCalc.totalRawCost,
+        totalOperatingAndPack: opCalc.totalOperatingAndPack,
+        wastePct,
+        wasteCost: opCalc.wasteCost,
+        taxPct,
+        taxAmount: opCalc.taxAmount,
+        unitCost,
+        grandTotalCost: opCalc.grandTotalCost,
+        sellingPrice: safeSellingPrice,
+        totalRevenue,
+        unitProfit,
+        netProfit,
+        marginPct,
+        breakEvenUnits,
+        outcome: outcome === 'loss' ? 'loss' : outcome === 'profit' ? 'profit' : 'breakeven',
+        badgeLabel: summaryTheme.badgeLabel,
+        breakdown: detailedBreakdown.map((b) => ({
+          label: b.label,
+          group: b.group,
+          amount: b.amount,
+        })),
+        ingredients: ingCalc.rows.map((r) => ({
+          name: r.name,
+          pct: r.pct,
+          qtyForOrderKg: r.qtyForOrderKg,
+          price: r.price,
+          priceUnitLabel: getUnitFull(r.priceUnit),
+          priceEquivPerKg: r.priceEquivPerKg,
+          costForOrder: r.costForOrder,
+        })),
+      },
+      {
+        companyName: user?.companyName || 'BRAVO ERP 2027',
+        tenantSlug: user?.tenantSlug,
+        printedBy: user?.fullName,
+        departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+        currencyCode: activeCurrency,
+        locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+        fmtMoneyText,
+        fmtNum,
+      }
+    );
+
+  const openCostingPrint = () => {
+    openPrintPreview(makeCostingBundle());
+  };
+
   const exportCsv = () => {
-    const rows: (string | number)[][] = [
-      ['البند', 'التكلفة للقطعة', 'التكلفة للطلبية', 'النسبة من إجمالي التكلفة %'],
-      ...detailedBreakdown.map((b) => [
-        b.label,
-        (netUnits > 0 ? b.amount / safeDivUnits : 0).toFixed(2),
-        b.amount.toFixed(2),
-        (opCalc.grandTotalCost > 0 ? (b.amount / opCalc.grandTotalCost) * 100 : 0).toFixed(2),
-      ]),
-      ['إجمالي تكلفة الطلبية', unitCost.toFixed(2), opCalc.grandTotalCost.toFixed(2), '100.00'],
-      ['إجمالي المبيعات (الإيراد)', safeSellingPrice.toFixed(2), totalRevenue.toFixed(2), '—'],
-      [outcome === 'loss' ? 'صافي الخسارة' : 'صافي الربح', unitProfit.toFixed(2), netProfit.toFixed(2), `${marginPct.toFixed(2)}%`],
-      [],
-      ['المواد الخام', 'النسبة %', 'الكمية (كجم)', 'السعر المدخل', 'وحدة السعر', 'المكافئ لكل كجم', 'التكلفة الإجمالية'],
-      ...ingCalc.rows.map((r) => [
-        r.name,
-        r.pct.toFixed(2),
-        r.qtyForOrderKg.toFixed(3),
-        r.price.toFixed(2),
-        getUnitFull(r.priceUnit),
-        r.priceEquivPerKg.toFixed(2),
-        r.costForOrder.toFixed(2),
-      ]),
-    ];
-    const csv = '\uFEFF' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `costing-${(code || name || 'formula').replace(/[^\w\u0600-\u06FF-]+/g, '-')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast('تم تصدير ملف CSV (متوافق مع Excel)', 'success');
+    const b = makeCostingBundle();
+    if (b.xlsxSheets) {
+      downloadXlsxFile(b.doc.fileName, b.xlsxSheets, {
+        title: b.doc.title,
+        company: user?.companyName || 'BRAVO ERP 2027',
+        creator: user?.fullName || 'BRAVO ERP 2027',
+      });
+      toast('تم تصدير دراسة التكلفة إلى Excel أصلي (.xlsx — ورقتا عمل)', 'success');
+    }
   };
 
   // ==================== BREAKDOWN & CHARTS DATA ====================
@@ -2036,12 +2077,12 @@ export function CostingView() {
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={openCostingPrint}
               className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>PDF</span>
+              <span>PDF / طباعة</span>
             </button>
           </div>
         }
@@ -3907,11 +3948,11 @@ export function CostingView() {
                 style={{ background: summaryTheme.grad, borderColor: summaryTheme.deep }}
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                <span>تصدير Excel (CSV)</span>
+                <span>تصدير Excel (.xlsx)</span>
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={openCostingPrint}
                 className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110"
                 style={{ background: summaryTheme.card, borderColor: summaryTheme.deep }}
               >

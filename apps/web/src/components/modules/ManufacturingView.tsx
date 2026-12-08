@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { getQualityTierLabel } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildManufacturingOrderBundle, deptLabel } from '@/lib/document-templates';
 import { ConfirmDeleteModal, DataTable, DeptBadge, Modal, QualityTierBadge, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
 
 interface MoRow {
@@ -19,7 +20,7 @@ const sumStr = (...vals: (string | number | null | undefined)[]) =>
   vals.reduce<number>((a, v) => a + (Number(v) || 0), 0);
 
 export function ManufacturingView() {
-  const { apiFetch, locale, fmtMoney, fmtNum, fmtUnit, containerUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter, activeWorld } = useApp();
+  const { apiFetch, openPrintPreview, user, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, containerUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter, activeWorld } = useApp();
   const [orders, setOrders] = useState<MoRow[]>([]);
   const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
@@ -303,8 +304,27 @@ export function ManufacturingView() {
                     <Icon3D name="toast_error" className="h-4 w-4" glow={false} /> إلغاء وتحرير الحجز
                   </button>
                 )}
-                <button type="button" onClick={() => window.print()} className="bravo-btn rounded-lg border px-2.5 py-1.5 font-bold inline-flex items-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة التقرير
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPrintPreview(
+                      buildManufacturingOrderBundle(detail, {
+                        companyName: user?.companyName || 'BRAVO ERP 2027',
+                        tenantSlug: user?.tenantSlug,
+                        printedBy: user?.fullName,
+                        departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                        currencyCode: activeCurrency,
+                        locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                        fmtMoneyText,
+                        fmtNum,
+                        fmtUnit,
+                      })
+                    )
+                  }
+                  className="bravo-btn rounded-lg border px-2.5 py-1.5 font-bold inline-flex items-center gap-1"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                >
+                  <Icon3D name="printer" className="h-4 w-4" glow={false} /> طباعة PDF / Excel
                 </button>
                 <RowActionButtons
                   size="sm"
@@ -325,8 +345,35 @@ export function ManufacturingView() {
                 className="rounded-xl border border-amber-400/50 p-4 space-y-2 text-white shadow-sm"
                 style={{ background: 'linear-gradient(135deg, #b45309 0%, #92400e 55%, #78350f 100%)' }}
               >
-                <div className="font-extrabold text-white flex items-center gap-1.5">
-                  <Icon3D name="alert" className="h-5 w-5" glow={false} /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-extrabold text-white flex items-center gap-1.5">
+                    <Icon3D name="alert" className="h-5 w-5" glow={false} /> قائمة النواقص القابلة للطباعة ({detail.shortages.length} صنف)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPrintPreview(
+                        buildManufacturingOrderBundle(
+                          detail,
+                          {
+                            companyName: user?.companyName || 'BRAVO ERP 2027',
+                            tenantSlug: user?.tenantSlug,
+                            printedBy: user?.fullName,
+                            departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                            currencyCode: activeCurrency,
+                            locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                            fmtMoneyText,
+                            fmtNum,
+                            fmtUnit,
+                          },
+                          true
+                        )
+                      )
+                    }
+                    className="bravo-btn bg-white text-slate-900 rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 no-print"
+                  >
+                    <Icon3D name="printer" size="xs" glow={false} /> طباعة النواقص PDF
+                  </button>
                 </div>
                 {detail.shortages.map((s) => (
                   <div key={s.item_id} className="flex justify-between border-t border-white/20 pt-1.5 text-white/95">

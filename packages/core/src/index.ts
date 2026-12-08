@@ -11,3 +11,4 @@ export * from './accounting';
 export * from './settings-registry';
 export * from './localization';
 export * from './schemas';
+export * from './spreadsheet';

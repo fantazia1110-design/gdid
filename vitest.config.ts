@@ -11,10 +11,11 @@ export default defineConfig({
     fileParallelism: false,
   },
   resolve: {
-    alias: {
-      '@bravo/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
-      '@bravo/db': path.resolve(__dirname, 'packages/db/src/index.ts'),
-      '@bravo/services': path.resolve(__dirname, 'packages/services/src/index.ts'),
-    },
+    alias: [
+      { find: '@bravo/core/client', replacement: path.resolve(__dirname, 'packages/core/src/client.ts') },
+      { find: '@bravo/core', replacement: path.resolve(__dirname, 'packages/core/src/index.ts') },
+      { find: '@bravo/db', replacement: path.resolve(__dirname, 'packages/db/src/index.ts') },
+      { find: '@bravo/services', replacement: path.resolve(__dirname, 'packages/services/src/index.ts') },
+    ],
   },
 });

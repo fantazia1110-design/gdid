@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildInvoiceBundle, deptLabel } from '@/lib/document-templates';
+import { downloadXlsxFile, executePrintDocument, loadPrintProfile } from '@/lib/print-engine';
 import {
   BravoSelect,
   ConfirmDeleteModal,
@@ -40,7 +42,7 @@ const INV_TYPE_LABELS: Record<string, string> = {
 };
 
 export function SalesView() {
-  const { apiFetch, user, fmtMoney, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
   const [typeFilter, setTypeFilter] = useState('all');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -48,7 +50,7 @@ export function SalesView() {
   const [limit, setLimit] = useState(50);
   const [invPagination, setInvPagination] = useState<ServerPaginationMeta | null>(null);
   const [rows, setRows] = useState<InvRow[]>([]);
-  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
+  const [customers, setCustomers] = useState<{ id: string; name: string; phone?: string; email?: string; tax_id?: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
   const [products, setProducts] = useState<{ id: string; code: string; name_ar: string; sale_price: string; qty_available: string; uom_code: string }[]>([]);
 
@@ -77,7 +79,7 @@ export function SalesView() {
       if (debouncedSearch) sp.set('q', debouncedSearch);
       const [sRes, cRes, iRes] = await Promise.all([
         apiFetch<{ invoices: InvRow[]; pagination?: { invoices?: ServerPaginationMeta } }>(`/api/v1/sales?${sp.toString()}`),
-        apiFetch<{ partners: { id: string; name: string }[] }>('/api/v1/partners?type=customer&limit=200'),
+        apiFetch<{ partners: { id: string; name: string; phone?: string; email?: string; tax_id?: string }[] }>('/api/v1/partners?type=customer&limit=200'),
         apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; sale_price: string; item_type: string; qty_available: string; uom_code: string }[] }>('/api/v1/inventory?limit=200'),
       ]);
       setRows(sRes.invoices || []);
@@ -179,6 +181,33 @@ export function SalesView() {
     }
   };
 
+  const makeInvoiceBundle = (inv: InvRow) => {
+    const partner = customers.find((c) => c.id === inv.partner_id);
+    return buildInvoiceBundle(
+      {
+        ...inv,
+        partner_phone: partner?.phone,
+        partner_email: partner?.email,
+        partner_tax_id: partner?.tax_id,
+      },
+      {
+        companyName: user?.companyName || 'BRAVO ERP 2027',
+        tenantSlug: user?.tenantSlug,
+        printedBy: user?.fullName,
+        departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+        currencyCode: inv.currency_code || activeCurrency,
+        locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+        fmtMoneyText,
+        fmtNum,
+        fmtUnit,
+      }
+    );
+  };
+
+  const openInvoiceStudio = (inv: InvRow) => {
+    openPrintPreview(makeInvoiceBundle(inv));
+  };
+
   return (
     <div className="space-y-5">
       <SectionHeader
@@ -186,9 +215,14 @@ export function SalesView() {
         subtitle="الفواتير وعروض الأسعار والمرتجعات"
         icon={<Icon3D name="sales" className="h-7 w-7" />}
         actions={
-          <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
-            <Icon3D name="plus" size="sm" glow={false} /> فاتورة / عرض سعر جديد
-          </button>
+          <>
+            <button type="button" onClick={() => void downloadExport('sales', 'xlsx')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
+            </button>
+            <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
+              <Icon3D name="plus" size="sm" glow={false} /> فاتورة / عرض سعر جديد
+            </button>
+          </>
         }
       />
 
@@ -224,6 +258,7 @@ export function SalesView() {
       <DataTable
         rows={rows}
         enablePrint
+        exportTitle="المبيعات والفواتير"
         columns={[
           { key: 'no', header: 'الرقم', render: (r) => <span className="font-num font-bold">{r.invoice_no}</span> },
           { key: 'tp', header: 'النوع', render: (r) => <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold">{INV_TYPE_LABELS[r.invoice_type] || r.invoice_type}</span> },
@@ -240,12 +275,12 @@ export function SalesView() {
                 <div className="inline-flex flex-wrap items-center justify-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setPrintInv(r)}
-                    title="معاينة وطباعة"
+                    onClick={() => openInvoiceStudio(r)}
+                    title="معاينة وطباعة الفاتورة (PDF / حراري / Excel)"
                     className="bravo-btn bravo-btn-ghost inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[10.5px] font-extrabold whitespace-nowrap"
                   >
-                    <Icon3D name="eye" size="xs" glow={false} />
-                    <span>طباعة</span>
+                    <Icon3D name="printer" size="xs" glow={false} />
+                    <span>طباعة / PDF</span>
                   </button>
                   {['sales', 'tax_invoice'].includes(r.invoice_type) && rem > 0.01 && r.partner_id && (
                     <button
@@ -380,8 +415,45 @@ export function SalesView() {
                 </table>
               </div>
             </div>
-            <div className="flex justify-end no-print">
-              <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2 inline-flex items-center gap-1.5">
+            <div className="flex flex-wrap justify-end gap-2 no-print">
+              <button
+                type="button"
+                onClick={() => {
+                  const b = makeInvoiceBundle(printInv);
+                  if (b.xlsxSheets) {
+                    downloadXlsxFile(b.doc.fileName, b.xlsxSheets, { title: b.doc.title, company: user?.companyName });
+                    toast(`تم تنزيل الفاتورة بصيغة Excel (${b.doc.fileName}.xlsx)`, 'success');
+                  }
+                }}
+                className="bravo-btn rounded-xl border px-3.5 py-2 font-bold inline-flex items-center gap-1.5"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const b = makeInvoiceBundle(printInv);
+                  setPrintInv(null);
+                  openPrintPreview(b);
+                }}
+                className="bravo-btn rounded-xl border px-3.5 py-2 font-bold inline-flex items-center gap-1.5"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <Icon3D name="eye" className="h-4 w-4" glow={false} /> معاينة وتخصيص
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const b = makeInvoiceBundle(printInv);
+                  void executePrintDocument(b.doc, {
+                    paper: b.doc.defaultPaper || 'a4-portrait',
+                    profile: loadPrintProfile(user?.tenantSlug),
+                    stamp: b.doc.defaultStamp,
+                  });
+                }}
+                className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2 inline-flex items-center gap-1.5"
+              >
                 <Icon3D name="printer" className="h-4 w-4" /> طباعة / حفظ PDF
               </button>
             </div>

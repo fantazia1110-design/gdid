@@ -1,6 +1,6 @@
 'use client';
 
-import { convertUnit as coreConvertUnit, type UnitDefinition } from '@bravo/core/client';
+import { buildSafeUtf8Csv, buildXlsxWorkbook, convertUnit as coreConvertUnit, type ExcelSheetDef, type UnitDefinition } from '@bravo/core/client';
 
 export const IS_STATIC_PREVIEW = process.env.NEXT_PUBLIC_STATIC_PREVIEW === '1';
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -784,37 +784,238 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
     }
   }
 
-  // Export CSV / Excel
+  // Export CSV / Genuine Excel (.xlsx)
   if (path === '/api/v1/reports/export') {
-    const dataset = u.searchParams.get('dataset') || 'products';
+    const dataset = (u.searchParams.get('dataset') || 'products').toLowerCase();
+    const rawFmt = (u.searchParams.get('format') || 'xlsx').toLowerCase();
+    const format = rawFmt === 'csv' ? 'csv' : 'xlsx';
     const wKey = world || 'detergents';
-    const rep = (tenant.worlds[wKey]?.reports || {}) as Record<string, Array<Record<string, string | number>>>;
-    const inv = (tenant.worlds[wKey]?.inventory || {}) as { items?: Array<Record<string, string | number>> };
-    let headers: string[] = [];
-    let rows: (string | number)[][] = [];
-    if (dataset === 'inventory') {
-      headers = ['الكود', 'الصنف', 'القسم', 'النوع', 'الوحدة', 'المتاح', 'التكلفة', 'سعر البيع'];
-      rows = (inv.items || []).map((i) => [
-        i.code, i.name_ar, i.department, i.item_type, i.uom_code, i.available_qty, i.purchase_price, i.sale_price,
-      ]);
-    } else if (dataset === 'formulas') {
-      headers = ['الكود', 'التركيبة', 'القسم', 'الإصدار', 'حجم التشغيلة', 'تكلفة الكيلو'];
-      rows = (rep.formulaCosts || []).map((f) => [
-        f.code, f.name_ar, f.department, f.current_version, f.base_batch_size_kg, f.cost_per_kg,
-      ]);
+    const wData = tenant.worlds[wKey] || {};
+    const rep = (wData.reports || {}) as Record<string, Array<Record<string, string | number>>>;
+    const inv = (wData.inventory || {}) as { items?: Array<Record<string, string | number>> };
+    const sales = (wData.sales || {}) as { invoices?: Array<Record<string, string | number>> };
+    const purch = (wData.purchasing || {}) as { orders?: Array<Record<string, string | number>> };
+    const mfg = (wData.manufacturing || {}) as { orders?: Array<Record<string, string | number>> };
+    const qcD = (wData.qc || {}) as { inspections?: Array<Record<string, string | number>> };
+    const num = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+    const sub = `${tenantSlug} · ${wKey} · ${new Date().toISOString().slice(0, 10)}`;
+
+    const sheets: ExcelSheetDef[] = [];
+    const addInv = () => sheets.push({
+      name: 'تقييم المخزون',
+      title: 'تقرير تقييم المخزون والأصناف',
+      subtitle: sub,
+      accentHex: '#0284c7',
+      columns: [
+        { header: 'الكود', format: 'center', total: 'الإجمالي' },
+        { header: 'الصنف', format: 'text', minWidth: 26 },
+        { header: 'القسم', format: 'center' },
+        { header: 'النوع', format: 'center' },
+        { header: 'الوحدة', format: 'center' },
+        { header: 'المتاح', format: 'qty', total: 'sum' },
+        { header: 'التكلفة', format: 'currency' },
+        { header: 'سعر البيع', format: 'currency' },
+      ],
+      rows: (inv.items || []).map((i) => [
+        String(i.code || ''), String(i.name_ar || ''), String(i.department || ''), String(i.item_type || ''),
+        String(i.uom_code || ''), num(i.qty_available ?? i.available_qty), num(i.avg_cost ?? i.purchase_price), num(i.sale_price),
+      ]),
+    });
+    const addFormulas = () => sheets.push({
+      name: 'تكلفة التركيبات',
+      title: 'دليل التركيبات والأسعار',
+      subtitle: sub,
+      accentHex: '#0284c7',
+      columns: [
+        { header: 'الكود', format: 'center' },
+        { header: 'التركيبة', format: 'text', minWidth: 26 },
+        { header: 'القسم', format: 'center' },
+        { header: 'الإصدار', format: 'integer' },
+        { header: 'حجم التشغيلة (كجم)', format: 'qty' },
+        { header: 'تكلفة الكيلو', format: 'currency' },
+      ],
+      rows: (rep.formulaCosts || []).map((f) => [
+        String(f.code || ''), String(f.name_ar || ''), String(f.department || ''),
+        num(f.current_version), num(f.base_batch_size_kg), num(f.cost_per_kg),
+      ]),
+    });
+    const addProducts = () => sheets.push({
+      name: 'ربحية المنتجات',
+      title: 'ربحية المنتجات والأقسام',
+      subtitle: sub,
+      accentHex: '#059669',
+      columns: [
+        { header: 'الكود', format: 'center', total: 'الإجمالي' },
+        { header: 'المنتج', format: 'text', minWidth: 26 },
+        { header: 'القسم', format: 'center' },
+        { header: 'الكمية المباعة', format: 'qty', total: 'sum' },
+        { header: 'الإيراد', format: 'currency', total: 'sum' },
+        { header: 'الربح', format: 'currency', total: 'sum' },
+        { header: 'الهامش %', format: 'percent' },
+      ],
+      rows: (rep.productProfit || []).map((p) => [
+        String(p.code || ''), String(p.name_ar || ''), String(p.department || ''),
+        num(p.qty_sold), num(p.total_revenue), num(p.total_profit), num(p.margin_pct),
+      ]),
+    });
+    const addVariance = () => sheets.push({
+      name: 'انحراف التصنيع',
+      title: 'انحراف تكاليف التصنيع',
+      subtitle: sub,
+      accentHex: '#2563eb',
+      columns: [
+        { header: 'رقم الأمر', format: 'center', total: 'الإجمالي' },
+        { header: 'التركيبة', format: 'text', minWidth: 24 },
+        { header: 'المخطط', format: 'currency', total: 'sum' },
+        { header: 'الفعلي', format: 'currency', total: 'sum' },
+        { header: 'الانحراف', format: 'currency', total: 'sum' },
+        { header: 'النسبة %', format: 'percent' },
+        { header: 'الحالة', format: 'center' },
+      ],
+      rows: (rep.moVariance || []).map((m) => [
+        String(m.order_no || ''), String(m.formula_name_ar || ''), num(m.plannedTotal),
+        num(m.actualTotal), num(m.varianceAmount), num(m.variancePct), String(m.status || ''),
+      ]),
+    });
+    const addCustomers = () => sheets.push({
+      name: 'ربحية العملاء',
+      title: 'تقرير العملاء والربحية',
+      subtitle: sub,
+      accentHex: '#7c3aed',
+      columns: [
+        { header: 'الكود', format: 'center', total: 'الإجمالي' },
+        { header: 'العميل', format: 'text', minWidth: 24 },
+        { header: 'الدولة', format: 'center' },
+        { header: 'الفواتير', format: 'integer', total: 'sum' },
+        { header: 'الإيراد', format: 'currency', total: 'sum' },
+        { header: 'الربح', format: 'currency', total: 'sum' },
+      ],
+      rows: (rep.customerProfit || []).map((c) => [
+        String(c.code || ''), String(c.name || ''), String(c.country_code || ''),
+        num(c.invoice_count), num(c.revenue), num(c.profit),
+      ]),
+    });
+    const addRaw = () => sheets.push({
+      name: 'استهلاك الخامات',
+      title: 'استهلاك المواد الخام',
+      subtitle: sub,
+      accentHex: '#d97706',
+      columns: [
+        { header: 'الكود', format: 'center', total: 'الإجمالي' },
+        { header: 'المادة', format: 'text', minWidth: 24 },
+        { header: 'الوحدة', format: 'center' },
+        { header: 'المستهلك', format: 'qty', total: 'sum' },
+        { header: 'التكلفة', format: 'currency', total: 'sum' },
+      ],
+      rows: (rep.rawConsumed || []).map((r) => [
+        String(r.code || ''), String(r.name_ar || ''), String(r.uom_code || ''),
+        num(r.total_qty), num(r.total_cost),
+      ]),
+    });
+
+    if (dataset === 'all') {
+      addProducts(); addInv(); addFormulas(); addVariance(); addRaw(); addCustomers();
+    } else if (dataset === 'inventory') addInv();
+    else if (dataset === 'formulas') addFormulas();
+    else if (dataset === 'variance') addVariance();
+    else if (dataset === 'customers') addCustomers();
+    else if (dataset === 'raw_consumed') addRaw();
+    else if (dataset === 'sales') {
+      sheets.push({
+        name: 'الفواتير',
+        title: 'سجل المبيعات والفواتير',
+        subtitle: sub,
+        accentHex: '#059669',
+        columns: [
+          { header: 'الرقم', format: 'center', total: 'الإجمالي' },
+          { header: 'النوع', format: 'center' },
+          { header: 'العميل', format: 'text', minWidth: 24 },
+          { header: 'الإجمالي', format: 'currency', total: 'sum' },
+          { header: 'المدفوع', format: 'currency', total: 'sum' },
+          { header: 'الحالة', format: 'center' },
+          { header: 'التاريخ', format: 'date' },
+        ],
+        rows: (sales.invoices || []).map((i) => [
+          String(i.invoice_no || ''), String(i.invoice_type || ''), String(i.partner_name || ''),
+          num(i.total), num(i.paid_amount), String(i.status || ''), String(i.issued_at || '').slice(0, 10),
+        ]),
+      });
+    } else if (dataset === 'purchasing') {
+      sheets.push({
+        name: 'أوامر الشراء',
+        title: 'سجل أوامر الشراء',
+        subtitle: sub,
+        accentHex: '#0d9488',
+        columns: [
+          { header: 'رقم PO', format: 'center', total: 'الإجمالي' },
+          { header: 'المورد', format: 'text', minWidth: 24 },
+          { header: 'المستودع', format: 'text' },
+          { header: 'الإجمالي', format: 'currency', total: 'sum' },
+          { header: 'الحالة', format: 'center' },
+        ],
+        rows: (purch.orders || []).map((o) => [
+          String(o.po_no || ''), String(o.supplier_name || ''), String(o.warehouse_name_ar || ''), num(o.total), String(o.status || ''),
+        ]),
+      });
+    } else if (dataset === 'manufacturing') {
+      sheets.push({
+        name: 'أوامر التصنيع',
+        title: 'سجل أوامر التصنيع',
+        subtitle: sub,
+        accentHex: '#2563eb',
+        columns: [
+          { header: 'رقم الأمر', format: 'center' },
+          { header: 'التركيبة', format: 'text', minWidth: 24 },
+          { header: 'الوزن (كجم)', format: 'qty', total: 'sum' },
+          { header: 'الحالة', format: 'center' },
+        ],
+        rows: (mfg.orders || []).map((o) => [
+          String(o.order_no || ''), String(o.formula_name_ar || ''), num(o.planned_weight_kg), String(o.status || ''),
+        ]),
+      });
+    } else if (dataset === 'qc') {
+      sheets.push({
+        name: 'فحوصات الجودة',
+        title: 'سجل مراقبة الجودة QC',
+        subtitle: sub,
+        accentHex: '#0d9488',
+        columns: [
+          { header: 'رقم الفحص', format: 'center' },
+          { header: 'الصنف', format: 'text', minWidth: 24 },
+          { header: 'التشغيلة', format: 'center' },
+          { header: 'الحالة', format: 'center' },
+        ],
+        rows: (qcD.inspections || []).map((q) => [
+          String(q.inspection_no || ''), String(q.item_name_ar || ''), String(q.lot_number || ''), String(q.status || ''),
+        ]),
+      });
     } else {
-      headers = ['الكود', 'المنتج', 'القسم', 'الكمية المباعة', 'الإيراد', 'الربح', 'الهامش %'];
-      rows = (rep.productProfit || []).map((p) => [
-        p.code, p.name_ar, p.department, p.qty_sold, p.total_revenue, p.total_profit, p.margin_pct,
-      ]);
+      addProducts();
     }
+
     const suffix = world ? `_${world}` : '';
-    const csv = buildCsv(headers, rows);
-    return new Response(csv, {
+    if (format === 'csv') {
+      const s0 = sheets[0];
+      const hdrs = s0.columns.map((c) => (typeof c === 'string' ? c : c.header));
+      const flat = s0.rows.map((r) => r.map((c) => (typeof c === 'object' && c !== null && 'value' in c ? c.value : c)));
+      const csv = buildSafeUtf8Csv(hdrs, flat);
+      return new Response(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="BRAVO_${dataset}${suffix}_${tenantSlug}.csv"`,
+        },
+      });
+    }
+
+    const bytes = buildXlsxWorkbook({ title: sheets[0].title || dataset, company: tenantSlug, sheets });
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    return new Response(copy, {
       status: 200,
       headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="BRAVO_${dataset}${suffix}_${tenantSlug}.csv"`,
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="BRAVO_${dataset}${suffix}_${tenantSlug}.xlsx"`,
       },
     });
   }

@@ -11,6 +11,7 @@ const cspDirectives = [
   "font-src 'self' data:",
   "connect-src 'self' https: wss:",
   "worker-src 'self'",
+  "frame-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

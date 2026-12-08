@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildPosReceiptBundle, deptLabel } from '@/lib/document-templates';
+import { executePrintDocument, loadPrintProfile, type PaperFormat } from '@/lib/print-engine';
 import { DeptBadge, FullFrameImage, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
 
 interface PosProduct {
@@ -24,7 +26,7 @@ interface CartLine {
 }
 
 export function PosView() {
-  const { apiFetch, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, toast, tenantSwitchCounter, user, activeWorld } = useApp();
+  const { apiFetch, openPrintPreview, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, toast, tenantSwitchCounter, user, activeWorld } = useApp();
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [dept, setDept] = useState<string>('all');
   const [warehouseId, setWarehouseId] = useState('');
@@ -45,7 +47,19 @@ export function PosView() {
   const [payMethod, setPayMethod] = useState<'cash' | 'card' | 'transfer'>('cash');
   const [discountPct, setDiscountPct] = useState(0);
   const [taxPct] = useState(14);
-  const [receipt, setReceipt] = useState<{ invoiceNo: string; total: string; lines: CartLine[]; method: string } | null>(null);
+  const [receipt, setReceipt] = useState<{
+    invoiceNo: string;
+    total: string;
+    subtotal: number;
+    discountPct: number;
+    discountAmt: number;
+    taxPct: number;
+    taxAmt: number;
+    issuedAt: string;
+    shiftNo?: string;
+    lines: CartLine[];
+    method: string;
+  } | null>(null);
   const [shiftModal, setShiftModal] = useState<'open' | 'close' | null>(null);
   const [cashVal, setCashVal] = useState('2000');
 
@@ -127,7 +141,19 @@ export function PosView() {
           })),
         }),
       });
-      setReceipt({ invoiceNo: res.invoiceNo, total: res.total || total.toFixed(2), lines: [...cart], method: payMethod });
+      setReceipt({
+        invoiceNo: res.invoiceNo,
+        total: res.total || total.toFixed(2),
+        subtotal,
+        discountPct,
+        discountAmt,
+        taxPct,
+        taxAmt: tax,
+        issuedAt: new Date().toISOString(),
+        shiftNo: activeShift?.shift_no,
+        lines: [...cart],
+        method: payMethod,
+      });
       setCart([]);
       toast(`تم إتمام البيع ${res.invoiceNo} وخصم المخزون وترحيل القيد!`, 'success');
       void load();
@@ -526,21 +552,112 @@ export function PosView() {
                 </tfoot>
               </table>
             </div>
-            <div className="flex gap-2 no-print">
-              <button
-                type="button"
-                onClick={() => setReceipt(null)}
-                className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2.5 font-bold"
-              >
-                إغلاق
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="bravo-btn bravo-btn-primary flex-1 rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5"
-              >
-                <Icon3D name="printer" className="h-4 w-4" /> طباعة الإيصال
-              </button>
+            <div className="space-y-2 no-print">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const b = buildPosReceiptBundle(
+                      {
+                        invoiceNo: receipt.invoiceNo,
+                        method: receipt.method,
+                        issuedAt: receipt.issuedAt,
+                        cashierName: user?.fullName,
+                        shiftNo: receipt.shiftNo,
+                        subtotal: receipt.subtotal,
+                        discountPct: receipt.discountPct,
+                        discountAmt: receipt.discountAmt,
+                        taxPct: receipt.taxPct,
+                        taxAmt: receipt.taxAmt,
+                        total: receipt.total,
+                        lines: receipt.lines.map((l) => ({
+                          name: l.item.name_ar,
+                          code: l.item.code,
+                          qty: l.qty,
+                          unitPrice: Number(l.item.sale_price),
+                          uomCode: l.item.uom_code,
+                        })),
+                      },
+                      {
+                        companyName: user?.companyName || 'BRAVO ERP 2027',
+                        tenantSlug: user?.tenantSlug,
+                        printedBy: user?.fullName,
+                        departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                        currencyCode: activeCurrency,
+                        locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                        fmtMoneyText,
+                        fmtNum,
+                        fmtUnit,
+                      },
+                      'thermal-80'
+                    );
+                    void executePrintDocument(b.doc, {
+                      paper: 'thermal-80',
+                      profile: loadPrintProfile(user?.tenantSlug),
+                      stamp: 'paid',
+                    });
+                  }}
+                  className="bravo-btn bravo-btn-primary flex-1 rounded-xl py-2.5 inline-flex items-center justify-center gap-1.5"
+                >
+                  <Icon3D name="printer" className="h-4 w-4" /> طباعة حراري 80mm
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['thermal-58', 'a4-portrait'] as PaperFormat[]).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => {
+                      const b = buildPosReceiptBundle(
+                        {
+                          invoiceNo: receipt.invoiceNo,
+                          method: receipt.method,
+                          issuedAt: receipt.issuedAt,
+                          cashierName: user?.fullName,
+                          shiftNo: receipt.shiftNo,
+                          subtotal: receipt.subtotal,
+                          discountPct: receipt.discountPct,
+                          discountAmt: receipt.discountAmt,
+                          taxPct: receipt.taxPct,
+                          taxAmt: receipt.taxAmt,
+                          total: receipt.total,
+                          lines: receipt.lines.map((l) => ({
+                            name: l.item.name_ar,
+                            code: l.item.code,
+                            qty: l.qty,
+                            unitPrice: Number(l.item.sale_price),
+                            uomCode: l.item.uom_code,
+                          })),
+                        },
+                        {
+                          companyName: user?.companyName || 'BRAVO ERP 2027',
+                          tenantSlug: user?.tenantSlug,
+                          printedBy: user?.fullName,
+                          departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                          currencyCode: activeCurrency,
+                          locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                          fmtMoneyText,
+                          fmtNum,
+                          fmtUnit,
+                        },
+                        fmt
+                      );
+                      setReceipt(null);
+                      openPrintPreview(b);
+                    }}
+                    className="bravo-btn bravo-btn-ghost rounded-xl py-2 text-[11px] font-bold"
+                  >
+                    {fmt === 'thermal-58' ? 'معاينة 58mm' : 'PDF / A4'}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setReceipt(null)}
+                  className="bravo-btn bravo-btn-ghost rounded-xl py-2 text-[11px] font-bold"
+                >
+                  إغلاق
+                </button>
+              </div>
             </div>
           </div>
         )}

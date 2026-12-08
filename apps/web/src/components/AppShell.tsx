@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -21,6 +22,8 @@ import {
   getCurrencyRegion,
   getCurrencyVisual,
 } from '@/lib/currency-meta';
+
+const DocumentPrintModal = dynamic(() => import('./DocumentPrintModal'), { ssr: false });
 
 interface NavItem {
   id: NavSectionId;
@@ -106,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     switchTenant,
     globalSearch,
     setGlobalSearch,
+    activePrintBundle,
   } = useApp();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -1970,6 +1974,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Global Lazy-Loaded Isolated Print, Invoice, Thermal Receipt, PDF & Excel Studio */}
+      {activePrintBundle && <DocumentPrintModal />}
     </div>
   );
 }

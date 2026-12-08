@@ -1,4 +1,4 @@
-import { add, comparePlannedVsActual, hasPermission, mul, roundMoney, sub, toDec } from '@bravo/core';
+import { add, buildSafeUtf8Csv, comparePlannedVsActual, hasPermission, mul, roundMoney, sub, toDec } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { getDashboardCache } from './cache';
 import { openVerifiedTenant, requirePerm, type AuthContext } from './context';
@@ -537,9 +537,5 @@ export function buildExcelSpreadsheetXml(
 }
 
 export function buildUtf8Csv(headers: string[], rows: (string | number | null | undefined)[][]): string {
-  const esc = (v: unknown) => {
-    const s = String(v ?? '');
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return '\uFEFF' + [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');
+  return buildSafeUtf8Csv(headers, rows);
 }

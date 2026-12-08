@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildPartnerStatementBundle, deptLabel } from '@/lib/document-templates';
+import { downloadXlsxFile } from '@/lib/print-engine';
 import {
   BravoSelect,
   ConfirmDeleteModal,
@@ -24,7 +26,7 @@ interface PartnerRow {
 }
 
 export function PartnersView() {
-  const { apiFetch, downloadExport, fmtMoney, fmtNum, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, toast, tenantSwitchCounter } = useApp();
   const [kind, setKind] = useState('all');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -112,8 +114,8 @@ export function PartnersView() {
         icon={<Icon3D name="partners" className="h-7 w-7" />}
         actions={
           <>
-            <button type="button" onClick={() => void downloadExport('customers', 'xls')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel
+            <button type="button" onClick={() => void downloadExport('customers', 'xlsx')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
               <Icon3D name="plus" size="sm" glow={false} /> عميل / مورد جديد
@@ -311,10 +313,50 @@ export function PartnersView() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-1 no-print">
+            <div className="flex flex-wrap justify-end gap-2 pt-1 no-print">
               <button type="button" onClick={() => setStmt(null)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إغلاق</button>
-              <button type="button" onClick={() => window.print()} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 inline-flex items-center gap-1.5">
-                <Icon3D name="printer" className="h-4 w-4" /> طباعة كشف الحساب
+              <button
+                type="button"
+                onClick={() => {
+                  const b = buildPartnerStatementBundle(stmt, {
+                    companyName: user?.companyName || 'BRAVO ERP 2027',
+                    tenantSlug: user?.tenantSlug,
+                    printedBy: user?.fullName,
+                    departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                    currencyCode: activeCurrency,
+                    locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                    fmtMoneyText,
+                    fmtNum,
+                  });
+                  if (b.xlsxSheets) {
+                    downloadXlsxFile(b.doc.fileName, b.xlsxSheets, { title: b.doc.title, company: user?.companyName });
+                    toast(`تم تصدير كشف الحساب بصيغة Excel (3 أوراق عمل)`, 'success');
+                  }
+                }}
+                className="bravo-btn rounded-xl border px-3.5 py-2 font-bold inline-flex items-center gap-1.5"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const b = buildPartnerStatementBundle(stmt, {
+                    companyName: user?.companyName || 'BRAVO ERP 2027',
+                    tenantSlug: user?.tenantSlug,
+                    printedBy: user?.fullName,
+                    departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                    currencyCode: activeCurrency,
+                    locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                    fmtMoneyText,
+                    fmtNum,
+                  });
+                  setStmt(null);
+                  openPrintPreview(b);
+                }}
+                className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 inline-flex items-center gap-1.5"
+              >
+                <Icon3D name="printer" className="h-4 w-4" /> طباعة / PDF (كشف تراكمي)
               </button>
             </div>
           </div>

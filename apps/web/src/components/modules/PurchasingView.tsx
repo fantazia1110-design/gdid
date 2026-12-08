@@ -3,15 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
+import { buildPurchaseOrderBundle, deptLabel } from '@/lib/document-templates';
 import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
 
 export function PurchasingView() {
-  const { apiFetch, fmtMoney, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
+  const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
   const [tab, setTab] = useState<'pos' | 'prs' | 'quotes' | 'history'>('pos');
   const [data, setData] = useState<{
     requests: { id: string; request_no: string; source_mo_no: string | null; status: string; notes: string; requested_by: string; items: { itemName?: string; item_name_ar?: string; qty: number | string }[] }[];
     quotes: { id: string; quote_no: string; supplier_name: string; supplier_rating: string; total_amount: string; currency_code: string; lead_time_days: number; status: string; request_no: string | null }[];
-    orders: { id: string; po_no: string; supplier_name: string; warehouse_name_ar: string; status: string; total: string; currency_code: string; created_at: string }[];
+    orders: { id: string; po_no: string; supplier_name: string; warehouse_name_ar: string; status: string; subtotal?: string; tax_pct?: string; tax_amount?: string; total: string; currency_code: string; created_at: string; notes?: string | null; items?: { item_code?: string; item_name_ar?: string; itemName?: string; qty: string | number; uom_code?: string; unit_price: string | number; line_total?: string | number }[] }[];
     priceHistory: { id: string; supplier_name: string; item_code: string; item_name_ar: string; unit_price: string; currency_code: string; recorded_at: string }[];
   } | null>(null);
   const [suppliers, setSuppliers] = useState<{ id: string; name: string }[]>([]);
@@ -122,6 +123,9 @@ export function PurchasingView() {
         icon={<Icon3D name="purchasing" className="h-7 w-7" />}
         actions={
           <>
+            <button type="button" onClick={() => void downloadExport('purchasing', 'xlsx')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
+            </button>
             <button type="button" onClick={() => setQuoteOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--border-subtle)' }}>+ عرض سعر مورد</button>
             <button type="button" onClick={() => setPoOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
               <Icon3D name="plus" size="sm" glow={false} /> أمر شراء جديد
@@ -153,7 +157,29 @@ export function PurchasingView() {
             {
               key: 'act', header: 'إجراء', align: 'center',
               render: (r) => (
-                <div className="inline-flex items-center justify-center gap-1.5">
+                <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPrintPreview(
+                        buildPurchaseOrderBundle(r, {
+                          companyName: user?.companyName || 'BRAVO ERP 2027',
+                          tenantSlug: user?.tenantSlug,
+                          printedBy: user?.fullName,
+                          departmentLabel: activeWorld ? deptLabel(activeWorld) : undefined,
+                          currencyCode: r.currency_code || activeCurrency,
+                          locale: locale === 'en' || locale === 'fr' ? locale : 'ar',
+                          fmtMoneyText,
+                          fmtNum,
+                          fmtUnit,
+                        })
+                      )
+                    }
+                    title="معاينة وطباعة أمر الشراء (PDF / Excel)"
+                    className="bravo-btn bravo-btn-ghost inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[10.5px] font-extrabold whitespace-nowrap"
+                  >
+                    <Icon3D name="printer" size="xs" glow={false} /> طباعة
+                  </button>
                   {r.status !== 'received' ? (
                     <button type="button" onClick={() => void receivePo(r.id)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
                       <Icon3D name="package_check" className="h-3.5 w-3.5" glow={false} /> استلام
