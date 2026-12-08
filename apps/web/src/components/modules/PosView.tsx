@@ -427,7 +427,7 @@ export function PosView() {
                       <div className="text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
                         {p.code}
                       </div>
-                      <div className="text-xs font-extrabold line-clamp-2 leading-snug mt-0.5">{p.name_ar}</div>
+                      <div className="text-xs font-extrabold leading-snug break-words mt-0.5">{p.name_ar}</div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                       <span className="font-num text-sm font-extrabold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
@@ -495,7 +495,7 @@ export function PosView() {
                       style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold truncate">{l.item.name_ar}</div>
+                        <div className="font-bold leading-snug break-words">{l.item.name_ar}</div>
                         <div className="font-num text-[11px] font-bold mt-0.5" style={{ color: 'var(--accent)' }}>
                           {fmtMoney(Number(l.item.sale_price) * l.qty)}
                         </div>

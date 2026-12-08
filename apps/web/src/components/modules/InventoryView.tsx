@@ -392,7 +392,7 @@ export function InventoryView() {
                 <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
                   <div className="min-w-0">
                     <span className="font-num text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{it.code}</span>
-                    <div className="text-xs font-extrabold line-clamp-2 mt-0.5">{locale === 'ar' ? it.name_ar : it.name_en}</div>
+                    <div className="text-xs font-extrabold leading-snug break-words mt-0.5">{locale === 'ar' ? it.name_ar : it.name_en}</div>
                   </div>
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-3 gap-1.5 text-center rounded-xl p-2 text-[11px]" style={{ background: 'var(--bg-elevated)' }}>

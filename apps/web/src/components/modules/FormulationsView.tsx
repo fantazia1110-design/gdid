@@ -1669,17 +1669,17 @@ export function FormulationsView() {
                   />
                 </div>
 
-                {/* Simplified Card Footer — Product Name Only */}
+                {/* Simplified Card Footer — Full Product Name (never truncated) */}
                 <div className="px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2 flex-1 min-w-0">
                   <h3
-                    className="text-[12.5px] sm:text-[13.5px] lg:text-[14px] font-extrabold leading-snug line-clamp-2 min-w-0 flex-1"
+                    className="text-[12.5px] sm:text-[13.5px] lg:text-[14px] font-extrabold leading-relaxed break-words min-w-0 flex-1 text-center sm:text-start"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {title}
                   </h3>
                   <span
                     aria-hidden="true"
-                    className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-105"
+                    className="hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-105"
                     style={{
                       background: `color-mix(in srgb, ${cardAccent} 14%, var(--bg-elevated))`,
                       borderColor: `color-mix(in srgb, ${cardAccent} 36%, var(--border-subtle))`,
