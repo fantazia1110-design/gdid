@@ -878,48 +878,115 @@ function buildTierVariantPercentages(
 ): number[] {
   const basePcts = ingredients.map((i) => Math.max(0, Number(i.percentage) || 0));
   if (nativeTier === targetTier || ingredients.length < 2) return basePcts;
-  const ratio = TIER_CONCENTRATION_FACTOR[targetTier] / TIER_CONCENTRATION_FACTOR[nativeTier];
-  const carrierRx = /ماء|water|aqua|إيثانول|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
-  const fixedRx = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|ستريك|citric|صودا|naoh|هيدروكسيد|لون|dye|color|pigment|ملون/i;
 
-  let carrierIdx = -1;
-  let bestCarrierPct = -1;
-  ingredients.forEach((ing, idx) => {
-    if (carrierRx.test(ing.itemName) && basePcts[idx] > bestCarrierPct) {
-      bestCarrierPct = basePcts[idx];
-      carrierIdx = idx;
-    }
-  });
-  if (carrierIdx < 0) {
-    carrierIdx = basePcts.reduce((best, p, idx) => (p > basePcts[best] ? idx : best), 0);
-  }
+  const ratio = TIER_CONCENTRATION_FACTOR[targetTier] / TIER_CONCENTRATION_FACTOR[nativeTier];
+  // Classify fixed additives (preservatives incl. phenoxyethanol, chelators, dyes) & viscosity modifiers FIRST
+  // so names like "فينوكسي إيثانول" (Phenoxyethanol) are NEVER misclassified as ethanol solvent!
+  const fixedRx = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|لون|dye|color|pigment|ملون/i;
+  const viscosityRx = /ملح|nacl|كلوريد الصوديوم|salt|مغلظ|thickener|زانتان|xanthan|كاربومير|carbomer/i;
+  const carrierRx = /ماء|water|aqua|إيثانول|إيثيلي|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
+
   const fixedIdx = new Set<number>();
+  const viscIdx = new Set<number>();
+  const carrierIndices: number[] = [];
   ingredients.forEach((ing, idx) => {
-    if (idx !== carrierIdx && fixedRx.test(ing.itemName)) fixedIdx.add(idx);
+    if (fixedRx.test(ing.itemName)) fixedIdx.add(idx);
+    else if (viscosityRx.test(ing.itemName)) viscIdx.add(idx);
+    else if (carrierRx.test(ing.itemName)) carrierIndices.push(idx);
   });
-  const fixedSum = Array.from(fixedIdx).reduce((s, idx) => s + basePcts[idx], 0);
-  const activeIndices = ingredients.map((_, idx) => idx).filter((idx) => idx !== carrierIdx && !fixedIdx.has(idx));
+  carrierIndices.sort((a, b) => basePcts[b] - basePcts[a]);
+
+  let primaryCarrierIdx = carrierIndices[0] ?? -1;
+  if (primaryCarrierIdx < 0) {
+    primaryCarrierIdx = basePcts.reduce(
+      (best, p, idx) => (!fixedIdx.has(idx) && p > basePcts[best] ? idx : best),
+      0
+    );
+  }
+  const secondaryCarrierIdx = carrierIndices.length > 1 ? carrierIndices[1] : -1;
+  fixedIdx.delete(primaryCarrierIdx);
+  viscIdx.delete(primaryCarrierIdx);
+
+  const activeIndices = ingredients
+    .map((_, idx) => idx)
+    .filter((idx) => idx !== primaryCarrierIdx && idx !== secondaryCarrierIdx && !fixedIdx.has(idx) && !viscIdx.has(idx));
 
   const next = [...basePcts];
+  const viscScale = Math.max(0.55, Math.min(1.35, 1 + (ratio - 1) * 0.25));
+  let fixedAndViscSum = 0;
+  for (const idx of fixedIdx) fixedAndViscSum += next[idx];
+  for (const idx of viscIdx) {
+    next[idx] = Math.max(0.05, basePcts[idx] * viscScale);
+    fixedAndViscSum += next[idx];
+  }
+
+  // Scale all actives (including neutralizers like NaOH proportionally with LABSA to preserve pH 7.0)
   let rawActiveSum = 0;
   for (const idx of activeIndices) {
     const scaledVal = Math.max(0.05, basePcts[idx] * ratio);
     next[idx] = scaledVal;
     rawActiveSum += scaledVal;
   }
-  const maxActiveBudget = Math.max(1, 95 - fixedSum);
+
+  const minCarrierReserve = secondaryCarrierIdx >= 0 ? 12 : 8;
+  const maxActiveBudget = Math.max(1, 100 - minCarrierReserve - fixedAndViscSum);
   if (rawActiveSum > maxActiveBudget && rawActiveSum > 0) {
     const clampScale = maxActiveBudget / rawActiveSum;
     for (const idx of activeIndices) next[idx] = next[idx] * clampScale;
   }
-  let roundedNonCarrier = 0;
-  for (let idx = 0; idx < next.length; idx++) {
-    if (idx === carrierIdx) continue;
-    next[idx] = Number(next[idx].toFixed(2));
-    roundedNonCarrier += next[idx];
+
+  const origCarriersSum = basePcts[primaryCarrierIdx] + (secondaryCarrierIdx >= 0 ? basePcts[secondaryCarrierIdx] : 0);
+  const nonCarrierRawSum = fixedAndViscSum + activeIndices.reduce((s, idx) => s + next[idx], 0);
+  const newCarriersSum = Math.max(0, 100 - nonCarrierRawSum);
+  const deltaCarrier = newCarriersSum - origCarriersSum;
+
+  if (secondaryCarrierIdx >= 0) {
+    // Perfumes (e.g. ethanol + distilled water): split delta realistically across water (55%) & ethanol (45%)
+    const secProposed = Math.max(1.5, Math.min(newCarriersSum - 5, basePcts[secondaryCarrierIdx] + deltaCarrier * 0.55));
+    next[secondaryCarrierIdx] = secProposed;
+    next[primaryCarrierIdx] = Math.max(0, newCarriersSum - secProposed);
+  } else {
+    next[primaryCarrierIdx] = newCarriersSum;
   }
-  next[carrierIdx] = Number(Math.max(0, 100 - roundedNonCarrier).toFixed(2));
+
+  // Round cleanly to 2 decimals with exact residual absorbed into primary carrier => always exact 100.00%
+  let roundedOthers = 0;
+  for (let idx = 0; idx < next.length; idx++) {
+    if (idx === primaryCarrierIdx) continue;
+    next[idx] = Number(next[idx].toFixed(2));
+    roundedOthers += next[idx];
+  }
+  next[primaryCarrierIdx] = Number(Math.max(0, 100 - roundedOthers).toFixed(2));
   return next;
+}
+
+function estimateTierDensity(
+  raw: ScaledFormulaData,
+  nextPcts: number[],
+  nativeTier: FormulationQualityTier,
+  activeTier: FormulationQualityTier
+): number | null {
+  const baseDens = raw.formulaDensityGPerMl ? Number(raw.formulaDensityGPerMl) : null;
+  if (!baseDens || !Number.isFinite(baseDens) || baseDens <= 0) return null;
+  if (activeTier === nativeTier) return baseDens;
+
+  const basePcts = raw.ingredients.map((i) => Math.max(0, Number(i.percentage) || 0));
+  const ingDensities = raw.ingredients.map((i) => {
+    const d = i.densityGPerMl ? Number(i.densityGPerMl) : NaN;
+    return Number.isFinite(d) && d > 0 ? d : null;
+  });
+
+  if (ingDensities.every((d) => d !== null)) {
+    const baseVol = basePcts.reduce((s, p, idx) => s + p / (ingDensities[idx] as number), 0);
+    const nextVol = nextPcts.reduce((s, p, idx) => s + p / (ingDensities[idx] as number), 0);
+    if (baseVol > 0 && nextVol > 0) {
+      const idealBase = 100 / baseVol;
+      const idealNext = 100 / nextVol;
+      return Number(Math.max(0.5, baseDens * (idealNext / idealBase)).toFixed(4));
+    }
+  }
+  const shift: Record<FormulationQualityTier, number> = { vip: 0.009, medium: 0, economy: -0.01 };
+  return Number(Math.max(0.5, baseDens + (shift[activeTier] - shift[nativeTier])).toFixed(4));
 }
 
 interface FormulaRow {
@@ -985,51 +1052,6 @@ const TIER_CONCENTRATION_FACTOR: Record<FormulationQualityTier, number> = {
   economy: 0.42,
 };
 
-function findSiblingForTier(
-  formula: Record<string, string> | undefined,
-  pool: FormulaRow[],
-  targetTier: FormulationQualityTier
-): FormulaRow | null {
-  if (!formula) return null;
-  const dept = formula.department;
-  const currentId = formula.id;
-  const candidates = pool.filter(
-    (r) => r.department === dept && normalizeQualityTier(r.quality_tier) === targetTier && r.id !== currentId
-  );
-  if (candidates.length === 0) return null;
-
-  const code = (formula.code || '').trim().toUpperCase();
-  const strippedBase = code.replace(/-(VIP|MED|ECO)$/i, '');
-  const byTierSuffix = candidates.find(
-    (c) => (c.code || '').trim().toUpperCase().replace(/-(VIP|MED|ECO)$/i, '') === strippedBase
-  );
-  if (byTierSuffix) return byTierSuffix;
-
-  const codePrefixMatch = strippedBase.match(/^(.+?)(\d{2,})$/);
-  if (codePrefixMatch) {
-    const familyPrefix = codePrefixMatch[1] + codePrefixMatch[2].slice(0, -1);
-    const byCode = candidates.find((c) => {
-      const m = (c.code || '').trim().toUpperCase().replace(/-(VIP|MED|ECO)$/i, '').match(/^(.+?)(\d{2,})$/);
-      return m && m[1] + m[2].slice(0, -1) === familyPrefix;
-    });
-    if (byCode) return byCode;
-  }
-
-  const subcat = (formula.subcategory || '').trim();
-  if (subcat) {
-    const bySub = candidates.find((c) => (c.subcategory || '').trim() === subcat);
-    if (bySub) return bySub;
-  }
-
-  const rootWords = (formula.name_ar || '').trim().split(/\s+/).slice(0, 2).join(' ');
-  if (rootWords.length >= 4) {
-    const byName = candidates.find((c) => (c.name_ar || '').trim().startsWith(rootWords));
-    if (byName) return byName;
-  }
-
-  return null;
-}
-
 function computeLiveScaledFormula(
   raw: ScaledFormulaData,
   nativeTier: FormulationQualityTier,
@@ -1037,60 +1059,12 @@ function computeLiveScaledFormula(
   targetKgInput: number
 ): ScaledFormulaData {
   const targetKg = Number.isFinite(targetKgInput) && targetKgInput > 0 ? targetKgInput : Math.max(0.001, Number(raw.targetWeightKg) || 1);
-  const formulaDens = raw.formulaDensityGPerMl ? Number(raw.formulaDensityGPerMl) : null;
-  const validFormulaDens = formulaDens && Number.isFinite(formulaDens) && formulaDens > 0 ? formulaDens : null;
-
-  const basePcts = raw.ingredients.map((i) => Math.max(0, Number(i.percentage) || 0));
-  let pcts = [...basePcts];
-
-  if (activeTier !== nativeTier && raw.ingredients.length >= 2) {
-    const ratio = TIER_CONCENTRATION_FACTOR[activeTier] / TIER_CONCENTRATION_FACTOR[nativeTier];
-    const carrierRx = /ماء|water|aqua|إيثانول|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
-    const fixedRx = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|ستريك|citric|صودا|naoh|هيدروكسيد|لون|dye|color|pigment|ملون/i;
-
-    let carrierIdx = -1;
-    let bestCarrierPct = -1;
-    raw.ingredients.forEach((ing, idx) => {
-      if (carrierRx.test(ing.itemName) && basePcts[idx] > bestCarrierPct) {
-        bestCarrierPct = basePcts[idx];
-        carrierIdx = idx;
-      }
-    });
-    if (carrierIdx < 0) {
-      carrierIdx = basePcts.reduce((best, p, idx) => (p > basePcts[best] ? idx : best), 0);
-    }
-
-    const fixedIdx = new Set<number>();
-    raw.ingredients.forEach((ing, idx) => {
-      if (idx !== carrierIdx && fixedRx.test(ing.itemName)) fixedIdx.add(idx);
-    });
-
-    const fixedSum = Array.from(fixedIdx).reduce((s, idx) => s + basePcts[idx], 0);
-    const activeIndices = raw.ingredients.map((_, idx) => idx).filter((idx) => idx !== carrierIdx && !fixedIdx.has(idx));
-
-    const next = [...basePcts];
-    let rawActiveSum = 0;
-    for (const idx of activeIndices) {
-      const scaledVal = Math.max(0.05, basePcts[idx] * ratio);
-      next[idx] = scaledVal;
-      rawActiveSum += scaledVal;
-    }
-
-    const maxActiveBudget = Math.max(1, 95 - fixedSum);
-    if (rawActiveSum > maxActiveBudget && rawActiveSum > 0) {
-      const clampScale = maxActiveBudget / rawActiveSum;
-      for (const idx of activeIndices) next[idx] = next[idx] * clampScale;
-    }
-
-    let roundedNonCarrier = 0;
-    for (let idx = 0; idx < next.length; idx++) {
-      if (idx === carrierIdx) continue;
-      next[idx] = Number(next[idx].toFixed(2));
-      roundedNonCarrier += next[idx];
-    }
-    next[carrierIdx] = Number(Math.max(0, 100 - roundedNonCarrier).toFixed(2));
-    pcts = next;
-  }
+  const pcts = buildTierVariantPercentages(
+    raw.ingredients.map((i) => ({ itemId: i.itemId, itemName: i.itemName, percentage: Number(i.percentage) || 0 })),
+    nativeTier,
+    activeTier
+  );
+  const validFormulaDens = estimateTierDensity(raw, pcts, nativeTier, activeTier);
 
   let totalCost = 0;
   let totalPct = 0;
@@ -1125,7 +1099,7 @@ function computeLiveScaledFormula(
     targetWeightKg: targetKg.toFixed(4),
     targetWeightGrams: (targetKg * 1000).toFixed(2),
     targetVolumeLiters: targetVolumeLiters !== null ? targetVolumeLiters.toFixed(4) : null,
-    formulaDensityGPerMl: raw.formulaDensityGPerMl,
+    formulaDensityGPerMl: validFormulaDens !== null ? validFormulaDens.toFixed(4) : raw.formulaDensityGPerMl,
     totalPercentage: totalPct.toFixed(2),
     totalIngredientCost: totalCost.toFixed(2),
     costPerKg: costPerKg.toFixed(2),
@@ -1177,7 +1151,6 @@ export function FormulationsView() {
     };
   }, [exportMenuOpen]);
   const [rows, setRows] = useState<FormulaRow[]>([]);
-  const [allDeptRows, setAllDeptRows] = useState<FormulaRow[]>([]);
   const [subcatFilter, setSubcatFilter] = useState<string>('all');
   const [categories, setCategories] = useState<{ id: string; code: string; department: string; name_ar: string; name_en: string }[]>([]);
   const [rawItems, setRawItems] = useState<ItemOption[]>([]);
@@ -1193,9 +1166,6 @@ export function FormulationsView() {
   const [scaleUnit, setScaleUnit] = useState<string>('kg');
   const [scaleKg, setScaleKg] = useState<number>(100);
   const [previewTierOverride, setPreviewTierOverride] = useState<FormulationQualityTier | null>(null);
-  const [siblingDetails, setSiblingDetails] = useState<Record<string, { formula: Record<string, string>; scaled: ScaledFormulaData }>>({});
-  const [autoCreateAllThreeTiers, setAutoCreateAllThreeTiers] = useState<boolean>(true);
-  const [generatingTiers, setGeneratingTiers] = useState<boolean>(false);
   const [modalBatchUnit, setModalBatchUnit] = useState<string>('kg');
   const [diffResult, setDiffResult] = useState<Record<string, unknown> | null>(null);
 
@@ -1405,9 +1375,8 @@ export function FormulationsView() {
     const expectedWorld = activeWorld;
     const effectiveDept = expectedWorld || deptFilter;
     setLoading(true);
-    const isFilteredCatalog = qualityFilter !== 'all' || Boolean((search || globalSearch).trim());
     try {
-      const [fRes, invRes, poolRes] = await Promise.all([
+      const [fRes, invRes] = await Promise.all([
         apiFetch<{
           formulations: FormulaRow[];
           tierCounts?: { all: number; vip: number; medium: number; economy: number };
@@ -1416,23 +1385,12 @@ export function FormulationsView() {
           `/api/v1/formulations?department=${effectiveDept}&qualityTier=${qualityFilter}&search=${encodeURIComponent(search || globalSearch)}`
         ),
         apiFetch<{ items: ItemOption[] }>('/api/v1/inventory'),
-        isFilteredCatalog
-          ? apiFetch<{ formulations: FormulaRow[] }>(`/api/v1/formulations?department=${effectiveDept}&qualityTier=all`)
-          : Promise.resolve(null),
       ]);
       if (seq !== loadSeqRef.current) return;
       const scopedFormulas = fRes.formulations.filter((r) => !expectedWorld || r.department === expectedWorld);
       const scopedCats = fRes.categories.filter((c) => !expectedWorld || c.department === expectedWorld);
       const normalized = scopedFormulas.map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
       setRows(normalized);
-      if (poolRes) {
-        const scopedPool = poolRes.formulations
-          .filter((r) => !expectedWorld || r.department === expectedWorld)
-          .map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
-        setAllDeptRows(scopedPool);
-      } else {
-        setAllDeptRows(normalized);
-      }
       if (fRes.tierCounts && scopedFormulas.length === fRes.formulations.length) {
         setTierCounts(fRes.tierCounts);
       } else {
@@ -1468,8 +1426,6 @@ export function FormulationsView() {
     setPreviewTierOverride(null);
     setSubcatFilter('all');
     setRows([]);
-    setAllDeptRows([]);
-    setSiblingDetails({});
     setCategories([]);
     setRawItems([]);
     if (activeWorld) {
@@ -1587,7 +1543,7 @@ export function FormulationsView() {
     setScaleInput(val);
     const parsed = Number(val);
     if (Number.isFinite(parsed) && parsed > 0) {
-      const dens = Number(rawDetScaled?.formulaDensityGPerMl) || 1;
+      const dens = Number(detScaled?.formulaDensityGPerMl ?? rawDetScaled?.formulaDensityGPerMl) || 1;
       setScaleKg(unitToKg(parsed, activeScaleUnitObj, dens));
     }
   };
@@ -1597,7 +1553,7 @@ export function FormulationsView() {
     const nextUnitObj =
       allScalableUnits.find((u) => u.code === code) ||
       allScalableUnits.find((u) => u.code === 'kg');
-    const dens = Number(rawDetScaled?.formulaDensityGPerMl) || 1;
+    const dens = Number(detScaled?.formulaDensityGPerMl ?? rawDetScaled?.formulaDensityGPerMl) || 1;
     const currentParsed = Number(scaleInput);
     const currentKg =
       Number.isFinite(currentParsed) && currentParsed > 0
@@ -1612,19 +1568,21 @@ export function FormulationsView() {
     if (!detFormula) return;
     const nextTier = normalizeQualityTier(nextTierRaw);
     const nativeTier = normalizeQualityTier(detFormula.quality_tier);
-    if (nextTier === nativeTier) {
-      setPreviewTierOverride(null);
-      return;
+    // Always stay on the EXACT SAME product (same name, photo, code, version, SOP) —
+    // update ONLY its quality tier, ingredient percentages, weights, density, and costs in place!
+    setPreviewTierOverride(nextTier === nativeTier ? null : nextTier);
+    if (rawDetScaled && activeScaleUnitObj && (activeScaleUnitObj.dimension === 'volume' || (!activeScaleUnitObj.netWeightG && activeScaleUnitObj.netVolumeMl))) {
+      const parsed = Number(scaleInput);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        const nextPcts = buildTierVariantPercentages(
+          rawDetScaled.ingredients.map((i) => ({ itemId: i.itemId, itemName: i.itemName, percentage: Number(i.percentage) || 0 })),
+          nativeTier,
+          nextTier
+        );
+        const nextDens = estimateTierDensity(rawDetScaled, nextPcts, nativeTier, nextTier) || 1;
+        setScaleKg(unitToKg(parsed, activeScaleUnitObj, nextDens));
+      }
     }
-    const siblingPool = allDeptRows.length > 0 ? allDeptRows : rows;
-    const sibling = findSiblingForTier(detFormula, siblingPool, nextTier);
-    if (sibling) {
-      setPreviewTierOverride(null);
-      void openDetail(sibling.id, undefined, scaleUnit, { preserveScale: true });
-      return;
-    }
-    // Standalone formulation with no sibling record -> instant read-only concentration preview
-    setPreviewTierOverride(nextTier);
   };
 
   const makeBatchBundle = () => {
@@ -1637,9 +1595,7 @@ export function FormulationsView() {
     return buildFormulationBatchBundle(
       {
         formula: { ...detFormula, quality_tier: activeTierCode },
-        qualityTierLabel: previewTierOverride
-          ? `${tierMeta.labelAr} (${isAr ? 'معاينة' : 'Preview'})`
-          : tierMeta.labelAr,
+        qualityTierLabel: tierMeta.labelAr,
         accentHex: detWorldCfg?.hex,
         scaled: detScaled,
         steps: detSteps,
@@ -1750,143 +1706,6 @@ export function FormulationsView() {
   const modalEstCostPerL = modalDensity > 0 ? modalEstCostPerKg * modalDensity : null;
   const modalEstBatchCost = modalEstCostPerKg * modalBatchKg;
 
-  const buildSiblingPayload = (
-    base: {
-      code: string;
-      nameAr: string;
-      nameEn: string;
-      department: string;
-      subcategory: string;
-      nativeTier: FormulationQualityTier;
-      status: string;
-      imageUrl?: string;
-      baseBatchSizeKg: string;
-      densityGPerMl: string;
-      description: string;
-      safetyPrecautions: string;
-      equipmentRequired: string;
-      finalSpecs: string;
-      notes: string;
-      ingredients: { itemId: string; itemName: string; additionOrder: number; phase: string; percentage: number; notes?: string }[];
-      steps: unknown[];
-    },
-    targetTier: FormulationQualityTier
-  ) => {
-    const suffixCode: Record<FormulationQualityTier, string> = { vip: 'VIP', medium: 'MED', economy: 'ECO' };
-    const suffixAr: Record<FormulationQualityTier, string> = {
-      vip: 'جودة عالية VIP',
-      medium: 'جودة متوسطة قياسية',
-      economy: 'جودة شعبية اقتصادية',
-    };
-    const suffixEn: Record<FormulationQualityTier, string> = {
-      vip: 'VIP Premium',
-      medium: 'Standard Medium',
-      economy: 'Economy Commercial',
-    };
-    const cleanCode = base.code.trim().replace(/-(VIP|MED|ECO)$/i, '');
-    const pcts = buildTierVariantPercentages(base.ingredients, base.nativeTier, targetTier);
-    const baseDens = Number(base.densityGPerMl) || 1;
-    const densShift = targetTier === 'vip' ? 0.008 : targetTier === 'economy' ? -0.012 : 0;
-    const nativeShift = base.nativeTier === 'vip' ? 0.008 : base.nativeTier === 'economy' ? -0.012 : 0;
-    const nextDens = Math.max(0.5, Number((baseDens + (densShift - nativeShift)).toFixed(3)));
-    const stripTierTag = (s: string) =>
-      s.replace(/\s*[—–-]\s*(جودة عالية VIP|جودة متوسطة قياسية|جودة شعبية اقتصادية|VIP Premium|Standard Medium|Economy Commercial)\s*$/i, '').trim();
-
-    return {
-      code: `${cleanCode}-${suffixCode[targetTier]}`,
-      nameAr: `${stripTierTag(base.nameAr)} — ${suffixAr[targetTier]}`,
-      nameEn: base.nameEn ? `${stripTierTag(base.nameEn)} — ${suffixEn[targetTier]}` : `${cleanCode} ${suffixEn[targetTier]}`,
-      department: base.department,
-      subcategory: base.subcategory,
-      qualityTier: targetTier,
-      status: base.status || 'approved',
-      imageUrl: base.imageUrl || '',
-      changeSummary: isAr ? `إصدار ${suffixAr[targetTier]} مولّد تلقائيًا` : `Auto-generated ${suffixEn[targetTier]} tier`,
-      baseBatchSizeKg: base.baseBatchSizeKg,
-      densityGPerMl: String(nextDens),
-      description: base.description || (isAr ? `تركيبة ${suffixAr[targetTier]} متوازنة ومعتمدة.` : `${suffixEn[targetTier]} balanced formulation.`),
-      safetyPrecautions: base.safetyPrecautions,
-      equipmentRequired: base.equipmentRequired,
-      finalSpecs: base.finalSpecs,
-      notes: base.notes,
-      ingredients: base.ingredients.map((ing, idx) => ({
-        itemId: ing.itemId,
-        additionOrder: idx + 1,
-        phase: ing.phase,
-        percentage: pcts[idx],
-        notes: ing.notes || '',
-      })),
-      steps: base.steps,
-    };
-  };
-
-  const handleGenerateMissingTiers = async () => {
-    if (!detFormula || !rawDetScaled) return;
-    const native = normalizeQualityTier(detFormula.quality_tier);
-    const pool = allDeptRows.length > 0 ? allDeptRows : rows;
-    const missing = (['vip', 'medium', 'economy'] as FormulationQualityTier[]).filter(
-      (t) => t !== native && !findSiblingForTier(detFormula, pool, t)
-    );
-    if (missing.length === 0) {
-      toast(isAr ? 'التركيبة تحتوي بالفعل على جميع الجودات الثلاث!' : 'All 3 quality tiers already exist!', 'success');
-      return;
-    }
-    setGeneratingTiers(true);
-    let createdCount = 0;
-    try {
-      const baseData = {
-        code: detFormula.code,
-        nameAr: detFormula.name_ar,
-        nameEn: detFormula.name_en || '',
-        department: detFormula.department,
-        subcategory: detFormula.subcategory,
-        nativeTier: native,
-        status: detFormula.status || 'approved',
-        imageUrl: detFormula.image_url || '',
-        baseBatchSizeKg: String(detFormula.base_batch_size_kg || 100),
-        densityGPerMl: String(rawDetScaled.formulaDensityGPerMl || detFormula.density_g_ml || 1),
-        description: detFormula.description || '',
-        safetyPrecautions: detFormula.safety_precautions || '',
-        equipmentRequired: detFormula.equipment_required || '',
-        finalSpecs: detFormula.final_specs || '',
-        notes: detFormula.notes || '',
-        ingredients: rawDetScaled.ingredients.map((i) => ({
-          itemId: i.itemId,
-          itemName: i.itemName,
-          additionOrder: i.additionOrder,
-          phase: i.phase,
-          percentage: Number(i.percentage),
-          notes: i.notes || '',
-        })),
-        steps: detSteps.map((s, idx) => ({
-          stepNo: s.step_no || idx + 1,
-          title: s.title,
-          instruction: s.instruction,
-          stirringMinutes: Number(s.stirring_minutes) || 0,
-          stirringRpm: Number(s.stirring_rpm) || 0,
-          temperatureC: Number(s.temperature_c) || 25,
-          equipment: s.equipment || '',
-        })),
-      };
-      for (const tier of missing) {
-        const body = buildSiblingPayload(baseData, tier);
-        await apiFetch('/api/v1/formulations', { method: 'POST', body: JSON.stringify(body) });
-        createdCount++;
-      }
-      toast(
-        isAr
-          ? `تم توليد ${createdCount} جودة إضافية متوازنة (100%) بنجاح — أصبحت التركيبة بـ 3 جودات كاملة!`
-          : `Generated ${createdCount} additional quality tier(s) successfully!`,
-        'success'
-      );
-      await load();
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed generating quality tiers', 'error');
-    } finally {
-      setGeneratingTiers(false);
-    }
-  };
-
   const handleCreateFormula = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -1940,7 +1759,6 @@ export function FormulationsView() {
       };
 
       let savedId = editingFormulaId || undefined;
-      let extraTiersCreated = 0;
       if (editingFormulaId) {
         await apiFetch(`/api/v1/formulations/${editingFormulaId}`, {
           method: 'PATCH',
@@ -1952,48 +1770,6 @@ export function FormulationsView() {
           body: JSON.stringify(payload),
         });
         savedId = created?.id;
-        if (autoCreateAllThreeTiers && savedId) {
-          const native = normalizeQualityTier(newF.qualityTier);
-          const otherTiers = (['vip', 'medium', 'economy'] as FormulationQualityTier[]).filter((t) => t !== native);
-          const baseIngsWithNames = newF.ingredients.map((i, idx) => ({
-            itemId: i.itemId,
-            itemName: rawItems.find((r) => r.id === i.itemId)?.name_ar || '',
-            additionOrder: idx + 1,
-            phase: i.phase,
-            percentage: Number(i.percentage),
-            notes: i.notes || '',
-          }));
-          for (const t of otherTiers) {
-            try {
-              const sibBody = buildSiblingPayload(
-                {
-                  code: newF.code,
-                  nameAr: newF.nameAr,
-                  nameEn: newF.nameEn,
-                  department: modalDept,
-                  subcategory: newF.subcategory,
-                  nativeTier: native,
-                  status: newF.status || 'approved',
-                  imageUrl: newFImageFile ? '' : newF.imageUrl.trim(),
-                  baseBatchSizeKg: String(Number(modalBatchKg.toFixed(6))),
-                  densityGPerMl: newF.densityGPerMl,
-                  description: newF.description,
-                  safetyPrecautions: newF.safetyPrecautions,
-                  equipmentRequired: newF.equipmentRequired,
-                  finalSpecs: composedFinalSpecs,
-                  notes: composedNotes,
-                  ingredients: baseIngsWithNames,
-                  steps: sanitizedSteps,
-                },
-                t
-              );
-              await apiFetch('/api/v1/formulations', { method: 'POST', body: JSON.stringify(sibBody) });
-              extraTiersCreated++;
-            } catch {
-              // Keep primary formulation even if sibling code already exists
-            }
-          }
-        }
       }
 
       if (newFImageFile && savedId) {
@@ -2017,11 +1793,7 @@ export function FormulationsView() {
       toast(
         editingFormulaId
           ? isAr ? 'تم حفظ جميع تعديلات التركيبة بنجاح!' : 'Formulation changes saved!'
-          : extraTiersCreated > 0
-            ? isAr
-              ? `تم إنشاء التركيبة بـ ${extraTiersCreated + 1} جودات مختلفة (VIP / متوسطة / شعبية) واعتماد الإصدار v1 بنجاح!`
-              : `Created formulation with ${extraTiersCreated + 1} quality tiers and approved v1!`
-            : locale === 'ar' ? 'تم إنشاء التركيبة وخطوات التحضير واعتماد الإصدار v1 بنجاح!' : 'Formulation & preparation steps created and v1 approved!',
+          : locale === 'ar' ? 'تم إنشاء التركيبة (متاحة تلقائيًا بـ 3 جودات) واعتماد الإصدار v1 بنجاح!' : 'Formulation created (with 3 quality tiers) and v1 approved!',
         'success'
       );
       const editedTarget = editingFormulaId;
@@ -2106,103 +1878,25 @@ export function FormulationsView() {
     return computeLiveScaledFormula(rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg);
   }, [rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg]);
 
-  const siblingTierMap = useMemo(() => {
-    const pool = allDeptRows.length > 0 ? allDeptRows : rows;
-    return {
-      vip: findSiblingForTier(detFormula, pool, 'vip'),
-      medium: findSiblingForTier(detFormula, pool, 'medium'),
-      economy: findSiblingForTier(detFormula, pool, 'economy'),
-    };
-  }, [detFormula, allDeptRows, rows]);
-
-  const missingSiblingTiers = useMemo(() => {
-    if (!detFormula) return [] as FormulationQualityTier[];
-    return (['vip', 'medium', 'economy'] as FormulationQualityTier[]).filter(
-      (t) => t !== nativeQualityTier && !siblingTierMap[t]
-    );
-  }, [detFormula, nativeQualityTier, siblingTierMap]);
-
-  // Cache real sibling formulation details for the read-only 3-Tier Comparison tab
-  useEffect(() => {
-    if (!detFormula) return;
-    const idsToFetch = (['vip', 'medium', 'economy'] as FormulationQualityTier[])
-      .map((t) => siblingTierMap[t]?.id)
-      .filter((id): id is string => Boolean(id && id !== detFormula.id && !siblingDetails[id]));
-    if (idsToFetch.length === 0) return;
-    let cancelled = false;
-    void Promise.all(
-      idsToFetch.map(async (sid) => {
-        try {
-          const r = await apiFetch<{ formula?: Record<string, string>; scaled?: ScaledFormulaData }>(`/api/v1/formulations/${sid}`);
-          if (r?.formula && r?.scaled) return [sid, { formula: r.formula, scaled: r.scaled }] as const;
-        } catch {
-          // Graceful fallback to live computed tier comparison
-        }
-        return null;
-      })
-    ).then((entries) => {
-      if (cancelled) return;
-      const valid = entries.filter((e): e is readonly [string, { formula: Record<string, string>; scaled: ScaledFormulaData }] => Boolean(e));
-      if (valid.length === 0) return;
-      setSiblingDetails((prev) => {
-        const next = { ...prev };
-        for (const [k, v] of valid) next[k] = v;
-        return next;
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detFormula?.id, siblingTierMap.vip?.id, siblingTierMap.medium?.id, siblingTierMap.economy?.id]);
-
+  // All 3 quality tiers belong to THIS EXACT SAME product (never switching to a different product!)
   const threeTierComparison = useMemo(() => {
     if (!detFormula || !rawDetScaled) return [];
     const order: FormulationQualityTier[] = ['vip', 'medium', 'economy'];
     return order.map((tier) => {
       const meta = FORMULATION_QUALITY_TIERS[tier];
       const isNative = tier === nativeQualityTier;
-      const sib = siblingTierMap[tier];
-      const cached = sib ? siblingDetails[sib.id] : undefined;
-      if (isNative) {
-        return {
-          tier,
-          meta,
-          isReal: true,
-          isCurrent: effectiveQualityTier === tier && !previewTierOverride,
-          code: detFormula.code,
-          nameAr: detFormula.name_ar,
-          nameEn: detFormula.name_en,
-          scaled: computeLiveScaledFormula(rawDetScaled, nativeQualityTier, nativeQualityTier, scaleKg),
-          formulaId: detFormula.id,
-        };
-      }
-      if (sib && cached) {
-        return {
-          tier,
-          meta,
-          isReal: true,
-          isCurrent: false,
-          code: cached.formula.code || sib.code,
-          nameAr: cached.formula.name_ar || sib.name_ar,
-          nameEn: cached.formula.name_en || sib.name_en,
-          scaled: computeLiveScaledFormula(cached.scaled, tier, tier, scaleKg),
-          formulaId: sib.id,
-        };
-      }
       return {
         tier,
         meta,
-        isReal: Boolean(sib),
-        isCurrent: effectiveQualityTier === tier && previewTierOverride === tier,
-        code: sib?.code || `${detFormula.code}-${tier === 'vip' ? 'VIP' : tier === 'medium' ? 'MED' : 'ECO'}`,
-        nameAr: sib?.name_ar || `${detFormula.name_ar} — ${meta.labelAr}`,
-        nameEn: sib?.name_en || `${detFormula.name_en || detFormula.code} — ${meta.labelEn}`,
+        isNative,
+        isCurrent: effectiveQualityTier === tier,
+        code: detFormula.code,
+        nameAr: detFormula.name_ar,
+        nameEn: detFormula.name_en,
         scaled: computeLiveScaledFormula(rawDetScaled, nativeQualityTier, tier, scaleKg),
-        formulaId: sib?.id || null,
       };
     });
-  }, [detFormula, rawDetScaled, nativeQualityTier, effectiveQualityTier, previewTierOverride, siblingTierMap, siblingDetails, scaleKg]);
+  }, [detFormula, rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg]);
 
   const comparisonIngredientKeys = useMemo(() => {
     const map = new Map<string, { itemId: string; itemCode: string; itemName: string; phase: string; order: number }>();
@@ -2235,19 +1929,15 @@ export function FormulationsView() {
     return order.map((tier) => {
       const meta = FORMULATION_QUALITY_TIERS[tier];
       const isNative = tier === nativeQualityTier;
-      const sib = siblingTierMap[tier];
-      const hint = isNative
-        ? `${detFormula?.code || ''} · ${isAr ? 'الحالية' : 'Current'}`
-        : sib
-          ? `${sib.code} · ${isAr ? 'معتمدة' : 'Linked'}`
-          : `${meta.targetMarginHint} · ${isAr ? 'محسوبة فوريًا' : 'Live tier'}`;
       return {
         value: tier,
         label: isAr ? meta.labelAr : meta.labelEn,
-        hint: hint.replace(/^\s*·\s*/, ''),
+        hint: isNative
+          ? `${isAr ? 'الأساسية' : 'Base'} · ${meta.targetMarginHint}`
+          : meta.targetMarginHint,
       };
     });
-  }, [nativeQualityTier, siblingTierMap, detFormula?.code, isAr]);
+  }, [nativeQualityTier, isAr]);
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
 
@@ -2963,21 +2653,25 @@ export function FormulationsView() {
                   <div className="flex flex-wrap items-center gap-2">
                     {previewTierOverride ? (
                       <div
-                        className="inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold"
+                        className="inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-extrabold"
                         style={{
                           background: detPalette.softBg,
                           borderColor: detPalette.softBorder,
                           color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        <span className="h-2 w-2 rounded-full shrink-0" style={{ background: activeAccent }} />
-                        <span>{isAr ? 'معاينة جودة محسوبة تلقائيًا — بدون تعديل الأصل' : 'Simulated tier preview — original unchanged'}</span>
+                        <span className="h-2 w-2 rounded-full animate-pulse shrink-0" style={{ background: activeAccent }} />
+                        <span>
+                          {isAr
+                            ? `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelAr} (نفس المنتج)`
+                            : `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelEn} (same product)`}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => setPreviewTierOverride(null)}
-                          className="underline font-extrabold cursor-pointer hover:opacity-80"
+                          onClick={() => handleQualityTierSwitch(nativeQualityTier)}
+                          className="underline font-black cursor-pointer hover:opacity-80"
                         >
-                          {isAr ? 'الأصل' : 'Reset'}
+                          {isAr ? 'الرجوع للأساسية' : 'Reset to base'}
                         </button>
                       </div>
                     ) : (
@@ -3927,15 +3621,15 @@ export function FormulationsView() {
                                 className="rounded-full border px-2 py-0.5 text-[10px] font-extrabold"
                                 style={{
                                   background: 'var(--bg-surface)',
-                                  borderColor: 'var(--border-subtle)',
-                                  color: col.isReal
+                                  borderColor: col.isNative ? detPalette.softBorder : 'var(--border-subtle)',
+                                  color: col.isNative
                                     ? (isLightTheme ? detPalette.softTextLight : detPalette.softTextDark)
                                     : 'var(--text-muted)',
                                 }}
                               >
-                                {col.isReal
-                                  ? isAr ? `معتمدة · ${col.code}` : `Saved · ${col.code}`
-                                  : isAr ? 'محسوبة تلقائيًا' : 'Auto-computed'}
+                                {col.isNative
+                                  ? isAr ? 'الجودة الأساسية' : 'Base tier'
+                                  : isAr ? 'نسب معدّلة تلقائيًا' : 'Auto-calibrated'}
                               </span>
                             </div>
                             <div className="text-[13px] font-extrabold leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
@@ -4027,7 +3721,9 @@ export function FormulationsView() {
                               className={`text-center min-w-[140px] ${col.tier === effectiveQualityTier ? 'bravo-col-emphasis' : ''}`}
                             >
                               {isAr ? col.meta.labelAr : col.meta.labelEn}
-                              <span className="bravo-th-sub font-num">{col.code}</span>
+                              <span className="bravo-th-sub font-num">
+                                {col.isNative ? (isAr ? 'الأساسية' : 'Base') : col.meta.targetMarginHint}
+                              </span>
                             </th>
                           ))}
                         </tr>
@@ -5721,62 +5417,18 @@ export function FormulationsView() {
             </div>
           )}
 
-          {/* Auto 3-Quality Tier Control (Create: auto-create VIP + Medium + Economy | Edit: generate missing tiers) */}
-          {!editingFormulaId ? (
-            <label
-              className="flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer transition-colors"
-              style={{
-                background: 'var(--bg-elevated)',
-                borderColor: autoCreateAllThreeTiers ? 'var(--accent)' : 'var(--border-subtle)',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={autoCreateAllThreeTiers}
-                onChange={(e) => setAutoCreateAllThreeTiers(e.target.checked)}
-                className="mt-1 h-4 w-4 rounded accent-[var(--accent)] cursor-pointer shrink-0"
-              />
-              <div className="space-y-0.5 text-xs">
-                <div className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                  {isAr
-                    ? 'إنشاء 3 جودات مختلفة تلقائيًا لهذه التركيبة (عالية VIP + متوسطة قياسية + شعبية اقتصادية)'
-                    : 'Automatically create all 3 quality tiers (VIP + Medium + Economy)'}
-                </div>
-                <div className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  {isAr
-                    ? 'يحفظ التركيبة الأصلية ويولّد معها تلقائيًا الجودتين الأخريين بنسب متوازنة (100.00%) قابلة للتعديل المستقل والتبديل من القائمة المنسدلة.'
-                    : 'Saves your primary recipe plus the other two balanced (100.00%) linked sibling formulations ready to edit or switch anytime.'}
-                </div>
-              </div>
-            </label>
-          ) : detFormula && detFormula.id === editingFormulaId && missingSiblingTiers.length > 0 ? (
-            <div
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs"
-              style={{ background: 'var(--bg-elevated)', borderColor: detPalette.softBorder }}
-            >
-              <div className="space-y-0.5 min-w-0 flex-1">
-                <div className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                  {isAr
-                    ? `استكمال الجودات الثلاث للتركيبة (متبقي: ${missingSiblingTiers.map((t) => FORMULATION_QUALITY_TIERS[t].labelAr).join(' · ')})`
-                    : `Complete 3 quality tiers (${missingSiblingTiers.length} missing)`}
-                </div>
-                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {isAr
-                    ? 'إنشاء تركيبات شقيقة معتمدة ومتوازنة (100.00%) مرتبطة مباشرة بهذه التركيبة.'
-                    : 'Generates balanced (100.00%) linked sibling formulations in the database.'}
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={generatingTiers}
-                onClick={() => void handleGenerateMissingTiers()}
-                className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
-              >
-                {generatingTiers ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon3D name="sparkles" size="xs" glow={false} />}
-                <span>{isAr ? 'توليد الجودات الناقصة' : 'Generate Missing Tiers'}</span>
-              </button>
-            </div>
-          ) : null}
+          {/* Built-in 3 Quality Tiers Info Strip (same product — zero duplicate cards) */}
+          <div
+            className="flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[11px]"
+            style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+          >
+            <Icon3D name="sparkles" size="xs" glow={false} />
+            <span className="leading-relaxed">
+              {isAr
+                ? 'تتوفر هذه التركيبة تلقائيًا بـ 3 جودات مختلفة (عالية VIP · متوسطة قياسية · شعبية اقتصادية) داخل نفس المنتج عند العرض، بدون تكرار البطاقة أو تغيير المنتج.'
+                : 'This formulation automatically supports all 3 quality tiers (VIP · Medium · Economy) inside the exact same product card without duplicating records.'}
+            </span>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center gap-2.5">
