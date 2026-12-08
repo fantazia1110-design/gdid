@@ -2017,7 +2017,7 @@ export function Modal({
               className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b"
               style={{
                 borderColor: 'var(--border-medium)',
-                background: 'linear-gradient(180deg, color-mix(in srgb, var(--bg-elevated-2) 85%, transparent) 0%, color-mix(in srgb, var(--bg-elevated) 55%, transparent) 100%)',
+                background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
               }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -2926,7 +2926,7 @@ export const FullFrameImage = React.memo(function FullFrameImage({
         className={`bravo-img-full ${fit === 'contain' ? 'bravo-img-contain' : ''} bravo-img-zoom select-none ${imgClassName}`}
       />
       {zoomable && (
-        <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-[#06080d]/85 opacity-0 transition-opacity duration-150 group-hover/img:opacity-100 shadow-lg">
+        <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-[#06080d] opacity-0 transition-opacity duration-150 group-hover/img:opacity-100 shadow-lg">
           <Icon3D name="zoom_in" size="sm" glow={false} />
         </span>
       )}

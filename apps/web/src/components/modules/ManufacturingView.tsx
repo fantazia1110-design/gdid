@@ -502,7 +502,18 @@ export function ManufacturingView() {
               <h4 className="font-extrabold mb-2">مراحل التنفيذ</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                 {detail.stages.map((st) => (
-                  <div key={st.id} className="rounded-xl border p-3 flex items-center justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: st.status === 'done' ? 'rgba(16,185,129,0.4)' : 'var(--border-subtle)' }}>
+                  <div
+                    key={st.id}
+                    className="rounded-xl border p-3 flex items-center justify-between gap-2 shadow-xs"
+                    style={{
+                      background: st.status === 'done'
+                        ? 'color-mix(in srgb, #10b981 14%, var(--bg-elevated))'
+                        : 'var(--bg-elevated)',
+                      borderColor: st.status === 'done'
+                        ? 'color-mix(in srgb, #10b981 48%, var(--border-medium))'
+                        : 'var(--border-medium)',
+                    }}
+                  >
                     <div>
                       <div className="font-bold">{st.stage_no}. {st.stage_name}</div>
                       <StatusBadge status={st.status === 'done' ? 'completed' : st.status === 'running' ? 'in_progress' : st.status} label={st.status} />

@@ -42,10 +42,10 @@
   --bg-surface: #0d1018;
   --bg-elevated: #141925;
   --bg-elevated-2: #1b2232;
-  --bg-glass: rgba(15, 19, 29, 0.78);
-  --bg-glass-strong: rgba(13, 16, 24, 0.9);
-  --surface-hover: rgba(255, 255, 255, 0.045);
-  --surface-pill: rgba(255, 255, 255, 0.065);
+  --bg-glass: #0d1018;
+  --bg-glass-strong: #0a0d14;
+  --surface-hover: #181e2c;
+  --surface-pill: #1b2232;
 
   /* Crisp Typography */
   --text-primary: #f6f8fc;
@@ -102,8 +102,8 @@
   --bg-elevated-2: #1f273a;
   --bg-glass: #0e121c;
   --bg-glass-strong: #0c1018;
-  --surface-hover: rgba(255, 255, 255, 0.065);
-  --surface-pill: rgba(255, 255, 255, 0.09);
+  --surface-hover: #192030;
+  --surface-pill: #20293d;
   --text-primary: #f8fafd;
   --text-secondary: #dce4f0;
   --text-muted: #a6b4ca;
@@ -130,8 +130,8 @@
   --bg-elevated-2: #271c4d;
   --bg-glass: #130d26;
   --bg-glass-strong: #100a21;
-  --surface-hover: rgba(216, 180, 254, 0.085);
-  --surface-pill: rgba(216, 180, 254, 0.11);
+  --surface-hover: #211740;
+  --surface-pill: #291d4f;
   --text-primary: #faf8ff;
   --text-secondary: #e5dcf7;
   --text-muted: #b9aed6;
@@ -158,8 +158,8 @@
   --bg-elevated-2: #193159;
   --bg-glass: #0a162b;
   --bg-glass-strong: #081224;
-  --surface-hover: rgba(147, 197, 253, 0.085);
-  --surface-pill: rgba(147, 197, 253, 0.11);
+  --surface-hover: #14284a;
+  --surface-pill: #1a335c;
   --text-primary: #f5f9ff;
   --text-secondary: #d7e5fa;
   --text-muted: #9eb7d9;
@@ -186,8 +186,8 @@
   --bg-elevated-2: #173d31;
   --bg-glass: #081c16;
   --bg-glass-strong: #061611;
-  --surface-hover: rgba(110, 231, 183, 0.085);
-  --surface-pill: rgba(110, 231, 183, 0.11);
+  --surface-hover: #123328;
+  --surface-pill: #184234;
   --text-primary: #f2fef9;
   --text-secondary: #d2efe2;
   --text-muted: #99c3b2;
@@ -214,8 +214,8 @@
   --bg-elevated-2: #211c14;
   --bg-glass: #0b0a08;
   --bg-glass-strong: #080705;
-  --surface-hover: rgba(247, 215, 125, 0.085);
-  --surface-pill: rgba(247, 215, 125, 0.11);
+  --surface-hover: #1c1810;
+  --surface-pill: #251f14;
   --text-primary: #fdfbf6;
   --text-secondary: #ebe2ce;
   --text-muted: #c2b59b;
@@ -1632,7 +1632,7 @@ input[type="number"].bravo-input-bare::-webkit-outer-spin-button {
   font-weight: 800;
   white-space: nowrap;
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--surface-pill);
   border-inline-start: 1px solid var(--border-subtle);
   user-select: none;
 }
@@ -2296,8 +2296,8 @@ input[type="checkbox"] {
   --border-subtle: color-mix(in srgb, var(--accent-bright) 22%, rgba(255, 255, 255, 0.11));
   --border-medium: color-mix(in srgb, var(--accent-bright) 34%, rgba(255, 255, 255, 0.18));
   --border-strong: color-mix(in srgb, var(--accent-bright) 64%, transparent);
-  --surface-hover: color-mix(in srgb, var(--accent-bright) 14%, rgba(255, 255, 255, 0.05));
-  --surface-pill: color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, 0.07));
+  --surface-hover: color-mix(in srgb, var(--accent-bright) 14%, var(--bg-elevated));
+  --surface-pill: color-mix(in srgb, var(--accent) 18%, var(--bg-elevated-2));
   --dot-color: color-mix(in srgb, var(--accent-bright) 16%, transparent);
   --shadow-elev:
     0 1px 0 0 color-mix(in srgb, var(--accent-bright) 20%, rgba(255, 255, 255, 0.08)) inset,

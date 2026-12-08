@@ -286,7 +286,7 @@ export function PosView() {
                         {inCart}×
                       </motion.span>
                     )}
-                    <div className="absolute bottom-2 end-2 z-20 rounded-full bg-[#06080d]/92 border border-white/20 px-2 py-0.5 text-[10px] font-num font-bold text-emerald-300">
+                    <div className="absolute bottom-2 end-2 z-20 rounded-full bg-[#06080d] border border-white/25 px-2 py-0.5 text-[10px] font-num font-bold text-emerald-300 shadow-xs">
                       {fmtNum(p.qty_available, 0)} {fmtUnit(p.uom_code)}
                     </div>
                   </div>

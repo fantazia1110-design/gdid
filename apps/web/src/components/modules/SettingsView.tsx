@@ -1295,7 +1295,18 @@ export function SettingsView() {
             columns={[
               { key: 'n', header: 'الاسم', render: (r) => <span className="font-bold">{r.full_name}</span> },
               { key: 'e', header: 'البريد', render: (r) => <span className="font-num text-xs">{r.email}</span> },
-              { key: 'r', header: 'الدور (RBAC)', render: (r) => <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-bold">{r.role_code}</span> },
+              {
+                key: 'r',
+                header: 'الدور (RBAC)',
+                render: (r) => (
+                  <span
+                    className="rounded-md border px-2 py-0.5 text-[11px] font-bold"
+                    style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                  >
+                    {r.role_code}
+                  </span>
+                ),
+              },
               { key: 's', header: 'الحالة', align: 'center', render: (r) => <StatusBadge status={r.is_active ? 'active' : 'suspended'} label={r.is_active ? 'نشط (يستهلك مقعد)' : 'معطّل (محرّر)'} /> },
               {
                 key: 'a', header: 'إجراء', align: 'center',
@@ -1402,10 +1413,10 @@ export function SettingsView() {
                   locale={currencyDisplayLocale}
                 />
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${fxMeta.isLive ? 'text-emerald-400' : ''}`}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${fxMeta.isLive ? 'text-white shadow-xs' : ''}`}
                   style={{
-                    background: fxMeta.isLive ? 'rgba(16,185,129,0.16)' : 'var(--surface-pill)',
-                    borderColor: fxMeta.isLive ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)',
+                    background: fxMeta.isLive ? 'linear-gradient(135deg, #059669 0%, #047857 100%)' : 'var(--surface-pill)',
+                    borderColor: fxMeta.isLive ? '#34d399' : 'var(--border-subtle)',
                     ...(fxMeta.isLive ? {} : { color: 'var(--text-secondary)' }),
                   }}
                 >
@@ -1563,7 +1574,7 @@ export function SettingsView() {
                       : locale === 'ar' ? 'نص عادي بدون كبسولة' : locale === 'fr' ? 'Texte simple' : 'Plain text mode'}
                   </div>
                 </div>
-                <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.showChips ? 'bg-emerald-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
+                <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.showChips ? 'bg-emerald-600 justify-end' : 'bg-slate-600 justify-start'}`}>
                   <span className="h-4 w-4 rounded-full bg-white shadow" />
                 </span>
               </button>
@@ -1593,7 +1604,7 @@ export function SettingsView() {
                       : locale === 'ar' ? 'بريق زجاجي ثابت' : locale === 'fr' ? 'Brillance fixe' : 'Static metallic gloss'}
                   </div>
                 </div>
-                <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.gleamEnabled ? 'bg-amber-500 justify-end' : 'bg-slate-600/70 justify-start'}`}>
+                <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${currencyPolicy.gleamEnabled ? 'bg-amber-600 justify-end' : 'bg-slate-600 justify-start'}`}>
                   <span className="h-4 w-4 rounded-full bg-white shadow" />
                 </span>
               </button>
@@ -1795,7 +1806,10 @@ export function SettingsView() {
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         {isCur ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 px-2 py-0.5 text-[10px] font-black text-white shadow-xs"
+                            style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                          >
                             <Icon3D name="check" size="xs" glow={false} /> {locale === 'ar' ? 'نشطة' : locale === 'fr' ? 'Active' : 'Active'}
                           </span>
                         ) : (
@@ -1834,7 +1848,10 @@ export function SettingsView() {
                           <span className="font-num text-sm font-black text-emerald-300">
                             {locale === 'ar' ? '1.00 دولار' : locale === 'fr' ? '1.00 $ US' : '1.00 USD'}
                           </span>
-                          <span className="rounded-md bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200">
+                          <span
+                            className="rounded-md border border-emerald-400/50 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs"
+                            style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                          >
                             {locale === 'ar'
                               ? 'العملة المرجعية الثابتة'
                               : locale === 'fr'

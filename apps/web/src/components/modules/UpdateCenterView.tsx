@@ -105,12 +105,18 @@ export function UpdateCenterView() {
                       <StatusBadge status={r.status} />
                       <StatusBadge status={r.channel} />
                       {r.signatureValid && (
-                        <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-[10px] font-bold">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-400/50 text-white px-2 py-0.5 text-[10px] font-extrabold shadow-xs"
+                          style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                        >
                           <Icon3D name="shield" className="h-3.5 w-3.5" glow={false} /> Ed25519 Verified
                         </span>
                       )}
                       {r.db_migration_version > 0 && (
-                        <span className="rounded bg-sky-500/20 text-sky-300 px-2 py-0.5 text-[10px] font-bold">
+                        <span
+                          className="rounded-md border border-sky-400/50 text-white px-2 py-0.5 text-[10px] font-extrabold shadow-xs"
+                          style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
+                        >
                           DB Migration v{r.db_migration_version}
                         </span>
                       )}

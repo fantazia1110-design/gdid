@@ -1627,7 +1627,7 @@ export function FormulationsView() {
                 />
                 <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex items-center gap-1.5">
                   {!activeWorld && <DeptBadge department={f.department} />}
-                  <span className="rounded-full bg-[#06080d]/92 px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/25">
+                  <span className="rounded-full bg-[#06080d] px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/25 shadow-xs">
                     v{f.current_version}
                   </span>
                 </div>
@@ -2145,8 +2145,8 @@ export function FormulationsView() {
                                   boxShadow: detWorld ? `0 8px 20px -10px ${detWorld.glow}` : undefined,
                                 }
                               : {
-                                  background: 'color-mix(in srgb, var(--bg-elevated) 75%, transparent)',
-                                  borderColor: 'var(--border-subtle)',
+                                  background: 'var(--bg-elevated)',
+                                  borderColor: 'var(--border-medium)',
                                   color: 'var(--text-primary)',
                                 }
                           }
@@ -2461,10 +2461,10 @@ export function FormulationsView() {
                     return (
                       <div
                         key={ing.itemId}
-                        className="rounded-2xl border p-3.5 space-y-3"
+                        className="rounded-2xl border p-3.5 space-y-3 shadow-xs"
                         style={{
-                          background: 'color-mix(in srgb, var(--bg-elevated) 62%, transparent)',
-                          borderColor: 'var(--border-subtle)',
+                          background: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-medium)',
                           boxShadow: `inset ${rtl ? '-3px' : '3px'} 0 0 ${ps.color}`,
                         }}
                       >
@@ -4172,16 +4172,14 @@ export function FormulationsView() {
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold ${
-                    Math.abs(totalPct - 100) <= 0.01 ? 'text-emerald-400' : 'text-rose-400'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white shadow-xs"
                   style={
                     Math.abs(totalPct - 100) <= 0.01
-                      ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)' }
-                      : { background: 'rgba(244,63,94,0.12)', borderColor: 'rgba(244,63,94,0.38)' }
+                      ? { background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#34d399' }
+                      : { background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#fb7185' }
                   }
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full ${Math.abs(totalPct - 100) <= 0.01 ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
                   {isAr ? `المجموع: ${totalPct.toFixed(2)}%` : `Total: ${totalPct.toFixed(2)}%`}
                 </span>
                 {Math.abs(totalPct - 100) > 0.01 && newF.ingredients.length > 0 && (
@@ -4522,15 +4520,11 @@ export function FormulationsView() {
             <div className="bravo-table-bar flex items-center justify-between gap-2">
               <span className="font-extrabold text-xs">جدول نسب الإصدار الجديد</span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold ${
-                  Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
-                    ? 'text-emerald-400'
-                    : 'text-amber-400'
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white shadow-xs"
                 style={
                   Math.abs(verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0) - 100) <= 0.01
-                    ? { background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.38)' }
-                    : { background: 'rgba(245,158,11,0.12)', borderColor: 'rgba(245,158,11,0.38)' }
+                    ? { background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#34d399' }
+                    : { background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', borderColor: '#fbbf24' }
                 }
               >
                 المجموع: {verIngs.reduce((a, b) => a + Number(b.percentage || 0), 0).toFixed(2)}%

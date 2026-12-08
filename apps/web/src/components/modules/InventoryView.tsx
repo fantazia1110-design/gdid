@@ -312,11 +312,11 @@ export function InventoryView() {
                     {!activeWorld ? <DeptBadge department={it.department} /> : <span />}
                     <div className="flex items-center gap-1">
                       {it.is_low_stock && (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/95 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-xs">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-xs">
                           <Icon3D name="alert" className="h-3 w-3" glow={false} /> نقص
                         </span>
                       )}
-                      <span className="font-num rounded-lg bg-[#06080d]/85 border border-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="font-num rounded-lg bg-[#06080d] border border-white/25 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-xs">
                         {it.allocation_policy}
                       </span>
                     </div>
@@ -363,7 +363,19 @@ export function InventoryView() {
               ...(!activeWorld
                 ? [{ key: 'dept', header: 'القسم', render: (r: (typeof data.items)[number]) => <DeptBadge department={r.department} /> }]
                 : []),
-              { key: 'pol', header: 'السياسة', align: 'center', render: (r) => <span className="font-num text-[11px] font-bold rounded-md px-2 py-0.5 bg-white/10">{r.allocation_policy}</span> },
+              {
+                key: 'pol',
+                header: 'السياسة',
+                align: 'center',
+                render: (r) => (
+                  <span
+                    className="font-num text-[11px] font-bold rounded-md border px-2 py-0.5"
+                    style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                  >
+                    {r.allocation_policy}
+                  </span>
+                ),
+              },
               { key: 'onhand', header: 'الفعلي', align: 'end', sortValue: (r) => Number(r.qty_on_hand), render: (r) => <span className="font-num font-bold">{fmtNum(r.qty_on_hand, 2)} {fmtUnit(r.uom_code)}</span> },
               { key: 'res', header: 'محجوز MO', align: 'end', render: (r) => <span className="font-num text-amber-400">{fmtNum(r.qty_reserved, 2)}</span> },
               { key: 'avail', header: 'المتاح', align: 'end', sortValue: (r) => Number(r.qty_available), render: (r) => <span className={`font-num font-extrabold ${r.is_low_stock ? 'text-rose-400' : 'text-emerald-400'}`}>{fmtNum(r.qty_available, 2)}</span> },

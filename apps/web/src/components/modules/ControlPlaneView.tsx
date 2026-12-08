@@ -837,7 +837,10 @@ export function ControlPlaneView() {
                           <div className="font-extrabold flex items-center justify-center gap-1.5">
                             <span>{r.company_name}</span>
                             {r.is_beta_canary && (
-                              <span className="rounded-md bg-purple-500/20 border border-purple-400/35 px-1.5 py-0.5 text-[9.5px] font-bold text-purple-300">
+                              <span
+                                className="rounded-md border border-purple-400/50 px-1.5 py-0.5 text-[9.5px] font-extrabold text-white shadow-xs"
+                                style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)' }}
+                              >
                                 Canary
                               </span>
                             )}
@@ -1336,14 +1339,17 @@ export function ControlPlaneView() {
                                 )}
                                 {log.department && <DeptBadge department={log.department} />}
                                 {log.version && (
-                                  <span className="rounded-md bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 px-1.5 py-0.5 font-num text-[10px] font-extrabold">
+                                  <span
+                                    className="rounded-md border border-emerald-400/50 text-white px-1.5 py-0.5 font-num text-[10px] font-extrabold shadow-xs"
+                                    style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                                  >
                                     v{log.version}
                                   </span>
                                 )}
                                 {log.commitRef && (
                                   <span
-                                    className="inline-flex items-center gap-0.5 rounded-md bg-white/5 border px-1.5 py-0.5 font-num text-[10px]"
-                                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                                    className="inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-num text-[10px] font-bold"
+                                    style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
                                   >
                                     <Icon3D name="git_commit" size="xs" glow={false} /> {log.commitRef}
                                   </span>
@@ -1393,17 +1399,29 @@ export function ControlPlaneView() {
                                   style={{ borderColor: 'var(--border-subtle)' }}
                                 >
                                   {log.details?.before !== undefined && (
-                                    <div className="rounded-xl border border-rose-500/25 bg-rose-500/5 p-3">
-                                      <div className="text-[10px] font-extrabold text-rose-300 mb-1">قبل التعديل (Before)</div>
-                                      <pre dir="ltr" className="font-num text-[10.5px] whitespace-pre-wrap break-all opacity-90 max-h-44 overflow-y-auto bravo-menu-scroll">
+                                    <div
+                                      className="rounded-xl border p-3"
+                                      style={{
+                                        background: 'color-mix(in srgb, #e11d48 12%, var(--bg-elevated))',
+                                        borderColor: 'color-mix(in srgb, #e11d48 45%, var(--border-medium))',
+                                      }}
+                                    >
+                                      <div className="text-[10px] font-extrabold text-rose-400 mb-1">قبل التعديل (Before)</div>
+                                      <pre dir="ltr" className="font-num text-[10.5px] whitespace-pre-wrap break-all opacity-95 max-h-44 overflow-y-auto bravo-menu-scroll">
                                         {JSON.stringify(log.details.before, null, 2)}
                                       </pre>
                                     </div>
                                   )}
                                   {log.details?.after !== undefined && (
-                                    <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
-                                      <div className="text-[10px] font-extrabold text-emerald-300 mb-1">بعد التعديل (After)</div>
-                                      <pre dir="ltr" className="font-num text-[10.5px] whitespace-pre-wrap break-all opacity-90 max-h-44 overflow-y-auto bravo-menu-scroll">
+                                    <div
+                                      className="rounded-xl border p-3"
+                                      style={{
+                                        background: 'color-mix(in srgb, #10b981 12%, var(--bg-elevated))',
+                                        borderColor: 'color-mix(in srgb, #10b981 45%, var(--border-medium))',
+                                      }}
+                                    >
+                                      <div className="text-[10px] font-extrabold text-emerald-400 mb-1">بعد التعديل (After)</div>
+                                      <pre dir="ltr" className="font-num text-[10.5px] whitespace-pre-wrap break-all opacity-95 max-h-44 overflow-y-auto bravo-menu-scroll">
                                         {JSON.stringify(log.details.after, null, 2)}
                                       </pre>
                                     </div>
@@ -1478,10 +1496,16 @@ export function ControlPlaneView() {
                               </span>
                               <StatusBadge status={r.status} />
                               <StatusBadge status={r.channel} />
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 px-2.5 py-0.5 text-[10px] font-extrabold">
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 text-white px-2.5 py-0.5 text-[10px] font-extrabold shadow-xs"
+                                style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                              >
                                 <Icon3D name="shield" className="h-3.5 w-3.5" glow={false} /> Ed25519 Signed
                               </span>
-                              <span className="rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 px-2 py-0.5 text-[10px] font-bold font-num">
+                              <span
+                                className="rounded-md border border-sky-400/50 text-white px-2 py-0.5 text-[10px] font-extrabold font-num shadow-xs"
+                                style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
+                              >
                                 Schema v{r.db_migration_version}
                               </span>
                             </div>
@@ -1662,7 +1686,7 @@ export function ControlPlaneView() {
                           </div>
                           <span
                             className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                              on ? 'bg-emerald-500 justify-end' : 'bg-slate-600/70 justify-start'
+                              on ? 'bg-emerald-600 justify-end' : 'bg-slate-600 justify-start'
                             }`}
                           >
                             <span className="h-4 w-4 rounded-full bg-white shadow" />

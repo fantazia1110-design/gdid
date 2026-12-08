@@ -97,7 +97,7 @@ export function CoursesView() {
               <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/48 to-transparent" />
               <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex gap-1.5">
                 {!activeWorld && <DeptBadge department={c.category} />}
-                <span className="rounded-lg bg-[#06080d]/92 border border-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-lg bg-[#06080d] border border-white/25 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
                   {c.content_type === 'book' ? 'كتاب PDF' : `دورة (${c.lessons_count} درس)`}
                 </span>
               </div>

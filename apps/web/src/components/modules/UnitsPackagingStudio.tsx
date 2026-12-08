@@ -798,7 +798,10 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                         {u.code}
                       </span>
                       {u.is_custom ? (
-                        <span className="rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 text-[9px] font-extrabold">
+                        <span
+                          className="rounded-md text-white border border-amber-400/50 px-1.5 py-0.5 text-[9px] font-extrabold shadow-xs"
+                          style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
+                        >
                           مخصصة
                         </span>
                       ) : (
@@ -830,17 +833,26 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                     {dm.ar}: <strong className="font-num">{fmtNum(factorNum, factorNum % 1 === 0 ? 0 : 3)}</strong> {dm.baseAr}
                   </span>
                   {netG !== null && netG > 0 && (
-                    <span className="rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 px-2 py-0.5 font-bold">
+                    <span
+                      className="rounded-lg border border-sky-400/50 text-white px-2 py-0.5 font-extrabold shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
+                    >
                       صافي: <strong className="font-num">{formatWeightCompact(netG, fmtNum)}</strong>
                     </span>
                   )}
                   {netMl !== null && netMl > 0 && (
-                    <span className="rounded-lg border border-violet-500/30 bg-violet-500/10 text-violet-300 px-2 py-0.5 font-bold">
+                    <span
+                      className="rounded-lg border border-violet-400/50 text-white px-2 py-0.5 font-extrabold shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)' }}
+                    >
                       سعة: <strong className="font-num">{formatVolumeCompact(netMl, fmtNum)}</strong>
                     </span>
                   )}
                   {upp !== null && upp > 0 && (
-                    <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 px-2 py-0.5 font-bold">
+                    <span
+                      className="rounded-lg border border-emerald-400/50 text-white px-2 py-0.5 font-extrabold shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                    >
                       تحتوي: <strong className="font-num">{fmtNum(upp, 0)}</strong>{' '}
                       {u.inner_unit_code ? fmtUnit(u.inner_unit_code) : 'قطعة'}
                     </span>
@@ -848,7 +860,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                   {tareG !== null && tareG > 0 && (
                     <span
                       className="rounded-lg border px-2 py-0.5 font-semibold"
-                      style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                      style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                     >
                       فارغ: <span className="font-num">{formatWeightCompact(tareG, fmtNum)}</span>
                       {grossG !== null ? ` · قائم: ${formatWeightCompact(grossG, fmtNum)}` : ''}
@@ -857,13 +869,16 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                   {u.dimensions_cm && (
                     <span
                       className="rounded-lg border px-2 py-0.5 font-semibold"
-                      style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                      style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                     >
                       {u.dimensions_cm}
                     </span>
                   )}
                   {cost !== null && cost > 0 && (
-                    <span className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-extrabold text-amber-300">
+                    <span
+                      className="rounded-lg border border-amber-400/50 px-2 py-0.5 font-extrabold text-white shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
+                    >
                       تكلفة: {fmtMoney(cost)}
                     </span>
                   )}

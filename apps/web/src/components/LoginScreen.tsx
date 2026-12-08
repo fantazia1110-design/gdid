@@ -164,7 +164,7 @@ export function LoginScreen() {
               <div dir="ltr" className="text-base sm:text-lg font-extrabold tracking-tight text-white inline-flex items-center gap-1.5">
                 <span>BRAVO</span>
                 <span className="text-amber-300">ERP</span>
-                <span className="rounded-md bg-amber-400/20 border border-amber-300/35 px-1.5 py-0.5 text-[10px] font-num font-extrabold text-amber-200">
+                <span className="rounded-md bg-[#b45309] border border-amber-300/50 px-1.5 py-0.5 text-[10px] font-num font-extrabold text-white shadow-xs">
                   2027
                 </span>
               </div>
@@ -218,7 +218,7 @@ export function LoginScreen() {
           className="relative z-10 space-y-5 max-w-2xl"
         >
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-[11px] font-bold text-amber-200">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/45 bg-[#0b0f18] px-3.5 py-1.5 text-[11px] font-bold text-amber-200 shadow-lg">
               <span className="h-2 w-2 rounded-full bg-emerald-400 bravo-pulse-dot" style={{ color: '#34d399' }} />
               <span>{locale === 'ar' ? 'الإصدار المؤسسي 2027 · جاهز للعمل المباشر' : 'Enterprise v2027 · Live Production Ready'}</span>
             </div>
@@ -266,7 +266,7 @@ export function LoginScreen() {
                     className="absolute inset-0 h-full w-full"
                   />
                 </div>
-                <div className="px-2.5 py-2 border-t border-white/10 flex flex-col gap-0.5 bg-black/55">
+                <div className="px-2.5 py-2 border-t border-white/15 flex flex-col gap-0.5 bg-[#0b0f18]">
                   <span className="text-[11px] sm:text-xs font-extrabold text-white flex items-center gap-1.5 truncate">
                     <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.color, boxShadow: `0 0 8px ${d.color}` }} />
                     <span className="truncate">{d.title}</span>
@@ -313,9 +313,9 @@ export function LoginScreen() {
             <div
               className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold"
               style={{
-                background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
-                borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)',
-                color: 'var(--accent)',
+                background: 'color-mix(in srgb, var(--accent) 16%, var(--bg-elevated))',
+                borderColor: 'color-mix(in srgb, var(--accent) 42%, var(--border-medium))',
+                color: 'var(--accent-bright)',
               }}
             >
               <Icon3D name="shield" className="h-4 w-4" />

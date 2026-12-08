@@ -261,7 +261,18 @@ export function SalesView() {
         exportTitle="المبيعات والفواتير"
         columns={[
           { key: 'no', header: 'الرقم', render: (r) => <span className="font-num font-bold">{r.invoice_no}</span> },
-          { key: 'tp', header: 'النوع', render: (r) => <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold">{INV_TYPE_LABELS[r.invoice_type] || r.invoice_type}</span> },
+          {
+            key: 'tp',
+            header: 'النوع',
+            render: (r) => (
+              <span
+                className="rounded-md border px-2 py-0.5 text-[11px] font-bold"
+                style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+              >
+                {INV_TYPE_LABELS[r.invoice_type] || r.invoice_type}
+              </span>
+            ),
+          },
           { key: 'pr', header: 'العميل / المورد', render: (r) => <span className="font-bold">{r.partner_name}</span> },
           { key: 'tot', header: 'الإجمالي', align: 'end', sortValue: (r) => Number(r.total), render: (r) => <span className="font-num font-extrabold">{fmtMoney(r.total, r.currency_code)}</span> },
           { key: 'pd', header: 'المدفوع', align: 'end', render: (r) => <span className="font-num text-emerald-400">{fmtMoney(r.paid_amount, r.currency_code)}</span> },

@@ -289,7 +289,12 @@ export function AccountingView() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-num font-extrabold text-sm">{j.entry_no}</span>
                   <StatusBadge status={j.status} />
-                  <span className="rounded bg-white/10 px-2 py-0.5 text-[10px]">{j.doc_type}</span>
+                  <span
+                    className="rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                    style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                  >
+                    {j.doc_type}
+                  </span>
                   <span className="font-bold">{j.description}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -359,7 +364,18 @@ export function AccountingView() {
           columns={[
             { key: 'code', header: 'رقم الحساب', render: (r) => <span className="font-num font-bold">{r.code}</span> },
             { key: 'name', header: 'اسم الحساب', render: (r) => <span className={r.is_group ? 'font-extrabold text-amber-300' : 'ps-3'}>{r.name_ar}</span> },
-            { key: 'tp', header: 'التصنيف', render: (r) => <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-bold">{r.account_type}</span> },
+            {
+              key: 'tp',
+              header: 'التصنيف',
+              render: (r) => (
+                <span
+                  className="rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                >
+                  {r.account_type}
+                </span>
+              ),
+            },
             { key: 'dr', header: 'مدين', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.sum_debit)}</span> },
             { key: 'cr', header: 'دائن', align: 'end', render: (r) => <span className="font-num">{fmtMoney(r.sum_credit)}</span> },
             {
