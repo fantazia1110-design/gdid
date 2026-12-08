@@ -429,9 +429,9 @@ export function DashboardView() {
           }}
         />
 
-        {/* Responsive 2-Column Editorial Hero: Identity on Start + Single Iconic Full Uncropped 11:6 Photo on End */}
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-6">
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col justify-between gap-3.5 min-w-0">
+        {/* Responsive 2-Column Editorial Hero: Identity on Start + Full-Bleed Responsive Studio Photo Window on End */}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4 lg:gap-6">
+          <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center gap-3.5 min-w-0">
             {/* Top: Clear Section & World Identity */}
             <div className="flex items-center gap-3.5 max-w-xl">
               <span
@@ -542,10 +542,10 @@ export function DashboardView() {
             </div>
           </div>
 
-          {/* Dedicated Single Full-Frame Uncropped Studio Photo Window */}
-          <div className="lg:col-span-5 xl:col-span-4 w-full max-w-[390px] lg:ms-auto">
+          {/* Full-Bleed Responsive Studio Photo Window — fills entire column width & height across all viewports */}
+          <div className="lg:col-span-5 xl:col-span-5 w-full flex">
             <div
-              className="rounded-2xl overflow-hidden border-2"
+              className="relative w-full aspect-[16/9] lg:aspect-auto lg:min-h-[225px] xl:min-h-[250px] lg:h-full rounded-2xl overflow-hidden border-2"
               style={{
                 borderColor: isLight
                   ? (worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, #cbd5e1)` : '#cbd5e1')
@@ -558,9 +558,10 @@ export function DashboardView() {
               <FullFrameImage
                 src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
                 alt={worldCfg ? (isAr ? worldCfg.nameAr : worldCfg.worldTitleEn) : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
+                objectPosition="center 58%"
                 loading="eager"
                 zoomable
-                className="aspect-[11/6] w-full"
+                className="absolute inset-0 h-full w-full"
               />
             </div>
           </div>
@@ -705,12 +706,12 @@ export function DashboardView() {
                       style={{ boxShadow: `inset 0 0 0 2px ${isLight ? d.hexLight : d.hex}` }}
                     />
 
-                    {/* Full-Frame Uncropped Studio Photo Stage (exact 11:6) */}
-                    <div className="relative aspect-[11/6] w-full overflow-hidden border-b" style={{ borderColor: isLight ? '#cbd5e1' : 'var(--border-subtle)' }}>
+                    {/* Full-Bleed Responsive Studio Photo Stage */}
+                    <div className="relative aspect-[16/9] w-full overflow-hidden border-b" style={{ borderColor: isLight ? '#cbd5e1' : 'var(--border-subtle)' }}>
                       <FullFrameImage
                         src={d.img}
                         alt={isAr ? d.titleAr : d.titleEn}
-                        className="h-full w-full"
+                        className="absolute inset-0 h-full w-full"
                       />
                       <div
                         className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
@@ -1276,13 +1277,13 @@ export function DashboardView() {
                             {/* Mini Studio Photo Avatar + Rank Badge */}
                             <div className="relative shrink-0">
                               <div
-                                className="h-9 w-16 rounded-xl overflow-hidden border bg-[#06080d]"
+                                className="relative h-10 w-[72px] rounded-xl overflow-hidden border"
                                 style={{
                                   borderColor: `color-mix(in srgb, ${item.color} 50%, transparent)`,
                                   boxShadow: isActive ? `0 0 10px -2px ${item.color}` : undefined,
                                 }}
                               >
-                                <FullFrameImage src={item.img} alt={item.name} className="h-full w-full" />
+                                <FullFrameImage src={item.img} alt={item.name} className="absolute inset-0 h-full w-full" />
                               </div>
                               <span
                                 className="font-num absolute -top-1.5 -start-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-extrabold border shadow"

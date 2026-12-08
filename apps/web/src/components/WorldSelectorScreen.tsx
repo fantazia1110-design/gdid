@@ -347,13 +347,13 @@ export function WorldSelectorScreen() {
                   style={{ background: `linear-gradient(90deg, transparent, ${w.hexBright}, transparent)` }}
                 />
 
-                {/* Full-Frame Uncropped Studio Photo Stage (exact 11:6 / 1408x768) */}
-                <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
+                {/* Full-Bleed Responsive Studio Photo Stage */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                   <FullFrameImage
                     src={w.img}
                     alt={title}
                     loading="eager"
-                    className="h-full w-full"
+                    className="absolute inset-0 h-full w-full"
                     imgClassName="pointer-events-none"
                   />
                   {/* Whisper-light top edge scrim only — keeps 100% of bottles/caps/base unobstructed */}

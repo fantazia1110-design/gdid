@@ -84,15 +84,15 @@ export function CoursesView() {
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {courses.map((c) => (
-          <div key={c.id} className="bravo-card bravo-card-interactive overflow-hidden flex flex-col">
-            <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
+          <div key={c.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
+            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
               <FullFrameImage
                 src={c.cover_url || '/images/hero-lab.png'}
                 alt={c.title_ar}
                 zoomable
-                className="h-full w-full"
+                className="absolute inset-0 h-full w-full"
               />
               <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/48 to-transparent" />
               <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex gap-1.5">

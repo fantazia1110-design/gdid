@@ -193,19 +193,20 @@ export function LoginScreen() {
           </div>
         </motion.div>
 
-        {/* Full-Frame Uncropped Hero Lab Showcase (100% visible at every viewport size) */}
+        {/* Full-Bleed Responsive Hero Lab Showcase (fills column width across every viewport) */}
         <motion.div
           initial={{ opacity: 0, scale: 0.985 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.48, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 w-full max-w-2xl rounded-2xl overflow-hidden border border-amber-200/25 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88)]"
+          className="relative z-10 w-full rounded-2xl overflow-hidden border border-amber-200/25 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.88)] aspect-[16/9] lg:min-h-[240px] lg:max-h-[46vh]"
         >
           <FullFrameImage
             src="/images/hero-lab.png"
             alt="BRAVO Industrial Chemistry & Perfumery Laboratory"
+            objectPosition="center 56%"
             loading="eager"
             zoomable
-            className="aspect-[11/6] w-full"
+            className="absolute inset-0 h-full w-full"
           />
         </motion.div>
 
@@ -256,13 +257,15 @@ export function LoginScreen() {
                 transition={{ delay: 0.22 + i * 0.08, duration: 0.4 }}
                 className="group rounded-2xl overflow-hidden border border-white/20 shadow-xl bg-[#090d16] flex flex-col"
               >
-                <FullFrameImage
-                  src={d.img}
-                  alt={d.title}
-                  loading="eager"
-                  zoomable
-                  className="aspect-[11/6] w-full"
-                />
+                <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <FullFrameImage
+                    src={d.img}
+                    alt={d.title}
+                    loading="eager"
+                    zoomable
+                    className="absolute inset-0 h-full w-full"
+                  />
+                </div>
                 <div className="px-2.5 py-2 border-t border-white/10 flex flex-col gap-0.5 bg-black/55">
                   <span className="text-[11px] sm:text-xs font-extrabold text-white flex items-center gap-1.5 truncate">
                     <span className="h-2 w-2 rounded-full shrink-0" style={{ background: d.color, boxShadow: `0 0 8px ${d.color}` }} />

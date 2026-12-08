@@ -2875,17 +2875,19 @@ export function ImageLightbox() {
 }
 
 /**
- * Full-Frame Zero-Crop Image Stage.
- * Always displays 100% of the photograph (`object-contain`) at every viewport width & aspect ratio.
- * For images whose ratio differs from the container, fills side/top edges with a soft blurred
- * ambient reflection of the same photograph so there are never harsh letterbox bars or cropped edges.
+ * Full-Bleed Responsive Image Stage.
+ * Fills 100% of its frame edge-to-edge (`object-cover`) across every screen width,
+ * aspect ratio, and DPI with zero letterbox gaps or sub-pixel hairlines.
+ * Pass `fit="contain"` only when uncropped framing inside a soft ambient backdrop is explicitly desired.
  */
 export const FullFrameImage = React.memo(function FullFrameImage({
   src,
   alt,
   className = '',
   imgClassName = '',
-  backdrop = true,
+  fit = 'cover',
+  objectPosition = 'center',
+  backdrop = false,
   zoomable = false,
   loading = 'lazy',
 }: {
@@ -2893,16 +2895,19 @@ export const FullFrameImage = React.memo(function FullFrameImage({
   alt: string;
   className?: string;
   imgClassName?: string;
+  fit?: 'cover' | 'contain';
+  objectPosition?: string;
   backdrop?: boolean;
   zoomable?: boolean;
   loading?: 'eager' | 'lazy';
 }) {
   const { setLightboxImage } = useApp();
   const resolved = assetUrl(src);
+  const showBackdrop = fit === 'contain' && backdrop !== false;
 
   const inner = (
     <>
-      {backdrop && (
+      {showBackdrop && (
         <img
           src={resolved}
           alt=""
@@ -2917,7 +2922,8 @@ export const FullFrameImage = React.memo(function FullFrameImage({
         alt={alt}
         loading={loading}
         decoding="async"
-        className={`bravo-img-full bravo-img-zoom select-none ${imgClassName}`}
+        style={objectPosition !== 'center' ? { objectPosition } : undefined}
+        className={`bravo-img-full ${fit === 'contain' ? 'bravo-img-contain' : ''} bravo-img-zoom select-none ${imgClassName}`}
       />
       {zoomable && (
         <span className="pointer-events-none absolute bottom-2.5 end-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/25 bg-[#06080d]/85 opacity-0 transition-opacity duration-150 group-hover/img:opacity-100 shadow-lg">
@@ -2967,7 +2973,7 @@ export function hasCustomImage(url?: string | null): boolean {
 export function ZoomableThumb({
   src,
   alt,
-  className = 'h-11 w-[76px]',
+  className = 'h-11 w-[78px]',
 }: {
   src?: string;
   alt: string;
@@ -2989,12 +2995,11 @@ export function ZoomableThumb({
     <button
       type="button"
       onClick={() => setLightboxImage({ src: resolved, caption: alt })}
-      className={`${className} bravo-img-stage group relative rounded-xl overflow-hidden border shrink-0 cursor-zoom-in shadow-sm`}
+      className={`${className} bravo-img-stage group relative rounded-xl overflow-hidden border shrink-0 cursor-zoom-in shadow-sm p-0`}
       style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <img src={resolved} alt="" aria-hidden="true" className="bravo-img-backdrop" />
-      <img src={resolved} alt={alt} className="bravo-img-full bravo-img-zoom" />
-      <span className="absolute inset-x-0 bottom-0 z-10 py-0.5 text-[9px] font-extrabold text-white text-center opacity-0 group-hover:opacity-100 flex items-center justify-center gap-0.5 transition-opacity" style={{ background: '#0f172a' }}>
+      <img src={resolved} alt={alt} loading="lazy" decoding="async" className="bravo-img-full bravo-img-zoom select-none" />
+      <span className="absolute inset-x-0 bottom-0 z-10 py-0.5 text-[9px] font-extrabold text-white text-center opacity-0 group-hover:opacity-100 flex items-center justify-center gap-0.5 transition-opacity" style={{ background: 'rgba(15,23,42,0.88)' }}>
         <Icon3D name="zoom_in" size="xs" glow={false} />
         <span>تكبير</span>
       </span>

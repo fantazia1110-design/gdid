@@ -2457,14 +2457,14 @@ export function CostingView() {
                 </div>
 
                 <div
-                  className="aspect-[16/9] w-full overflow-hidden rounded-xl border bg-[#06080d] my-auto"
+                  className="relative aspect-[16/9] w-full flex-1 min-h-[160px] overflow-hidden rounded-xl border"
                   style={{ borderColor: 'var(--border-subtle)' }}
                 >
                   <FullFrameImage
                     src={imageUrl || defaultImg}
                     alt={name || 'صورة المنتج'}
                     zoomable
-                    className="h-full w-full"
+                    className="absolute inset-0 h-full w-full"
                   />
                 </div>
 
@@ -3790,11 +3790,11 @@ export function CostingView() {
                 )}
               </div>
 
-              {/* Zero-crop Product Photo */}
+              {/* Full-Bleed Responsive Product Photo */}
               <div
-                className="w-full sm:w-64 lg:w-72 aspect-[16/9] rounded-2xl overflow-hidden border-2 border-white bg-[#06080d] shrink-0 shadow-md"
+                className="relative w-full sm:w-72 lg:w-80 xl:w-96 aspect-[16/9] rounded-2xl overflow-hidden border-2 border-white shrink-0 shadow-md"
               >
-                <FullFrameImage src={imageUrl || defaultImg} alt={name} zoomable className="h-full w-full" />
+                <FullFrameImage src={imageUrl || defaultImg} alt={name} zoomable className="absolute inset-0 h-full w-full" />
               </div>
             </div>
 
@@ -4426,8 +4426,8 @@ export function CostingView() {
                   className="w-full rounded-xl border p-3 text-start flex items-center gap-3 hover:brightness-110 transition-all cursor-pointer"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  <div className="w-20 aspect-[16/9] rounded-lg overflow-hidden border bg-[#06080d] shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <FullFrameImage src={f.image_url || defaultImg} alt={f.name_ar} className="h-full w-full" />
+                  <div className="relative w-20 sm:w-24 aspect-[16/9] rounded-lg overflow-hidden border shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <FullFrameImage src={f.image_url || defaultImg} alt={f.name_ar} className="absolute inset-0 h-full w-full" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">

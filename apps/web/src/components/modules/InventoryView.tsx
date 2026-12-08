@@ -8,6 +8,7 @@ import {
   ConfirmDeleteModal,
   DataTable,
   DeptBadge,
+  FullFrameImage,
   KpiCard,
   Modal,
   QuickEditModal,
@@ -298,44 +299,54 @@ export function InventoryView() {
         viewMode === 'grid' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
             {data.items.map((it) => (
-              <div key={it.id} className="bravo-card bravo-card-interactive p-3.5 flex flex-col gap-2.5">
-                <div className="flex items-start gap-3">
-                  <ZoomableThumb src={it.image_url} alt={it.name_ar} className="h-14 w-[96px]" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-num text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{it.code}</span>
-                      <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-white/10">{it.allocation_policy}</span>
+              <div key={it.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
+                  <FullFrameImage
+                    src={it.image_url || `/images/dept-${it.department || 'detergents'}.jpg`}
+                    alt={it.name_ar}
+                    zoomable
+                    className="absolute inset-0 h-full w-full"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-11 z-10 bg-gradient-to-b from-black/50 to-transparent" />
+                  <div className="pointer-events-none absolute top-2 start-2 end-2 z-20 flex items-center justify-between gap-1.5">
+                    {!activeWorld ? <DeptBadge department={it.department} /> : <span />}
+                    <div className="flex items-center gap-1">
+                      {it.is_low_stock && (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/95 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-xs">
+                          <Icon3D name="alert" className="h-3 w-3" glow={false} /> نقص
+                        </span>
+                      )}
+                      <span className="font-num rounded-lg bg-[#06080d]/85 border border-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {it.allocation_policy}
+                      </span>
                     </div>
+                  </div>
+                </div>
+                <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <span className="font-num text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{it.code}</span>
                     <div className="text-xs font-extrabold line-clamp-2 mt-0.5">{locale === 'ar' ? it.name_ar : it.name_en}</div>
                   </div>
-                </div>
-                {(!activeWorld || it.is_low_stock) && (
-                  <div className="flex items-center justify-between">
-                    {!activeWorld ? <DeptBadge department={it.department} /> : <span />}
-                    {it.is_low_stock && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400">
-                        <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} /> نقص
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="grid grid-cols-3 gap-1.5 text-center rounded-xl p-2 text-[11px]" style={{ background: 'var(--bg-elevated)' }}>
-                  <div><div className="text-[9px] opacity-60">فعلي</div><div className="font-num font-bold">{fmtNum(it.qty_on_hand, 1)}</div></div>
-                  <div><div className="text-[9px] opacity-60">محجوز</div><div className="font-num font-bold text-amber-400">{fmtNum(it.qty_reserved, 1)}</div></div>
-                  <div><div className="text-[9px] opacity-60">متاح</div><div className="font-num font-bold text-emerald-400">{fmtNum(it.qty_available, 1)}</div></div>
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span style={{ color: 'var(--text-muted)' }}>متوسط: <strong className="font-num text-white">{fmtMoney(it.avg_cost)}</strong></span>
-                  <div className="flex items-center gap-1.5">
-                    <label className="cursor-pointer inline-flex items-center gap-1 text-sky-400 hover:underline font-bold">
-                      <Icon3D name="upload" className="h-3.5 w-3.5" glow={false} /> صورة
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(it.id, e.target.files[0])} />
-                    </label>
-                    <RowActionButtons
-                      size="xs"
-                      onEdit={() => setEditItemRow(it)}
-                      onDelete={() => setDelTarget({ entity: 'item', id: it.id, name: `${it.code} — ${it.name_ar}` })}
-                    />
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-3 gap-1.5 text-center rounded-xl p-2 text-[11px]" style={{ background: 'var(--bg-elevated)' }}>
+                      <div><div className="text-[9px] opacity-60">فعلي</div><div className="font-num font-bold">{fmtNum(it.qty_on_hand, 1)}</div></div>
+                      <div><div className="text-[9px] opacity-60">محجوز</div><div className="font-num font-bold text-amber-400">{fmtNum(it.qty_reserved, 1)}</div></div>
+                      <div><div className="text-[9px] opacity-60">متاح</div><div className="font-num font-bold text-emerald-400">{fmtNum(it.qty_available, 1)}</div></div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span style={{ color: 'var(--text-muted)' }}>متوسط: <strong className="font-num" style={{ color: 'var(--text-primary)' }}>{fmtMoney(it.avg_cost)}</strong></span>
+                      <div className="flex items-center gap-1.5">
+                        <label className="cursor-pointer inline-flex items-center gap-1 text-sky-400 hover:underline font-bold">
+                          <Icon3D name="upload" className="h-3.5 w-3.5" glow={false} /> صورة
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(it.id, e.target.files[0])} />
+                        </label>
+                        <RowActionButtons
+                          size="xs"
+                          onEdit={() => setEditItemRow(it)}
+                          onDelete={() => setDelTarget({ entity: 'item', id: it.id, name: `${it.code} — ${it.name_ar}` })}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -346,7 +357,7 @@ export function InventoryView() {
             rows={data.items}
             enablePrint
             columns={[
-              { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url} alt={r.name_ar} /> },
+              { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url || `/images/dept-${r.department || 'detergents'}.jpg`} alt={r.name_ar} /> },
               { key: 'code', header: 'الكود / باركود', sortValue: (r) => r.code, render: (r) => <div><div className="font-num font-bold">{r.code}</div><div className="font-num text-[10px] opacity-60">{r.barcode}</div></div> },
               { key: 'name', header: 'الصنف', sortValue: (r) => r.name_ar, render: (r) => <div><div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div><div className="text-[10px] opacity-60">{r.item_type} · رف: {r.rack_location || '—'}</div></div> },
               ...(!activeWorld

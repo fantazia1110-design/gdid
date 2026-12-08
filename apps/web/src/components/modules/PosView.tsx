@@ -264,11 +264,11 @@ export function PosView() {
                   className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col relative cursor-pointer"
                   style={inCart > 0 ? { borderColor: 'var(--accent)' } : undefined}
                 >
-                  <div className="relative aspect-[11/6] w-full bg-[#06080d] overflow-hidden border-b border-white/10">
+                  <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                     <FullFrameImage
                       src={p.image_url || `/images/dept-${p.department || 'perfumes'}.jpg`}
                       alt={p.name_ar}
-                      className="h-full w-full"
+                      className="absolute inset-0 h-full w-full"
                     />
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-12 z-10 bg-gradient-to-b from-black/45 to-transparent" />
                     {!activeWorld && (

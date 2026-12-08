@@ -1614,12 +1614,12 @@ export function FormulationsView() {
                   : undefined
               }
             >
-              <div className="relative aspect-[11/6] w-full overflow-hidden border-b border-white/10 bg-[#06080d]">
+              <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                 <FullFrameImage
                   src={f.image_url || WORLD_MAP[f.department as IndustrialWorld]?.img || '/images/hero-lab.png'}
                   alt={locale === 'ar' ? f.name_ar : f.name_en}
                   zoomable
-                  className="h-full w-full"
+                  className="absolute inset-0 h-full w-full"
                 />
                 <div
                   className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
@@ -1912,16 +1912,18 @@ export function FormulationsView() {
               >
 
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 min-w-0">
+                    <div className="flex flex-col items-center gap-1.5 w-full sm:w-52 md:w-60 lg:w-64 shrink-0">
                       <div
-                        className="w-32 sm:w-44 aspect-[11/6] rounded-2xl overflow-hidden border bg-[#06080d] shadow-md"
+                        className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden border shadow-md"
                         style={{ borderColor: `color-mix(in srgb, ${activeAccent} 55%, var(--border-subtle))` }}
                       >
-                        <ZoomableThumb
+                        <FullFrameImage
                           src={detFormula.image_url || detWorld?.img || '/images/hero-lab.png'}
                           alt={isAr ? detFormula.name_ar : detFormula.name_en}
-                          className="h-full w-full"
+                          loading="eager"
+                          zoomable
+                          className="absolute inset-0 h-full w-full"
                         />
                       </div>
                       <label
@@ -4000,11 +4002,11 @@ export function FormulationsView() {
                         : isAr ? 'صورة القسم' : 'Default'}
                   </span>
                 </div>
-                <div className="relative aspect-[11/6] w-full overflow-hidden rounded-lg border bg-[#06080d]" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border-subtle)' }}>
                   <FullFrameImage
                     src={modalPreviewImg}
                     alt={newF.nameAr || 'Formula preview'}
-                    className="h-full w-full"
+                    className="absolute inset-0 h-full w-full"
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
