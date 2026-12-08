@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Icon3D, type Icon3DName } from '../Icons3D';
+import { CountryFlag3D, Icon3D, type Flag3DCountry, type Icon3DName } from '../Icons3D';
 import {
   DEFAULT_SETTINGS_SPECS,
   LUXURY_THEMES,
@@ -1930,9 +1930,9 @@ export function SettingsView() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
                   {(
                     [
-                      { id: 'ar', flag: '🇪🇬', native: 'العربية', sub: 'من اليمين لليسار · RTL', badge: 'AR' },
-                      { id: 'en', flag: '🇺🇸', native: 'English', sub: 'Left to Right · LTR', badge: 'EN' },
-                      { id: 'fr', flag: '🇫🇷', native: 'Français', sub: 'Gauche à droite · LTR', badge: 'FR' },
+                      { id: 'ar', country: 'eg' as Flag3DCountry, native: 'العربية', sub: L('مصر · من اليمين لليسار · RTL', 'Egypt · Right to Left · RTL', 'Égypte · Droite à gauche · RTL'), badge: 'AR' },
+                      { id: 'en', country: 'us' as Flag3DCountry, native: 'English', sub: L('أمريكا · من اليسار لليمين · LTR', 'United States · Left to Right · LTR', 'États-Unis · Gauche à droite · LTR'), badge: 'EN' },
+                      { id: 'fr', country: 'fr' as Flag3DCountry, native: 'Français', sub: L('فرنسا · من اليسار لليمين · LTR', 'France · Left to Right · LTR', 'France · Gauche à droite · LTR'), badge: 'FR' },
                     ] as const
                   ).map((lang) => {
                     const active = locale === lang.id;
@@ -1953,7 +1953,7 @@ export function SettingsView() {
                         }}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xl leading-none">{lang.flag}</span>
+                          <CountryFlag3D country={lang.country} size="lg" />
                           <span className="bravo-code-chip">{lang.badge}</span>
                         </div>
                         <div className="text-sm font-black flex items-center justify-between gap-2">

@@ -2379,3 +2379,162 @@ export const Icon3DTile = React.memo(function Icon3DTile({
     </span>
   );
 });
+
+export type Flag3DCountry = 'eg' | 'us' | 'fr';
+
+const FLAG_3D_DIM: Record<'xs' | 'sm' | 'md' | 'lg', { w: number; h: number; cls: string }> = {
+  xs: { w: 20, h: 14, cls: 'w-[20px] h-[14px]' },
+  sm: { w: 24, h: 17, cls: 'w-[24px] h-[17px]' },
+  md: { w: 32, h: 23, cls: 'w-[32px] h-[23px]' },
+  lg: { w: 42, h: 30, cls: 'w-[42px] h-[30px]' },
+};
+
+/**
+ * Glossy 3D-beveled inline SVG country flags (Egypt, USA, France).
+ * Renders true vibrant flags on every OS/browser (unlike emoji flags on Windows).
+ */
+export const CountryFlag3D = React.memo(function CountryFlag3D({
+  country,
+  size = 'sm',
+  className = '',
+  shadow = true,
+}: {
+  country: Flag3DCountry;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  className?: string;
+  shadow?: boolean;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const dim = FLAG_3D_DIM[size];
+  const clipId = `bravo-flag-clip-${country}-${uid}`;
+  const glossId = `bravo-flag-gloss-${country}-${uid}`;
+  const shadeId = `bravo-flag-shade-${country}-${uid}`;
+  const titleMap: Record<Flag3DCountry, string> = {
+    eg: 'Egypt · مصر',
+    us: 'United States · أمريكا',
+    fr: 'France · فرنسا',
+  };
+
+  return (
+    <svg
+      viewBox="0 0 36 26"
+      width={dim.w}
+      height={dim.h}
+      role="img"
+      aria-label={titleMap[country]}
+      className={`inline-block shrink-0 select-none ${dim.cls} ${className}`}
+      style={{
+        filter: shadow ? 'drop-shadow(0 2px 4px rgba(0, 0, 0, 0.34))' : undefined,
+      }}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="0.75" y="0.75" width="34.5" height="24.5" rx="4.2" />
+        </clipPath>
+        <linearGradient id={glossId} x1="0%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.44" />
+          <stop offset="38%" stopColor="#ffffff" stopOpacity="0.12" />
+          <stop offset="55%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
+        </linearGradient>
+        <linearGradient id={shadeId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+          <stop offset="16%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="82%" stopColor="#000000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.24" />
+        </linearGradient>
+      </defs>
+
+      <g clipPath={`url(#${clipId})`}>
+        {country === 'eg' && (
+          <>
+            {/* Red, White, Black tricolor */}
+            <rect x="0" y="0" width="36" height="9" fill="#CE1126" />
+            <rect x="0" y="9" width="36" height="8" fill="#FFFFFF" />
+            <rect x="0" y="17" width="36" height="9" fill="#111827" />
+            {/* Stylized Golden Eagle of Saladin */}
+            <g transform="translate(18, 13)">
+              <path
+                d="M-3.5,-1.5 L-1.4,-1.8 L0,-2.8 L1.4,-1.8 L3.5,-1.5 L2.9,1.2 L1.3,1.8 L1.8,2.7 L-1.8,2.7 L-1.3,1.8 L-2.9,1.2 Z"
+                fill="#C8960C"
+                stroke="#8A6100"
+                strokeWidth="0.28"
+              />
+              <rect x="-1.05" y="-1.1" width="2.1" height="2.4" rx="0.45" fill="#F5C542" />
+              <line x1="-0.35" y1="-1" x2="-0.35" y2="1.2" stroke="#9A6D00" strokeWidth="0.28" />
+              <line x1="0.35" y1="-1" x2="0.35" y2="1.2" stroke="#9A6D00" strokeWidth="0.28" />
+              <circle cx="0" cy="-2.25" r="0.62" fill="#D4A017" />
+              <rect x="-2.1" y="2.25" width="4.2" height="0.72" rx="0.25" fill="#B58306" />
+            </g>
+          </>
+        )}
+
+        {country === 'us' && (
+          <>
+            <rect x="0" y="0" width="36" height="26" fill="#FFFFFF" />
+            {/* 7 Crimson Stripes over White */}
+            <rect x="0" y="0" width="36" height="2.1" fill="#B22234" />
+            <rect x="0" y="4" width="36" height="2" fill="#B22234" />
+            <rect x="0" y="8" width="36" height="2" fill="#B22234" />
+            <rect x="0" y="12" width="36" height="2" fill="#B22234" />
+            <rect x="0" y="16" width="36" height="2" fill="#B22234" />
+            <rect x="0" y="20" width="36" height="2" fill="#B22234" />
+            <rect x="0" y="24" width="36" height="2" fill="#B22234" />
+            {/* Navy Blue Canton */}
+            <rect x="0" y="0" width="16" height="14" fill="#0F2D6B" />
+            {/* Crisp Staggered Stars */}
+            <g fill="#FFFFFF" opacity="0.96">
+              {[2.4, 5.2, 8.0, 10.8, 13.6].map((cx) => (
+                <React.Fragment key={`r-${cx}`}>
+                  <circle cx={cx} cy="2.6" r="0.68" />
+                  <circle cx={cx} cy="7.0" r="0.68" />
+                  <circle cx={cx} cy="11.4" r="0.68" />
+                </React.Fragment>
+              ))}
+              {[3.8, 6.6, 9.4, 12.2].map((cx) => (
+                <React.Fragment key={`m-${cx}`}>
+                  <circle cx={cx} cy="4.8" r="0.65" />
+                  <circle cx={cx} cy="9.2" r="0.65" />
+                </React.Fragment>
+              ))}
+            </g>
+          </>
+        )}
+
+        {country === 'fr' && (
+          <>
+            <rect x="0" y="0" width="12.2" height="26" fill="#00267F" />
+            <rect x="12.2" y="0" width="11.6" height="26" fill="#FFFFFF" />
+            <rect x="23.8" y="0" width="12.2" height="26" fill="#ED2939" />
+          </>
+        )}
+
+        {/* 3D Specular Glass Gloss & Depth Shading */}
+        <rect x="0" y="0" width="36" height="26" fill={`url(#${glossId})`} />
+        <rect x="0" y="0" width="36" height="26" fill={`url(#${shadeId})`} />
+      </g>
+
+      {/* Crisp 3D Beveled Outer Rim */}
+      <rect
+        x="0.75"
+        y="0.75"
+        width="34.5"
+        height="24.5"
+        rx="4.2"
+        fill="none"
+        stroke="rgba(255,255,255,0.58)"
+        strokeWidth="1"
+      />
+      <rect
+        x="0.35"
+        y="0.35"
+        width="35.3"
+        height="25.3"
+        rx="4.5"
+        fill="none"
+        stroke="rgba(15,23,42,0.28)"
+        strokeWidth="0.65"
+      />
+    </svg>
+  );
+});

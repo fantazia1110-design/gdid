@@ -10,6 +10,7 @@ import {
 import { useApp, type NavSectionId } from './AppContext';
 import { BravoLogo } from './ui';
 import { Icon3D } from './Icons3D';
+import { LanguageSwitcher3D } from './LanguageSwitcher3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
 import { prefetchSectionChunk } from '@/lib/view-loaders';
@@ -466,7 +467,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   />
                   <Icon3D name={worldCfg.icon} size="xs" className="hidden min-[390px]:inline-block shrink-0" glow={false} />
                   <span className="xl:hidden whitespace-nowrap">
-                    {getWorldShort(worldCfg.id, locale)}
+                    {worldCfg.id === 'cosmetics' && locale === 'ar' ? (
+                      <>
+                        <span className="sm:hidden">التجميل</span>
+                        <span className="hidden sm:inline">{getWorldShort(worldCfg.id, locale)}</span>
+                      </>
+                    ) : (
+                      getWorldShort(worldCfg.id, locale)
+                    )}
                   </span>
                   <span className="hidden xl:inline truncate max-w-[180px]">
                     {getWorldTitle(worldCfg.id, locale)}
@@ -662,6 +670,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </kbd>
             </button>
 
+            {/* Distinctive 3D Header-Only Language Switcher (Egypt · USA · France) */}
+            <LanguageSwitcher3D onOpen={() => setWorldMenuOpen(false)} />
           </div>
           </div>
         </header>

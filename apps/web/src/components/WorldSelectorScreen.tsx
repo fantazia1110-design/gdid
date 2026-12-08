@@ -6,6 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useApp } from './AppContext';
 import { BravoLogo, FullFrameImage } from './ui';
 import { Icon3D } from './Icons3D';
+import { LanguageSwitcher3D } from './LanguageSwitcher3D';
 import { WORLD_LIST, type IndustrialWorld } from '@/lib/worlds';
 
 interface WorldStat {
@@ -53,7 +54,6 @@ export function WorldSelectorScreen() {
     enterWorld,
     logoutUser,
     locale,
-    setLocale,
     rtl,
     isOnline,
     fmtMoney,
@@ -195,15 +195,7 @@ export function WorldSelectorScreen() {
               <span className="hidden sm:inline">{isLight ? (isAr ? 'الوضع الليلي' : 'Dark') : (isAr ? 'الوضع النهاري' : 'Light')}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setLocale(locale === 'ar' ? 'en' : locale === 'en' ? 'fr' : 'ar')}
-              className="bravo-btn bravo-btn-ghost rounded-xl h-8 sm:h-9 px-2 sm:px-2.5 text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap"
-              title="AR / EN / FR"
-            >
-              <span className="min-[420px]:hidden">{locale === 'ar' ? 'ع' : locale.toUpperCase()}</span>
-              <span className="hidden min-[420px]:inline">{locale === 'ar' ? 'عربي' : locale === 'en' ? 'English' : 'Français'}</span>
-            </button>
+            <LanguageSwitcher3D compact />
 
             <button
               type="button"
