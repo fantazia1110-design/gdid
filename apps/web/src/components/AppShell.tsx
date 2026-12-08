@@ -495,9 +495,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>{locale === 'ar' ? 'القائمة' : 'Menu'}</span>
             </button>
 
-            {/* Active World Instant Switcher — short name on < sm phones, full title on sm+ */}
+            {/* Active World Instant Switcher — clean short label below xl so it never truncates to 2 chars */}
             {worldCfg && (
-              <div ref={worldRef} className="relative min-w-0 shrink">
+              <div ref={worldRef} className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -505,11 +505,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setThemeMenuOpen(false);
                     setWorldMenuOpen((v) => !v);
                   }}
-                  className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 sm:gap-2 rounded-xl h-8 sm:h-9 px-2 sm:px-3 text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer max-w-full"
+                  className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1.5 sm:gap-2 rounded-xl h-8 sm:h-9 px-2.5 sm:px-3 text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
                   style={{
                     borderColor: worldMenuOpen
                       ? worldCfg.hex
-                      : `color-mix(in srgb, ${worldCfg.hex} 46%, var(--border-subtle))`,
+                      : `color-mix(in srgb, ${worldCfg.hex} 50%, var(--border-subtle))`,
                     color: 'var(--text-primary)',
                   }}
                 >
@@ -518,10 +518,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     style={{ background: worldCfg.hex }}
                   />
                   <Icon3D name={worldCfg.icon} size="xs" className="hidden min-[390px]:inline-block shrink-0" glow={false} />
-                  <span className="sm:hidden truncate max-w-[82px] min-[420px]:max-w-[105px]">
+                  <span className="xl:hidden whitespace-nowrap">
                     {getWorldShort(worldCfg.id, locale)}
                   </span>
-                  <span className="hidden sm:inline truncate max-w-[140px] lg:max-w-[175px]">
+                  <span className="hidden xl:inline truncate max-w-[180px]">
                     {getWorldTitle(worldCfg.id, locale)}
                   </span>
                   <ChevronDown
@@ -648,13 +648,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {user?.isSuperAdmin && availableTenants.length > 1 && (
               <>
                 <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
-                <div className="hidden md:block shrink-0">
+                <div className="hidden md:block min-w-0 shrink max-w-[180px] lg:max-w-[210px]">
                   <BravoSelect
                     variant="ghost"
                     value={user.tenantSlug}
                     onValueChange={(slug) => void switchTenant(slug)}
                     prefixIcon={<Icon3D name="building" className="h-3.5 w-3.5" glow={false} />}
-                    className="h-9 px-2.5 text-xs font-bold max-w-[155px] lg:max-w-[190px]"
+                    className="h-9 px-2.5 text-xs font-bold w-full"
                     menuMinWidth={240}
                     aria-label="Active Company"
                     options={availableTenants.map((t) => ({

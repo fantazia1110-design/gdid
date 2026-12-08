@@ -324,7 +324,7 @@ export function SectionHeader({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative mb-4 sm:mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between pb-3.5 sm:pb-4 border-b"
+      className="group relative mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 pb-3.5 sm:pb-4 border-b min-w-0 max-w-full"
       style={{
         borderColor: useSec
           ? `color-mix(in srgb, ${secTheme.accent} 34%, var(--border-subtle))`
@@ -336,25 +336,25 @@ export function SectionHeader({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 -bottom-[1.5px] h-[3px] rounded-full"
           style={{
-            background: `linear-gradient(90deg, ${secTheme.deep} 0%, ${secTheme.accent} 35%, ${secTheme.bright} 55%, ${secTheme.accent} 78%, transparent 100%)`,
+            background: `linear-gradient(90deg, ${secTheme.deep} 0%, ${secTheme.accent} 24%, ${secTheme.bright} 50%, ${secTheme.accent} 76%, ${secTheme.deep} 100%)`,
           }}
         />
       )}
-      <div className="flex items-start sm:items-center gap-2.5 sm:gap-3.5 min-w-0">
+      <div className="flex items-center gap-3 sm:gap-3.5 min-w-[min(100%,250px)] flex-1">
         {icon && (
           <div
-            className="bravo-icon-tile-3d h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-xl sm:rounded-2xl text-white transition-transform duration-150 group-hover:scale-[1.03]"
+            className="bravo-icon-tile-3d h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl sm:rounded-2xl text-white transition-transform duration-150 group-hover:scale-[1.03]"
             style={
               useSec
                 ? {
                     background: secTheme.gradient,
-                    borderColor: 'rgba(255,255,255,0.28)',
-                    boxShadow: `0 8px 18px -10px ${secTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.36)`,
+                    borderColor: 'rgba(255,255,255,0.32)',
+                    boxShadow: `0 8px 18px -8px ${secTheme.glow}, inset 0 1px 0 rgba(255,255,255,0.4)`,
                   }
                 : {
                     background: solidGradientFor(color).bg,
                     borderColor: solidGradientFor(color).border,
-                    boxShadow: `0 8px 18px -10px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.34)`,
+                    boxShadow: `0 8px 18px -8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.36)`,
                   }
             }
           >
@@ -370,12 +370,12 @@ export function SectionHeader({
               {kicker}
             </div>
           )}
-          <h1 className="text-base sm:text-lg lg:text-xl font-extrabold tracking-tight leading-snug break-words">
+          <h1 className="text-base sm:text-lg lg:text-xl font-black tracking-tight leading-snug">
             {title}
           </h1>
           {subtitle && (
             <p
-              className="text-[11px] sm:text-xs leading-relaxed max-w-2xl line-clamp-2 sm:line-clamp-none mt-0.5"
+              className="text-[11px] sm:text-xs font-medium leading-relaxed max-w-2xl mt-0.5"
               style={{ color: 'var(--text-muted)' }}
             >
               {subtitle}
@@ -384,7 +384,7 @@ export function SectionHeader({
         </div>
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 w-full md:w-auto justify-start md:justify-end no-print">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full justify-start no-print">
           {actions}
         </div>
       )}
@@ -1411,7 +1411,7 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
   const { viewModes, setSectionViewMode, tr } = useApp();
   const mode = viewModes[sectionCode] || 'table';
   return (
-    <div className="bravo-seg-track-3d inline-flex rounded-xl p-1">
+    <div className="bravo-seg-track-3d inline-flex h-9 items-center gap-0.5 rounded-xl p-0.5 shrink-0">
       {(['table', 'grid'] as const).map((m) => {
         const active = mode === m;
         return (
@@ -1419,7 +1419,7 @@ export function ViewToggle({ sectionCode }: { sectionCode: string }) {
             key={m}
             type="button"
             onClick={() => setSectionViewMode(sectionCode, m)}
-            className="relative flex min-h-[30px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold cursor-pointer transition-colors"
+            className="relative flex h-full items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-extrabold cursor-pointer transition-colors whitespace-nowrap"
             style={{
               background: active ? undefined : 'var(--bg-surface)',
               color: active ? '#ffffff' : 'var(--text-primary)',

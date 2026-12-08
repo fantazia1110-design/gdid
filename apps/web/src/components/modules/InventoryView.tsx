@@ -231,19 +231,19 @@ export function InventoryView() {
         actions={
           <>
             <ViewToggle sectionCode="inventory" />
-            <button type="button" onClick={() => void downloadExport('inventory', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
+            <button type="button" onClick={() => void downloadExport('inventory', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl h-9 px-3 text-xs whitespace-nowrap">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
-            <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn bravo-btn-secondary rounded-xl h-9 px-3 text-xs whitespace-nowrap">
               <Icon3D name="warehouse" className="h-4 w-4" glow={false} /> مستودع
             </button>
-            <button type="button" onClick={() => setTrfOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setTrfOpen(true)} className="bravo-btn bravo-btn-secondary rounded-xl h-9 px-3 text-xs whitespace-nowrap">
               <Icon3D name="exchange" size="sm" glow={false} /> تحويل
             </button>
-            <button type="button" onClick={() => setAdjOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setAdjOpen(true)} className="bravo-btn bravo-btn-secondary rounded-xl h-9 px-3 text-xs whitespace-nowrap">
               <Icon3D name="sliders" size="sm" glow={false} /> جرد/تسوية
             </button>
-            <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5">
+            <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl h-9 px-3.5 text-xs whitespace-nowrap">
               <Icon3D name="plus" size="sm" glow={false} /> صنف جديد
             </button>
           </>
