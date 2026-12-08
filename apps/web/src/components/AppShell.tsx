@@ -8,7 +8,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useApp, type NavSectionId } from './AppContext';
-import { BravoLogo, BravoSelect } from './ui';
+import { BravoLogo } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, WORLD_MAP, getWorldShort, getWorldTitle } from '@/lib/worlds';
 import { getSectionTheme } from '@/lib/section-themes';
@@ -54,7 +54,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     user,
     license,
-    availableTenants,
     activeSection,
     setActiveSection,
     activeWorld,
@@ -72,7 +71,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     realtimePendingRefresh,
     applyRealtimeRefresh,
     logoutUser,
-    switchTenant,
     globalSearch,
     setGlobalSearch,
     activePrintBundle,
@@ -592,29 +590,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
             )}
-
-            {/* Tenant Database Switcher (SuperAdmin only — inside Drawer on < md) */}
-            {user?.isSuperAdmin && availableTenants.length > 1 && (
-              <>
-                <span className="hidden md:block h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
-                <div className="hidden md:block min-w-0 shrink max-w-[180px] lg:max-w-[210px]">
-                  <BravoSelect
-                    variant="ghost"
-                    value={user.tenantSlug}
-                    onValueChange={(slug) => void switchTenant(slug)}
-                    prefixIcon={<Icon3D name="building" className="h-3.5 w-3.5" glow={false} />}
-                    className="h-9 px-2.5 text-xs font-bold w-full"
-                    menuMinWidth={240}
-                    aria-label="Active Company"
-                    options={availableTenants.map((t) => ({
-                      value: t.slug,
-                      label: t.company_name,
-                      hint: t.slug,
-                    }))}
-                  />
-                </div>
-              </>
-            )}
           </div>
 
           {/* End: Clean Minimal Utility Bar (Search + active offline/sync alerts only; preferences live in Settings) */}
@@ -1004,24 +979,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
 
-              {user?.isSuperAdmin && availableTenants.length > 0 && (
-                <div className="p-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <BravoSelect
-                    value={user.tenantSlug}
-                    onValueChange={(slug) => {
-                      void switchTenant(slug);
-                      setDrawerOpen(false);
-                    }}
-                    prefixIcon={<Icon3D name="building" className="h-4 w-4" glow={false} />}
-                    className="w-full px-3 py-2 text-xs font-bold"
-                    options={availableTenants.map((t) => ({
-                      value: t.slug,
-                      label: t.company_name,
-                      hint: t.slug,
-                    }))}
-                  />
-                </div>
-              )}
               {renderNavButtons(false, 'drawer', true)}
               <div
                 className="p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t flex items-center justify-between gap-2 shrink-0"

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { useApp } from './AppContext';
-import { BravoLogo, BravoSelect, FullFrameImage } from './ui';
+import { BravoLogo, FullFrameImage } from './ui';
 import { Icon3D } from './Icons3D';
 import { WORLD_LIST, type IndustrialWorld } from '@/lib/worlds';
 
@@ -49,8 +49,6 @@ const WORLD_SUBTITLE_EN: Record<IndustrialWorld, string> = {
 export function WorldSelectorScreen() {
   const {
     user,
-    availableTenants,
-    switchTenant,
     tenantSwitchCounter,
     enterWorld,
     logoutUser,
@@ -165,29 +163,13 @@ export function WorldSelectorScreen() {
 
             <span className="hidden sm:block h-4 w-px shrink-0" style={{ background: 'var(--border-subtle)' }} />
 
-            {user?.isSuperAdmin && availableTenants.length > 1 ? (
-              <BravoSelect
-                variant="ghost"
-                value={user.tenantSlug}
-                onValueChange={(slug) => void switchTenant(slug)}
-                prefixIcon={<Icon3D name="building" className="h-3.5 w-3.5" glow={false} />}
-                className="h-8 sm:h-9 px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold max-w-[130px] min-[420px]:max-w-[170px] sm:max-w-[230px]"
-                menuMinWidth={240}
-                aria-label="Active Company"
-                options={availableTenants.map((t) => ({
-                  value: t.slug,
-                  label: t.company_name,
-                  hint: t.slug,
-                }))}
-              />
-            ) : (
-              <span
-                className="text-[11px] sm:text-xs font-extrabold truncate max-w-[120px] min-[420px]:max-w-[170px] sm:max-w-[240px]"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {user?.companyName}
-              </span>
-            )}
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold truncate max-w-[160px] min-[420px]:max-w-[210px] sm:max-w-[280px]"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <Icon3D name="building" className="h-3.5 w-3.5 shrink-0" glow={false} />
+              <span className="truncate">{user?.companyName}</span>
+            </span>
           </div>
 
           {/* End: Theme + Language + Logout (solid opaque pills, fit 360px cleanly) */}
