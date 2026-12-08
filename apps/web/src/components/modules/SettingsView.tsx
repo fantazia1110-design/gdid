@@ -491,7 +491,7 @@ export function SettingsView() {
   const valuesRef = React.useRef(values);
   valuesRef.current = values;
   const [changelog, setChangelog] = useState<
-    { engine: string; setting_key: string; old_value_json: string; new_value_json: string; changed_by: string; changed_at: string }[]
+    { engine: string; key?: string; setting_key?: string; old_value_json: string; new_value_json: string; changed_by: string; changed_at: string }[]
   >([]);
   const [fxHistory, setFxHistory] = useState<
     { currency_code: string; rate_to_base: string; source: string; recorded_by: string; recorded_at: string }[]
@@ -558,8 +558,12 @@ export function SettingsView() {
         const res = await apiFetch<{ backups: typeof backups }>('/api/v1/backups');
         setBackups(res.backups || []);
       } else if (section === 'audit') {
-        const res = await apiFetch<{ logs: typeof auditLogs }>('/api/v1/media?kind=audit');
-        setAuditLogs(res.logs || []);
+        const [auditRes, setRes] = await Promise.all([
+          apiFetch<{ logs: typeof auditLogs }>('/api/v1/media?kind=audit'),
+          apiFetch<{ changelog?: typeof changelog }>('/api/v1/settings'),
+        ]);
+        setAuditLogs(auditRes.logs || []);
+        if (Array.isArray(setRes.changelog)) setChangelog(setRes.changelog);
       }
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Error', 'error');
@@ -744,10 +748,6 @@ export function SettingsView() {
     const defNum = String(specByKey.get('theme.numFont')?.defaultValue || 'inter') as typeof numFont;
     const defScale = Number(specByKey.get('theme.fontScale')?.defaultValue ?? DEFAULT_FONT_SCALE);
     const defContrast = Boolean(specByKey.get('theme.highContrastText')?.defaultValue ?? false);
-    setUiFont(defUi);
-    setNumFont(defNum);
-    setFontScale(defScale);
-    setTextClarity(defContrast ? 'high' : 'standard');
     await saveSetting('theme', 'uiFont', defUi, { silent: true });
     await saveSetting('theme', 'numFont', defNum, { silent: true });
     await saveSetting('theme', 'fontScale', defScale, { silent: true });
@@ -1941,9 +1941,8 @@ export function SettingsView() {
                         key={lang.id}
                         type="button"
                         onClick={() => {
-                          setLocale(lang.id);
                           void saveSetting('localization', 'language', lang.id, { silent: true });
-                          toast(`تم تفعيل اللغة: ${lang.native}`, 'success');
+                          toast(L(`تم تفعيل اللغة: ${lang.native}`, `Language set to ${lang.native}`, `Langue activée : ${lang.native}`), 'success');
                         }}
                         className="rounded-2xl border-2 p-4 text-start cursor-pointer transition-all space-y-2"
                         style={{
@@ -2606,7 +2605,16 @@ export function SettingsView() {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setAutoSyncFx(!fxMeta.autoSync)}
+                      onClick={() => {
+                        const next = !fxMeta.autoSync;
+                        void saveSetting('currency_units', 'autoSyncFx', next, { silent: true });
+                        toast(
+                          next
+                            ? L('تم تفعيل التحديث التلقائي لأسعار الصرف', 'Auto-sync enabled', 'Synchro auto activée')
+                            : L('تم إيقاف التحديث التلقائي لأسعار الصرف', 'Auto-sync paused', 'Synchro auto désactivée'),
+                          'info'
+                        );
+                      }}
                       className="bravo-btn inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
                       style={
                         fxMeta.autoSync
@@ -2615,7 +2623,13 @@ export function SettingsView() {
                       }
                     >
                       <span className={fxMeta.autoSync ? 'bravo-currency-live-dot' : 'h-2 w-2 rounded-full bg-slate-400'} />
-                      <span>{L(`تحديث تلقائي: ${fxMeta.autoSync ? 'مُفعّل ✓' : 'موقوف'}`, `Auto-sync: ${fxMeta.autoSync ? 'ON ✓' : 'OFF'}`)}</span>
+                      <span>
+                        {L(
+                          `تحديث تلقائي: ${fxMeta.autoSync ? 'مُفعّل ✓' : 'موقوف'}`,
+                          `Auto-sync: ${fxMeta.autoSync ? 'ON ✓' : 'OFF'}`,
+                          `Synchro auto : ${fxMeta.autoSync ? 'active ✓' : 'inactive'}`
+                        )}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -2633,7 +2647,9 @@ export function SettingsView() {
                     >
                       <Icon3D name="refresh" size="sm" glow={false} className={`relative z-10 ${fxSyncing ? 'animate-spin' : ''}`} />
                       <span className="relative z-10">
-                        {fxSyncing ? L('جارٍ التحديث...', 'Syncing...') : L('تحديث الأسعار الآن', 'Sync live rates')}
+                        {fxSyncing
+                          ? L('جارٍ التحديث...', 'Syncing...', 'Actualisation...')
+                          : L('تحديث الأسعار الآن', 'Sync live rates', 'Actualiser les taux')}
                       </span>
                     </button>
                   </div>
@@ -2699,7 +2715,12 @@ export function SettingsView() {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => updateCurrencyPolicy({ showChips: !currencyPolicy.showChips }, 'تغيير عرض شارة العملة')}
+                    onClick={() =>
+                      updateCurrencyPolicy(
+                        { showChips: !currencyPolicy.showChips },
+                        !currencyPolicy.showChips ? 'تفعيل شارة العملة بجانب كل الأسعار' : 'تحويل شارة العملة إلى نص عادي'
+                      )
+                    }
                     className="rounded-xl border p-3 text-start flex items-center justify-between gap-2 cursor-pointer"
                     style={{
                       background: 'var(--bg-elevated)',
@@ -2707,9 +2728,11 @@ export function SettingsView() {
                     }}
                   >
                     <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold">{L('شارة بجانب كل سعر', 'Inline price chips')}</div>
+                      <div className="text-[11px] font-extrabold">{L('شارة بجانب كل سعر', 'Inline price chips', 'Badge sur chaque prix')}</div>
                       <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {currencyPolicy.showChips ? L('مفعّلة في كل البرنامج', 'Shown everywhere') : L('نص عادي', 'Plain text')}
+                        {currencyPolicy.showChips
+                          ? L('مفعّلة في كل البرنامج', 'Shown everywhere', 'Actif partout')
+                          : L('نص عادي بدون كبسولة', 'Plain text mode', 'Texte simple')}
                       </div>
                     </div>
                     <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${currencyPolicy.showChips ? 'bg-emerald-600 justify-end' : 'bg-slate-500/80 justify-start'}`}>
@@ -2719,7 +2742,12 @@ export function SettingsView() {
 
                   <button
                     type="button"
-                    onClick={() => updateCurrencyPolicy({ gleamEnabled: !currencyPolicy.gleamEnabled }, 'تغيير اللمعان المعدني لشارات العملات')}
+                    onClick={() =>
+                      updateCurrencyPolicy(
+                        { gleamEnabled: !currencyPolicy.gleamEnabled },
+                        !currencyPolicy.gleamEnabled ? 'تفعيل اللمعان المتحرك لشارات العملات' : 'تحويل لمعان شارات العملات إلى ثابت'
+                      )
+                    }
                     className="rounded-xl border p-3 text-start flex items-center justify-between gap-2 cursor-pointer"
                     style={{
                       background: 'var(--bg-elevated)',
@@ -2727,9 +2755,11 @@ export function SettingsView() {
                     }}
                   >
                     <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold">{L('اللمعان المعدني المتحرّك', 'Animated gleam')}</div>
+                      <div className="text-[11px] font-extrabold">{L('اللمعان المعدني المتحرّك', 'Animated gleam', 'Reflet métallique animé')}</div>
                       <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {currencyPolicy.gleamEnabled ? L('انسياب ناعم', 'Smooth glide') : L('بريق ثابت', 'Static gloss')}
+                        {currencyPolicy.gleamEnabled
+                          ? L('انسياب ناعم بدون رعشة', 'Smooth flicker-free', 'Fluide sans scintillement')
+                          : L('بريق زجاجي ثابت', 'Static metallic gloss', 'Brillance fixe')}
                       </div>
                     </div>
                     <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${currencyPolicy.gleamEnabled ? 'bg-amber-600 justify-end' : 'bg-slate-500/80 justify-start'}`}>
@@ -2738,42 +2768,42 @@ export function SettingsView() {
                   </button>
 
                   <div className="rounded-xl border p-3 space-y-1.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                    <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>{L('سرعة اللمعان', 'Gleam speed')}</div>
+                    <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>{L('سرعة اللمعان', 'Gleam speed', 'Vitesse du reflet')}</div>
                     <div className="grid grid-cols-3 gap-1">
                       {([
-                        { id: 'calm', ar: 'هادئ', en: 'Calm' },
-                        { id: 'balanced', ar: 'متوازن', en: 'Balanced' },
-                        { id: 'lively', ar: 'نشيط', en: 'Lively' },
+                        { id: 'calm', ar: 'هادئ', en: 'Calm', fr: 'Lent' },
+                        { id: 'balanced', ar: 'متوازن', en: 'Balanced', fr: 'Moyen' },
+                        { id: 'lively', ar: 'نشيط', en: 'Lively', fr: 'Vif' },
                       ] as const).map((sp) => (
                         <button
                           key={sp.id}
                           type="button"
-                          onClick={() => updateCurrencyPolicy({ gleamSpeed: sp.id })}
+                          onClick={() => updateCurrencyPolicy({ gleamSpeed: sp.id }, `تغيير سرعة لمعان العملات إلى (${sp.ar})`)}
                           className={`rounded-lg py-1 text-[10px] font-extrabold border cursor-pointer ${currencyPolicy.gleamSpeed === sp.id ? 'bravo-btn-primary border-transparent' : ''}`}
                           style={currencyPolicy.gleamSpeed === sp.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                         >
-                          {locale === 'ar' ? sp.ar : sp.en}
+                          {L(sp.ar, sp.en, sp.fr)}
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div className="rounded-xl border p-3 space-y-1.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                    <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>{L('شدة اللمعان', 'Gleam brightness')}</div>
+                    <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>{L('شدة اللمعان', 'Gleam brightness', 'Intensité du reflet')}</div>
                     <div className="grid grid-cols-3 gap-1">
                       {([
-                        { id: 'soft', ar: 'خفيف', en: 'Soft' },
-                        { id: 'rich', ar: 'فاخر', en: 'Rich' },
-                        { id: 'brilliant', ar: 'قوي', en: 'Bright' },
+                        { id: 'soft', ar: 'خفيف', en: 'Soft', fr: 'Doux' },
+                        { id: 'rich', ar: 'فاخر', en: 'Rich', fr: 'Luxe' },
+                        { id: 'brilliant', ar: 'قوي', en: 'Bright', fr: 'Fort' },
                       ] as const).map((it) => (
                         <button
                           key={it.id}
                           type="button"
-                          onClick={() => updateCurrencyPolicy({ gleamIntensity: it.id })}
+                          onClick={() => updateCurrencyPolicy({ gleamIntensity: it.id }, `تغيير شدة لمعان العملات إلى (${it.ar})`)}
                           className={`rounded-lg py-1 text-[10px] font-extrabold border cursor-pointer ${currencyPolicy.gleamIntensity === it.id ? 'bravo-btn-primary border-transparent' : ''}`}
                           style={currencyPolicy.gleamIntensity === it.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                         >
-                          {locale === 'ar' ? it.ar : it.en}
+                          {L(it.ar, it.en, it.fr)}
                         </button>
                       ))}
                     </div>
@@ -2782,23 +2812,23 @@ export function SettingsView() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                   <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
-                    {L('لغة شارات العملات:', 'Currency badge language:')}
+                    {L('لغة شارات العملات:', 'Currency badge language:', 'Langue des badges :')}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {([
-                      { id: 'auto', ar: 'تلقائي (حسب لغة البرنامج)', en: 'Auto' },
-                      { id: 'ar', ar: 'عربي (ج.م · دولار)', en: 'Arabic' },
-                      { id: 'en', ar: 'إنجليزي (EGP · USD)', en: 'English (ISO)' },
-                      { id: 'fr', ar: 'فرنسي (LE · $ US · €)', en: 'French' },
+                      { id: 'auto', ar: 'تلقائي (حسب لغة البرنامج)', en: 'Auto (Follow UI)', fr: 'Auto (selon la langue)' },
+                      { id: 'ar', ar: 'عربي (ج.م · دولار)', en: 'Arabic', fr: 'Arabe' },
+                      { id: 'en', ar: 'إنجليزي (EGP · USD)', en: 'English (EGP · USD)', fr: 'Anglais (ISO)' },
+                      { id: 'fr', ar: 'فرنسي (LE · $ US · €)', en: 'French (LE · $ US · €)', fr: 'Français (LE · $ US · €)' },
                     ] as const).map((lg) => (
                       <button
                         key={lg.id}
                         type="button"
-                        onClick={() => updateCurrencyPolicy({ badgeLanguage: lg.id })}
+                        onClick={() => updateCurrencyPolicy({ badgeLanguage: lg.id }, `تغيير لغة شارات العملات إلى (${lg.ar})`)}
                         className={`rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border cursor-pointer ${currencyPolicy.badgeLanguage === lg.id ? 'bravo-btn-primary border-transparent' : ''}`}
                         style={currencyPolicy.badgeLanguage === lg.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                       >
-                        {locale === 'ar' ? lg.ar : lg.en}
+                        {L(lg.ar, lg.en, lg.fr)}
                       </button>
                     ))}
                   </div>
@@ -2911,7 +2941,7 @@ export function SettingsView() {
                     },
                   ]}
                 />
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                <div className="bravo-fx-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                   {WORLD_CURRENCIES.filter((c) => {
                     const reg = getCurrencyRegion(c.code, 'ar');
                     if (fxRegion !== 'all' && reg !== fxRegion) return false;
@@ -2931,9 +2961,10 @@ export function SettingsView() {
                         className="bravo-tile-interactive rounded-2xl border p-4 space-y-3"
                         style={{
                           background: isCur
-                            ? `linear-gradient(145deg, color-mix(in srgb, ${vis.gradient[0]} 20%, var(--bg-elevated)), var(--bg-surface))`
+                            ? `linear-gradient(145deg, color-mix(in srgb, ${vis.gradient[0]} 22%, var(--bg-elevated)), var(--bg-surface))`
                             : 'var(--bg-surface)',
                           borderColor: isCur ? vis.border : 'var(--border-medium)',
+                          boxShadow: isCur ? `0 12px 28px -14px ${vis.glow}` : undefined,
                         }}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -2954,10 +2985,10 @@ export function SettingsView() {
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => setActiveCurrency(c.code)}
+                                onClick={() => void saveSetting('currency_units', 'baseCurrency', c.code, { silent: true })}
                                 className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold"
                               >
-                                {L('تفعيل', 'Activate')}
+                                {L('تفعيل للبرنامج', 'Activate', 'Activer')}
                               </button>
                             )}
                             {isBase && (
@@ -3081,7 +3112,6 @@ export function SettingsView() {
                           key={opt.id}
                           type="button"
                           onClick={() => {
-                            setUnitLabelDisplay(opt.id);
                             void saveSetting('currency_units', 'unitLabelDisplay', opt.id, { silent: true });
                             toast(L(`تم تحديث عرض الوحدات: ${opt.ar}`, `Unit display: ${opt.en}`), 'success');
                           }}
@@ -3381,17 +3411,19 @@ export function SettingsView() {
                 ) : (
                   <div className="bravo-card p-4 space-y-2 text-xs">
                     {changelog.slice(0, 40).map((c, i) => {
-                      const home = SPEC_HOME_SECTION[`${c.engine}.${c.setting_key}`];
-                      const sp = specByKey.get(`${c.engine}.${c.setting_key}`);
+                      const sKey = c.key || c.setting_key || '';
+                      const fullKey = `${c.engine}.${sKey}`;
+                      const home = SPEC_HOME_SECTION[fullKey];
+                      const sp = specByKey.get(fullKey);
                       return (
                         <div
-                          key={`${c.engine}-${c.setting_key}-${i}`}
+                          key={`${fullKey}-${i}`}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
                           style={{ background: 'var(--bg-elevated)' }}
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="font-extrabold">
-                              {sp ? (locale === 'ar' ? sp.labelAr : sp.labelEn) : `${c.engine}.${c.setting_key}`}
+                              {sp ? (locale === 'ar' ? sp.labelAr : sp.labelEn) : fullKey}
                               {home && (
                                 <span className="bravo-code-chip ms-2 text-[9.5px]">
                                   {SECTION_MAP[home].shortAr}
