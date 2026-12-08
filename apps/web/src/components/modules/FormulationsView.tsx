@@ -14,7 +14,35 @@ import {
 import { useApp } from '../AppContext';
 import { buildFormulationBatchBundle, deptLabel } from '@/lib/document-templates';
 import { downloadXlsxFile } from '@/lib/print-engine';
+import { assetUrl } from '@/lib/static-preview';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
+
+const SEEDED_FORMULA_IMAGES: Record<string, string> = {
+  'FM-DET-101': '/images/fm-det-101.jpg',
+  'FM-DET-102': '/images/fm-det-102.jpg',
+  'FM-DET-103': '/images/fm-det-103.jpg',
+  'FM-COS-201': '/images/fm-cos-201.jpg',
+  'FM-COS-202': '/images/fm-cos-202.jpg',
+  'FM-COS-203': '/images/fm-cos-203.jpg',
+  'FM-PER-301': '/images/fm-per-301.jpg',
+  'FM-PER-302': '/images/fm-per-302.jpg',
+  'FM-PER-303': '/images/fm-per-303.jpg',
+};
+
+const GENERIC_DEPT_IMG_RE = /^(\/gdid)?\/images\/dept-(detergents|cosmetics|perfumes)\.jpg(\?.*)?$/i;
+
+function resolveFormulaImage(f: { code?: string | null; department?: string | null; image_url?: string | null }): string {
+  const raw = (f.image_url || '').trim();
+  if (raw && !GENERIC_DEPT_IMG_RE.test(raw)) {
+    return assetUrl(raw);
+  }
+  const codeKey = (f.code || '').trim().toUpperCase();
+  if (codeKey && SEEDED_FORMULA_IMAGES[codeKey]) {
+    return assetUrl(SEEDED_FORMULA_IMAGES[codeKey]);
+  }
+  const dept = f.department as IndustrialWorld | undefined;
+  return (dept && WORLD_MAP[dept]?.img) || assetUrl('/images/hero-lab.png');
+}
 import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 interface DraftPrepStep {
@@ -1214,7 +1242,11 @@ export function FormulationsView() {
   const modalDept = (activeWorld || newF.department) as 'detergents' | 'cosmetics' | 'perfumes';
   const modalWorld = WORLD_MAP[modalDept];
   const modalAccent = 'var(--accent)';
-  const modalPreviewImg = newFImageFile?.dataUrl || newF.imageUrl.trim() || modalWorld?.img || '/images/hero-lab.png';
+  const modalPreviewImg =
+    newFImageFile?.dataUrl ||
+    resolveFormulaImage({ code: newF.code, department: modalDept, image_url: newF.imageUrl }) ||
+    modalWorld?.img ||
+    assetUrl('/images/hero-lab.png');
   const modalBatchKg = Math.max(0, Number(newF.baseBatchSizeKg) || 0);
   const modalDensity = Number(newF.densityGPerMl) || 0;
   const modalVolumeL = modalBatchKg > 0 && modalDensity > 0 ? modalBatchKg / modalDensity : null;
@@ -1601,97 +1633,63 @@ export function FormulationsView() {
           )}
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {visibleRows.map((f) => {
-            const tierMeta = FORMULATION_QUALITY_TIERS[normalizeQualityTier(f.quality_tier)];
+            const title = locale === 'ar' ? f.name_ar : f.name_en;
+            const wCfg = WORLD_MAP[f.department as IndustrialWorld];
+            const cardAccent = wCfg?.hex || 'var(--accent)';
             return (
-            <div
-              key={f.id}
-              className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col"
-              style={
-                tierMeta.code === 'vip'
-                  ? { borderColor: 'color-mix(in srgb, #f59e0b 48%, var(--border-subtle))' }
-                  : undefined
-              }
-            >
-              <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
-                <FullFrameImage
-                  src={f.image_url || WORLD_MAP[f.department as IndustrialWorld]?.img || '/images/hero-lab.png'}
-                  alt={locale === 'ar' ? f.name_ar : f.name_en}
-                  zoomable
-                  className="absolute inset-0 h-full w-full"
+              <article
+                key={f.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => void openDetail(f.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    void openDetail(f.id);
+                  }
+                }}
+                aria-label={title}
+                className="group bravo-card bravo-card-interactive relative overflow-hidden flex flex-col cursor-pointer outline-none focus-visible:ring-2"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] opacity-85"
+                  style={{ background: `linear-gradient(90deg, transparent, ${cardAccent}, transparent)` }}
                 />
-                <div
-                  className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
-                  style={{ background: 'linear-gradient(180deg, rgba(5,7,12,0.52) 0%, rgba(5,7,12,0) 100%)' }}
-                />
-                <div className="pointer-events-none absolute top-2.5 start-2.5 z-20 flex items-center gap-1.5">
-                  {!activeWorld && <DeptBadge department={f.department} />}
-                  <span className="rounded-full bg-[#06080d] px-2.5 py-0.5 text-[10px] font-num font-bold text-white border border-white/25 shadow-xs">
-                    v{f.current_version}
-                  </span>
-                </div>
-                <div className="pointer-events-none absolute top-2.5 end-2.5 z-20">
-                  <StatusBadge status={f.status} />
-                </div>
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="bravo-code-chip" dir="ltr">{f.code}</span>
-                    <QualityTierBadge tier={f.quality_tier} size="xs" />
-                  </div>
-                  <h3 className="text-[15px] font-extrabold line-clamp-1 leading-snug">{locale === 'ar' ? f.name_ar : f.name_en}</h3>
-                  {f.subcategory && (
-                    <div className="text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
-                      {getSubcatLabel(f.subcategory)}
-                    </div>
-                  )}
-                  {f.description && (
-                    <p className="text-xs leading-relaxed line-clamp-2" style={{ color: 'var(--text-muted)' }}>{f.description}</p>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 gap-2 rounded-2xl p-3 text-center border" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                  <div>
-                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر الكيلو' : 'Cost/kg'}</div>
-                    <div className="font-num text-xs font-extrabold mt-0.5">{fmtMoney(f.cost_per_kg)}</div>
-                  </div>
-                  <div className="border-x" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'سعر اللتر' : 'Cost/L'}</div>
-                    <div className="font-num text-xs font-extrabold mt-0.5">{f.cost_per_liter ? fmtMoney(f.cost_per_liter) : '—'}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>{locale === 'ar' ? 'المكونات' : 'Ings'}</div>
-                    <div className="font-num text-xs font-extrabold mt-0.5">{fmtNum(f.ingredient_count, 0)}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void openDetail(f.id)}
-                    className="bravo-btn bravo-btn-primary flex-1 rounded-xl py-2.5 text-xs flex items-center justify-center gap-1.5"
-                  >
-                    <Icon3D name="scale" className="h-4 w-4" glow={false} />
-                    {locale === 'ar' ? 'فتح التركيبة' : 'Open Formula'}
-                  </button>
-                  <RowActionButtons
-                    size="sm"
-                    disabled={loadingEditId === f.id}
-                    onEdit={() => void openEditFormula(f.id)}
-                    onDelete={() =>
-                      setDeleteTarget({
-                        kind: 'formula',
-                        id: f.id,
-                        name: `${f.code} — ${isAr ? f.name_ar : f.name_en}`,
-                        warning: isAr
-                          ? 'سيتم حذف التركيبة مع كافة إصداراتها ومكوّناتها وخطوات تحضيرها، وتحرير أي حجز مخزني مرتبط بها بأمان.'
-                          : 'Deletes this formulation, all versions, ingredients, and prep steps, releasing any linked stock reservations.',
-                      })
-                    }
+
+                {/* Full-Bleed Unobstructed Product Photo */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
+                  <FullFrameImage
+                    src={resolveFormulaImage(f)}
+                    alt={title}
+                    className="absolute inset-0 h-full w-full"
+                    imgClassName="pointer-events-none transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                   />
                 </div>
-              </div>
-            </div>
+
+                {/* Simplified Card Footer — Product Name Only */}
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 flex-1">
+                  <h3
+                    className="text-[15px] sm:text-base font-extrabold leading-snug line-clamp-2 min-w-0 flex-1"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {title}
+                  </h3>
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105"
+                    style={{
+                      background: `color-mix(in srgb, ${cardAccent} 14%, var(--bg-elevated))`,
+                      borderColor: `color-mix(in srgb, ${cardAccent} 36%, var(--border-subtle))`,
+                      color: cardAccent,
+                    }}
+                  >
+                    {rtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+                  </span>
+                </div>
+              </article>
             );
           })}
         </div>
@@ -1705,7 +1703,7 @@ export function FormulationsView() {
               header: 'الصورة',
               render: (r) => (
                 <ZoomableThumb
-                  src={r.image_url || WORLD_MAP[r.department as IndustrialWorld]?.img || '/images/hero-lab.png'}
+                  src={resolveFormulaImage(r)}
                   alt={r.name_ar}
                 />
               ),
@@ -1717,7 +1715,7 @@ export function FormulationsView() {
                 <div>
                   <div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div>
                   <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    {categories.find((c) => c.code === r.subcategory)?.[locale === 'ar' ? 'name_ar' : 'name_en'] || r.subcategory}
+                    {getSubcatLabel(r.subcategory)}
                   </div>
                 </div>
               ),
@@ -1919,7 +1917,7 @@ export function FormulationsView() {
                         style={{ borderColor: `color-mix(in srgb, ${activeAccent} 55%, var(--border-subtle))` }}
                       >
                         <FullFrameImage
-                          src={detFormula.image_url || detWorld?.img || '/images/hero-lab.png'}
+                          src={resolveFormulaImage(detFormula)}
                           alt={isAr ? detFormula.name_ar : detFormula.name_en}
                           loading="eager"
                           zoomable
