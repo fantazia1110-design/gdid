@@ -903,7 +903,8 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
   transition:
     transform var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1),
     border-color var(--anim-ms) ease,
-    background-color var(--anim-ms) ease;
+    background-color var(--anim-ms) ease,
+    box-shadow var(--anim-ms) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Universal 60fps pointer-tracking radial spotlight across ALL .bravo-card surfaces app-wide */
@@ -938,18 +939,18 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
 }
 
 /* Unified Dashboard-grade hover lift & luminous accent border on EVERY page card */
-[data-hover="on"] .bravo-card:not(.bravo-no-hover):hover {
+[data-hover="on"] .bravo-card:not(.bravo-no-hover):not(.sticky):not(.fixed):hover {
   transform: translateY(-2.5px);
-  border-color: color-mix(in srgb, var(--accent-bright) 38%, var(--border-medium));
+  border-color: color-mix(in srgb, var(--accent-bright) 44%, var(--border-medium));
 }
 
 [data-glow="on"] .bravo-card:not(.bravo-no-hover):hover {
   box-shadow: var(--shadow-elev-hover);
 }
 
-[data-hover="on"] .bravo-card-interactive:hover {
+[data-hover="on"] .bravo-card-interactive:not(.sticky):not(.fixed):hover {
   transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--accent-bright) 54%, var(--border-medium));
+  border-color: color-mix(in srgb, var(--accent-bright) 56%, var(--border-medium));
 }
 
 [data-glow="on"] .bravo-card-interactive:hover {
@@ -1322,6 +1323,8 @@ button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):n
     inset 0 -1.5px 0 var(--btn-3d-ledge),
     0 3px 8px -3px rgba(0, 0, 0, 0.34);
   transition:
+    translate 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 160ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 160ms ease,
     border-color 160ms ease,
@@ -1330,7 +1333,7 @@ button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):n
 }
 [data-hover="on"] button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):not(.bravo-no-3d):not(:disabled):has(> svg):hover,
 [data-hover="on"] button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):not(.bravo-no-3d):not(:disabled):has(> span > svg):hover {
-  transform: translateY(-1px);
+  translate: 0 var(--fx-lift-btn);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
     inset 0 -2px 0 var(--btn-3d-ledge),
@@ -1338,7 +1341,8 @@ button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):n
 }
 button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):not(.bravo-no-3d):not(:disabled):has(> svg):active,
 button.border:not(.bravo-btn):not(.bravo-switch-3d):not(.bravo-currency-badge):not(.bravo-no-3d):not(:disabled):has(> span > svg):active {
-  transform: translateY(0.5px) scale(0.982);
+  translate: 0 1px;
+  scale: var(--fx-press-scale);
 }
 
 /* 3D Recessed Solid Segmented Tab Track & Raised Specular Pill */
@@ -3119,6 +3123,391 @@ body {
   color: #0f172a;
 }
 
+/* ============================================================================
+   UNIVERSAL AUTOMATIC HOVER, DWELL, FOCUS & PRESS INTERACTION ENGINE (T71)
+   Applies the exact same luxury lift, pointer-tracking spotlight (--mx/--my),
+   diagonal specular sheen, luminous rim glow, resting dwell halo, and tactile
+   press across ALL existing AND dynamically/newly created elements app-wide —
+   zero per-component boilerplate required. Preserves all solid palette colors.
+   ============================================================================ */
+:root {
+  --fx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fx-ms: max(var(--anim-ms, 180ms), 160ms);
+  --fx-lift-tile: -2px;
+  --fx-lift-btn: -1.5px;
+  --fx-scale-badge: 1.045;
+  --fx-press-scale: 0.978;
+  --fx-border-glow: color-mix(in srgb, var(--accent-bright) 54%, var(--border-medium));
+  --fx-border-glow-solid: rgba(255, 255, 255, 0.62);
+  --fx-ring-focus: color-mix(in srgb, var(--accent-bright) 68%, var(--accent));
+  --fx-shadow-tile:
+    0 12px 26px -14px rgba(0, 0, 0, 0.68),
+    0 0 0 1px color-mix(in srgb, var(--accent-bright) 28%, transparent),
+    0 6px 20px -10px color-mix(in srgb, var(--accent) 44%, transparent);
+  --fx-shadow-solid:
+    0 14px 28px -12px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(255, 255, 255, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  --fx-shadow-btn:
+    0 8px 18px -8px color-mix(in srgb, var(--accent) 52%, rgba(0, 0, 0, 0.5)),
+    0 0 0 1px color-mix(in srgb, var(--accent-bright) 24%, transparent);
+  --fx-shadow-badge:
+    0 6px 14px -6px rgba(0, 0, 0, 0.52),
+    0 0 0 1px color-mix(in srgb, var(--accent-bright) 34%, transparent);
+}
+
+[data-theme="light_professional"] {
+  --fx-border-glow: color-mix(in srgb, var(--accent) 62%, #64748b);
+  --fx-border-glow-solid: rgba(255, 255, 255, 0.72);
+  --fx-ring-focus: var(--accent);
+  --fx-shadow-tile:
+    0 12px 24px -12px rgba(15, 23, 42, 0.18),
+    0 0 0 1px color-mix(in srgb, var(--accent) 36%, #94a3b8),
+    0 6px 18px -10px color-mix(in srgb, var(--accent) 26%, transparent);
+  --fx-shadow-solid:
+    0 14px 26px -12px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  --fx-shadow-btn:
+    0 8px 18px -9px color-mix(in srgb, var(--accent) 36%, rgba(15, 23, 42, 0.22)),
+    0 0 0 1px color-mix(in srgb, var(--accent) 30%, #94a3b8);
+  --fx-shadow-badge:
+    0 5px 12px -5px rgba(15, 23, 42, 0.2),
+    0 0 0 1px color-mix(in srgb, var(--accent) 38%, #94a3b8);
+}
+
+@keyframes bravo-dwell-spot {
+  0%, 100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* --------------------------------------------------------------------------
+     A. All Cards, Solid Summary Strips, Nested Tiles & Newly Created Item Boxes
+     -------------------------------------------------------------------------- */
+  :where(div, article, section, li, button, a, label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-select-trigger):not(.bravo-input):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-shell-sidebar):not(.bravo-shell-topbar):not(.bravo-img-stage):not(.bravo-currency-badge):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled),
+  .bravo-fx-tile {
+    position: relative;
+    transition:
+      translate var(--fx-ms) var(--fx-ease),
+      scale var(--fx-ms) var(--fx-ease),
+      border-color var(--fx-ms) ease,
+      box-shadow var(--fx-ms) var(--fx-ease),
+      filter var(--fx-ms) ease,
+      background-color var(--fx-ms) ease;
+  }
+
+  /* Pointer-tracking radial spotlight (clipped cleanly to border-radius without forcing overflow:hidden) */
+  :where(div, article, section, li, button, a, label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-select-trigger):not(.bravo-input):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-shell-sidebar):not(.bravo-shell-topbar):not(.bravo-img-stage):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled):not(:has(.bravo-card, .bravo-table-shell, .bravo-modal-backdrop, iframe, .recharts-wrapper))::after,
+  .bravo-fx-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms ease;
+    background: radial-gradient(
+      230px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--accent-bright) 15%, transparent),
+      transparent 66%
+    );
+    z-index: 2;
+  }
+
+  [data-theme="light_professional"] :where(div, article, section, li, button, a, label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.text-white):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-select-trigger):not(.bravo-input):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-shell-sidebar):not(.bravo-shell-topbar):not(.bravo-img-stage):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled):not(:has(.bravo-card, .bravo-table-shell, .bravo-modal-backdrop, iframe, .recharts-wrapper))::after {
+    background: radial-gradient(
+      230px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--accent) 10%, transparent),
+      transparent 66%
+    );
+  }
+
+  /* Luminous white enamel spotlight on solid full-color gradient tiles */
+  :where(div, article, section, li, button, a, label).border.text-white:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled):not(:has(.bravo-card, .bravo-table-shell, .bravo-modal-backdrop, iframe))::after {
+    background: radial-gradient(
+      220px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.25),
+      transparent 64%
+    );
+  }
+
+  /* Diagonal specular sheen sweep on solid full-color gradient summary boxes & cards (matches .bravo-kpi-card) */
+  :where(div, article, button, a).border.text-white[style*="linear-gradient"]:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-spotlight):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn-primary):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:has(.bravo-select-menu, select, input, textarea, .bravo-card, .bravo-table-shell, iframe)) {
+    overflow: clip;
+  }
+
+  :where(div, article, button, a).border.text-white[style*="linear-gradient"]:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-spotlight):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn-primary):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:has(.bravo-select-menu, select, input, textarea, .bravo-card, .bravo-table-shell, iframe))::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -140%;
+    width: 68%;
+    height: 100%;
+    background: linear-gradient(
+      108deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.24) 50%,
+      transparent 100%
+    );
+    transform: skewX(-18deg);
+    transition: left 640ms var(--fx-ease);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  [data-hover="on"] :where(div, article, button, a).border.text-white[style*="linear-gradient"]:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-spotlight):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn-primary):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:disabled):not(:has(.bravo-select-menu, select, input, textarea, .bravo-card, .bravo-table-shell, iframe)):hover::before {
+    left: 155%;
+  }
+
+  /* Hover Lift on clickable cards/tiles & leaf summary/stat divs (never bounce form/table wrappers while typing) */
+  [data-hover="on"] :where(button, a, article, li, label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-select-trigger):not(.bravo-currency-badge):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled):hover,
+  [data-hover="on"] :where(div, section).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-img-stage):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:has(.bravo-card, .bravo-table-shell, .bravo-table-scroll, table, form, input, textarea, select, iframe, .recharts-wrapper)):hover,
+  [data-hover="on"] .bravo-fx-tile:hover {
+    translate: 0 var(--fx-lift-tile);
+    filter: brightness(1.05);
+  }
+
+  [data-theme="light_professional"][data-hover="on"] :where(div, section, button, a, article, li, label).border:not(.text-white):is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-select-menu):not(.bravo-select-trigger):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-img-stage):not(.fixed):not(.sticky):not(.absolute):not(:disabled):hover {
+    filter: brightness(1.015) contrast(1.01);
+  }
+
+  /* Glow + Resting Dwell Halo on ALL tiles & nested boxes (including form container highlight without bounce) */
+  [data-glow="on"] :where(div, article, section, li, button, a, label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-select-trigger):not(.bravo-input):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-shell-sidebar):not(.bravo-shell-topbar):not(.bravo-img-stage):not(.bravo-currency-badge):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled):hover,
+  [data-glow="on"] .bravo-fx-tile:hover {
+    border-color: var(--fx-border-glow) !important;
+    box-shadow: var(--fx-shadow-tile);
+  }
+
+  [data-glow="on"] :where(div, article, section, li, button, a, label).border.text-white:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-currency-badge):not(.fixed):not(.sticky):not(.absolute):not(:disabled):hover {
+    border-color: var(--fx-border-glow-solid) !important;
+    box-shadow: var(--fx-shadow-solid);
+  }
+
+  [data-glow="on"] :where(div, article, section, li, button, a, label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-select-trigger):not(.bravo-input):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-table-shell):not(.bravo-shell-sidebar):not(.bravo-shell-topbar):not(.bravo-img-stage):not(.bravo-currency-badge):not(.bravo-currency-gleam):not(.bravo-curr-chip):not(.fixed):not(.sticky):not(.absolute):not(.pointer-events-none):not([aria-hidden="true"]):not(:disabled):not(:has(.bravo-card, .bravo-table-shell, .bravo-modal-backdrop, iframe, .recharts-wrapper)):hover::after,
+  [data-glow="on"] .bravo-fx-tile:hover::after {
+    opacity: 1;
+    animation: bravo-dwell-spot 2.4s ease-in-out 0.3s infinite;
+  }
+
+  /* Tactile Press on clickable tiles */
+  [data-press="on"] :where(button, a, [role="button"], label).border:is([class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-3xl"]):not(.bravo-card):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-btn):not(.bravo-no-hover):not(.bravo-select-trigger):not(.fixed):not(.sticky):not(.absolute):not(:disabled):active {
+    translate: 0 1px;
+    scale: var(--fx-press-scale);
+    filter: brightness(0.98);
+  }
+
+  /* --------------------------------------------------------------------------
+     B. All Buttons, Links, Tabs, Menu Items & Role Buttons (incl. new ones)
+     -------------------------------------------------------------------------- */
+  :where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary):not(.bravo-btn):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-currency-badge):not(.bravo-switch-3d):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:disabled) {
+    transition:
+      translate var(--fx-ms) var(--fx-ease),
+      scale var(--fx-ms) var(--fx-ease),
+      border-color var(--fx-ms) ease,
+      box-shadow var(--fx-ms) var(--fx-ease),
+      background-color var(--fx-ms) ease,
+      color var(--fx-ms) ease,
+      filter var(--fx-ms) ease;
+  }
+
+  [data-hover="on"] :where(button, a[href], [role="button"], [role="tab"], summary):not(.bravo-btn):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-currency-badge):not(.bravo-switch-3d):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:disabled):not([aria-disabled="true"]):hover {
+    translate: 0 var(--fx-lift-btn);
+    filter: brightness(1.06);
+  }
+
+  [data-theme="light_professional"][data-hover="on"] :where(button, a[href], [role="button"], [role="tab"], summary):not(.text-white):not(.bravo-btn):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-currency-badge):not(.bravo-switch-3d):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:disabled):not([aria-disabled="true"]):hover {
+    filter: brightness(0.98) contrast(1.03);
+  }
+
+  [data-glow="on"] :where(button, a[href], [role="button"], [role="tab"], summary).border:not(.bravo-btn):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-currency-badge):not(.bravo-switch-3d):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:disabled):hover {
+    border-color: var(--fx-border-glow);
+    box-shadow: var(--fx-shadow-btn);
+  }
+
+  [data-press="on"] :where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary):not(.bravo-btn):not(.bravo-kpi-card):not(.bravo-tile-interactive):not(.bravo-currency-badge):not(.bravo-switch-3d):not(.bravo-no-hover):not(.fixed):not(.sticky):not(.absolute):not(:disabled):not([aria-disabled="true"]):active {
+    translate: 0 1px;
+    scale: var(--fx-press-scale);
+  }
+
+  /* --------------------------------------------------------------------------
+     C. All Badges, Pills, Status Tags & Code Chips (existing + future)
+     -------------------------------------------------------------------------- */
+  .bravo-code-chip,
+  .bravo-fx-pill,
+  :where(span).border:is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-full"]):not(:empty):not(.bravo-badge-hover):not(.bravo-curr-chip):not(.bravo-currency-badge):not(.bravo-icon-tile-3d):not(.bravo-no-hover):not(.pointer-events-none):not([aria-hidden="true"]):not(.w-9):not(:has(> .h-full)) {
+    transition:
+      scale 170ms var(--fx-ease),
+      filter 170ms ease,
+      border-color 170ms ease,
+      box-shadow 170ms ease;
+  }
+
+  [data-hover="on"] .bravo-code-chip:hover,
+  [data-hover="on"] .bravo-fx-pill:hover,
+  [data-hover="on"] :where(span).border:is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-full"]):not(:empty):not(.bravo-badge-hover):not(.bravo-curr-chip):not(.bravo-currency-badge):not(.bravo-icon-tile-3d):not(.bravo-no-hover):not(.pointer-events-none):not([aria-hidden="true"]):not(.w-9):not(:has(> .h-full)):hover {
+    scale: var(--fx-scale-badge);
+    filter: brightness(1.08);
+  }
+
+  [data-glow="on"] .bravo-code-chip:hover,
+  [data-glow="on"] .bravo-fx-pill:hover,
+  [data-glow="on"] .bravo-badge-hover:hover,
+  [data-glow="on"] :where(span).border:is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-full"]):not(:empty):not(.bravo-badge-hover):not(.bravo-curr-chip):not(.bravo-currency-badge):not(.bravo-icon-tile-3d):not(.bravo-no-hover):not(.pointer-events-none):not([aria-hidden="true"]):not(.w-9):not(:has(> .h-full)):hover {
+    box-shadow: var(--fx-shadow-badge);
+    border-color: var(--fx-border-glow);
+  }
+
+  [data-glow="on"] :where(span).border.text-white:is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-full"]):not(:empty):not(.bravo-no-hover):not(.pointer-events-none):not([aria-hidden="true"]):hover {
+    border-color: var(--fx-border-glow-solid);
+  }
+
+  /* Gentle badge brighten when hovering its parent row or interactive card */
+  [data-hover="on"] :where(tr, button.border, a.border, article.border):hover :where(.bravo-code-chip, .bravo-fx-pill) {
+    filter: brightness(1.05);
+  }
+
+  /* --------------------------------------------------------------------------
+     D. All Standard Tables (automatic parity with .bravo-table)
+     -------------------------------------------------------------------------- */
+  table tbody tr {
+    transition: background-color 150ms ease;
+  }
+
+  [data-hover="on"] table:not(.bravo-table) tbody tr:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-elevated));
+  }
+
+  [data-hover="on"] table:not(.bravo-table) tbody tr td:first-child {
+    transition: box-shadow 170ms var(--fx-ease);
+  }
+
+  [data-hover="on"] table:not(.bravo-table) tbody tr:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  [dir="rtl"][data-hover="on"] table:not(.bravo-table) tbody tr:hover td:first-child,
+  [data-hover="on"] [dir="rtl"] table:not(.bravo-table) tbody tr:hover td:first-child {
+    box-shadow: inset -3px 0 0 var(--accent);
+  }
+
+  [data-glow="on"] .bravo-table-shell:hover {
+    box-shadow: var(--shadow-elev-hover);
+  }
+
+  /* --------------------------------------------------------------------------
+     E. All Native Inputs, Textareas, Selects, Checkboxes & Radios
+     -------------------------------------------------------------------------- */
+  :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bravo-input):not(.bravo-input-bare), textarea:not(.bravo-input), select:not(.bravo-input)) {
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+
+  [data-hover="on"] :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bravo-input):not(.bravo-input-bare), textarea:not(.bravo-input), select:not(.bravo-input)):hover:not(:disabled):not(:focus) {
+    border-color: var(--fx-border-glow);
+  }
+
+  [data-glow="on"] :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bravo-input):not(.bravo-input-bare), textarea:not(.bravo-input), select:not(.bravo-input)):focus:not(:disabled) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+
+  :where(input[type="checkbox"], input[type="radio"]) {
+    transition: scale 140ms var(--fx-ease), filter 140ms ease;
+  }
+
+  [data-hover="on"] :where(input[type="checkbox"], input[type="radio"]):hover:not(:disabled) {
+    scale: 1.1;
+    filter: brightness(1.08);
+  }
+
+  [data-press="on"] :where(input[type="checkbox"], input[type="radio"]):active:not(:disabled) {
+    scale: 0.94;
+  }
+
+  /* --------------------------------------------------------------------------
+     F. Synced Child Micro-Interactions (3D Icons, Lucide Icons, Images, Bars)
+     -------------------------------------------------------------------------- */
+  [data-hover="on"] :where(a, article, li, [role="button"], [role="tab"], .bravo-fx-tile, div.border[class*="rounded-"]):hover > .bravo-icon-3d,
+  [data-hover="on"] :where(a, article, li, [role="button"], [role="tab"], .bravo-fx-tile):hover .bravo-icon-3d {
+    transform: scale(1.08) translateY(-1px);
+    filter: drop-shadow(0 5px 10px color-mix(in srgb, var(--accent) 36%, rgba(0, 0, 0, 0.36)));
+  }
+
+  [data-hover="on"] :where(a, [role="button"], [role="tab"], .bravo-fx-tile):hover > svg.lucide:not(.animate-spin) {
+    transform: scale(1.08);
+  }
+
+  [data-zoom="on"] :where(.bravo-img-stage, article, button, a, .bravo-fx-tile):hover .bravo-img-zoom {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    filter: brightness(1.05) contrast(1.02);
+  }
+
+  /* Brighten progress fills gently when hovering their enclosing tile/card */
+  [data-hover="on"] :where(.bravo-card, article, button, a, .bravo-fx-tile):hover .rounded-full > .h-full.rounded-full {
+    filter: brightness(1.09);
+  }
+
+  /* --------------------------------------------------------------------------
+     G. Unified Standing-On / Focus-Visible / Selected / Active Luminance
+     -------------------------------------------------------------------------- */
+  :where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, .bravo-card[tabindex], .bravo-fx-tile[tabindex]):focus-visible {
+    outline: 2px solid var(--fx-ring-focus);
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent),
+      var(--fx-shadow-btn);
+  }
+
+  [data-glow="on"] :where([aria-current="page"], [aria-selected="true"], [data-active="true"]):not(option):not(.bravo-no-hover) {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent-bright) 42%, transparent),
+      0 6px 18px -10px color-mix(in srgb, var(--accent) 52%, transparent);
+  }
+
+  /* Full opt-out for static wrappers (Print Studio paper sheet, Recharts tooltips) */
+  .bravo-no-hover,
+  .bravo-no-hover:hover,
+  .recharts-wrapper *,
+  #bravo-print-host,
+  #bravo-print-host * {
+    translate: none !important;
+    scale: none !important;
+  }
+
+  .bravo-no-hover::before,
+  .bravo-no-hover::after,
+  .recharts-wrapper *::before,
+  .recharts-wrapper *::after {
+    display: none !important;
+  }
+}
+
+/* Disable continuous dwell pulse & sheen sweep when page animations are off or user prefers reduced motion */
+[data-page-anim="off"] :where([class*="rounded-"], .bravo-fx-tile)::after,
+[data-page-anim="off"] :where([class*="rounded-"], .bravo-fx-tile)::before {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Isolated Print Fallback Host — hidden on screen, sole visible element during document print */
 #bravo-print-host {
   display: none;
@@ -3280,13 +3669,24 @@ body {
     text-shadow: none !important;
   }
   .bravo-curr-chip::after,
-  .bravo-currency-gleam::after {
+  .bravo-currency-gleam::after,
+  .bravo-card::after,
+  .bravo-spotlight::before,
+  .bravo-kpi-card::before,
+  .bravo-kpi-card::after,
+  .bravo-tile-interactive::before,
+  .bravo-tile-interactive::after,
+  .bravo-fx-tile::after {
     display: none !important;
   }
   .print-only {
     display: block !important;
   }
   * {
+    translate: none !important;
+    scale: none !important;
+    filter: none !important;
+    animation: none !important;
     color-adjust: exact !important;
     print-color-adjust: exact !important;
     -webkit-print-color-adjust: exact !important;

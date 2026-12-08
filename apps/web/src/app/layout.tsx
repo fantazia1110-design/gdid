@@ -98,7 +98,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" data-theme="dark_luxury">
+    <html
+      lang="ar"
+      dir="rtl"
+      data-theme="dark_luxury"
+      data-page-anim="on"
+      data-hover="on"
+      data-press="on"
+      data-glow="on"
+      data-zoom="on"
+      data-shadows="on"
+    >
       <body className="min-h-[100dvh] antialiased">
         {children}
       </body>

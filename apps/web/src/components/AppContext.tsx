@@ -673,18 +673,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Universal 120fps pointer-tracking radial spotlight (WeakMap rect cache + auto-paused during active scrolling)
+  // Universal 120fps pointer-tracking radial spotlight (event delegation — automatically covers
+  // ALL existing AND newly created cards, summary tiles, buttons, links, and table shells)
   useEffect(() => {
-    if (!visual.glowEffects) return;
+    if (!visual.glowEffects && !visual.hoverEffects) return;
     let rafId = 0;
     let scrollTimer = 0;
     let isScrolling = false;
     let pendingEvent: PointerEvent | null = null;
     let rectCache = new WeakMap<HTMLElement, { left: number; top: number; ts: number }>();
-    const selector = '.bravo-card, .bravo-kpi-card, .bravo-tile-interactive, .bravo-table-shell';
+    const outerSelector = '.bravo-card, .bravo-spotlight, .bravo-table-shell';
+    const innerSelector = [
+      '.bravo-kpi-card',
+      '.bravo-tile-interactive',
+      '.bravo-fx-tile',
+      'button:not(.bravo-no-hover):not(:disabled)',
+      'a[href]:not(.bravo-no-hover)',
+      '[role="button"]:not(.bravo-no-hover)',
+      'article.border:not(.bravo-no-hover)',
+      'li.border:not(.bravo-no-hover)',
+      'div.border[class*="rounded-"]:not(.bravo-card):not(.bravo-table-shell):not(.bravo-modal-panel):not(.bravo-modal-backdrop):not(.bravo-select-menu):not(.bravo-input-group):not(.bravo-seg-track-3d):not(.bravo-no-hover):not(.fixed):not(.sticky)',
+    ].join(', ');
 
     const invalidateRects = () => {
       rectCache = new WeakMap();
+    };
+
+    const setPointerVars = (el: HTMLElement, x: number, y: number, now: number) => {
+      let cached = rectCache.get(el);
+      if (!cached || now - cached.ts > 280) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 16) return;
+        cached = { left: rect.left, top: rect.top, ts: now };
+        rectCache.set(el, cached);
+      }
+      el.style.setProperty('--mx', `${Math.round(x - cached.left)}px`);
+      el.style.setProperty('--my', `${Math.round(y - cached.top)}px`);
     };
 
     const onScroll = () => {
@@ -706,18 +730,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const e = pendingEvent;
       pendingEvent = null;
       if (!e || !(e.target instanceof Element)) return;
-      const node = e.target.closest(selector);
-      if (!node) return;
-      const el = node as HTMLElement;
+      if (e.target.closest('#bravo-print-host, .bravo-no-hover, .recharts-wrapper')) return;
       const now = performance.now();
-      let cached = rectCache.get(el);
-      if (!cached || now - cached.ts > 300) {
-        const rect = el.getBoundingClientRect();
-        cached = { left: rect.left, top: rect.top, ts: now };
-        rectCache.set(el, cached);
+      const inner = e.target.closest(innerSelector) as HTMLElement | null;
+      const outer = e.target.closest(outerSelector) as HTMLElement | null;
+      if (inner && !inner.classList.contains('bravo-no-hover')) {
+        setPointerVars(inner, e.clientX, e.clientY, now);
       }
-      el.style.setProperty('--mx', `${Math.round(e.clientX - cached.left)}px`);
-      el.style.setProperty('--my', `${Math.round(e.clientY - cached.top)}px`);
+      if (outer && outer !== inner && !outer.classList.contains('bravo-no-hover')) {
+        setPointerVars(outer, e.clientX, e.clientY, now);
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -736,7 +758,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (rafId) cancelAnimationFrame(rafId);
       if (scrollTimer) window.clearTimeout(scrollTimer);
     };
-  }, [visual.glowEffects]);
+  }, [visual.glowEffects, visual.hoverEffects]);
 
   // Network listeners + initial queue load
   useEffect(() => {

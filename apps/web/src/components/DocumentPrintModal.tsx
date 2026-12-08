@@ -505,7 +505,7 @@ export function DocumentPrintModal() {
           >
             <div
               dir="ltr"
-              className="relative shrink-0 bg-white transition-all duration-150"
+              className="bravo-no-hover relative shrink-0 bg-white transition-all duration-150"
               style={{
                 width: `${scaledW}px`,
                 height: `${scaledH}px`,
