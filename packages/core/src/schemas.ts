@@ -77,6 +77,21 @@ export const updateFormulationQualitySchema = z.object({
   qualityTier: formulationQualityTierSchema,
 });
 
+export const formulationIngredientInputSchema = z.object({
+  itemId: z.string().min(1),
+  additionOrder: z.number().int().min(1),
+  phase: z.string().max(16).optional().default('A'),
+  percentage: positiveNumericSchema,
+  notes: z.string().max(300).optional().default(''),
+});
+
+export const formulationTierVariantInputSchema = z.object({
+  qualityTier: formulationQualityTierSchema,
+  densityGPerMl: z.union([z.number(), z.string(), z.null()]).optional(),
+  notes: z.string().max(1000).optional().default(''),
+  ingredients: z.array(formulationIngredientInputSchema).min(1),
+});
+
 export const createFormulationSchema = z.object({
   code: z.string().min(2).max(48),
   nameAr: z.string().min(1).max(180),
@@ -93,13 +108,8 @@ export const createFormulationSchema = z.object({
   finalSpecs: z.string().max(1000).optional().default(''),
   notes: z.string().max(2000).optional().default(''),
   changeSummary: z.string().max(500).optional().default('Initial formulation'),
-  ingredients: z.array(z.object({
-    itemId: z.string().min(1),
-    additionOrder: z.number().int().min(1),
-    phase: z.string().max(16).optional().default('A'),
-    percentage: positiveNumericSchema,
-    notes: z.string().max(300).optional().default(''),
-  })).min(1),
+  ingredients: z.array(formulationIngredientInputSchema).min(1),
+  tierVariants: z.array(formulationTierVariantInputSchema).max(3).optional(),
   steps: z.array(z.object({
     stepNo: z.number().int().min(1),
     title: z.string().min(1).max(180),

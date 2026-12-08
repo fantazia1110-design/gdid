@@ -487,6 +487,20 @@ CREATE TABLE IF NOT EXISTS public.formulation_steps (
   equipment TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS public.formulation_tier_variants (
+  id TEXT PRIMARY KEY,
+  formulation_id TEXT NOT NULL REFERENCES public.formulations(id) ON DELETE CASCADE,
+  quality_tier TEXT NOT NULL CHECK (quality_tier IN ('vip', 'medium', 'economy')),
+  density_g_ml NUMERIC(12,6),
+  ingredients_json TEXT NOT NULL DEFAULT '[]',
+  notes TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (formulation_id, quality_tier)
+);
+CREATE INDEX IF NOT EXISTS idx_ftv_formula ON public.formulation_tier_variants(formulation_id);
+
 CREATE TABLE IF NOT EXISTS public.costing_scenarios (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

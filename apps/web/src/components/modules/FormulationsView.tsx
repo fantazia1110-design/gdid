@@ -883,7 +883,7 @@ function buildTierVariantPercentages(
   // Classify fixed additives (preservatives incl. phenoxyethanol, chelators, dyes) & viscosity modifiers FIRST
   // so names like "فينوكسي إيثانول" (Phenoxyethanol) are NEVER misclassified as ethanol solvent!
   const fixedRx = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|لون|dye|color|pigment|ملون/i;
-  const viscosityRx = /ملح|nacl|كلوريد الصوديوم|salt|مغلظ|thickener|زانتان|xanthan|كاربومير|carbomer/i;
+  const viscosityRx = /ملح|nacl|كلوريد الصوديوم|salt|مغلظ|thickener|زانتان|xanthan|كاربومير|carbomer|تايلوز|tylose/i;
   const carrierRx = /ماء|water|aqua|إيثانول|إيثيلي|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
 
   const fixedIdx = new Set<number>();
@@ -1046,11 +1046,145 @@ interface ScaledFormulaData {
   ingredients: ScaledIngredientRow[];
 }
 
+interface SavedTierVariantRecord {
+  isCustom: true;
+  qualityTier: FormulationQualityTier;
+  densityGPerMl: string | null;
+  notes: string;
+  updatedBy?: string;
+  updatedAt?: string;
+  ingredients?: Array<{
+    item_id: string;
+    addition_order: number;
+    phase: string;
+    percentage: string;
+    notes: string;
+    item_code?: string;
+    item_name_ar?: string;
+  }>;
+  scaled: ScaledFormulaData;
+}
+
+interface DraftIngredientRow {
+  itemId: string;
+  additionOrder: number;
+  phase: string;
+  percentage: string;
+  notes: string;
+}
+
+interface DraftTierVariant {
+  densityGPerMl: string;
+  notes: string;
+  ingredients: DraftIngredientRow[];
+}
+
+type TierDataSource = 'base' | 'saved' | 'auto';
+
+const TIER_ORDER: FormulationQualityTier[] = ['vip', 'medium', 'economy'];
+
 const TIER_CONCENTRATION_FACTOR: Record<FormulationQualityTier, number> = {
   vip: 1.0,
   medium: 0.68,
   economy: 0.42,
 };
+
+const TIER_FIXED_RX = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|لون|dye|color|pigment|ملون/i;
+const TIER_VISCOSITY_RX = /ملح|nacl|كلوريد الصوديوم|salt|مغلظ|thickener|زانتان|xanthan|كاربومير|carbomer|تايلوز|tylose/i;
+const TIER_CARRIER_RX = /ماء|water|aqua|إيثانول|إيثيلي|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
+
+function computeActiveConcentrationPct(
+  ingredients: { itemName: string; percentage: string | number }[]
+): number {
+  let active = 0;
+  for (const ing of ingredients) {
+    const pct = Math.max(0, Number(ing.percentage) || 0);
+    if (TIER_FIXED_RX.test(ing.itemName)) continue;
+    if (TIER_VISCOSITY_RX.test(ing.itemName)) continue;
+    if (TIER_CARRIER_RX.test(ing.itemName)) continue;
+    active += pct;
+  }
+  return Number(active.toFixed(1));
+}
+
+function scaleSavedTierFormula(
+  base: ScaledFormulaData,
+  targetKgInput: number
+): ScaledFormulaData {
+  const targetKg =
+    Number.isFinite(targetKgInput) && targetKgInput > 0
+      ? targetKgInput
+      : Math.max(0.001, Number(base.targetWeightKg) || 1);
+  const fDensNum = base.formulaDensityGPerMl ? Number(base.formulaDensityGPerMl) : null;
+  const validFormulaDens = fDensNum && Number.isFinite(fDensNum) && fDensNum > 0 ? fDensNum : null;
+
+  let totalCost = 0;
+  let totalPct = 0;
+  const ingredients: ScaledIngredientRow[] = base.ingredients.map((ing) => {
+    const pct = Math.max(0, Number(ing.percentage) || 0);
+    totalPct += pct;
+    const qtyKg = targetKg * (pct / 100);
+    const qtyGrams = qtyKg * 1000;
+    const ingDens = ing.densityGPerMl ? Number(ing.densityGPerMl) : null;
+    const validIngDens = ingDens && Number.isFinite(ingDens) && ingDens > 0 ? ingDens : null;
+    const qtyLiters = validIngDens ? qtyKg / validIngDens : null;
+    const qtyMl = qtyLiters !== null ? qtyLiters * 1000 : null;
+    const unitCost = Number(ing.unitCostPerKg) || 0;
+    const lineCost = qtyKg * unitCost;
+    totalCost += lineCost;
+    return {
+      ...ing,
+      percentage: pct.toFixed(2),
+      qtyKg: qtyKg.toFixed(4),
+      qtyGrams: qtyGrams.toFixed(2),
+      qtyLiters: qtyLiters !== null ? qtyLiters.toFixed(4) : null,
+      qtyMl: qtyMl !== null ? qtyMl.toFixed(2) : null,
+      lineCost: lineCost.toFixed(2),
+    };
+  });
+
+  const costPerKg = targetKg > 0 ? totalCost / targetKg : 0;
+  const targetVolumeLiters = validFormulaDens ? targetKg / validFormulaDens : null;
+  const costPerLiter = validFormulaDens ? costPerKg * validFormulaDens : null;
+
+  return {
+    targetWeightKg: targetKg.toFixed(4),
+    targetWeightGrams: (targetKg * 1000).toFixed(2),
+    targetVolumeLiters: targetVolumeLiters !== null ? targetVolumeLiters.toFixed(4) : null,
+    formulaDensityGPerMl: validFormulaDens !== null ? validFormulaDens.toFixed(4) : base.formulaDensityGPerMl,
+    totalPercentage: totalPct.toFixed(2),
+    totalIngredientCost: totalCost.toFixed(2),
+    costPerKg: costPerKg.toFixed(2),
+    costPerLiter: costPerLiter !== null ? costPerLiter.toFixed(2) : null,
+    ingredients,
+  };
+}
+
+function resolveTierFormula(
+  raw: ScaledFormulaData,
+  savedVariants: Partial<Record<FormulationQualityTier, SavedTierVariantRecord>> | undefined,
+  nativeTier: FormulationQualityTier,
+  targetTier: FormulationQualityTier,
+  targetKgInput: number
+): { scaled: ScaledFormulaData; source: TierDataSource; notes: string; updatedBy?: string } {
+  if (targetTier === nativeTier) {
+    return { scaled: scaleSavedTierFormula(raw, targetKgInput), source: 'base', notes: '' };
+  }
+  const custom = savedVariants?.[targetTier];
+  if (custom?.scaled && custom.scaled.ingredients?.length > 0) {
+    return {
+      scaled: scaleSavedTierFormula(custom.scaled, targetKgInput),
+      source: 'saved',
+      notes: custom.notes || '',
+      updatedBy: custom.updatedBy,
+    };
+  }
+  return {
+    scaled: computeLiveScaledFormula(raw, nativeTier, targetTier, targetKgInput),
+    source: 'auto',
+    notes: '',
+  };
+}
 
 function computeLiveScaledFormula(
   raw: ScaledFormulaData,
@@ -1191,6 +1325,9 @@ export function FormulationsView() {
   const [editingFormulaId, setEditingFormulaId] = useState<string | null>(null);
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
+  const [modalIngTierTab, setModalIngTierTab] = useState<FormulationQualityTier>('medium');
+  const [tierVariantDrafts, setTierVariantDrafts] = useState<Partial<Record<FormulationQualityTier, DraftTierVariant>>>({});
+  const [showTierGuide, setShowTierGuide] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     kind: 'formula' | 'version' | 'category';
     id: string;
@@ -1233,7 +1370,10 @@ export function FormulationsView() {
     setModalBatchUnit('kg');
     const dept = (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes';
     const matchingSub = categories.find((c) => c.department === dept)?.code;
-    setNewF(buildEmptyFormula(dept, matchingSub, rawItems[0]?.id));
+    const empty = buildEmptyFormula(dept, matchingSub, rawItems[0]?.id);
+    setNewF(empty);
+    setTierVariantDrafts({});
+    setModalIngTierTab(normalizeQualityTier(empty.qualityTier));
     setCreateOpen(true);
   };
 
@@ -1263,13 +1403,43 @@ export function FormulationsView() {
         equipment: String(s.equipment ?? ''),
       }));
       const dept = (String(fm.department || activeWorld || 'detergents')) as 'detergents' | 'cosmetics' | 'perfumes';
+      const baseTier = normalizeQualityTier(String(fm.quality_tier ?? 'medium'));
+      const savedMap = (det.tierVariants || {}) as Partial<Record<FormulationQualityTier, SavedTierVariantRecord>>;
+      const loadedDrafts: Partial<Record<FormulationQualityTier, DraftTierVariant>> = {};
+      for (const t of TIER_ORDER) {
+        if (t === baseTier) continue;
+        const sv = savedMap[t];
+        if (!sv) continue;
+        const vIngs = (sv.ingredients && sv.ingredients.length > 0
+          ? sv.ingredients.map((i, idx) => ({
+              itemId: String(i.item_id),
+              additionOrder: Number(i.addition_order ?? idx + 1),
+              phase: String(i.phase ?? 'A'),
+              percentage: String(Number(i.percentage ?? 0)),
+              notes: String(i.notes ?? ''),
+            }))
+          : (sv.scaled?.ingredients || []).map((i, idx) => ({
+              itemId: String(i.itemId),
+              additionOrder: Number(i.additionOrder ?? idx + 1),
+              phase: String(i.phase ?? 'A'),
+              percentage: String(Number(i.percentage ?? 0)),
+              notes: String(i.notes ?? ''),
+            })));
+        if (vIngs.length > 0) {
+          loadedDrafts[t] = {
+            densityGPerMl: sv.densityGPerMl ? String(Number(sv.densityGPerMl)) : '',
+            notes: sv.notes || '',
+            ingredients: vIngs,
+          };
+        }
+      }
       setNewF({
         code: String(fm.code ?? ''),
         nameAr: String(fm.name_ar ?? ''),
         nameEn: String(fm.name_en ?? ''),
         department: dept,
         subcategory: String(fm.subcategory ?? ''),
-        qualityTier: normalizeQualityTier(String(fm.quality_tier ?? 'medium')),
+        qualityTier: baseTier,
         status: String(fm.status ?? 'approved'),
         imageUrl: String(fm.image_url ?? ''),
         changeSummary: String(av.change_summary ?? ''),
@@ -1289,6 +1459,8 @@ export function FormulationsView() {
         ingredients: ings.length > 0 ? ings : [{ itemId: rawItems[0]?.id || '', additionOrder: 1, phase: 'A', percentage: '100', notes: '' }],
         steps: sts.length > 0 ? sts : [{ ...DEFAULT_PREP_STEP }],
       });
+      setTierVariantDrafts(loadedDrafts);
+      setModalIngTierTab(selectedId === formulaId && previewTierOverride ? previewTierOverride : baseTier);
       setNewFImageFile(null);
       setModalBatchUnit('kg');
       setEditingFormulaId(formulaId);
@@ -1574,12 +1746,8 @@ export function FormulationsView() {
     if (rawDetScaled && activeScaleUnitObj && (activeScaleUnitObj.dimension === 'volume' || (!activeScaleUnitObj.netWeightG && activeScaleUnitObj.netVolumeMl))) {
       const parsed = Number(scaleInput);
       if (Number.isFinite(parsed) && parsed > 0) {
-        const nextPcts = buildTierVariantPercentages(
-          rawDetScaled.ingredients.map((i) => ({ itemId: i.itemId, itemName: i.itemName, percentage: Number(i.percentage) || 0 })),
-          nativeTier,
-          nextTier
-        );
-        const nextDens = estimateTierDensity(rawDetScaled, nextPcts, nativeTier, nextTier) || 1;
+        const nextResolved = resolveTierFormula(rawDetScaled, detTierVariants, nativeTier, nextTier, scaleKg);
+        const nextDens = Number(nextResolved.scaled.formulaDensityGPerMl) || 1;
         setScaleKg(unitToKg(parsed, activeScaleUnitObj, nextDens));
       }
     }
@@ -1595,7 +1763,10 @@ export function FormulationsView() {
     return buildFormulationBatchBundle(
       {
         formula: { ...detFormula, quality_tier: activeTierCode },
-        qualityTierLabel: tierMeta.labelAr,
+        qualityTierLabel:
+          activeTierSource === 'auto'
+            ? `${tierMeta.labelAr} (${isAr ? 'تقديرية تلقائية' : 'Auto-estimated'})`
+            : tierMeta.labelAr,
         accentHex: detWorldCfg?.hex,
         scaled: detScaled,
         steps: detSteps,
@@ -1706,9 +1877,121 @@ export function FormulationsView() {
   const modalEstCostPerL = modalDensity > 0 ? modalEstCostPerKg * modalDensity : null;
   const modalEstBatchCost = modalEstCostPerKg * modalBatchKg;
 
+  const buildSuggestedDraftForTier = (targetTier: FormulationQualityTier): DraftTierVariant => {
+    const baseTier = normalizeQualityTier(newF.qualityTier);
+    const enriched = newF.ingredients.map((i) => ({
+      itemId: i.itemId,
+      itemName: rawItems.find((r) => r.id === i.itemId)?.name_ar || '',
+      percentage: Number(i.percentage) || 0,
+    }));
+    const pcts = buildTierVariantPercentages(enriched, baseTier, targetTier);
+    const baseDens = Number(newF.densityGPerMl);
+    const shift: Record<FormulationQualityTier, number> = { vip: 0.008, medium: 0, economy: -0.01 };
+    const estDens =
+      Number.isFinite(baseDens) && baseDens > 0
+        ? String(Number(Math.max(0.5, baseDens + (shift[targetTier] - shift[baseTier])).toFixed(3)))
+        : '';
+    return {
+      densityGPerMl: estDens,
+      notes: '',
+      ingredients: newF.ingredients.map((i, idx) => ({
+        ...i,
+        additionOrder: idx + 1,
+        percentage: String(pcts[idx] ?? Number(i.percentage) ?? 0),
+      })),
+    };
+  };
+
+  const handleModalBaseTierChange = (nextBase: FormulationQualityTier) => {
+    const prevBase = normalizeQualityTier(newF.qualityTier);
+    if (prevBase === nextBase) return;
+    const existingTargetDraft = tierVariantDrafts[nextBase];
+    setTierVariantDrafts((prev) => {
+      const next = { ...prev };
+      // Preserve old base ingredients as a custom variant only if swapping into an already-customized tier
+      if (existingTargetDraft) {
+        next[prevBase] = {
+          densityGPerMl: newF.densityGPerMl,
+          notes: '',
+          ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1 })),
+        };
+      }
+      delete next[nextBase];
+      return next;
+    });
+    if (existingTargetDraft) {
+      setNewF((prev) => ({
+        ...prev,
+        qualityTier: nextBase,
+        densityGPerMl: existingTargetDraft.densityGPerMl || prev.densityGPerMl,
+        ingredients: existingTargetDraft.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1 })),
+      }));
+    } else {
+      setNewF((prev) => ({ ...prev, qualityTier: nextBase }));
+    }
+    setModalIngTierTab(nextBase);
+  };
+
   const handleCreateFormula = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const baseTier = normalizeQualityTier(newF.qualityTier);
+      if (Math.abs(totalPct - 100) > 0.01) {
+        setModalIngTierTab(baseTier);
+        toast(
+          isAr
+            ? `مجموع نسب الجودة الأساسية (${FORMULATION_QUALITY_TIERS[baseTier].labelAr}) يجب أن يساوي 100.00% (الحالي: ${totalPct.toFixed(2)}%)`
+            : `Base tier percentages must equal 100.00% (current: ${totalPct.toFixed(2)}%)`,
+          'error'
+        );
+        return;
+      }
+
+      const customTierPayload: Array<{
+        qualityTier: FormulationQualityTier;
+        densityGPerMl: string | null;
+        notes: string;
+        ingredients: Array<{ itemId: string; additionOrder: number; phase: string; percentage: number; notes: string }>;
+      }> = [];
+      for (const t of TIER_ORDER) {
+        if (t === baseTier) continue;
+        const draft = tierVariantDrafts[t];
+        if (!draft) continue;
+        const tSum = draft.ingredients.reduce((acc, row) => acc + (Number(row.percentage) || 0), 0);
+        if (draft.ingredients.length === 0 || Math.abs(tSum - 100) > 0.01) {
+          setModalIngTierTab(t);
+          toast(
+            isAr
+              ? `مجموع نسب (${FORMULATION_QUALITY_TIERS[t].labelAr}) يجب أن يساوي 100.00% قبل الحفظ (الحالي: ${tSum.toFixed(2)}%)`
+              : `${FORMULATION_QUALITY_TIERS[t].labelEn} percentages must equal 100.00% (current: ${tSum.toFixed(2)}%)`,
+            'error'
+          );
+          return;
+        }
+        if (draft.ingredients.some((row) => !row.itemId || !(Number(row.percentage) > 0))) {
+          setModalIngTierTab(t);
+          toast(
+            isAr
+              ? `تأكد من اختيار خامة ونسبة أكبر من صفر في كل صف داخل (${FORMULATION_QUALITY_TIERS[t].labelAr})`
+              : `Every row in ${FORMULATION_QUALITY_TIERS[t].labelEn} needs a raw material and positive percentage`,
+            'error'
+          );
+          return;
+        }
+        customTierPayload.push({
+          qualityTier: t,
+          densityGPerMl: draft.densityGPerMl.trim() || null,
+          notes: draft.notes.trim(),
+          ingredients: draft.ingredients.map((i, idx) => ({
+            itemId: i.itemId,
+            additionOrder: idx + 1,
+            phase: (i.phase || 'A').trim() || 'A',
+            percentage: Number(i.percentage),
+            notes: (i.notes || '').trim(),
+          })),
+        });
+      }
+
       const sanitizedSteps = newF.steps
         .filter((s) => s.title.trim() && s.instruction.trim())
         .map((s, idx) => ({
@@ -1743,7 +2026,7 @@ export function FormulationsView() {
         nameEn: newF.nameEn,
         department: modalDept,
         subcategory: newF.subcategory,
-        qualityTier: newF.qualityTier,
+        qualityTier: baseTier,
         status: newF.status || 'approved',
         imageUrl: newFImageFile ? (editingFormulaId ? undefined : '') : newF.imageUrl.trim(),
         changeSummary: newF.changeSummary.trim() || (isAr ? 'الإصدار المعتمد' : 'Approved formulation'),
@@ -1755,6 +2038,7 @@ export function FormulationsView() {
         finalSpecs: composedFinalSpecs,
         notes: composedNotes,
         ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1, percentage: Number(i.percentage) })),
+        tierVariants: customTierPayload,
         steps: sanitizedSteps,
       };
 
@@ -1797,15 +2081,20 @@ export function FormulationsView() {
         'success'
       );
       const editedTarget = editingFormulaId;
+      const keepTier = previewTierOverride;
       setCreateOpen(false);
       setEditingFormulaId(null);
       setNewFImageFile(null);
+      setTierVariantDrafts({});
       const resetDept = (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes';
       const firstSub = categories.find((c) => c.department === resetDept)?.code;
       setNewF(buildEmptyFormula(resetDept, firstSub, rawItems[0]?.id));
       await load();
       if (editedTarget && selectedId === editedTarget) {
-        await openDetail(editedTarget, scaleKg);
+        await openDetail(editedTarget, scaleKg, scaleUnit, { preserveScale: true });
+        if (keepTier && keepTier !== normalizeQualityTier(newF.qualityTier)) {
+          setPreviewTierOverride(keepTier);
+        }
       }
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Error', 'error');
@@ -1871,32 +2160,48 @@ export function FormulationsView() {
 
   const detFormula = detail?.formula as Record<string, string> | undefined;
   const rawDetScaled = detail?.scaled as ScaledFormulaData | undefined;
+  const detTierVariants = detail?.tierVariants as Partial<Record<FormulationQualityTier, SavedTierVariantRecord>> | undefined;
   const nativeQualityTier: FormulationQualityTier = normalizeQualityTier(detFormula?.quality_tier);
   const effectiveQualityTier: FormulationQualityTier = previewTierOverride ?? nativeQualityTier;
-  const detScaled = useMemo<ScaledFormulaData | undefined>(() => {
+  const activeTierResolved = useMemo(() => {
     if (!rawDetScaled) return undefined;
-    return computeLiveScaledFormula(rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg);
-  }, [rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg]);
+    return resolveTierFormula(rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg);
+  }, [rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg]);
+  const detScaled = activeTierResolved?.scaled;
+  const activeTierSource: TierDataSource = activeTierResolved?.source ?? 'base';
+  const activeTierNotes = activeTierResolved?.notes || '';
+  const activeConcentrationPct = useMemo(
+    () => (detScaled ? computeActiveConcentrationPct(detScaled.ingredients) : 0),
+    [detScaled]
+  );
 
-  // All 3 quality tiers belong to THIS EXACT SAME product (never switching to a different product!)
+  // All 3 quality tiers belong to THIS EXACT SAME product (hybrid: DB-saved custom recipes + automatic fallback!)
   const threeTierComparison = useMemo(() => {
     if (!detFormula || !rawDetScaled) return [];
-    const order: FormulationQualityTier[] = ['vip', 'medium', 'economy'];
-    return order.map((tier) => {
+    return TIER_ORDER.map((tier) => {
       const meta = FORMULATION_QUALITY_TIERS[tier];
       const isNative = tier === nativeQualityTier;
+      const resolved = resolveTierFormula(rawDetScaled, detTierVariants, nativeQualityTier, tier, scaleKg);
       return {
         tier,
         meta,
         isNative,
+        source: resolved.source,
+        notes: resolved.notes,
         isCurrent: effectiveQualityTier === tier,
         code: detFormula.code,
         nameAr: detFormula.name_ar,
         nameEn: detFormula.name_en,
-        scaled: computeLiveScaledFormula(rawDetScaled, nativeQualityTier, tier, scaleKg),
+        activePct: computeActiveConcentrationPct(resolved.scaled.ingredients),
+        scaled: resolved.scaled,
       };
     });
-  }, [detFormula, rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg]);
+  }, [detFormula, rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg]);
+
+  const savedTiersCount = useMemo(
+    () => threeTierComparison.filter((c) => c.source === 'base' || c.source === 'saved').length,
+    [threeTierComparison]
+  );
 
   const comparisonIngredientKeys = useMemo(() => {
     const map = new Map<string, { itemId: string; itemCode: string; itemName: string; phase: string; order: number }>();
@@ -1924,20 +2229,25 @@ export function FormulationsView() {
     [activeScaleUnitObj]
   );
 
+  // Replace confusing target profit margin (45%-70%) with technical status + real live cost/kg!
   const detQualityTierOptions = useMemo(() => {
-    const order: FormulationQualityTier[] = ['vip', 'medium', 'economy'];
-    return order.map((tier) => {
+    return TIER_ORDER.map((tier) => {
       const meta = FORMULATION_QUALITY_TIERS[tier];
-      const isNative = tier === nativeQualityTier;
+      const col = threeTierComparison.find((c) => c.tier === tier);
+      const statusTxt =
+        col?.source === 'base'
+          ? isAr ? 'الأساسية · معتمدة' : 'Base · Approved'
+          : col?.source === 'saved'
+            ? isAr ? 'مخصّصة · معتمدة' : 'Custom · Approved'
+            : isAr ? 'تقديرية تلقائية' : 'Auto-estimated';
+      const costTxt = col ? `${fmtMoney(col.scaled.costPerKg)} / ${unitKg}` : '';
       return {
         value: tier,
         label: isAr ? meta.labelAr : meta.labelEn,
-        hint: isNative
-          ? `${isAr ? 'الأساسية' : 'Base'} · ${meta.targetMarginHint}`
-          : meta.targetMarginHint,
+        hint: costTxt ? `${statusTxt} · ${costTxt}` : statusTxt,
       };
     });
-  }, [nativeQualityTier, isAr]);
+  }, [threeTierComparison, isAr, fmtMoney, unitKg]);
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
 
@@ -2588,10 +2898,10 @@ export function FormulationsView() {
                           dir="ltr"
                           style={{ color: activeAccentBright }}
                         >
-                          {FORMULATION_QUALITY_TIERS[effectiveQualityTier].targetMarginHint}
+                          {fmtNum(activeConcentrationPct, 1)}%
                         </div>
                         <div className="text-[10.5px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'الهامش المستهدف' : 'Target Margin'}
+                          {isAr ? 'تركيز المواد الفعّالة' : 'Active Conc.'}
                         </div>
                       </div>
                     </div>
@@ -2660,11 +2970,18 @@ export function FormulationsView() {
                           color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        <span className="h-2 w-2 rounded-full animate-pulse shrink-0" style={{ background: activeAccent }} />
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ background: activeTierSource === 'saved' ? '#10b981' : activeAccent }}
+                        />
                         <span>
-                          {isAr
-                            ? `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelAr} (نفس المنتج)`
-                            : `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelEn} (same product)`}
+                          {activeTierSource === 'saved'
+                            ? isAr
+                              ? `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelAr} · معتمدة (مخصّصة)`
+                              : `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelEn} · Approved custom`
+                            : isAr
+                              ? `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelAr} · تقديرية تلقائية`
+                              : `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelEn} · Auto-estimated`}
                         </span>
                         <button
                           type="button"
@@ -2683,8 +3000,8 @@ export function FormulationsView() {
                           color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        <span className="h-2 w-2 rounded-full animate-pulse shrink-0" style={{ background: activeAccent }} />
-                        <span>{isAr ? 'حساب تلقائي فوري' : 'Instant live sync'}</span>
+                        <span className="h-2 w-2 rounded-full animate-pulse shrink-0" style={{ background: '#10b981' }} />
+                        <span>{isAr ? 'الجودة الأساسية · معتمدة' : 'Base tier · Approved'}</span>
                       </span>
                     )}
                   </div>
@@ -2695,7 +3012,7 @@ export function FormulationsView() {
                   className="grid grid-cols-1 md:grid-cols-12 gap-4 rounded-2xl border p-4"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  {/* 1. Quality Tier Dropdown (3 real tiers VIP / Medium / Economy — strictly read-only switching) */}
+                  {/* 1. Quality Tier Dropdown (3 real tiers VIP / Medium / Economy — strictly read-only switching on same product) */}
                   <div className="md:col-span-4 space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <label className="text-xs font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
@@ -2706,15 +3023,18 @@ export function FormulationsView() {
                         <span>{isAr ? 'درجة الجودة' : 'Quality Tier'}</span>
                       </label>
                       <span
-                        className="font-num text-[10.5px] font-extrabold rounded-full px-2 py-0.5 border"
-                        dir="ltr"
+                        className="text-[10.5px] font-extrabold rounded-full px-2 py-0.5 border"
                         style={{
                           background: detPalette.softBg,
                           borderColor: detPalette.softBorder,
                           color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        {FORMULATION_QUALITY_TIERS[effectiveQualityTier].targetMarginHint}
+                        {activeTierSource === 'base'
+                          ? isAr ? 'الأساسية · معتمدة' : 'Base'
+                          : activeTierSource === 'saved'
+                            ? isAr ? 'معتمدة' : 'Approved'
+                            : isAr ? 'تقديرية تلقائية' : 'Auto'}
                       </span>
                     </div>
                     <BravoSelect
@@ -2836,20 +3156,133 @@ export function FormulationsView() {
                       );
                     })}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setDetailTab('tiers')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowTierGuide((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
+                      style={{
+                        background: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <Icon3D name="toast_info" size="xs" glow={false} />
+                      <span>{isAr ? 'كيف تعمل الجودات؟ (إرشادات)' : 'How quality tiers work'}</span>
+                      {showTierGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailTab('tiers')}
+                      className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
+                      style={{
+                        background: detPalette.softBg,
+                        borderColor: detPalette.softBorder,
+                        color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                      }}
+                    >
+                      <Icon3D name="sparkles" size="xs" glow={false} />
+                      <span>{isAr ? 'مقارنة الـ 3 جودات جنبًا إلى جنب' : 'Compare all 3 quality tiers'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Active saved tier technical note (when chemist added one) */}
+                {activeTierNotes && (
+                  <div
+                    className="flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed"
                     style={{
                       background: detPalette.softBg,
                       borderColor: detPalette.softBorder,
-                      color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                      color: 'var(--text-primary)',
                     }}
                   >
-                    <Icon3D name="sparkles" size="xs" glow={false} />
-                    <span>{isAr ? 'مقارنة الـ 3 جودات جنبًا إلى جنب' : 'Compare all 3 quality tiers'}</span>
-                  </button>
-                </div>
+                    <Icon3D name="file_text" size="xs" glow={false} />
+                    <div>
+                      <span className="font-extrabold">
+                        {isAr
+                          ? `ملاحظة ${FORMULATION_QUALITY_TIERS[effectiveQualityTier].labelAr}: `
+                          : `${FORMULATION_QUALITY_TIERS[effectiveQualityTier].labelEn} note: `}
+                      </span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{activeTierNotes}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Collapsible Clear Guidance & Instructions Panel */}
+                {showTierGuide && (
+                  <div
+                    className="rounded-2xl border p-4 space-y-3 text-xs leading-relaxed"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: detPalette.softBorder,
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="font-black text-[13px] flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                        <Icon3D name="sparkles" size="xs" glow={false} />
+                        <span>{isAr ? 'توضيح وإرشادات نظام الـ 3 جودات داخل نفس المنتج' : 'Guide: 3 Quality Tiers Inside One Product'}</span>
+                      </div>
+                      <span
+                        className="font-num rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold"
+                        style={{
+                          background: detPalette.softBg,
+                          borderColor: detPalette.softBorder,
+                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                        }}
+                      >
+                        {isAr ? `${savedTiersCount} من 3 معتمدة ومحفوظة` : `${savedTiersCount}/3 saved & approved`}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                      <div className="rounded-xl border p-3 space-y-1" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                        <div className="font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                          <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span>{isAr ? '1. الأساسية · معتمدة' : '1. Base · Approved'}</span>
+                        </div>
+                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                          {isAr
+                            ? 'الوصفة الرئيسية المعتمدة للمنتج ومحفوظة بنسبها الدقيقة وخاماتها وسجل إصداراتها الكامل.'
+                            : 'Primary approved formulation stored with full version history.'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border p-3 space-y-1" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                        <div className="font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                          <span className="h-2 w-2 rounded-full shrink-0" style={{ background: '#10b981' }} />
+                          <span>{isAr ? '2. مخصّصة · معتمدة' : '2. Custom · Approved'}</span>
+                        </div>
+                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                          {isAr
+                            ? 'نسب وخامات وكثافة حقيقية عدّلها وحفظها الكيميائي لهذه الجودة داخل نفس المنتج (بدون تكرار البطاقة).'
+                            : 'Real chemist-defined ingredients, ratios & density saved for this exact product.'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border p-3 space-y-1" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                        <div className="font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                          <span className="h-2 w-2 rounded-full shrink-0" style={{ background: activeAccent }} />
+                          <span>{isAr ? '3. تقديرية تلقائية' : '3. Auto-estimated'}</span>
+                        </div>
+                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                          {isAr
+                            ? 'عند عدم التخصيص، تُحسب فوريًا بمعامل التركيز (VIP 100% · متوسطة 68% · شعبية 42%) مع تثبيت المواد الحافظة وتعادل pH ومجموع 100%.'
+                            : 'When uncustomized, auto-balanced (VIP 100% · Medium 68% · Economy 42%) with locked preservatives & neutral pH.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <span>
+                        {isAr
+                          ? 'إرشاد: لتعديل أو تخصيص نسب وخامات أي جودة، اضغط زر «تعديل» بأعلى الصفحة واختر تبويب الجودة داخل جدول المكونات.'
+                          : 'Tip: To customize ingredients/ratios for any tier, click Edit at the top and choose its tier tab.'}
+                      </span>
+                      <span>
+                        {isAr
+                          ? 'ملاحظة: هذه الشاشة للخامات والتكلفة الفنية فقط — لحساب هامش الربح وسعر البيع انتقل لقسم «التسعير والتكاليف».'
+                          : 'Note: Profit margin & selling price live in the Costing & Pricing module.'}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 3. Four Department-Harmonized Executive Batch Summary KPI Cards */}
@@ -3596,7 +4029,25 @@ export function FormulationsView() {
                         color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                       }}
                     >
-                      <span>{isAr ? '3 درجات جودة كاملة' : '3 complete tiers'}</span>
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                      <span>
+                        {isAr ? `${savedTiersCount} / 3 جودات معتمدة ومحفوظة` : `${savedTiersCount} / 3 approved tiers`}
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* Concise Guidance Note inside Comparison Tab */}
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[11.5px] leading-relaxed"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                  >
+                    <span>
+                      {isAr
+                        ? 'جميع الجودات الثلاث تنتمي لنفس المنتج — الجودات «المعتمدة» محفوظة بنسب وخامات حقيقية من قاعدة البيانات، والرمز (—) يعني أن الخامة غير مستخدمة في تلك الجودة.'
+                        : 'All 3 tiers belong to this exact product. Approved tiers come from saved custom recipes; (—) means the material is omitted in that tier.'}
+                    </span>
+                    <span className="font-bold" style={{ color: 'var(--text-muted)' }}>
+                      {isAr ? 'لتعديل أي جودة: زر «تعديل» بالأعلى' : 'Edit via top Edit button'}
                     </span>
                   </div>
 
@@ -3618,23 +4069,31 @@ export function FormulationsView() {
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <QualityTierBadge tier={col.tier} size="sm" />
                               <span
-                                className="rounded-full border px-2 py-0.5 text-[10px] font-extrabold"
+                                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold"
                                 style={{
                                   background: 'var(--bg-surface)',
-                                  borderColor: col.isNative ? detPalette.softBorder : 'var(--border-subtle)',
-                                  color: col.isNative
+                                  borderColor: col.source !== 'auto' ? detPalette.softBorder : 'var(--border-subtle)',
+                                  color: col.source !== 'auto'
                                     ? (isLightTheme ? detPalette.softTextLight : detPalette.softTextDark)
                                     : 'var(--text-muted)',
                                 }}
                               >
-                                {col.isNative
-                                  ? isAr ? 'الجودة الأساسية' : 'Base tier'
-                                  : isAr ? 'نسب معدّلة تلقائيًا' : 'Auto-calibrated'}
+                                {col.source !== 'auto' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />}
+                                {col.source === 'base'
+                                  ? isAr ? 'الأساسية · معتمدة' : 'Base · Approved'
+                                  : col.source === 'saved'
+                                    ? isAr ? 'مخصّصة · معتمدة' : 'Custom · Approved'
+                                    : isAr ? 'تقديرية تلقائية' : 'Auto-estimated'}
                               </span>
                             </div>
                             <div className="text-[13px] font-extrabold leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
                               {isAr ? col.nameAr : col.nameEn}
                             </div>
+                            {col.notes && (
+                              <div className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                                {col.notes}
+                              </div>
+                            )}
                             <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                               <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                                 <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
@@ -3646,7 +4105,7 @@ export function FormulationsView() {
                               </div>
                               <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                                 <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                                  {isAr ? `سعر ${unitKg}` : `Per ${unitKg}`}
+                                  {isAr ? `تكلفة ${unitKg}` : `Cost / ${unitKg}`}
                                 </div>
                                 <div className="font-num font-black text-sm mt-0.5" style={{ color: 'var(--text-primary)' }}>
                                   {fmtMoney(col.scaled.costPerKg)}
@@ -3663,10 +4122,10 @@ export function FormulationsView() {
                               </div>
                               <div className="rounded-xl border px-2.5 py-1.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                                 <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                                  {isAr ? 'الهامش المستهدف' : 'Target Margin'}
+                                  {isAr ? 'تركيز الفعّالة' : 'Active Conc.'}
                                 </div>
                                 <div className="font-num font-bold text-xs" dir="ltr" style={{ color: activeAccentBright }}>
-                                  {col.meta.targetMarginHint}
+                                  {fmtNum(col.activePct, 1)}%
                                 </div>
                               </div>
                             </div>
@@ -3722,7 +4181,13 @@ export function FormulationsView() {
                             >
                               {isAr ? col.meta.labelAr : col.meta.labelEn}
                               <span className="bravo-th-sub font-num">
-                                {col.isNative ? (isAr ? 'الأساسية' : 'Base') : col.meta.targetMarginHint}
+                                {col.source === 'base'
+                                  ? isAr ? 'الأساسية' : 'Base'
+                                  : col.source === 'saved'
+                                    ? isAr ? 'معتمدة' : 'Approved'
+                                    : isAr ? 'تقديرية' : 'Auto'}
+                                {' · '}
+                                {fmtMoney(col.scaled.costPerKg)}/{unitKg}
                               </span>
                             </th>
                           ))}
@@ -4892,25 +5357,31 @@ export function FormulationsView() {
             className="rounded-2xl border p-3.5 sm:p-4 space-y-2.5"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
-            <div className="flex items-center gap-2">
-              <span
-                className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
-                style={{
-                  background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
-                  borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
-                  color: modalAccent,
-                }}
-              >
-                02
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                  style={{
+                    background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                    borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                    color: modalAccent,
+                  }}
+                >
+                  02
+                </span>
+                <label className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                  {isAr ? 'الجودة الأساسية للتركيبة (الوصفة الرئيسية)' : 'Primary / Base Formulation Quality Tier'}
+                </label>
+              </div>
+              <span className="text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                {isAr ? 'يمكنك تخصيص الجودتين الأخريين في القسم 04 بالأسفل' : 'Customize the other 2 tiers in Section 04 below'}
               </span>
-              <label className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
-                {isAr ? 'درجة جودة التركيبة (التصنيف التجاري)' : 'Formulation Quality Tier'}
-              </label>
             </div>
             <QualityTierSelector
               value={newF.qualityTier}
               showHeader={false}
-              onChange={(tier) => setNewF({ ...newF, qualityTier: tier })}
+              showMarginHint={false}
+              onChange={handleModalBaseTierChange}
             />
           </div>
 
@@ -4998,162 +5469,490 @@ export function FormulationsView() {
             </div>
           </div>
 
-          {/* Section 04: Ingredients Table with live 100% check & weight preview */}
-          <div className="bravo-table-shell">
-            <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
-                  style={{
-                    background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
-                    borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
-                    color: modalAccent,
-                  }}
+          {/* Section 04: True Hybrid 3-Tier Ingredients Studio (VIP / Medium / Economy inside the SAME product) */}
+          {(() => {
+            const modalBaseTier = normalizeQualityTier(newF.qualityTier);
+            const activeTabTier = TIER_ORDER.includes(modalIngTierTab) ? modalIngTierTab : modalBaseTier;
+            const isEditingBase = activeTabTier === modalBaseTier;
+            const activeCustomDraft = !isEditingBase ? tierVariantDrafts[activeTabTier] : undefined;
+            const activeRows = isEditingBase ? newF.ingredients : (activeCustomDraft?.ingredients ?? []);
+            const activeTabSum = isEditingBase
+              ? totalPct
+              : activeRows.reduce((acc, row) => acc + (Number(row.percentage) || 0), 0);
+            const activeTabCostPerKg = activeRows.reduce((acc, ing) => {
+              const raw = rawItems.find((r) => r.id === ing.itemId);
+              return acc + ((Number(ing.percentage) || 0) / 100) * (raw ? Number(raw.avg_cost) || 0 : 0);
+            }, 0);
+            const activeTabConcPct = computeActiveConcentrationPct(
+              activeRows.map((i) => ({
+                itemName: rawItems.find((r) => r.id === i.itemId)?.name_ar || '',
+                percentage: i.percentage,
+              }))
+            );
+            const autoPreviewDraft = !isEditingBase && !activeCustomDraft
+              ? buildSuggestedDraftForTier(activeTabTier)
+              : null;
+
+            const setActiveRows = (nextRows: DraftIngredientRow[]) => {
+              if (isEditingBase) {
+                setNewF({ ...newF, ingredients: nextRows });
+              } else {
+                setTierVariantDrafts((prev) => ({
+                  ...prev,
+                  [activeTabTier]: {
+                    densityGPerMl: prev[activeTabTier]?.densityGPerMl ?? '',
+                    notes: prev[activeTabTier]?.notes ?? '',
+                    ingredients: nextRows,
+                  },
+                }));
+              }
+            };
+
+            return (
+              <div className="bravo-table-shell space-y-0">
+                {/* Header & Guidance */}
+                <div
+                  className="p-3.5 sm:p-4 border-b space-y-3"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  04
-                </span>
-                <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
-                  {isAr ? 'جدول المكونات (يجب أن يكون المجموع 100%)' : 'Ingredients Table (must equal 100%)'}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white shadow-xs"
-                  style={
-                    Math.abs(totalPct - 100) <= 0.01
-                      ? { background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#34d399' }
-                      : { background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#fb7185' }
-                  }
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                  {isAr ? `المجموع: ${totalPct.toFixed(2)}%` : `Total: ${totalPct.toFixed(2)}%`}
-                </span>
-                {Math.abs(totalPct - 100) > 0.01 && newF.ingredients.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const arr = [...newF.ingredients];
-                      const lastIdx = arr.length - 1;
-                      const rest = arr.slice(0, lastIdx).reduce((a, b) => a + (Number(b.percentage) || 0), 0);
-                      arr[lastIdx] = { ...arr[lastIdx], percentage: String(Math.max(0, Number((100 - rest).toFixed(2)))) };
-                      setNewF({ ...newF, ingredients: arr });
-                    }}
-                    className="bravo-btn bravo-btn-ghost rounded-lg border px-2 py-1 text-[10.5px] font-bold"
-                    style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="font-num inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                        style={{
+                          background: `color-mix(in srgb, ${modalAccent} 14%, var(--bg-surface))`,
+                          borderColor: `color-mix(in srgb, ${modalAccent} 38%, var(--border-subtle))`,
+                          color: modalAccent,
+                        }}
+                      >
+                        04
+                      </span>
+                      <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
+                        {isAr ? 'مكونات ونسب الـ 3 جودات (داخل نفس المنتج)' : '3-Quality Tier Ingredients Studio (Same Product)'}
+                      </span>
+                    </div>
+                    <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                      {isAr
+                        ? `معتمدة: ${1 + TIER_ORDER.filter((t) => t !== modalBaseTier && Boolean(tierVariantDrafts[t])).length} / 3`
+                        : `Saved: ${1 + TIER_ORDER.filter((t) => t !== modalBaseTier && Boolean(tierVariantDrafts[t])).length} / 3`}
+                    </span>
+                  </div>
+
+                  {/* Step-by-Step Guidance Strip for Chemists */}
+                  <div
+                    className="rounded-xl border px-3 py-2 text-[11px] leading-relaxed flex items-start gap-2"
+                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                   >
-                    {isAr ? 'موازنة 100%' : 'Balance 100%'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setNewF({ ...newF, ingredients: [...newF.ingredients, { itemId: rawItems[0]?.id || '', additionOrder: newF.ingredients.length + 1, phase: 'B', percentage: String(Math.max(0, Number((100 - totalPct).toFixed(2)))), notes: '' }] })}
-                  className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1"
-                >
-                  <Icon3D name="plus" size="xs" glow={false} />
-                  <span>{isAr ? 'إضافة مكون' : 'Add Material'}</span>
-                </button>
-              </div>
-            </div>
-            <div className="bravo-table-scroll">
-              <table className="bravo-table bravo-table-compact">
-                <thead>
-                  <tr>
-                    <th className="w-9 text-center">#</th>
-                    <th className="text-start min-w-[185px]">المادة الخام</th>
-                    <th className="text-center w-16">الطور</th>
-                    <th className="text-center w-28">النسبة %</th>
-                    <th className="text-center w-24">الوزن (كجم)</th>
-                    <th className="text-start min-w-[130px]">ملاحظة الإضافة</th>
-                    <th className="w-11 text-center">حذف</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {newF.ingredients.map((ing, idx) => {
-                    const rowKg = ((Number(ing.percentage) || 0) / 100) * modalBatchKg;
-                    return (
-                    <tr key={idx}>
-                      <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {idx + 1}
-                      </td>
-                      <td>
-                        <BravoSelect
-                          value={ing.itemId}
-                          onChange={(e) => {
-                            const arr = [...newF.ingredients];
-                            arr[idx].itemId = e.target.value;
-                            setNewF({ ...newF, ingredients: arr });
-                          }}
-                          className="bravo-input bravo-input-cell w-full"
+                    <Icon3D name="toast_info" size="xs" glow={false} />
+                    <div>
+                      <span className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                        {isAr ? 'إرشادات: ' : 'How it works: '}
+                      </span>
+                      {isAr
+                        ? '① اضبط خامات ونسب الجودة الأساسية (مجموع 100%). ② انتقل لتبويب أي جودة أخرى واضغط «اقتراح تلقائي ذكي» لتعديل نسبها أو إضافة/استبدال أي خامة (مثل زيادة المغلّظ أو تغيير العطر في الشعبي) وحفظها كوصفة معتمدة. ③ أي جودة تتركها بدون تخصيص تُحسب تلقائيًا عند العرض كقيمة تقديرية.'
+                        : '1) Set base tier ingredients (100%). 2) Switch tabs to customize other tiers with their own ratios or swapped raw materials. 3) Uncustomized tiers auto-estimate safely at view time.'}
+                    </div>
+                  </div>
+
+                  {/* 3-Tier Interactive Selector Tabs */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {TIER_ORDER.map((t) => {
+                      const tMeta = FORMULATION_QUALITY_TIERS[t];
+                      const isBase = t === modalBaseTier;
+                      const draft = !isBase ? tierVariantDrafts[t] : undefined;
+                      const tSum = isBase
+                        ? totalPct
+                        : draft
+                          ? draft.ingredients.reduce((a, r) => a + (Number(r.percentage) || 0), 0)
+                          : 100;
+                      const balanced = Math.abs(tSum - 100) <= 0.01;
+                      const isActive = activeTabTier === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setModalIngTierTab(t)}
+                          className="rounded-xl border px-3 py-2 text-start transition-all cursor-pointer flex items-center justify-between gap-2"
+                          style={
+                            isActive
+                              ? {
+                                  background: `color-mix(in srgb, ${modalAccent} 13%, var(--bg-surface))`,
+                                  borderColor: modalAccent,
+                                  boxShadow: `0 4px 12px -8px ${modalAccent}`,
+                                }
+                              : {
+                                  background: 'var(--bg-surface)',
+                                  borderColor: !balanced ? '#fb7185' : 'var(--border-subtle)',
+                                }
+                          }
                         >
-                          {rawItems.map((r) => (
-                            <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
-                          ))}
-                        </BravoSelect>
-                      </td>
-                      <td>
-                        <input
-                          value={ing.phase}
-                          onChange={(e) => {
-                            const arr = [...newF.ingredients];
-                            arr[idx].phase = e.target.value;
-                            setNewF({ ...newF, ingredients: arr });
-                          }}
-                          className="bravo-input bravo-input-cell w-full text-center font-extrabold"
-                          placeholder="A"
-                        />
-                      </td>
-                      <td>
-                        <div className="bravo-input-group bravo-input-group-sm">
-                          <input
-                            type="number"
-                            step="0.01"
-                            required
-                            value={ing.percentage}
-                            onChange={(e) => {
-                              const arr = [...newF.ingredients];
-                              arr[idx].percentage = e.target.value;
-                              setNewF({ ...newF, ingredients: arr });
-                            }}
-                            className="bravo-input-bare font-num text-center"
-                            placeholder="0"
-                          />
-                          <span className="bravo-input-unit">%</span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-black leading-snug" style={{ color: 'var(--text-primary)' }}>
+                              {isAr ? tMeta.labelAr : tMeta.labelEn}
+                            </div>
+                            <div className="text-[10px] font-bold mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                              {isBase
+                                ? isAr ? `${newF.ingredients.length} خامات · الوصفة الرئيسية` : `${newF.ingredients.length} items · Base`
+                                : draft
+                                  ? isAr ? `${draft.ingredients.length} خامات · مخصّصة محفوظة` : `${draft.ingredients.length} items · Custom`
+                                  : isAr ? 'حساب تلقائي احتياطي' : 'Auto-estimated'}
+                            </div>
+                          </div>
+                          <span
+                            className="shrink-0 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap"
+                            style={
+                              !balanced
+                                ? { background: 'rgba(225,29,72,0.12)', borderColor: '#fb7185', color: '#e11d48' }
+                                : isBase
+                                  ? { background: 'rgba(5,150,105,0.14)', borderColor: '#34d399', color: '#047857' }
+                                  : draft
+                                    ? { background: 'rgba(16,185,129,0.12)', borderColor: '#34d399', color: '#047857' }
+                                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                            }
+                          >
+                            {!balanced
+                              ? `${tSum.toFixed(1)}%`
+                              : isBase
+                                ? isAr ? 'الأساسية' : 'Base'
+                                : draft
+                                  ? isAr ? 'معتمدة' : 'Saved'
+                                  : isAr ? 'تلقائية' : 'Auto'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Secondary Tier NOT YET CUSTOMIZED: Clean Auto-Preview + 2 One-Click Customize Actions */}
+                {!isEditingBase && !activeCustomDraft && autoPreviewDraft ? (
+                  <div className="p-4 sm:p-5 space-y-4" style={{ background: 'var(--bg-surface)' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="text-xs sm:text-sm font-black" style={{ color: 'var(--text-primary)' }}>
+                          {isAr
+                            ? `${FORMULATION_QUALITY_TIERS[activeTabTier].labelAr} — تعمل حاليًا بالحساب التلقائي`
+                            : `${FORMULATION_QUALITY_TIERS[activeTabTier].labelEn} — Auto-estimated`}
                         </div>
-                      </td>
-                      <td className="font-num text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
-                        {fmtNum(rowKg, rowKg < 1 ? 3 : 2)}
-                      </td>
-                      <td>
-                        <input
-                          value={ing.notes}
-                          onChange={(e) => {
-                            const arr = [...newF.ingredients];
-                            arr[idx].notes = e.target.value;
-                            setNewF({ ...newF, ingredients: arr });
-                          }}
-                          className="bravo-input bravo-input-cell w-full text-xs"
-                          placeholder={isAr ? 'مثال: يضاف ببطء...' : 'e.g. add slowly...'}
-                        />
-                      </td>
-                      <td className="text-center">
+                        <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                          {isAr
+                            ? 'بضغطة واحدة يمكنك تحويلها إلى وصفة مخصّصة معتمدة لتعديل النسب بأرقام نظيفة أو إضافة/تبديل/حذف أي خامة بحرية تامة (مع تثبيت المواد الحافظة وتوازن pH).'
+                            : 'Click once to convert into a custom approved recipe where you can enter exact percentages and add, remove, or swap raw materials.'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          disabled={newF.ingredients.length <= 1}
-                          onClick={() => newF.ingredients.length > 1 && setNewF({ ...newF, ingredients: newF.ingredients.filter((_, i) => i !== idx) })}
-                          className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg border text-[10px] font-extrabold text-white whitespace-nowrap hover:brightness-110 disabled:opacity-35"
-                          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
+                          onClick={() =>
+                            setTierVariantDrafts((prev) => ({
+                              ...prev,
+                              [activeTabTier]: buildSuggestedDraftForTier(activeTabTier),
+                            }))
+                          }
+                          className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Icon3D name="trash" size="xs" glow={false} />
-                          <span>{isAr ? 'حذف' : 'Delete'}</span>
+                          <Icon3D name="sparkles" size="xs" glow={false} />
+                          <span>{isAr ? 'تخصيص بالاقتراح التلقائي الذكي' : 'Customize with Smart Suggestion'}</span>
                         </button>
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTierVariantDrafts((prev) => ({
+                              ...prev,
+                              [activeTabTier]: {
+                                densityGPerMl: newF.densityGPerMl,
+                                notes: '',
+                                ingredients: newF.ingredients.map((i, idx) => ({ ...i, additionOrder: idx + 1 })),
+                              },
+                            }))
+                          }
+                          className="bravo-btn bravo-btn-ghost rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer"
+                          style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                        >
+                          {isAr ? 'نسخ من الأساسية للتعديل' : 'Copy Base Recipe'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Read-only preview of what auto-calculation yields */}
+                    <div
+                      className="rounded-xl border p-3 space-y-2"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="text-[10.5px] font-extrabold" style={{ color: 'var(--text-muted)' }}>
+                        {isAr ? 'معاينة النسب التلقائية المقترحة (المجموع 100.00%):' : 'Preview of smart suggested ratios (100.00%):'}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {autoPreviewDraft.ingredients.map((row, idx) => {
+                          const raw = rawItems.find((r) => r.id === row.itemId);
+                          return (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
+                              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                            >
+                              <span>{raw?.name_ar || row.itemId}</span>
+                              <span className="font-num font-black" style={{ color: modalAccent }}>
+                                {Number(row.percentage).toFixed(2)}%
+                              </span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Optional density + technical note bar when editing a customized secondary tier */}
+                    {!isEditingBase && activeCustomDraft && (
+                      <div
+                        className="px-3.5 py-2.5 border-b grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                        style={{ background: `color-mix(in srgb, ${modalAccent} 5%, var(--bg-surface))`, borderColor: 'var(--border-subtle)' }}
+                      >
+                        <div className="sm:col-span-3">
+                          <label className="block text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                            {isAr ? 'كثافة هذه الجودة (اختياري)' : 'Tier Density (optional)'}
+                          </label>
+                          <input
+                            type="number"
+                            step="0.001"
+                            min="0.1"
+                            value={activeCustomDraft.densityGPerMl}
+                            onChange={(e) =>
+                              setTierVariantDrafts((prev) => ({
+                                ...prev,
+                                [activeTabTier]: { ...activeCustomDraft, densityGPerMl: e.target.value },
+                              }))
+                            }
+                            placeholder={newF.densityGPerMl || '1.000'}
+                            className="bravo-input font-num w-full px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                        <div className="sm:col-span-5">
+                          <label className="block text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-secondary)' }}>
+                            {isAr ? 'ملاحظة فنية لهذه الجودة (اختياري)' : 'Tier Technical Note (optional)'}
+                          </label>
+                          <input
+                            value={activeCustomDraft.notes}
+                            onChange={(e) =>
+                              setTierVariantDrafts((prev) => ({
+                                ...prev,
+                                [activeTabTier]: { ...activeCustomDraft, notes: e.target.value },
+                              }))
+                            }
+                            placeholder={isAr ? 'مثال: تركيز يومي متوازن — مناسب للسوبرماركت' : 'e.g. Balanced daily formula'}
+                            className="bravo-input w-full px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                        <div className="sm:col-span-4 flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTierVariantDrafts((prev) => ({
+                                ...prev,
+                                [activeTabTier]: {
+                                  ...buildSuggestedDraftForTier(activeTabTier),
+                                  notes: activeCustomDraft.notes,
+                                },
+                              }))
+                            }
+                            className="bravo-btn bravo-btn-ghost rounded-lg border px-2.5 py-1.5 text-[10.5px] font-bold cursor-pointer"
+                            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                          >
+                            {isAr ? 'إعادة الاقتراح التلقائي' : 'Re-suggest'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTierVariantDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[activeTabTier];
+                                return next;
+                              })
+                            }
+                            className="bravo-btn bravo-btn-ghost rounded-lg border px-2.5 py-1.5 text-[10.5px] font-bold cursor-pointer"
+                            style={{ borderColor: 'rgba(225,29,72,0.35)', color: '#e11d48' }}
+                          >
+                            {isAr ? 'إلغاء التخصيص (تلقائي)' : 'Revert to Auto'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Toolbar: Live 100% check, Cost/kg, Active %, Balance 100%, Add Material */}
+                    <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                          {isAr
+                            ? `مكونات: ${FORMULATION_QUALITY_TIERS[activeTabTier].labelAr}`
+                            : `Ingredients: ${FORMULATION_QUALITY_TIERS[activeTabTier].labelEn}`}
+                        </span>
+                        <span className="font-num font-bold rounded-md border px-2 py-0.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}>
+                          {isAr ? `تكلفة ${unitKg}: ` : `Cost/${unitKg}: `}{fmtMoney(activeTabCostPerKg)}
+                        </span>
+                        <span className="font-num font-bold rounded-md border px-2 py-0.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}>
+                          {isAr ? `فعّالة: ${activeTabConcPct.toFixed(1)}%` : `Active: ${activeTabConcPct.toFixed(1)}%`}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-num text-[11px] font-extrabold text-white shadow-xs"
+                          style={
+                            Math.abs(activeTabSum - 100) <= 0.01
+                              ? { background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#34d399' }
+                              : { background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#fb7185' }
+                          }
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                          {isAr ? `المجموع: ${activeTabSum.toFixed(2)}%` : `Total: ${activeTabSum.toFixed(2)}%`}
+                        </span>
+                        {Math.abs(activeTabSum - 100) > 0.01 && activeRows.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const arr = [...activeRows];
+                              // Smart balance into primary carrier (water/ethanol) if present, else first largest or last row
+                              let targetIdx = arr.findIndex((r) => {
+                                const nm = rawItems.find((x) => x.id === r.itemId)?.name_ar || '';
+                                return !TIER_FIXED_RX.test(nm) && !TIER_VISCOSITY_RX.test(nm) && TIER_CARRIER_RX.test(nm);
+                              });
+                              if (targetIdx < 0) targetIdx = arr.length - 1;
+                              const rest = arr.reduce((a, b, i) => (i === targetIdx ? a : a + (Number(b.percentage) || 0)), 0);
+                              arr[targetIdx] = { ...arr[targetIdx], percentage: String(Math.max(0, Number((100 - rest).toFixed(2)))) };
+                              setActiveRows(arr);
+                            }}
+                            className="bravo-btn bravo-btn-ghost rounded-lg border px-2 py-1 text-[10.5px] font-bold cursor-pointer"
+                            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+                          >
+                            {isAr ? 'موازنة 100%' : 'Balance 100%'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveRows([
+                              ...activeRows,
+                              {
+                                itemId: rawItems[0]?.id || '',
+                                additionOrder: activeRows.length + 1,
+                                phase: 'B',
+                                percentage: String(Math.max(0, Number((100 - activeTabSum).toFixed(2)))),
+                                notes: '',
+                              },
+                            ])
+                          }
+                          className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Icon3D name="plus" size="xs" glow={false} />
+                          <span>{isAr ? 'إضافة مكون' : 'Add Material'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="bravo-table-scroll">
+                      <table className="bravo-table bravo-table-compact">
+                        <thead>
+                          <tr>
+                            <th className="w-9 text-center">#</th>
+                            <th className="text-start min-w-[185px]">{isAr ? 'المادة الخام' : 'Raw Material'}</th>
+                            <th className="text-center w-16">{isAr ? 'الطور' : 'Phase'}</th>
+                            <th className="text-center w-28">{isAr ? 'النسبة %' : 'Pct %'}</th>
+                            <th className="text-center w-24">{isAr ? `الوزن (${unitKg})` : `Wt (${unitKg})`}</th>
+                            <th className="text-start min-w-[130px]">{isAr ? 'ملاحظة الإضافة' : 'Addition Note'}</th>
+                            <th className="w-11 text-center">{isAr ? 'حذف' : 'Del'}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {activeRows.map((ing, idx) => {
+                            const rowKg = ((Number(ing.percentage) || 0) / 100) * modalBatchKg;
+                            return (
+                              <tr key={`${activeTabTier}-${idx}`}>
+                                <td className="text-center font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                                  {idx + 1}
+                                </td>
+                                <td>
+                                  <BravoSelect
+                                    value={ing.itemId}
+                                    onChange={(e) => {
+                                      const arr = [...activeRows];
+                                      arr[idx] = { ...arr[idx], itemId: e.target.value };
+                                      setActiveRows(arr);
+                                    }}
+                                    className="bravo-input bravo-input-cell w-full"
+                                  >
+                                    {rawItems.map((r) => (
+                                      <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
+                                    ))}
+                                  </BravoSelect>
+                                </td>
+                                <td>
+                                  <input
+                                    value={ing.phase}
+                                    onChange={(e) => {
+                                      const arr = [...activeRows];
+                                      arr[idx] = { ...arr[idx], phase: e.target.value };
+                                      setActiveRows(arr);
+                                    }}
+                                    className="bravo-input bravo-input-cell w-full text-center font-extrabold"
+                                    placeholder="A"
+                                  />
+                                </td>
+                                <td>
+                                  <div className="bravo-input-group bravo-input-group-sm">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      required
+                                      value={ing.percentage}
+                                      onChange={(e) => {
+                                        const arr = [...activeRows];
+                                        arr[idx] = { ...arr[idx], percentage: e.target.value };
+                                        setActiveRows(arr);
+                                      }}
+                                      className="bravo-input-bare font-num text-center"
+                                      placeholder="0"
+                                    />
+                                    <span className="bravo-input-unit">%</span>
+                                  </div>
+                                </td>
+                                <td className="font-num text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                                  {fmtNum(rowKg, rowKg < 1 ? 3 : 2)}
+                                </td>
+                                <td>
+                                  <input
+                                    value={ing.notes}
+                                    onChange={(e) => {
+                                      const arr = [...activeRows];
+                                      arr[idx] = { ...arr[idx], notes: e.target.value };
+                                      setActiveRows(arr);
+                                    }}
+                                    className="bravo-input bravo-input-cell w-full text-xs"
+                                    placeholder={isAr ? 'مثال: يضاف ببطء...' : 'e.g. add slowly...'}
+                                  />
+                                </td>
+                                <td className="text-center">
+                                  <button
+                                    type="button"
+                                    disabled={activeRows.length <= 1}
+                                    onClick={() => activeRows.length > 1 && setActiveRows(activeRows.filter((_, i) => i !== idx))}
+                                    className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg border text-[10px] font-extrabold text-white whitespace-nowrap hover:brightness-110 disabled:opacity-35 cursor-pointer"
+                                    style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
+                                  >
+                                    <Icon3D name="trash" size="xs" glow={false} />
+                                    <span>{isAr ? 'حذف' : 'Delete'}</span>
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Section 05: Preparation Steps Builder (SOP) */}
           <PrepStepsEditor
@@ -5417,17 +6216,34 @@ export function FormulationsView() {
             </div>
           )}
 
-          {/* Built-in 3 Quality Tiers Info Strip (same product — zero duplicate cards) */}
+          {/* Summary Strip: How many tiers will be saved in DB inside this same product */}
           <div
-            className="flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[11px]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-[11px]"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
-            <Icon3D name="sparkles" size="xs" glow={false} />
-            <span className="leading-relaxed">
-              {isAr
-                ? 'تتوفر هذه التركيبة تلقائيًا بـ 3 جودات مختلفة (عالية VIP · متوسطة قياسية · شعبية اقتصادية) داخل نفس المنتج عند العرض، بدون تكرار البطاقة أو تغيير المنتج.'
-                : 'This formulation automatically supports all 3 quality tiers (VIP · Medium · Economy) inside the exact same product card without duplicating records.'}
-            </span>
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <Icon3D name="sparkles" size="xs" glow={false} />
+              <span className="leading-relaxed">
+                {(() => {
+                  const baseT = normalizeQualityTier(newF.qualityTier);
+                  const customList = TIER_ORDER.filter((t) => t !== baseT && Boolean(tierVariantDrafts[t]));
+                  if (customList.length === 2) {
+                    return isAr
+                      ? 'سيتم حفظ جميع الجودات الثلاث (عالية VIP + متوسطة + شعبية) كوصفات مخصّصة معتمدة داخل نفس بطاقة المنتج.'
+                      : 'All 3 quality tiers (VIP + Medium + Economy) will be saved as approved custom recipes inside this product.';
+                  }
+                  if (customList.length === 1) {
+                    const autoT = TIER_ORDER.find((t) => t !== baseT && !tierVariantDrafts[t])!;
+                    return isAr
+                      ? `سيتم حفظ الأساسية (${FORMULATION_QUALITY_TIERS[baseT].shortAr}) + المخصّصة (${FORMULATION_QUALITY_TIERS[customList[0]].shortAr})، وستُحسب (${FORMULATION_QUALITY_TIERS[autoT].shortAr}) تلقائيًا عند العرض.`
+                      : `Saving Base (${FORMULATION_QUALITY_TIERS[baseT].shortEn}) + Custom (${FORMULATION_QUALITY_TIERS[customList[0]].shortEn}); ${FORMULATION_QUALITY_TIERS[autoT].shortEn} stays auto-estimated.`;
+                  }
+                  return isAr
+                    ? `سيتم حفظ الجودة الأساسية (${FORMULATION_QUALITY_TIERS[baseT].shortAr})، وتُحسب الجودتان الأخريان تلقائيًا — يمكنك تخصيصهما في أي وقت من القسم 04 أعلاه.`
+                    : `Saving Base (${FORMULATION_QUALITY_TIERS[baseT].shortEn}); the other 2 tiers stay auto-estimated and can be customized anytime in Section 04.`;
+                })()}
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>

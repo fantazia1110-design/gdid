@@ -3,6 +3,7 @@ import {
   INDUSTRIAL_DEPARTMENTS,
   createFormulationSchema,
   diffFormulationVersions,
+  formulationTierVariantInputSchema,
   generateUuid,
   normalizeQualityTier,
   roundQty,
@@ -10,10 +11,293 @@ import {
   toDec,
   updateFormulationQualitySchema,
   validatePercentagesSum,
+  type FormulationQualityTier,
 } from '@bravo/core';
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { buildPaginationMeta, normalizePagination, type PaginationInput } from './pagination';
+
+export interface SavedTierVariantInput {
+  qualityTier: string;
+  densityGPerMl?: string | number | null;
+  notes?: string;
+  ingredients: {
+    itemId: string;
+    additionOrder: number;
+    phase?: string;
+    percentage: string | number;
+    notes?: string;
+  }[];
+}
+
+interface StoredTierIngredient {
+  itemId: string;
+  additionOrder: number;
+  phase: string;
+  percentage: string;
+  notes: string;
+}
+
+const ensuredTierVariantConns = new WeakSet<object>();
+
+async function ensureTierVariantsTable(conn: { queryRaw: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]> }) {
+  if (ensuredTierVariantConns.has(conn)) return;
+  await conn.queryRaw(`
+    CREATE TABLE IF NOT EXISTS public.formulation_tier_variants (
+      id TEXT PRIMARY KEY,
+      formulation_id TEXT NOT NULL REFERENCES public.formulations(id) ON DELETE CASCADE,
+      quality_tier TEXT NOT NULL CHECK (quality_tier IN ('vip', 'medium', 'economy')),
+      density_g_ml NUMERIC(12,6),
+      ingredients_json TEXT NOT NULL DEFAULT '[]',
+      notes TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT 'system',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (formulation_id, quality_tier)
+    )
+  `);
+  await conn.queryRaw(`CREATE INDEX IF NOT EXISTS idx_ftv_formula ON public.formulation_tier_variants(formulation_id)`);
+  ensuredTierVariantConns.add(conn);
+}
+
+async function syncFormulationTierVariants(
+  conn: { queryRaw: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]> },
+  formulationId: string,
+  department: string,
+  nativeTier: FormulationQualityTier,
+  baseBatchKg: string | number,
+  tierVariants: SavedTierVariantInput[],
+  updatedBy: string
+) {
+  await ensureTierVariantsTable(conn);
+
+  const normalizedMap = new Map<FormulationQualityTier, ReturnType<typeof formulationTierVariantInputSchema.parse>>();
+  for (const rawVar of tierVariants) {
+    const parsedVar = formulationTierVariantInputSchema.parse({
+      ...rawVar,
+      qualityTier: normalizeQualityTier(rawVar.qualityTier),
+    });
+    // Native tier lives canonically in formulation_versions / formulation_ingredients
+    if (parsedVar.qualityTier === nativeTier) continue;
+    normalizedMap.set(parsedVar.qualityTier, parsedVar);
+  }
+
+  // Validate ALL custom tiers before modifying DB rows
+  const prepared: Array<{
+    tier: FormulationQualityTier;
+    densityGPerMl: string | null;
+    notes: string;
+    storedIngredients: StoredTierIngredient[];
+  }> = [];
+
+  for (const [tier, v] of normalizedMap.entries()) {
+    const tierLabel = FORMULATION_QUALITY_TIERS[tier].labelAr;
+    const pctCheck = validatePercentagesSum(v.ingredients);
+    if (!pctCheck.isBalanced) {
+      throw new DomainError(
+        'PERCENTAGES_NOT_100',
+        `مجموع نسب مكوّنات (${tierLabel}) يجب أن يساوي 100.00%. المجموع الحالي: ${pctCheck.totalPct}% (الفرق ${pctCheck.delta}%).`,
+        400,
+        { qualityTier: tier, ...pctCheck }
+      );
+    }
+
+    const enriched = [];
+    const stored: StoredTierIngredient[] = [];
+    for (let idx = 0; idx < v.ingredients.length; idx++) {
+      const ing = v.ingredients[idx];
+      const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
+        'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+        [ing.itemId]
+      );
+      const it = itRows[0];
+      if (!it) throw new DomainError('ITEM_NOT_FOUND', `المكوّن '${ing.itemId}' غير موجود (${tierLabel}).`, 404);
+      assertSameDepartment(it.department, department, `المكوّن (${it.code}) في ${tierLabel}`);
+      const orderNo = ing.additionOrder || idx + 1;
+      const phase = (ing.phase || 'A').trim() || 'A';
+      const pctStr = toDec(ing.percentage).toFixed(4);
+      enriched.push({
+        itemId: it.id,
+        itemCode: it.code,
+        itemName: it.name_ar,
+        additionOrder: orderNo,
+        phase,
+        percentage: pctStr,
+        unitCostPerKg: it.avg_cost,
+        densityGPerMl: it.density_g_ml,
+        notes: ing.notes ?? '',
+      });
+      stored.push({
+        itemId: it.id,
+        additionOrder: orderNo,
+        phase,
+        percentage: pctStr,
+        notes: ing.notes ?? '',
+      });
+    }
+
+    let customDensity: string | null = null;
+    if (v.densityGPerMl !== undefined && v.densityGPerMl !== null && String(v.densityGPerMl).trim() !== '') {
+      const d = toDec(v.densityGPerMl);
+      if (d.gt(0)) customDensity = d.toFixed(6);
+    }
+    const scaled = scaleFormulation(enriched, baseBatchKg, customDensity);
+    prepared.push({
+      tier,
+      densityGPerMl: customDensity ?? scaled.formulaDensityGPerMl,
+      notes: (v.notes ?? '').trim(),
+      storedIngredients: stored,
+    });
+  }
+
+  // Delete native tier (never stored here) and any previously customized tier reverted to auto-estimate
+  const keepTiers = prepared.map((p) => p.tier);
+  if (keepTiers.length === 0) {
+    await conn.queryRaw('DELETE FROM public.formulation_tier_variants WHERE formulation_id = $1', [formulationId]);
+  } else {
+    await conn.queryRaw(
+      `DELETE FROM public.formulation_tier_variants
+       WHERE formulation_id = $1 AND quality_tier <> ALL($2::text[])`,
+      [formulationId, keepTiers]
+    );
+  }
+
+  for (const p of prepared) {
+    await conn.queryRaw(
+      `INSERT INTO public.formulation_tier_variants
+         (id, formulation_id, quality_tier, density_g_ml, ingredients_json, notes, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+       ON CONFLICT (formulation_id, quality_tier) DO UPDATE SET
+         density_g_ml = EXCLUDED.density_g_ml,
+         ingredients_json = EXCLUDED.ingredients_json,
+         notes = EXCLUDED.notes,
+         updated_by = EXCLUDED.updated_by,
+         updated_at = NOW()`,
+      [generateUuid(), formulationId, p.tier, p.densityGPerMl, JSON.stringify(p.storedIngredients), p.notes, updatedBy]
+    );
+  }
+}
+
+async function loadFormulationTierVariants(
+  conn: { queryRaw: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]> },
+  formulationId: string,
+  nativeTier: FormulationQualityTier,
+  scaleKg: number
+) {
+  await ensureTierVariantsTable(conn);
+  const rows = await conn.queryRaw<{
+    quality_tier: string;
+    density_g_ml: string | null;
+    ingredients_json: string;
+    notes: string;
+    updated_by: string;
+    updated_at: string;
+  }>(
+    `SELECT quality_tier, density_g_ml::text, ingredients_json, notes, updated_by, updated_at::text
+     FROM public.formulation_tier_variants
+     WHERE formulation_id = $1`,
+    [formulationId]
+  );
+
+  const result: Partial<Record<FormulationQualityTier, {
+    isCustom: true;
+    qualityTier: FormulationQualityTier;
+    densityGPerMl: string | null;
+    notes: string;
+    updatedBy: string;
+    updatedAt: string;
+    ingredients: Array<{
+      item_id: string;
+      addition_order: number;
+      phase: string;
+      percentage: string;
+      notes: string;
+      item_code: string;
+      item_name_ar: string;
+      live_avg_cost: string;
+      live_density: string | null;
+    }>;
+    scaled: ReturnType<typeof scaleFormulation>;
+  }>> = {};
+
+  if (rows.length === 0) return result;
+
+  // Batch fetch all referenced items once for LIVE inventory cost & density
+  const parsedRows: Array<{ row: typeof rows[number]; tier: FormulationQualityTier; items: StoredTierIngredient[] }> = [];
+  const itemIds = new Set<string>();
+  for (const row of rows) {
+    const tier = normalizeQualityTier(row.quality_tier);
+    if (tier === nativeTier) continue;
+    try {
+      const items = JSON.parse(row.ingredients_json || '[]') as StoredTierIngredient[];
+      if (!Array.isArray(items) || items.length === 0) continue;
+      parsedRows.push({ row, tier, items });
+      for (const it of items) if (it.itemId) itemIds.add(it.itemId);
+    } catch {
+      // Skip malformed JSON safely
+    }
+  }
+  if (itemIds.size === 0) return result;
+
+  const dbItems = await conn.queryRaw<{
+    id: string; code: string; name_ar: string; avg_cost: string; density_g_ml: string | null;
+  }>(
+    `SELECT id, code, name_ar, avg_cost::text, density_g_ml::text
+     FROM public.items WHERE id = ANY($1::text[])`,
+    [Array.from(itemIds)]
+  );
+  const itemMap = new Map(dbItems.map((i) => [i.id, i]));
+
+  for (const { row, tier, items } of parsedRows) {
+    const resolved = items
+      .map((ing, idx) => {
+        const meta = itemMap.get(ing.itemId);
+        if (!meta) return null;
+        return {
+          item_id: meta.id,
+          addition_order: Number(ing.additionOrder) || idx + 1,
+          phase: ing.phase || 'A',
+          percentage: String(ing.percentage ?? 0),
+          notes: ing.notes ?? '',
+          item_code: meta.code,
+          item_name_ar: meta.name_ar,
+          live_avg_cost: meta.avg_cost,
+          live_density: meta.density_g_ml,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .sort((a, b) => a.addition_order - b.addition_order);
+
+    if (resolved.length === 0) continue;
+    const scaled = scaleFormulation(
+      resolved.map((i) => ({
+        itemId: i.item_id,
+        itemCode: i.item_code,
+        itemName: i.item_name_ar,
+        additionOrder: i.addition_order,
+        phase: i.phase,
+        percentage: i.percentage,
+        unitCostPerKg: i.live_avg_cost,
+        densityGPerMl: i.live_density,
+        notes: i.notes,
+      })),
+      scaleKg,
+      row.density_g_ml ? String(row.density_g_ml) : null
+    );
+    result[tier] = {
+      isCustom: true,
+      qualityTier: tier,
+      densityGPerMl: row.density_g_ml ? String(row.density_g_ml) : scaled.formulaDensityGPerMl,
+      notes: row.notes || '',
+      updatedBy: row.updated_by || 'system',
+      updatedAt: row.updated_at || '',
+      ingredients: resolved,
+      scaled,
+    };
+  }
+
+  return result;
+}
 
 export async function listFormulations(
   ctx: AuthContext,
@@ -160,18 +444,23 @@ export async function getFormulationDetail(
     formula.density_g_ml ? String(formula.density_g_ml) : null
   );
 
-  const media = await conn.queryRaw(
-    `SELECT * FROM public.media_assets WHERE entity_type = 'formulation' AND entity_id = $1 ORDER BY is_primary DESC, created_at DESC`,
-    [formulationId]
-  );
+  const nativeTier = normalizeQualityTier(String(formula.quality_tier ?? 'medium'));
+  const [media, tierVariants] = await Promise.all([
+    conn.queryRaw(
+      `SELECT * FROM public.media_assets WHERE entity_type = 'formulation' AND entity_id = $1 ORDER BY is_primary DESC, created_at DESC`,
+      [formulationId]
+    ),
+    loadFormulationTierVariants(conn, formulationId, nativeTier, scaleKg),
+  ]);
 
   return {
-    formula: { ...formula, quality_tier: normalizeQualityTier(String(formula.quality_tier ?? 'medium')) },
+    formula: { ...formula, quality_tier: nativeTier },
     versions,
     activeVersion,
     ingredients,
     steps,
     scaled,
+    tierVariants,
     media,
   };
 }
@@ -269,8 +558,19 @@ export async function createFormulation(
     );
   }
 
-  await recordAudit(conn, ctx, { action: 'FORMULATION_CREATED', module: 'formulations', entityType: 'formulation', entityId: fId, after: { code, qualityTier: input.qualityTier, costPerKg: scaled.costPerKg } });
-  return { id: fId, versionId: vId, code, qualityTier: normalizeQualityTier(input.qualityTier), scaled };
+  const nativeTier = normalizeQualityTier(input.qualityTier);
+  if (input.tierVariants && input.tierVariants.length > 0) {
+    await syncFormulationTierVariants(conn, fId, input.department, nativeTier, input.baseBatchSizeKg, input.tierVariants, ctx.fullName);
+  }
+
+  await recordAudit(conn, ctx, {
+    action: 'FORMULATION_CREATED',
+    module: 'formulations',
+    entityType: 'formulation',
+    entityId: fId,
+    after: { code, qualityTier: nativeTier, costPerKg: scaled.costPerKg, customTierCount: input.tierVariants?.length ?? 0 },
+  });
+  return { id: fId, versionId: vId, code, qualityTier: nativeTier, scaled };
 }
 
 export async function updateFormulationQualityTier(
@@ -499,6 +799,7 @@ export async function updateFormulation(
       percentage: string | number;
       notes?: string;
     }[];
+    tierVariants?: SavedTierVariantInput[];
     steps?: {
       stepNo: number;
       title: string;
@@ -703,13 +1004,39 @@ export async function updateFormulation(
     ]
   );
 
+  if (input.tierVariants !== undefined) {
+    await syncFormulationTierVariants(
+      conn,
+      formulationId,
+      existing.department,
+      nextQuality,
+      nextBatchKg,
+      input.tierVariants,
+      ctx.fullName
+    );
+  } else if (nextQuality !== normalizeQualityTier(existing.quality_tier)) {
+    await ensureTierVariantsTable(conn);
+    await conn.queryRaw(
+      'DELETE FROM public.formulation_tier_variants WHERE formulation_id = $1 AND quality_tier = $2',
+      [formulationId, nextQuality]
+    );
+  }
+
   await recordAudit(conn, ctx, {
     action: 'FORMULATION_UPDATED',
     module: 'formulations',
     entityType: 'formulation',
     entityId: formulationId,
     before: { code: existing.code, nameAr: existing.name_ar, qualityTier: existing.quality_tier },
-    after: { code: nextCode, nameAr: nextNameAr, qualityTier: nextQuality, status: nextStatus, updatedIngredients: Boolean(input.ingredients), updatedSteps: Boolean(input.steps) },
+    after: {
+      code: nextCode,
+      nameAr: nextNameAr,
+      qualityTier: nextQuality,
+      status: nextStatus,
+      updatedIngredients: Boolean(input.ingredients),
+      updatedTierVariants: input.tierVariants !== undefined,
+      updatedSteps: Boolean(input.steps),
+    },
   });
 
   return getFormulationDetail(ctx, formulationId, undefined, manager, departmentScope);
