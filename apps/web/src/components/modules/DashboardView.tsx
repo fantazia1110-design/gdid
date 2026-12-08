@@ -584,7 +584,7 @@ export function DashboardView() {
       ) : data ? (
         <>
           {/* 4 Luminous Spotlight KPI Cards with Vector Sparklines */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
             <KpiCard
               index={0}
               label={isAr ? 'إجمالي الإيرادات' : 'Total Revenue'}

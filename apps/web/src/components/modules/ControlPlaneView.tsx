@@ -636,7 +636,7 @@ export function ControlPlaneView() {
       {data && (
         <>
           {/* Staggered Luminous KPI Row matching DashboardView */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
             <KpiCard
               index={0}
               label="إجمالي الشركات (قواعد DB)"
@@ -1655,8 +1655,8 @@ export function ControlPlaneView() {
                     <span className="bravo-code-chip font-num">{visual.durationMs}ms</span>
                   </div>
 
-                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                  <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+                    <div className="rounded-2xl border p-3 sm:p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                       <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>الثيمات والألوان</div>
                       <div className="font-extrabold">
                         {visual.theme === 'light_professional' ? 'الوضع النهاري' : 'الوضع الليلي'}

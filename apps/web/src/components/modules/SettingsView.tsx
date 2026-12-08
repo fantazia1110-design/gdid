@@ -1459,7 +1459,7 @@ export function SettingsView() {
                     </p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3.5">
                   {LUXURY_THEMES.map((th) => {
                     const active = visual.theme === th.id;
                     const [bgHex, accentHex, secHex] = th.previewSwatches;
@@ -1927,7 +1927,7 @@ export function SettingsView() {
                     {L('يغيّر لغة القوائم والعناوين واتجاه الشاشة (RTL / LTR) فورًا ويُحفظ لحسابك.', 'Switches labels and layout direction (RTL / LTR) instantly.')}
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
                   {(
                     [
                       { id: 'ar', flag: '🇪🇬', native: 'العربية', sub: 'من اليمين لليسار · RTL', badge: 'AR' },
@@ -2188,7 +2188,7 @@ export function SettingsView() {
                 <h3 className="text-sm font-extrabold">
                   {L(`خط الواجهة والنصوص (${UI_FONT_PRESETS.length} خطوط)`, `Interface Fonts (${UI_FONT_PRESETS.length})`)}
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-2.5">
                   {UI_FONT_PRESETS.map((fp) => {
                     const active = uiFont === fp.id;
                     return (
@@ -2238,7 +2238,7 @@ export function SettingsView() {
                     {L('ضبط شكل الأرقام (عربي / إنجليزي) ←', 'Numeral formatting →')}
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-2.5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
                   {NUM_FONT_PRESETS.map((np) => {
                     const active = numFont === np.id;
                     return (

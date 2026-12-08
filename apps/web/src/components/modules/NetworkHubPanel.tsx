@@ -1040,7 +1040,7 @@ export function NetworkHubPanel() {
   return (
     <div className="space-y-6">
       {/* Top 4 KPI summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
         <KpiCard
           label="البث اللحظي للشركة (SSE)"
           value={realtimeStatus === 'connected' ? `${fmtNum(realtimePeers, 0)} متصل` : 'محلي / أوفلاين'}
@@ -1136,7 +1136,7 @@ export function NetworkHubPanel() {
               >
                 {activeQrUrl}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => void copyText(activeQrUrl, 'رابط الاتصال')}
@@ -1482,7 +1482,7 @@ export function NetworkHubPanel() {
         </div>
 
         {/* Mode selector buttons with live status badges (solid opaque labeled) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {(
             [
               {

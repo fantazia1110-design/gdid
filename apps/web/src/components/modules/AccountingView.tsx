@@ -219,7 +219,7 @@ export function AccountingView() {
       />
 
       {data && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           <KpiCard index={0} label="إجمالي الإيرادات" value={fmtMoney(data.incomeStatement.totalRevenue)} accent="#10B981" />
           <KpiCard index={1} label="صافي الربح" value={fmtMoney(data.incomeStatement.netIncome)} sub={<><span>المصروفات:</span>{fmtMoney(data.incomeStatement.totalExpenses)}</>} accent="var(--accent)" />
           <KpiCard index={2} label="ميزان المراجعة" value={data.trialBalance.isBalanced ? 'متوازن ✓' : 'غير متوازن'} sub={fmtMoney(data.trialBalance.totalDebit)} accent="#38BDF8" />
@@ -687,7 +687,7 @@ export function AccountingView() {
       )}
 
       {data && tab === 'cf' && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
           <KpiCard index={0} label="التدفقات النقدية الداخلة" value={fmtMoney(data.cashFlow.totalInflow)} accent="#10B981" />
           <KpiCard index={1} label="التدفقات النقدية الخارجة" value={fmtMoney(data.cashFlow.totalOutflow)} accent="#FB7185" />
           <KpiCard index={2} label="صافي الرصيد النقدي والبنكي" value={fmtMoney(data.cashFlow.netCashBalance)} accent="var(--accent)" />

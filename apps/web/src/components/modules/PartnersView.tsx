@@ -203,7 +203,7 @@ export function PartnersView() {
       >
         {stmt && (
           <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
               <div
                 className="rounded-xl border border-white/20 p-3.5 text-white shadow-md"
                 style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)' }}

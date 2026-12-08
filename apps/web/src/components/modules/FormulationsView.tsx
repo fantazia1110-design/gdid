@@ -2199,7 +2199,7 @@ export function FormulationsView() {
               </div>
 
               {/* 3. Four Solid Full-Color Executive Batch Summary KPI Cards with Studio Glow */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 [&>div]:min-w-0 [&>div]:p-3 sm:[&>div]:p-5">
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
@@ -2232,8 +2232,8 @@ export function FormulationsView() {
                       <Icon3D name="scale" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white">
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white">
                       {fmtNum(detScaled.targetWeightKg, 2)}
                     </span>
                     <span className="text-xs font-bold text-white/90">
@@ -2265,8 +2265,8 @@ export function FormulationsView() {
                       <Icon3D name="inventory" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white">
+                  <div className="flex items-baseline gap-1.5 min-w-0">
+                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white">
                       {detScaled.targetVolumeLiters ? fmtNum(detScaled.targetVolumeLiters, 2) : '—'}
                     </span>
                     {detScaled.targetVolumeLiters && (
@@ -2306,7 +2306,7 @@ export function FormulationsView() {
                       <Icon3D name="costing" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white truncate">
+                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words sm:truncate">
                     {fmtMoney(detScaled.totalIngredientCost)}
                   </div>
                   <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
@@ -2334,7 +2334,7 @@ export function FormulationsView() {
                       <Icon3D name="profit" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="font-num text-2xl sm:text-[26px] font-black tracking-tight text-white truncate">
+                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words sm:truncate">
                     {fmtMoney(detScaled.costPerKg)}
                   </div>
                   <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">

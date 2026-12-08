@@ -482,11 +482,11 @@ export function KpiCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-      className="h-full"
+      className="h-full min-w-0"
     >
       <div
         onClick={onClick}
-        className={`bravo-kpi-card group relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5 flex flex-col justify-between gap-3 text-white ${
+        className={`bravo-kpi-card group relative h-full min-w-0 overflow-hidden rounded-[var(--radius-card)] border p-3 sm:p-4 lg:p-5 flex flex-col justify-between gap-2 sm:gap-3 text-white ${
           onClick ? 'cursor-pointer' : ''
         }`}
         style={{
@@ -498,28 +498,28 @@ export function KpiCard({
         {/* Soft studio specular highlight sheen on solid full-color card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -end-12 h-32 w-32 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-150"
+          className="pointer-events-none absolute -top-12 -end-12 h-28 w-28 sm:h-32 sm:w-32 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-150"
         />
-        <div className="relative z-10 flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <span className="text-[12.5px] font-bold block truncate text-white/95">
+        <div className="relative z-10 flex items-start justify-between gap-1.5 sm:gap-3 min-w-0">
+          <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
+            <span className="text-[11px] sm:text-[12.5px] font-bold leading-snug block line-clamp-2 sm:truncate text-white/95">
               {label}
             </span>
             {badge &&
               (typeof badge === 'string' ? (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white border border-white/25 transition-transform duration-200 group-hover:scale-105"
+                  className="inline-flex items-center gap-1 rounded-full px-2 sm:px-2.5 py-0.5 text-[9.5px] sm:text-[10.5px] font-extrabold text-white border border-white/25 transition-transform duration-200 group-hover:scale-105 max-w-full truncate"
                   style={{ background: tone.badgeBg }}
                 >
                   {badge}
                 </span>
               ) : (
-                <div className="inline-flex transition-transform duration-200 group-hover:scale-105">{badge}</div>
+                <div className="inline-flex max-w-full transition-transform duration-200 group-hover:scale-105">{badge}</div>
               ))}
           </div>
           {icon && (
             <span
-              className="bravo-icon-tile-3d h-11 w-11 rounded-2xl border-white/30 text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
+              className="bravo-icon-tile-3d h-8 w-8 sm:h-11 sm:w-11 shrink-0 rounded-xl sm:rounded-2xl border-white/30 text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3 [&>*]:scale-[0.82] sm:[&>*]:scale-100"
               style={{
                 background: tone.badgeBg,
                 boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2px 0 rgba(0,0,0,0.28), 0 8px 18px -8px rgba(0,0,0,0.42)',
@@ -530,29 +530,29 @@ export function KpiCard({
           )}
         </div>
 
-        <div className="relative z-10 flex items-end justify-between gap-2">
-          <div className="font-num text-2xl sm:text-[27px] font-black tracking-tight leading-none truncate text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
+        <div className="relative z-10 flex items-end justify-between gap-1.5 sm:gap-2 min-w-0">
+          <div className="font-num text-[17px] sm:text-2xl lg:text-[27px] font-black tracking-tight leading-tight min-w-0 break-words sm:truncate text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
             {value}
           </div>
           {onClick && (
             <Icon3D
               name="arrow_go"
-              size="md"
+              size="sm"
               glow={false}
-              className="transition-transform duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1"
+              className="shrink-0 sm:scale-110 transition-transform duration-200 group-hover:-translate-x-1 group-hover:-translate-y-1"
             />
           )}
         </div>
 
         {sparkline && sparkline.length >= 2 && (
           <div className="relative z-10 pt-0.5 opacity-95">
-            <MiniSparkline points={sparkline} color="#ffffff" height={28} />
+            <MiniSparkline points={sparkline} color="#ffffff" height={24} />
           </div>
         )}
 
         {sub && (
-          <div className="relative z-10 text-[11.5px] font-semibold pt-2.5 border-t border-white/25 flex items-center justify-between gap-2 text-white/95 min-w-0">
-            <span className="inline-flex flex-wrap items-center gap-1 min-w-0 leading-snug">{sub}</span>
+          <div className="relative z-10 text-[10px] sm:text-[11.5px] font-semibold pt-1.5 sm:pt-2.5 border-t border-white/25 flex items-center justify-between gap-1.5 sm:gap-2 text-white/95 min-w-0">
+            <span className="inline-flex flex-wrap items-center gap-1 min-w-0 leading-snug line-clamp-2">{sub}</span>
           </div>
         )}
       </div>

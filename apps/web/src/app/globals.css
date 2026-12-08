@@ -856,12 +856,19 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
 
 /* Extra crisp rim when inline currency chip sits inside solid full-color KPI cards */
 .bravo-kpi-card .bravo-curr-chip {
-  font-size: clamp(10px, 0.46em, 12.5px);
-  padding: 0.2em 0.6em;
+  font-size: clamp(9.5px, 0.46em, 12.5px);
+  padding: 0.18em 0.52em;
   border-color: rgba(255, 255, 255, 0.78);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.78),
     0 3px 12px -2px rgba(0, 0, 0, 0.42);
+}
+
+@media (max-width: 639px) {
+  .bravo-kpi-card .bravo-curr-chip {
+    font-size: 9px;
+    padding: 1px 5px;
+  }
 }
 
 .bravo-input-unit .bravo-curr-chip {

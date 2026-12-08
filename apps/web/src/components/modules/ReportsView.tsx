@@ -123,7 +123,7 @@ export function ReportsView() {
             متوافق مع Excel وLibreOffice وGoogle Sheets بدون أي تحذير صيغة
           </span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5">
           {datasets.filter((d) => matchesAnyField([d.label, d.key], searchQuery)).map((d) => (
             <div key={d.key} className="rounded-xl border p-3 flex flex-col justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
               <span className="text-xs font-bold">{d.label}</span>
@@ -147,7 +147,7 @@ export function ReportsView() {
 
       {data && sectionFilter !== 'exports' && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
             <KpiCard index={0} label="ضريبة المخرجات (VAT مبيعات)" value={fmtMoney(data.taxSummary?.outputVat)} accent="#38BDF8" />
             <KpiCard index={1} label="ضريبة المدخلات (VAT مشتريات)" value={fmtMoney(data.taxSummary?.inputVat)} accent="#10B981" />
             <KpiCard index={2} label="صافي الضريبة المستحقة" value={fmtMoney(data.taxSummary?.netVatPayable)} accent="var(--accent)" />

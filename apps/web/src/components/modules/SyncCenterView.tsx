@@ -191,7 +191,7 @@ export function SyncCenterView() {
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         <KpiCard index={0} label="حالة الاتصال" value={isOnline ? 'Online متصل' : 'Offline محلي'} accent={isOnline ? '#10B981' : '#F59E0B'} />
         <KpiCard index={1} label="عمليات محلية معلّقة" value={String(pendingLocal.length)} sub={`إجمالي القائمة: ${offlineQueue.length}`} accent="#38BDF8" />
         <KpiCard index={2} label="عمليات متزامنة بالسيرفر" value={String(serverData?.summary.totalOperations ?? 0)} sub={`تكرارات ممنوعة: ${serverData?.summary.duplicatesPrevented ?? 0}`} accent="#10B981" />
