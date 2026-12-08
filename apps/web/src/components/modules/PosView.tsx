@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { normalizeDigitsToWestern } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { buildPosReceiptBundle, deptLabel } from '@/lib/document-templates';
@@ -11,13 +12,27 @@ import { BravoSelect, DeptBadge, FullFrameImage, Modal, SectionHeader, Segmented
 interface PosProduct {
   id: string;
   code: string;
-  barcode: string;
+  barcode?: string | null;
   name_ar: string;
+  name_en?: string | null;
   department: string;
   sale_price: string;
   qty_available: string;
   image_url: string;
   uom_code: string;
+}
+
+function normCode(value: string | null | undefined): string {
+  return normalizeDigitsToWestern(String(value ?? '')).trim().toLowerCase();
+}
+
+function matchesProductQuery(p: PosProduct, query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  const fields = [p.name_ar, p.name_en, p.code, p.barcode, p.department, p.uom_code];
+  if (matchesAnyField(fields, q)) return true;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return tokens.length > 1 && tokens.every((tok) => matchesAnyField(fields, tok));
 }
 
 interface CartLine {
@@ -63,6 +78,8 @@ export function PosView() {
   } | null>(null);
   const [shiftModal, setShiftModal] = useState<'open' | 'close' | null>(null);
   const [cashVal, setCashVal] = useState('2000');
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+  const cartPanelRef = useRef<HTMLDivElement>(null);
 
   const activeShift = shifts.find((s) => s.status === 'open');
 
@@ -86,38 +103,72 @@ export function PosView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantSwitchCounter, activeWorld]);
 
-  const addToCart = (item: PosProduct) => {
-    setCart((prev) => {
-      const ex = prev.find((l) => l.item.id === item.id);
-      if (ex) return prev.map((l) => (l.item.id === item.id ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { item, qty: 1 }];
-    });
-  };
-
-  const handleBarcode = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = barcodeInput.trim().toLowerCase();
-    if (!q) return;
-    const found = products.find(
-      (p) => p.barcode.toLowerCase() === q || p.code.toLowerCase() === q || p.name_ar.toLowerCase().includes(q)
-    );
-    if (found) {
-      addToCart(found);
-      setBarcodeInput('');
-    } else {
-      toast('لم يتم العثور على منتج بهذا الباركود', 'warning');
-    }
-  };
-
   const filteredProducts = products.filter((p) => {
     if (dept !== 'all' && p.department !== dept) return false;
     const avail = Number(p.qty_available || 0);
     if (stockFilter === 'in_stock' && avail <= 0) return false;
     if (stockFilter === 'low' && !(avail > 0 && avail <= 10)) return false;
     if (stockFilter === 'out' && avail > 0) return false;
-    return matchesAnyField([p.name_ar, p.code, p.barcode, p.department, p.uom_code], barcodeInput);
+    return matchesProductQuery(p, barcodeInput);
   });
 
+  const addToCart = (item: PosProduct) => {
+    const existing = cart.find((l) => l.item.id === item.id);
+    const nextQty = (existing?.qty ?? 0) + 1;
+    setCart((prev) => {
+      const ex = prev.find((l) => l.item.id === item.id);
+      if (ex) return prev.map((l) => (l.item.id === item.id ? { ...l, qty: l.qty + 1 } : l));
+      return [...prev, { item, qty: 1 }];
+    });
+    const avail = Number(item.qty_available || 0);
+    if (avail <= 0) {
+      toast(`تمت إضافة «${item.name_ar}» (${nextQty}×) — تنبيه: رصيد المخزون صفر`, 'warning');
+    } else {
+      toast(`تمت إضافة «${item.name_ar}» إلى السلة (${nextQty}×)`, 'success');
+    }
+  };
+
+  const handleBarcode = (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = barcodeInput.trim();
+    const q = normCode(raw);
+
+    if (!q) {
+      if (filteredProducts.length === 1) {
+        addToCart(filteredProducts[0]);
+        barcodeInputRef.current?.focus();
+      } else if (filteredProducts.length > 1) {
+        barcodeInputRef.current?.focus();
+        toast('امسح الباركود أو اكتب اسم/كود المنتج ثم اضغط إضافة، أو اضغط على أي بطاقة منتج', 'info');
+      } else if (products.length > 0) {
+        barcodeInputRef.current?.focus();
+        toast('لا توجد منتجات مطابقة للفلتر الحالي — أعد ضبط الفلتر أولاً', 'warning');
+      } else {
+        toast('لا توجد منتجات جاهزة للبيع — أضف صنفاً بسعر بيع من قسم المخزون', 'warning');
+      }
+      return;
+    }
+
+    const found =
+      filteredProducts.find((p) => normCode(p.barcode) === q) ||
+      products.find((p) => normCode(p.barcode) === q) ||
+      filteredProducts.find((p) => normCode(p.code) === q) ||
+      products.find((p) => normCode(p.code) === q) ||
+      filteredProducts[0] ||
+      products.find((p) => matchesProductQuery(p, raw));
+
+    if (found) {
+      addToCart(found);
+      setBarcodeInput('');
+      barcodeInputRef.current?.focus();
+    } else {
+      toast(`لم يتم العثور على منتج مطابق لـ "${raw}"`, 'warning');
+      barcodeInputRef.current?.focus();
+      barcodeInputRef.current?.select();
+    }
+  };
+
+  const cartCount = cart.reduce((a, l) => a + l.qty, 0);
   const subtotal = cart.reduce((a, l) => a + Number(l.item.sale_price) * l.qty, 0);
   const discountAmt = subtotal * (discountPct / 100);
   const tax = (subtotal - discountAmt) * (taxPct / 100);
@@ -126,13 +177,19 @@ export function PosView() {
   const checkout = async () => {
     if (cart.length === 0) return;
     try {
-      const res = await apiFetch<{ invoiceNo: string; total: string }>('/api/v1/sales', {
+      const apiMethod = payMethod === 'transfer' ? 'bank_transfer' : payMethod;
+      const res = await apiFetch<{
+        invoiceNo?: string;
+        total?: string;
+        invoice?: { invoiceNo?: string; total?: string };
+      }>('/api/v1/sales', {
         method: 'POST',
         body: JSON.stringify({
           action: 'pos_checkout',
           warehouseId: warehouseId || undefined,
           shiftId: activeShift?.id || undefined,
-          paymentMethod: payMethod,
+          paymentMethod: apiMethod,
+          discountAmount: Number(discountAmt.toFixed(2)),
           discount: Number(discountAmt.toFixed(2)),
           taxPct,
           items: cart.map((l) => ({
@@ -144,9 +201,11 @@ export function PosView() {
           })),
         }),
       });
+      const invoiceNo = res.invoice?.invoiceNo || res.invoiceNo || `POS-${Date.now().toString().slice(-6)}`;
+      const invoiceTotal = res.invoice?.total || res.total || total.toFixed(2);
       setReceipt({
-        invoiceNo: res.invoiceNo,
-        total: res.total || total.toFixed(2),
+        invoiceNo,
+        total: invoiceTotal,
         subtotal,
         discountPct,
         discountAmt,
@@ -158,7 +217,7 @@ export function PosView() {
         method: payMethod,
       });
       setCart([]);
-      toast(`تم إتمام البيع ${res.invoiceNo} وخصم المخزون وترحيل القيد!`, 'success');
+      toast(`تم إتمام البيع ${invoiceNo} وخصم المخزون وترحيل القيد!`, 'success');
       void load();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Checkout error', 'error');
@@ -227,9 +286,10 @@ export function PosView() {
         <div className="lg:col-span-8 space-y-4 min-w-0">
           <div className="bravo-filter-bar flex flex-wrap gap-2.5 items-center justify-between">
             <form onSubmit={handleBarcode} className="flex gap-2 flex-1 min-w-[210px]">
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <Icon3D name="search" className="h-4 w-4 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={barcodeInputRef}
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   placeholder="امسح الباركود أو ابحث بالاسم / الكود واضغط Enter..."
@@ -238,7 +298,10 @@ export function PosView() {
                 {barcodeInput && (
                   <button
                     type="button"
-                    onClick={() => setBarcodeInput('')}
+                    onClick={() => {
+                      setBarcodeInput('');
+                      barcodeInputRef.current?.focus();
+                    }}
                     aria-label="مسح البحث"
                     className="absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-black text-white cursor-pointer"
                     style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)' }}
@@ -247,10 +310,26 @@ export function PosView() {
                   </button>
                 )}
               </div>
-              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 h-9 text-xs">
-                إضافة
+              <button
+                type="submit"
+                className="bravo-btn bravo-btn-primary rounded-xl px-4 h-9 text-xs font-extrabold shrink-0 whitespace-nowrap cursor-pointer"
+              >
+                <Icon3D name="plus" size="xs" glow={false} />
+                <span>إضافة</span>
               </button>
             </form>
+            {cartCount > 0 && (
+              <button
+                type="button"
+                onClick={() => cartPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="lg:hidden bravo-btn bravo-btn-secondary rounded-xl h-9 px-3 text-xs font-extrabold shrink-0 whitespace-nowrap cursor-pointer"
+              >
+                <Icon3D name="cart" className="h-3.5 w-3.5" glow={false} />
+                <span className="font-num">{cartCount}×</span>
+                <span className="opacity-50">·</span>
+                <span className="font-num">{fmtMoney(total)}</span>
+              </button>
+            )}
             <BravoSelect
               value={stockFilter}
               onValueChange={(v) => setStockFilter(v as typeof stockFilter)}
@@ -280,16 +359,42 @@ export function PosView() {
             )}
           </div>
 
+          {filteredProducts.length === 0 ? (
+            <div className="bravo-card p-8 flex flex-col items-center justify-center gap-2.5 text-center text-xs">
+              <Icon3D name="pos" size="xl" className="opacity-70" glow={false} />
+              <div className="font-extrabold text-sm">
+                {products.length === 0 ? 'لا توجد منتجات جاهزة للبيع في المخزون' : 'لا توجد منتجات مطابقة للبحث أو الفلتر'}
+              </div>
+              <p className="max-w-md" style={{ color: 'var(--text-muted)' }}>
+                {products.length === 0
+                  ? 'أضف منتجاً تام الصنع أو صنفاً بسعر بيع أكبر من صفر من قسم المخزون والخامات ليظهر هنا فوراً.'
+                  : 'جرّب تعديل نص البحث أو إعادة ضبط الفلاتر لعرض جميع المنتجات المتاحة.'}
+              </p>
+              {(barcodeInput || stockFilter !== 'all' || dept !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBarcodeInput('');
+                    setStockFilter('all');
+                    setDept('all');
+                    barcodeInputRef.current?.focus();
+                  }}
+                  className="bravo-btn bravo-btn-secondary rounded-xl h-8 px-3.5 text-xs mt-1"
+                >
+                  إعادة ضبط البحث والفلاتر
+                </button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
             {filteredProducts.map((p) => {
               const inCart = cart.find((c) => c.item.id === p.id)?.qty || 0;
               return (
-                <motion.button
+                <button
                   key={p.id}
                   type="button"
-                  whileTap={{ scale: 0.97 }}
                   onClick={() => addToCart(p)}
-                  className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col relative cursor-pointer"
+                  className="group bravo-card bravo-card-interactive overflow-hidden text-start flex flex-col relative cursor-pointer active:scale-[0.985]"
                   style={inCart > 0 ? { borderColor: 'var(--accent)' } : undefined}
                 >
                   <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
@@ -318,7 +423,7 @@ export function PosView() {
                       {fmtNum(p.qty_available, 0)} {fmtUnit(p.uom_code)}
                     </div>
                   </div>
-                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                  <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between w-full">
                     <div>
                       <div className="text-[10px] font-num" style={{ color: 'var(--text-muted)' }}>
                         {p.code}
@@ -338,14 +443,15 @@ export function PosView() {
                       </span>
                     </div>
                   </div>
-                </motion.button>
+                </button>
               );
             })}
           </div>
+          )}
         </div>
 
         {/* Tactile Frosted Cart Panel — plain sticky wrapper avoids unlayered .bravo-spotlight position:relative + top-20 overlap */}
-        <div className="lg:col-span-4 lg:sticky lg:top-20 self-start min-w-0">
+        <div ref={cartPanelRef} className="lg:col-span-4 lg:sticky lg:top-20 self-start min-w-0">
           <SpotlightCard className="p-5 flex flex-col justify-between gap-4">
           <div className="relative z-10 space-y-3.5">
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
