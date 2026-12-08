@@ -10,10 +10,6 @@ import { LanguageSwitcher3D } from './LanguageSwitcher3D';
 import { WORLD_LIST, type IndustrialWorld } from '@/lib/worlds';
 
 interface WorldStat {
-  revenue: number;
-  cost: number;
-  profit: number;
-  margin: number;
   formulaCount: number;
   itemCount: number;
   moCount: number;
@@ -56,7 +52,6 @@ export function WorldSelectorScreen() {
     locale,
     rtl,
     isOnline,
-    fmtMoney,
     fmtNum,
     apiFetch,
     visual,
@@ -75,34 +70,11 @@ export function WorldSelectorScreen() {
     setLoadingStats(true);
     apiFetch<{
       worldStats?: Record<string, WorldStat>;
-      salesByDept?: { department: string; revenue: number; cost: number; profit: number }[];
     }>('/api/v1/dashboard?scope=all', { skipWorldScope: true })
       .then((res) => {
         if (!active) return;
         if (res?.worldStats) {
           setStats(res.worldStats);
-        } else if (res?.salesByDept) {
-          const map: Record<string, WorldStat> = {};
-          for (const w of WORLD_LIST) {
-            const s = res.salesByDept.find((x) => x.department === w.id);
-            const rev = Number(s?.revenue ?? 0);
-            const cost = Number(s?.cost ?? 0);
-            const prof = Number(s?.profit ?? 0);
-            map[w.id] = {
-              revenue: rev,
-              cost,
-              profit: prof,
-              margin: rev > 0 ? Math.round((prof / rev) * 100) : 0,
-              formulaCount: 0,
-              itemCount: 0,
-              moCount: 0,
-              activeMoCount: 0,
-              lowStockCount: 0,
-              pendingQcCount: 0,
-              invoiceCount: 0,
-            };
-          }
-          setStats(map);
         }
       })
       .catch(() => {
@@ -403,85 +375,7 @@ export function WorldSelectorScreen() {
                       {desc}
                     </p>
 
-                    {/* Row 1: Two Solid Full-Color Executive Financial Blocks */}
-                    <div className="grid grid-cols-2 gap-3">
-                      {/* Sales — Full-color solid world gradient */}
-                      <div
-                        className="rounded-2xl border border-white/20 p-3.5 space-y-2 text-white shadow-sm"
-                        style={{
-                          background:
-                            w.id === 'detergents'
-                              ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #075985 100%)'
-                              : w.id === 'perfumes'
-                                ? 'linear-gradient(135deg, #c2831a 0%, #925d0b 52%, #6b3f06 100%)'
-                                : 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #4c1d95 100%)',
-                          boxShadow: '0 10px 22px -14px rgba(2, 6, 23, 0.7), inset 0 1px 0 rgba(255,255,255,0.22)',
-                        }}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <Icon3D name="revenue" className="h-4 w-4 shrink-0" glow={false} />
-                          <span className="text-[11.5px] font-bold truncate text-white/95">
-                            {isAr ? 'المبيعات' : 'Sales'}
-                          </span>
-                        </div>
-
-                        {loadingStats && !st ? (
-                          <div className="h-6 w-24 rounded-md animate-pulse bg-white/25" />
-                        ) : (
-                          <div className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap text-white">
-                            {fmtMoney(st?.revenue ?? 0, undefined, 0)}
-                          </div>
-                        )}
-
-                        <div className="text-[10.5px] font-semibold flex items-center justify-between gap-1 pt-1.5 border-t border-white/20 text-white/90">
-                          <span>{isAr ? 'التكلفة' : 'Cost'}</span>
-                          <span className="font-num font-bold text-white">
-                            {loadingStats && !st ? '—' : fmtMoney(st?.cost ?? 0, undefined, 0)}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Profit — Full-color solid emerald gradient */}
-                      <div
-                        className="rounded-2xl border border-white/20 p-3.5 space-y-2 text-white shadow-sm"
-                        style={{
-                          background: 'linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%)',
-                          boxShadow: '0 10px 22px -14px #065f46, inset 0 1px 0 rgba(255,255,255,0.22)',
-                        }}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <Icon3D name="profit" className="h-4 w-4 shrink-0" glow={false} />
-                          <span className="text-[11.5px] font-bold truncate text-white/95">
-                            {isAr ? 'صافي الربح' : 'Profit'}
-                          </span>
-                        </div>
-
-                        {loadingStats && !st ? (
-                          <div className="h-6 w-24 rounded-md animate-pulse bg-white/25" />
-                        ) : (
-                          <div className="font-num text-[17px] xl:text-[19px] font-black tracking-tight leading-none whitespace-nowrap text-white">
-                            {fmtMoney(st?.profit ?? 0, undefined, 0)}
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-2 pt-1.5 border-t border-white/20">
-                          <span className="inline-flex items-center gap-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold leading-none bg-black/25 text-white border border-white/20">
-                            <span>{isAr ? 'هامش' : 'Margin'}</span>
-                            <span className="font-num">{st?.margin ?? 0}%</span>
-                          </span>
-                          <div className="h-1.5 flex-1 rounded-full overflow-hidden min-w-[18px] bg-black/25">
-                            <div
-                              className="h-full rounded-full transition-all duration-700 bg-white"
-                              style={{
-                                width: `${Math.min(100, Math.max(0, st?.margin ?? 0))}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 2: Solid Crisp 4-Column Operational Strip */}
+                    {/* Solid Crisp 4-Column Operational Strip */}
                     <div
                       className="grid grid-cols-4 rounded-2xl border overflow-hidden"
                       style={{
@@ -546,8 +440,8 @@ export function WorldSelectorScreen() {
         {/* Quiet Single-Line Hint (no boxed bubble clutter) */}
         <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
           {isAr
-            ? 'يمكنك التبديل بين الأقسام الرئيسية الثلاثة في أي وقت من الشريط العلوي داخل النظام.'
-            : 'Switch between the three worlds anytime from the top bar.'}
+            ? 'يمكنك الرجوع إلى القائمة الرئيسية أو التبديل بين الأقسام في أي وقت من القائمة الجانبية أو الشريط العلوي.'
+            : 'Return to the main menu or switch departments anytime from the sidebar or top bar.'}
         </p>
       </main>
     </div>

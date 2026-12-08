@@ -169,8 +169,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : '';
   const cleanUserName = (user?.fullName || '').split('—')[0].trim();
 
+  const mainMenuLabel =
+    locale === 'ar' ? 'القائمة الرئيسية' : locale === 'fr' ? 'Menu principal' : 'Main Menu';
+
   const renderNavButtons = (compact: boolean, scope: string, closeOnClick = false) => (
     <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+      {/* Return to Main Departments Home Screen (above Dashboard) */}
+      <button
+        type="button"
+        title={compact ? mainMenuLabel : undefined}
+        onClick={() => {
+          if (closeOnClick) setDrawerOpen(false);
+          exitToWorldSelector();
+        }}
+        className={`group relative w-full flex items-center ${
+          compact ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-2'
+        } rounded-xl border text-[13px] font-extrabold transition-[background-color,border-color,color,transform] duration-150 hover:brightness-105 active:scale-[0.99] cursor-pointer`}
+        style={{
+          background: 'color-mix(in srgb, var(--accent) 11%, var(--bg-elevated))',
+          borderColor: 'color-mix(in srgb, var(--accent) 36%, var(--border-medium))',
+          color: 'var(--text-primary)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
+        }}
+      >
+        <span
+          className="bravo-icon-tile-3d relative z-10 h-8 w-8 rounded-lg transition-transform duration-200 group-hover:scale-105"
+          style={{
+            background: 'color-mix(in srgb, var(--accent) 18%, var(--bg-surface))',
+            borderColor: 'color-mix(in srgb, var(--accent) 44%, var(--border-subtle))',
+          }}
+        >
+          <Icon3D name="grid" size="md" />
+        </span>
+        {!compact && (
+          <>
+            <span className="relative z-10 truncate flex-1 text-start">{mainMenuLabel}</span>
+            <span aria-hidden="true" className="relative z-10 inline-flex items-center gap-1 shrink-0">
+              <span className="h-2 w-2 rounded-full bg-[#38bdf8] border border-white/40" />
+              <span className="h-2 w-2 rounded-full bg-[#c084fc] border border-white/40" />
+              <span className="h-2 w-2 rounded-full bg-[#f5c451] border border-white/40" />
+            </span>
+          </>
+        )}
+      </button>
+
       {groups.map((grp) => {
         const items = visibleNav.filter((i) => i.group === grp.key && !i.hiddenInSidebar);
         if (items.length === 0) return null;
