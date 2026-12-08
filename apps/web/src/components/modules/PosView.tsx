@@ -201,10 +201,12 @@ export function PosView() {
                 setCashVal(String(Number(activeShift.expected_cash)));
                 setShiftModal('close');
               }}
-              className="bravo-btn rounded-xl border border-white/20 text-white px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs"
-              style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+              className="bravo-btn bravo-btn-danger rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex flex-wrap items-center gap-1.5 max-w-full"
             >
-              <Icon3D name="lock" className="h-4 w-4" glow={false} /> إغلاق وردية {activeShift.shift_no} ({fmtMoney(activeShift.expected_cash)})
+              <Icon3D name="lock" className="h-4 w-4 shrink-0" glow={false} />
+              <span>إغلاق وردية</span>
+              <span className="font-num" dir="ltr">{activeShift.shift_no}</span>
+              <span className="font-num">({fmtMoney(activeShift.expected_cash)})</span>
             </button>
           ) : (
             <button
@@ -213,10 +215,9 @@ export function PosView() {
                 setCashVal('2000');
                 setShiftModal('open');
               }}
-              className="bravo-btn rounded-xl border border-white/20 text-white px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+              className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Icon3D name="unlock" className="h-4 w-4" glow={false} /> فتح وردية كاشير
+              <Icon3D name="unlock" className="h-4 w-4 shrink-0" glow={false} /> فتح وردية كاشير
             </button>
           )
         }
@@ -324,12 +325,12 @@ export function PosView() {
                       </div>
                       <div className="text-xs font-extrabold line-clamp-2 leading-snug mt-0.5">{p.name_ar}</div>
                     </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="font-num text-sm font-extrabold" style={{ color: 'var(--accent)' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                      <span className="font-num text-sm font-extrabold whitespace-nowrap" style={{ color: 'var(--accent)' }}>
                         {fmtMoney(p.sale_price)}
                       </span>
                       <span
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold text-white"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold text-white shrink-0 whitespace-nowrap"
                         style={{ background: 'var(--accent)', borderColor: 'var(--accent-deep)' }}
                       >
                         <Icon3D name="plus" size="xs" glow={false} />
@@ -508,28 +509,120 @@ export function PosView() {
         </div>
       </div>
 
-      {shifts.length > 0 && (
-        <div className="bravo-card p-5 space-y-3 text-xs">
-          <h4 className="font-extrabold">سجل ورديات الكاشير</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {shifts.slice(0, 6).map((s) => (
-              <div
-                key={s.id}
-                className="rounded-xl border p-3 flex justify-between items-center"
-                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+      {shifts.length > 0 && (() => {
+        const visibleShifts = shifts.slice(0, 6);
+        const gridCols =
+          visibleShifts.length === 1
+            ? 'grid-cols-1 max-w-lg'
+            : visibleShifts.length === 2
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';
+        return (
+          <div className="bravo-card p-4 sm:p-5 space-y-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <h4 className="font-black text-sm inline-flex items-center gap-2">
+                <Icon3D name="clock" className="h-4 w-4 shrink-0" glow={false} />
+                <span>سجل ورديات الكاشير</span>
+              </h4>
+              <span
+                className="font-num inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold border"
+                style={{
+                  background: 'var(--bg-elevated)',
+                  borderColor: 'color-mix(in srgb, var(--accent) 35%, var(--border-subtle))',
+                  color: 'var(--text-primary)',
+                }}
               >
-                <div>
-                  <div className="font-num font-extrabold">{s.shift_no}</div>
-                  <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    {s.cashier_name} · متوقع: {fmtMoney(s.expected_cash)}
+                {shifts.length} {shifts.length === 2 ? 'ورديتان' : shifts.length >= 3 && shifts.length <= 10 ? 'ورديات' : 'وردية'}
+              </span>
+            </div>
+            <div className={`grid ${gridCols} gap-3`}>
+              {visibleShifts.map((s) => {
+                const isOpen = s.status === 'open';
+                const varianceNum = s.variance != null && s.variance !== '' ? Number(s.variance) : null;
+                return (
+                  <div
+                    key={s.id}
+                    className="rounded-xl border p-3.5 sm:p-4 flex flex-col gap-2.5 min-w-0 transition-colors"
+                    style={{
+                      background: 'var(--bg-elevated)',
+                      borderColor: isOpen
+                        ? 'color-mix(in srgb, var(--accent) 55%, var(--border-subtle))'
+                        : 'var(--border-subtle)',
+                      boxShadow: isOpen
+                        ? 'inset 0 2px 0 var(--accent)'
+                        : undefined,
+                    }}
+                  >
+                    {/* Header row: shift code on full single line + status badge */}
+                    <div className="flex items-center justify-between gap-2.5 min-w-0">
+                      <span
+                        className="font-num text-[13px] font-black tracking-tight whitespace-nowrap truncate min-w-0"
+                        dir="ltr"
+                        title={s.shift_no}
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {s.shift_no}
+                      </span>
+                      <div className="shrink-0">
+                        <StatusBadge status={s.status} />
+                      </div>
+                    </div>
+
+                    {/* Cashier full name spanning complete card width */}
+                    <div
+                      className="text-[11.5px] font-semibold leading-snug break-words"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {s.cashier_name}
+                    </div>
+
+                    {/* Cash metrics footer */}
+                    <div
+                      className="mt-auto pt-2.5 border-t flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                          المتوقع:
+                        </span>
+                        <span
+                          className="font-num text-xs font-black"
+                          style={{ color: isOpen ? 'var(--accent)' : 'var(--text-primary)' }}
+                        >
+                          {fmtMoney(s.expected_cash)}
+                        </span>
+                      </div>
+                      {s.opening_cash != null && s.opening_cash !== '' && (
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                            الافتتاحي:
+                          </span>
+                          <span className="font-num text-[11px] font-bold" style={{ color: 'var(--text-secondary, var(--text-muted))' }}>
+                            {fmtMoney(s.opening_cash)}
+                          </span>
+                        </div>
+                      )}
+                      {!isOpen && varianceNum !== null && varianceNum !== 0 && (
+                        <div className="flex items-center gap-1 whitespace-nowrap">
+                          <span className="text-[10.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                            الفرق:
+                          </span>
+                          <span
+                            className="font-num text-[11px] font-extrabold"
+                            style={{ color: varianceNum > 0 ? '#059669' : '#e11d48' }}
+                          >
+                            {varianceNum > 0 ? '+' : ''}{fmtMoney(varianceNum)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <StatusBadge status={s.status} />
-              </div>
-            ))}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <Modal
         open={Boolean(receipt)}

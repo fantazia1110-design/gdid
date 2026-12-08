@@ -326,12 +326,14 @@ export function SyncCenterView() {
                 </p>
               ) : (
                 filteredQueue.slice(0, 15).map((q) => (
-                  <div key={q.operationId} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
-                    <div>
-                      <span className="font-bold">{q.entityType}.{q.action}</span>
-                      <div className="font-num text-[10px] opacity-60">{q.label} · {q.operationId.slice(0, 14)}…</div>
+                  <div key={q.operationId} className="rounded-lg px-3 py-2 flex justify-between items-center gap-3 min-w-0" style={{ background: 'var(--bg-elevated)' }}>
+                    <div className="min-w-0 flex-1">
+                      <span className="font-bold block truncate">{q.entityType}.{q.action}</span>
+                      <div className="font-num text-[10px] opacity-70 truncate">{q.label} · {q.operationId.slice(0, 14)}…</div>
                     </div>
-                    <StatusBadge status={q.status === 'synced' ? 'approved' : q.status} label={q.status} />
+                    <div className="shrink-0">
+                      <StatusBadge status={q.status === 'synced' ? 'approved' : q.status} label={q.status} />
+                    </div>
                   </div>
                 ))
               )}
@@ -344,12 +346,14 @@ export function SyncCenterView() {
                 </p>
               ) : (
                 filteredOps.slice(0, 15).map((op) => (
-                  <div key={op.operation_id} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
-                    <div>
-                      <span className="font-bold">{op.entity_type}.{op.action}</span>
-                      <div className="font-num text-[10px] opacity-60">{op.device_id} · {op.result_message}</div>
+                  <div key={op.operation_id} className="rounded-lg px-3 py-2 flex justify-between items-center gap-3 min-w-0" style={{ background: 'var(--bg-elevated)' }}>
+                    <div className="min-w-0 flex-1">
+                      <span className="font-bold block truncate">{op.entity_type}.{op.action}</span>
+                      <div className="font-num text-[10px] opacity-70 truncate">{op.device_id} · {op.result_message}</div>
                     </div>
-                    <StatusBadge status={op.status === 'applied' ? 'approved' : op.status} label={op.status} />
+                    <div className="shrink-0">
+                      <StatusBadge status={op.status === 'applied' ? 'approved' : op.status} label={op.status} />
+                    </div>
                   </div>
                 ))
               )}
