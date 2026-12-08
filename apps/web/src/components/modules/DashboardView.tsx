@@ -1391,58 +1391,247 @@ export function DashboardView() {
             </SpotlightCard>
           </div>
 
-          {/* Clean Operational Pulse Tabs (replaces bulky search bar on the Dashboard) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 px-0.5">
-            <div>
-              <h2 className="text-xs sm:text-sm font-extrabold tracking-tight">
-                {isAr ? 'آخر العمليات والتنبيهات' : isFr ? 'Activité récente et alertes' : 'Recent Activity & Alerts'}
-              </h2>
-              <p className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                {isAr
-                  ? 'اختر تبويبًا للتركيز أو اضغط «عرض الكل» لفتح القسم الكامل'
-                  : isFr
-                    ? 'Choisissez un onglet ou cliquez sur « Voir tout » pour ouvrir le module'
-                    : 'Pick a tab to focus, or click View all to open the full module'}
-              </p>
-            </div>
-            <SegmentedTabs
-              layoutId="dash-pulse-tabs"
-              size="sm"
-              value={pulsePanel}
-              onChange={(v) => setPulsePanel(v as typeof pulsePanel)}
-              options={[
-                {
-                  id: 'all',
-                  label: isAr ? 'الكل' : isFr ? 'Tout' : 'All',
-                  count:
-                    data.activeOrders.length +
-                    data.lowStockItems.length +
-                    data.expiryAlerts.length +
-                    data.recentInvoices.length,
-                },
-                {
-                  id: 'orders',
-                  label: isAr ? 'التصنيع' : isFr ? 'Production' : 'Orders',
-                  icon: <Icon3D name="manufacturing" className="h-3.5 w-3.5" glow={false} />,
-                  count: data.activeOrders.length,
-                  color: '#0284c7',
-                },
-                {
-                  id: 'alerts',
-                  label: isAr ? 'التنبيهات' : isFr ? 'Alertes' : 'Alerts',
-                  icon: <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} />,
-                  count: data.lowStockItems.length + data.expiryAlerts.length,
-                  color: '#d97706',
-                },
-                {
-                  id: 'invoices',
-                  label: isAr ? 'الفواتير' : isFr ? 'Factures' : 'Invoices',
-                  icon: <Icon3D name="sales" className="h-3.5 w-3.5" glow={false} />,
-                  count: data.recentInvoices.length,
-                },
-              ]}
-            />
-          </div>
+          {/* Elevated Operational Pulse Section Header & 4 Clear Interactive Filter Tabs */}
+          {(() => {
+            const ordersCount = data.activeOrders.length;
+            const alertsCount = data.lowStockItems.length + data.expiryAlerts.length;
+            const invoicesCount = data.recentInvoices.length;
+            const totalCount = ordersCount + alertsCount + invoicesCount;
+
+            const pulseTabs: {
+              id: 'all' | 'orders' | 'alerts' | 'invoices';
+              label: string;
+              sub: string;
+              icon: Icon3DName;
+              count: number;
+              accent: string;
+              accentLight: string;
+              activeGrad: string;
+              activeBorder: string;
+            }[] = [
+              {
+                id: 'all',
+                label: isAr ? 'الكل' : isFr ? 'Tout' : 'All',
+                sub: isAr ? 'عرض جميع اللوحات' : isFr ? 'Toutes les vues' : 'All 3 panels',
+                icon: 'grid',
+                count: totalCount,
+                accent: worldCfg ? worldCfg.hex : '#e5b94c',
+                accentLight: worldCfg ? worldCfg.hexDeep : '#b45309',
+                activeGrad: worldCfg
+                  ? `linear-gradient(135deg, color-mix(in srgb, ${worldCfg.hex} 72%, #020617) 0%, ${worldCfg.hexDeep} 100%)`
+                  : 'linear-gradient(135deg, #334155 0%, #0f172a 100%)',
+                activeBorder: worldCfg ? worldCfg.hexBright : 'rgba(148, 163, 184, 0.55)',
+              },
+              {
+                id: 'orders',
+                label: isAr ? 'التصنيع' : isFr ? 'Production' : 'Production',
+                sub: isAr ? 'أوامر وخط الإنتاج' : isFr ? 'Ordres actifs' : 'Active orders',
+                icon: 'manufacturing',
+                count: ordersCount,
+                accent: '#38bdf8',
+                accentLight: '#0369a1',
+                activeGrad: 'linear-gradient(135deg, #0284c7 0%, #075985 100%)',
+                activeBorder: 'rgba(56, 189, 248, 0.65)',
+              },
+              {
+                id: 'alerts',
+                label: isAr ? 'التنبيهات' : isFr ? 'Alertes' : 'Alerts',
+                sub:
+                  alertsCount > 0
+                    ? isAr
+                      ? 'نواقص وصلاحية'
+                      : isFr
+                        ? 'Stock & péremption'
+                        : 'Stock & expiry'
+                    : isAr
+                      ? 'الأرصدة آمنة'
+                      : isFr
+                        ? 'Tout est bon'
+                        : 'All safe',
+                icon: 'alert',
+                count: alertsCount,
+                accent: alertsCount > 0 ? '#f59e0b' : '#10b981',
+                accentLight: alertsCount > 0 ? '#b45309' : '#047857',
+                activeGrad:
+                  alertsCount > 0
+                    ? 'linear-gradient(135deg, #d97706 0%, #92400e 100%)'
+                    : 'linear-gradient(135deg, #059669 0%, #065f46 100%)',
+                activeBorder: alertsCount > 0 ? 'rgba(251, 191, 36, 0.65)' : 'rgba(52, 211, 153, 0.65)',
+              },
+              {
+                id: 'invoices',
+                label: isAr ? 'الفواتير' : isFr ? 'Factures' : 'Invoices',
+                sub: isAr ? 'أحدث المبيعات' : isFr ? 'Ventes récentes' : 'Recent sales',
+                icon: 'sales',
+                count: invoicesCount,
+                accent: '#10b981',
+                accentLight: '#047857',
+                activeGrad: 'linear-gradient(135deg, #059669 0%, #065f46 100%)',
+                activeBorder: 'rgba(52, 211, 153, 0.65)',
+              },
+            ];
+
+            return (
+              <section
+                className={`relative overflow-hidden rounded-[20px] border p-3.5 sm:p-4 lg:p-5 space-y-3.5 ${isLight ? '' : 'bravo-dark-surface'}`}
+                style={{
+                  background: isLight
+                    ? 'linear-gradient(180deg, #ffffff 0%, #f6f9fc 100%)'
+                    : 'var(--bg-surface)',
+                  borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
+                  boxShadow: isLight
+                    ? '0 8px 24px -16px rgba(15, 23, 42, 0.14)'
+                    : '0 14px 32px -20px rgba(0, 0, 0, 0.7)',
+                }}
+              >
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px]"
+                  style={{
+                    background: worldCfg
+                      ? worldCfg.gradient
+                      : 'linear-gradient(90deg, #0284c7, #f59e0b, #10b981)',
+                  }}
+                />
+
+                {/* Top Header Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border shadow-xs"
+                      style={{
+                        background: 'linear-gradient(145deg, color-mix(in srgb, var(--accent) 20%, var(--bg-elevated)), var(--bg-surface))',
+                        borderColor: 'color-mix(in srgb, var(--accent) 36%, transparent)',
+                      }}
+                    >
+                      <Icon3D name="history" className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h2
+                          className="text-sm sm:text-base font-black tracking-tight truncate"
+                          style={{ color: isLight ? '#020617' : '#ffffff' }}
+                        >
+                          {isAr ? 'آخر العمليات والتنبيهات' : isFr ? 'Activité récente et alertes' : 'Recent Activity & Alerts'}
+                        </h2>
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold border shrink-0"
+                          style={{
+                            background: isLight ? 'rgba(5, 150, 105, 0.1)' : 'rgba(16, 185, 129, 0.14)',
+                            borderColor: isLight ? 'rgba(5, 150, 105, 0.35)' : 'rgba(52, 211, 153, 0.38)',
+                            color: isLight ? '#047857' : '#34d399',
+                          }}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 bravo-pulse-dot" />
+                          {isAr ? 'مباشر' : isFr ? 'En direct' : 'Live'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] sm:text-xs font-medium mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                        {isAr
+                          ? 'متابعة سريعة لخط الإنتاج، النواقص والصلاحية، وأحدث الفواتير'
+                          : isFr
+                            ? 'Suivi rapide de la production, alertes stock et factures récentes'
+                            : 'Live view of production orders, stock alerts, and recent invoices'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4 Spacious Color-Coded Interactive Filter Cards (2x2 on mobile, 4-across on sm+) */}
+                <div
+                  role="tablist"
+                  aria-label={isAr ? 'تصفية آخر العمليات والتنبيهات' : 'Filter recent activity'}
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5"
+                >
+                  {pulseTabs.map((t) => {
+                    const active = pulsePanel === t.id;
+                    const toneColor = isLight ? t.accentLight : t.accent;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setPulsePanel(t.id)}
+                        className="group relative overflow-hidden flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 sm:px-3.5 sm:py-3 text-start transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer min-w-0"
+                        style={
+                          active
+                            ? {
+                                background: t.activeGrad,
+                                borderColor: t.activeBorder,
+                                color: '#ffffff',
+                                boxShadow: `0 10px 22px -12px ${t.accent}`,
+                              }
+                            : {
+                                background: isLight ? '#f1f5f9' : 'var(--bg-elevated)',
+                                borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
+                                color: isLight ? '#0f172a' : '#f1f5f9',
+                              }
+                        }
+                      >
+                        {!active && (
+                          <span
+                            className="absolute inset-y-2.5 start-0 w-[3px] rounded-e-full opacity-80 group-hover:opacity-100 transition-opacity"
+                            style={{ background: toneColor }}
+                          />
+                        )}
+
+                        <div className={`flex items-center gap-2 sm:gap-2.5 min-w-0 ${!active ? 'ps-1.5' : ''}`}>
+                          <span
+                            className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border"
+                            style={
+                              active
+                                ? {
+                                    background: 'rgba(255, 255, 255, 0.16)',
+                                    borderColor: 'rgba(255, 255, 255, 0.28)',
+                                  }
+                                : {
+                                    background: isLight ? '#ffffff' : 'var(--bg-surface)',
+                                    borderColor: `color-mix(in srgb, ${toneColor} 34%, transparent)`,
+                                  }
+                            }
+                          >
+                            <Icon3D name={t.icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" glow={false} />
+                          </span>
+                          <div className="min-w-0 leading-tight">
+                            <div className="text-xs sm:text-[13px] font-black truncate">
+                              {t.label}
+                            </div>
+                            <div
+                              className="text-[10px] font-semibold truncate mt-0.5 hidden sm:block"
+                              style={{
+                                color: active ? 'rgba(255, 255, 255, 0.85)' : 'var(--text-muted)',
+                              }}
+                            >
+                              {t.sub}
+                            </div>
+                          </div>
+                        </div>
+
+                        <span
+                          className="font-num shrink-0 min-w-[28px] h-7 px-2 inline-flex items-center justify-center rounded-xl text-xs font-black border"
+                          style={
+                            active
+                              ? {
+                                  background: 'rgba(2, 6, 23, 0.34)',
+                                  borderColor: 'rgba(255, 255, 255, 0.35)',
+                                  color: '#ffffff',
+                                }
+                              : {
+                                  background: `color-mix(in srgb, ${toneColor} ${isLight ? '13%' : '18%'}, transparent)`,
+                                  borderColor: `color-mix(in srgb, ${toneColor} 38%, transparent)`,
+                                  color: toneColor,
+                                }
+                          }
+                        >
+                          {fmtNum(t.count, 0)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
 
           {/* Operational Pulse Feed (3 Harmonized Executive Columns) */}
           <div className={`grid grid-cols-1 gap-5 items-stretch ${pulsePanel === 'all' ? 'xl:grid-cols-3' : 'xl:grid-cols-1'}`}>

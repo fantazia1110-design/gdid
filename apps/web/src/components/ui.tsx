@@ -280,10 +280,10 @@ export function SegmentedTabs<T extends string>({
               <span>{tab.label}</span>
               {badgeVal !== undefined && (
                 <span
-                  className="font-num rounded-full border px-1.5 py-0.5 text-[10px] leading-none font-black"
+                  className="font-num min-w-[20px] text-center ms-0.5 rounded-full border px-1.5 py-[2px] text-[10px] leading-none font-black"
                   style={{
-                    background: active ? 'color-mix(in srgb, var(--accent-deep) 78%, #020617)' : 'var(--surface-pill)',
-                    borderColor: active ? 'rgba(255,255,255,0.38)' : 'var(--border-subtle)',
+                    background: active ? 'rgba(2, 6, 23, 0.34)' : 'var(--surface-pill)',
+                    borderColor: active ? 'rgba(255,255,255,0.38)' : 'var(--border-medium)',
                     color: active ? '#ffffff' : 'var(--text-primary)',
                   }}
                 >
