@@ -326,6 +326,13 @@ export function WorldSelectorScreen() {
                   <FullFrameImage
                     src={w.img}
                     alt={title}
+                    objectPosition={
+                      w.id === 'cosmetics'
+                        ? 'center 24%'
+                        : w.id === 'detergents'
+                          ? 'center 64%'
+                          : 'center 50%'
+                    }
                     loading="eager"
                     className="absolute inset-0 h-full w-full"
                     imgClassName="pointer-events-none"

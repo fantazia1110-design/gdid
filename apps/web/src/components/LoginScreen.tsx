@@ -246,9 +246,9 @@ export function LoginScreen() {
           {/* Luminous 3-Division Mini Gallery (100% uncropped at every viewport size) */}
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[
-              { img: '/images/dept-detergents.jpg', title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
-              { img: '/images/dept-cosmetics.jpg', title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
-              { img: '/images/dept-perfumes.jpg', title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
+              { img: '/images/dept-detergents.jpg?v=2', title: locale === 'ar' ? 'المنظفات' : 'Detergents', sub: 'LABSA · SLES · RO', color: '#38bdf8' },
+              { img: '/images/dept-cosmetics.jpg?v=2', title: locale === 'ar' ? 'التجميل' : 'Cosmetics', sub: 'Serums · Creams', color: '#c084fc' },
+              { img: '/images/dept-perfumes.jpg?v=2', title: locale === 'ar' ? 'العطور' : 'Perfumes', sub: 'EDP · Oud · Oils', color: '#f5c451' },
             ].map((d, i) => (
               <motion.div
                 key={d.title}
@@ -261,6 +261,7 @@ export function LoginScreen() {
                   <FullFrameImage
                     src={d.img}
                     alt={d.title}
+                    objectPosition={i === 1 ? 'center 24%' : i === 0 ? 'center 64%' : 'center 50%'}
                     loading="eager"
                     zoomable
                     className="absolute inset-0 h-full w-full"

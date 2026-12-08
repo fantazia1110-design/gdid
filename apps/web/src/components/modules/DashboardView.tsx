@@ -84,7 +84,7 @@ const DEPT_META = [
     tagEn: 'Home & Industrial Care',
     descAr: 'سائل أطباق، صابون، شامبو، مطهرات، مزيلات دهون',
     descEn: 'Dish liquids, soaps, sanitizers, degreasers',
-    img: assetUrl('/images/dept-detergents.jpg'),
+    img: assetUrl('/images/dept-detergents.jpg?v=2'),
     hex: '#38bdf8',
     hexLight: '#0369a1',
   },
@@ -96,7 +96,7 @@ const DEPT_META = [
     tagEn: 'Serums & Luxury Skincare',
     descAr: 'سيروم فيتامين C، كريمات، لوشن، زيوت نباتية',
     descEn: 'Vitamin C serums, creams, lotions, botanical oils',
-    img: assetUrl('/images/dept-cosmetics.jpg'),
+    img: assetUrl('/images/dept-cosmetics.jpg?v=2'),
     hex: '#c084fc',
     hexLight: '#6d28d9',
   },
@@ -108,7 +108,7 @@ const DEPT_META = [
     tagEn: 'Oud & Extrait de Parfum',
     descAr: 'عطور زيتية وكحولية، برفانات EDP، معطرات وبخور',
     descEn: 'Fine EDP, concentrated oils, mists & bakhoor',
-    img: assetUrl('/images/dept-perfumes.jpg'),
+    img: assetUrl('/images/dept-perfumes.jpg?v=2'),
     hex: '#f5c451',
     hexLight: '#b45309',
   },
@@ -564,7 +564,15 @@ export function DashboardView() {
               <FullFrameImage
                 src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
                 alt={worldCfg ? (isAr ? worldCfg.nameAr : worldCfg.worldTitleEn) : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
-                objectPosition="center 58%"
+                objectPosition={
+                  activeWorld === 'cosmetics'
+                    ? 'center 22%'
+                    : activeWorld === 'detergents'
+                      ? 'center 66%'
+                      : activeWorld === 'perfumes'
+                        ? 'center 50%'
+                        : 'center 58%'
+                }
                 loading="eager"
                 zoomable
                 className="absolute inset-0 h-full w-full"
