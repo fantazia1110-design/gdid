@@ -752,8 +752,27 @@ export function FormulationsView() {
   const [search, setSearch] = useState('');
   const [qualityFilter, setQualityFilter] = useState<'all' | FormulationQualityTier>('all');
   const [tierCounts, setTierCounts] = useState({ all: 0, vip: 0, medium: 0, economy: 0 });
-  const [qualitySaving, setQualitySaving] = useState(false);
   const [detailTab, setDetailTab] = useState<'ingredients' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [exportMenuOpen]);
   const [rows, setRows] = useState<FormulaRow[]>([]);
   const [subcatFilter, setSubcatFilter] = useState<string>('all');
   const [categories, setCategories] = useState<{ id: string; code: string; department: string; name_ar: string; name_en: string }[]>([]);
@@ -783,7 +802,6 @@ export function FormulationsView() {
     name: string;
     warning?: string;
   } | null>(null);
-  const [uploadingImg, setUploadingImg] = useState(false);
   const [newFImageFile, setNewFImageFile] = useState<{ dataUrl: string; fileName: string; mimeType: string } | null>(null);
   const buildEmptyFormula = (dept: 'detergents' | 'cosmetics' | 'perfumes', firstSub?: string, firstRawId?: string) => ({
     code: '',
@@ -942,47 +960,6 @@ export function FormulationsView() {
     reader.readAsDataURL(file);
   };
 
-  const handleFormulaImageUpload = (formulaId: string, file: File) => {
-    if (!file.type.startsWith('image/')) {
-      toast(isAr ? 'يرجى اختيار ملف صورة صالح' : 'Invalid image file', 'error');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast(isAr ? 'الحد الأقصى لحجم الصورة 5 ميجابايت' : 'Max image size is 5 MB', 'error');
-      return;
-    }
-    setUploadingImg(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const dataUrl = String(reader.result);
-        await apiFetch('/api/v1/media', {
-          method: 'POST',
-          body: JSON.stringify({
-            entityType: 'formulation',
-            entityId: formulaId,
-            fileName: file.name,
-            mimeType: file.type,
-            dataUrl,
-            isPrimary: true,
-          }),
-        });
-        setDetail((prev) =>
-          prev && prev.formula && typeof prev.formula === 'object'
-            ? { ...prev, formula: { ...(prev.formula as Record<string, unknown>), image_url: dataUrl } }
-            : prev
-        );
-        toast(isAr ? 'تم رفع وحفظ صورة التركيبة بنجاح' : 'Formulation image saved', 'success');
-        void load();
-      } catch (e) {
-        toast(e instanceof Error ? e.message : 'Upload failed', 'error');
-      } finally {
-        setUploadingImg(false);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   // New Version Modal
   const [versionOpen, setVersionOpen] = useState(false);
   const [verSummary, setVerSummary] = useState('');
@@ -1101,28 +1078,6 @@ export function FormulationsView() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorld, deptFilter, qualityFilter, tenantSwitchCounter, globalSearch]);
-
-  const changeFormulaQualityTier = async (formulaId: string, nextTier: FormulationQualityTier) => {
-    setQualitySaving(true);
-    try {
-      await apiFetch(`/api/v1/formulations/${formulaId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ qualityTier: nextTier }),
-      });
-      setDetail((prev) =>
-        prev && prev.formula && typeof prev.formula === 'object'
-          ? { ...prev, formula: { ...(prev.formula as Record<string, unknown>), quality_tier: nextTier } }
-          : prev
-      );
-      const label = isAr ? FORMULATION_QUALITY_TIERS[nextTier].labelAr : FORMULATION_QUALITY_TIERS[nextTier].labelEn;
-      toast(isAr ? `تم تحديث درجة الجودة إلى: ${label}` : `Quality tier updated to: ${label}`, 'success');
-      void load();
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Update failed', 'error');
-    } finally {
-      setQualitySaving(false);
-    }
-  };
 
   const openDetail = async (id: string, customScale?: number, unitOverride?: 'kg' | 'L') => {
     const isRescale = selectedId === id && detail !== null;
@@ -1853,118 +1808,126 @@ export function FormulationsView() {
       )}
         </>
       ) : (
-        /* Dedicated Full-Page Formulation Sheet & Auto-Scaling Studio */
-        <div className="space-y-6">
-          {/* Top Navigation Bar & Page Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b no-print" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+        /* Dedicated Full-Page Read-Only Formulation Sheet & Auto-Scaling Studio */
+        <div className="space-y-5">
+          {/* Unified Single-Row Top Toolbar — Read-Only View (all edits require clicking Edit Formula) */}
+          <div
+            className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 sm:px-4 shadow-xs"
+            style={{
+              background: 'var(--bg-elevated)',
+              borderColor: 'var(--border-medium)',
+            }}
+          >
+            {/* Start Group: Back + Clean Formula Switcher */}
+            <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
               <button
                 type="button"
                 onClick={closeDetail}
-                className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3.5 text-xs font-extrabold inline-flex items-center gap-2"
+                className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 {rtl ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
-                <span>{isAr ? 'العودة إلى التركيبات' : 'Back to Formulations'}</span>
+                <span className="hidden sm:inline">{isAr ? 'العودة إلى التركيبات' : 'Back to Formulations'}</span>
+                <span className="sm:hidden">{isAr ? 'العودة' : 'Back'}</span>
               </button>
-              {detFormula && (
-                <div className="hidden sm:flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  <span className="opacity-40">/</span>
-                  <span className="font-num font-bold" style={{ color: activeAccentBright }}>
-                    {detFormula.code}
-                  </span>
-                </div>
-              )}
               {rows.length > 1 && detFormula && (
                 <BravoSelect
+                  searchable
                   value={detFormula.id}
-                  onChange={(e) => void openDetail(e.target.value)}
-                  aria-label="Switch formulation"
-                  className="bravo-input h-9 px-3 text-xs font-bold ms-1 max-w-[210px] truncate"
-                >
-                  {rows.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.code} — {isAr ? r.name_ar : r.name_en}
-                    </option>
-                  ))}
-                </BravoSelect>
+                  onValueChange={(nextId) => void openDetail(nextId)}
+                  aria-label={isAr ? 'تبديل التركيبة' : 'Switch formulation'}
+                  searchPlaceholder={isAr ? 'ابحث في التركيبات...' : 'Search formulations...'}
+                  menuMinWidth={300}
+                  className="bravo-input h-9 px-3 text-xs font-bold flex-1 sm:flex-initial min-w-[160px] sm:w-[290px] lg:w-[340px]"
+                  options={rows.map((r) => ({
+                    value: r.id,
+                    label: isAr ? r.name_ar : r.name_en,
+                    hint: r.code,
+                  }))}
+                />
               )}
             </div>
 
+            {/* End Group: Compact Export Menu + Print + Single Gateway Edit Button */}
             {detFormula && detScaled && (
-              <div className="flex flex-wrap items-center gap-2">
-                <RowActionButtons
-                  size="sm"
-                  showLabels
-                  editLabel={isAr ? 'تعديل التركيبة' : 'Edit Formula'}
-                  deleteLabel={isAr ? 'حذف' : 'Delete'}
-                  disabled={loadingEditId === detFormula.id}
-                  onEdit={() => void openEditFormula(detFormula.id)}
-                  onDelete={() =>
-                    setDeleteTarget({
-                      kind: 'formula',
-                      id: detFormula.id,
-                      name: `${detFormula.code} — ${isAr ? detFormula.name_ar : detFormula.name_en}`,
-                      warning: isAr
-                        ? 'سيتم حذف التركيبة بالكامل مع جميع إصداراتها ومكوّناتها وخطوات التحضير وأي أوامر تشغيل مرتبطة بها.'
-                        : 'Deletes this formulation, all versions, ingredients, SOP steps, and linked orders.',
-                    })
-                  }
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVerIngs(
-                      detScaled.ingredients.map((i) => ({
-                        itemId: i.itemId,
-                        additionOrder: i.additionOrder,
-                        phase: i.phase,
-                        percentage: String(Number(i.percentage)),
-                      }))
-                    );
-                    setVerSteps(
-                      detSteps.map((s, idx) => ({
-                        stepNo: s.step_no || idx + 1,
-                        title: s.title || '',
-                        instruction: s.instruction || '',
-                        stirringMinutes: Number(s.stirring_minutes) || 0,
-                        stirringRpm: Number(s.stirring_rpm) || 0,
-                        temperatureC: Number(s.temperature_c) || 25,
-                        equipment: s.equipment || '',
-                      }))
-                    );
-                    setVerSummary('');
-                    setVersionOpen(true);
-                  }}
-                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3.5 text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <Icon3D name="plus" size="sm" glow={false} />
-                  <span>{isAr ? 'إصدار جديد' : 'New Version'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={exportScaledXlsx}
-                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <Icon3D name="download" size="sm" glow={false} />
-                  <span>{isAr ? 'Excel (.xlsx)' : 'Export XLSX'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={exportScaledCsv}
-                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <span>CSV</span>
-                </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+                {/* Export Popover (Excel + CSV grouped cleanly) */}
+                <div ref={exportMenuRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={exportMenuOpen}
+                    onClick={() => setExportMenuOpen((v) => !v)}
+                    className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Icon3D name="download" size="xs" glow={false} />
+                    <span>{isAr ? 'تصدير' : 'Export'}</span>
+                    <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform duration-150 ${exportMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {exportMenuOpen && (
+                    <div
+                      className="bravo-popover absolute end-0 top-[calc(100%+6px)] z-40 w-44 rounded-xl border p-1.5 shadow-xl space-y-1"
+                      style={{
+                        background: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-medium)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          exportScaledXlsx();
+                        }}
+                        className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-bold transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        <span>Excel</span>
+                        <span className="font-num text-[10px] font-extrabold opacity-65" dir="ltr">.xlsx</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          exportScaledCsv();
+                        }}
+                        className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-bold transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        <span>CSV</span>
+                        <span className="font-num text-[10px] font-extrabold opacity-65" dir="ltr">.csv</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
                     const b = makeBatchBundle();
                     if (b) openPrintPreview(b);
                   }}
-                  className="bravo-btn bravo-btn-primary rounded-xl h-9 px-4 text-xs inline-flex items-center gap-1.5"
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-9 px-3.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Icon3D name="printer" className="h-4 w-4" glow={false} />
+                  <Icon3D name="printer" size="xs" glow={false} />
                   <span>{isAr ? 'طباعة / PDF' : 'Print / PDF'}</span>
+                </button>
+
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:block h-5 w-px mx-0.5"
+                  style={{ background: 'var(--border-medium)' }}
+                />
+
+                <button
+                  type="button"
+                  disabled={loadingEditId === detFormula.id}
+                  onClick={() => void openEditFormula(detFormula.id)}
+                  className="bravo-btn bravo-btn-primary rounded-xl h-9 px-4 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {loadingEditId === detFormula.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Icon3D name="edit" size="xs" glow={false} />
+                  )}
+                  <span>{isAr ? 'تعديل التركيبة' : 'Edit Formula'}</span>
                 </button>
               </div>
             )}
@@ -1973,8 +1936,8 @@ export function FormulationsView() {
           {detailLoading || !detFormula || !detScaled ? (
             <SkeletonGrid count={4} />
           ) : (
-            <div className="space-y-6">
-              {/* 1. Formula Identity Hero Card — Solid Opaque Elevation */}
+            <div className="space-y-5">
+              {/* 1. Formula Identity Hero Card — Strictly Read-Only Showcase */}
               <div
                 className="bravo-card relative overflow-hidden p-5 sm:p-6"
                 style={{
@@ -1983,10 +1946,9 @@ export function FormulationsView() {
                   boxShadow: `0 12px 28px -18px rgba(2, 6, 23, 0.72), inset 0 3px 0 ${activeAccent}`,
                 }}
               >
-
                 <div className="flex flex-col sm:flex-row items-stretch gap-5 sm:gap-6">
-                  {/* Start Column: Portrait White-Studio Packshot + Upload */}
-                  <div className="flex flex-col items-center gap-2 w-36 sm:w-40 md:w-44 mx-auto sm:mx-0 shrink-0">
+                  {/* Start Column: Strictly Read-Only Portrait White-Studio Packshot (zoomable to inspect) */}
+                  <div className="w-36 sm:w-40 md:w-44 mx-auto sm:mx-0 shrink-0">
                     <div
                       className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden border shadow-sm bg-white p-1.5"
                       style={{
@@ -2005,27 +1967,9 @@ export function FormulationsView() {
                         imgClassName="p-1.5"
                       />
                     </div>
-                    <label
-                      className="no-print cursor-pointer inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition-colors hover:brightness-95"
-                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)', background: 'var(--bg-surface)' }}
-                    >
-                      <Icon3D name="upload" size="xs" glow={false} />
-                      <span>{uploadingImg ? (isAr ? 'جاري الرفع...' : 'Uploading...') : (isAr ? 'تغيير الصورة' : 'Change photo')}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingImg}
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleFormulaImageUpload(detFormula.id, f);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
                   </div>
 
-                  {/* End Column: Full-Width Identity Stack + Baseline Meta Strip */}
+                  {/* End Column: Full-Width Read-Only Identity Stack + Baseline Meta Strip */}
                   <div className="flex-1 min-w-0 flex flex-col justify-between gap-4 text-center sm:text-start">
                     <div className="space-y-2.5 min-w-0">
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -2048,6 +1992,17 @@ export function FormulationsView() {
                         </span>
                         <QualityTierBadge tier={detFormula.quality_tier} size="sm" />
                         <StatusBadge status={detFormula.status} />
+                        <span
+                          className="no-print inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
+                          style={{
+                            background: 'var(--bg-surface)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          <Icon3D name="lock" size="xs" glow={false} />
+                          <span>{isAr ? 'وضع عرض فقط' : 'Read-only'}</span>
+                        </span>
                       </div>
 
                       <div className="space-y-1">
@@ -2071,15 +2026,15 @@ export function FormulationsView() {
                       )}
                     </div>
 
-                    {/* Quick Baseline Meta Strip — Balanced along the bottom of the portrait photo */}
+                    {/* Quick Read-Only 4-Cell Baseline Strip (includes Target Margin) */}
                     <div
-                      className="grid grid-cols-3 rounded-2xl border overflow-hidden w-full max-w-xl mx-auto sm:mx-0"
+                      className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl border overflow-hidden w-full"
                       style={{
                         background: 'var(--bg-surface)',
                         borderColor: 'var(--border-medium)',
                       }}
                     >
-                      <div className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-center space-y-0.5">
+                      <div className="px-3 py-2.5 text-center space-y-0.5">
                         <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
                           {fmtNum(detFormula.base_batch_size_kg, 0)}
                         </div>
@@ -2088,7 +2043,7 @@ export function FormulationsView() {
                         </div>
                       </div>
                       <div
-                        className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-center space-y-0.5"
+                        className="px-3 py-2.5 text-center space-y-0.5"
                         style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
                       >
                         <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
@@ -2099,8 +2054,8 @@ export function FormulationsView() {
                         </div>
                       </div>
                       <div
-                        className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-center space-y-0.5"
-                        style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
+                        className="px-3 py-2.5 text-center space-y-0.5 border-t sm:border-t-0 sm:border-s"
+                        style={{ borderColor: 'var(--border-subtle)' }}
                       >
                         <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
                           {fmtNum(detScaled.ingredients.length, 0)}
@@ -2109,19 +2064,23 @@ export function FormulationsView() {
                           {isAr ? 'عدد المكونات' : 'Materials'}
                         </div>
                       </div>
+                      <div
+                        className="px-3 py-2.5 text-center space-y-0.5 border-t sm:border-t-0 border-s"
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                      >
+                        <div
+                          className="font-num text-base sm:text-lg font-black leading-tight"
+                          dir="ltr"
+                          style={{ color: FORMULATION_QUALITY_TIERS[normalizeQualityTier(detFormula.quality_tier)].badgeHex }}
+                        >
+                          {FORMULATION_QUALITY_TIERS[normalizeQualityTier(detFormula.quality_tier)].targetMarginHint}
+                        </div>
+                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'الهامش المستهدف' : 'Target Margin'}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                {/* Unified 3-Card Quality Tier Selector (identical across all modules) */}
-                <div className="mt-4 pt-3.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <QualityTierSelector
-                    value={detFormula.quality_tier}
-                    disabled={qualitySaving}
-                    compact
-                    onChange={(nextTier) => void changeFormulaQualityTier(detFormula.id, nextTier)}
-                    headerLabel={isAr ? 'درجة جودة التركيبة (التصنيف التجاري)' : 'Formulation Quality Tier'}
-                  />
                 </div>
               </div>
 
@@ -3646,31 +3605,6 @@ export function FormulationsView() {
                           <span className="bravo-unit-tag">/ {isAr ? 'كجم' : 'kg'}</span>
                         </span>
                       </div>
-                      <div className="flex items-center justify-end gap-1.5 pt-1">
-                        {Number(detFormula.current_version) !== Number(v.version_no) && (
-                          <button
-                            type="button"
-                            onClick={() => void handleActivateVersion(detFormula.id, v.version_no)}
-                            className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-bold"
-                            style={{ borderColor: activeAccent, color: activeAccent }}
-                          >
-                            {isAr ? 'تفعيل هذا الإصدار' : 'Activate'}
-                          </button>
-                        )}
-                        {detVersions.length > 1 && (
-                          <RowActionButtons
-                            size="xs"
-                            onDelete={() =>
-                              setDeleteTarget({
-                                kind: 'version',
-                                id: v.id,
-                                parentId: detFormula.id,
-                                name: `${detFormula.code} — v${v.version_no}`,
-                              })
-                            }
-                          />
-                        )}
-                      </div>
                     </div>
                   ))}
                 </div>
@@ -3689,7 +3623,6 @@ export function FormulationsView() {
                         </th>
                         <th className="text-start w-44">{isAr ? 'المُعتمِد' : 'Approved By'}</th>
                         <th className="text-center w-32">{isAr ? 'التاريخ' : 'Date'}</th>
-                        <th className="text-center w-28 no-print">{isAr ? 'إجراءات' : 'Actions'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3756,33 +3689,6 @@ export function FormulationsView() {
                                 {formatVersionDate(v.created_at)}
                               </span>
                             </span>
-                          </td>
-                          <td className="text-center whitespace-nowrap no-print">
-                            <div className="inline-flex items-center justify-center gap-1.5">
-                              {Number(detFormula.current_version) !== Number(v.version_no) && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleActivateVersion(detFormula.id, v.version_no)}
-                                  className="bravo-btn inline-flex h-7 items-center rounded-lg border px-2.5 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
-                                  style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }}
-                                >
-                                  {isAr ? 'تفعيل' : 'Activate'}
-                                </button>
-                              )}
-                              {detVersions.length > 1 && (
-                                <RowActionButtons
-                                  size="xs"
-                                  onDelete={() =>
-                                    setDeleteTarget({
-                                      kind: 'version',
-                                      id: v.id,
-                                      parentId: detFormula.id,
-                                      name: `${detFormula.code} — v${v.version_no}`,
-                                    })
-                                  }
-                                />
-                              )}
-                            </div>
                           </td>
                         </tr>
                       ))}
@@ -4558,17 +4464,144 @@ export function FormulationsView() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <span className="text-[11px] font-bold hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-              {Math.abs(totalPct - 100) <= 0.01
-                ? isAr ? 'المعادلة متوازنة وجاهزة للاعتماد (100.00%)' : 'Formula balanced & ready (100.00%)'
-                : isAr ? `المتبقي لموازنة المعادلة: ${(100 - totalPct).toFixed(2)}%` : `Remaining to balance: ${(100 - totalPct).toFixed(2)}%`}
-            </span>
+          {/* Version Management & New Revision (exclusively inside Edit Mode) */}
+          {editingFormulaId && detFormula && detFormula.id === editingFormulaId && detScaled && (
+            <div
+              className="rounded-2xl border p-3.5 space-y-2.5"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Icon3D name="history" size="xs" glow={false} />
+                  <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                    {isAr ? 'إدارة الإصدارات' : 'Version Management'}
+                  </span>
+                  <span className="font-num text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    ({detVersions.length})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerIngs(
+                      detScaled.ingredients.map((i) => ({
+                        itemId: i.itemId,
+                        additionOrder: i.additionOrder,
+                        phase: i.phase,
+                        percentage: String(Number(i.percentage)),
+                      }))
+                    );
+                    setVerSteps(
+                      detSteps.map((s, idx) => ({
+                        stepNo: s.step_no || idx + 1,
+                        title: s.title || '',
+                        instruction: s.instruction || '',
+                        stirringMinutes: Number(s.stirring_minutes) || 0,
+                        stirringRpm: Number(s.stirring_rpm) || 0,
+                        temperatureC: Number(s.temperature_c) || 25,
+                        equipment: s.equipment || '',
+                      }))
+                    );
+                    setVerSummary('');
+                    setCreateOpen(false);
+                    setEditingFormulaId(null);
+                    setVersionOpen(true);
+                  }}
+                  className="bravo-btn bravo-btn-ghost rounded-xl h-8 px-3 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Icon3D name="plus" size="xs" glow={false} />
+                  <span>{isAr ? 'إنشاء إصدار جديد' : 'Create New Version'}</span>
+                </button>
+              </div>
+              {detVersions.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {detVersions.map((v) => {
+                    const isActiveVer = Number(detFormula.current_version) === Number(v.version_no);
+                    return (
+                      <div
+                        key={v.id}
+                        className="inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px]"
+                        style={{
+                          background: 'var(--bg-surface)',
+                          borderColor: isActiveVer ? activeAccent : 'var(--border-subtle)',
+                        }}
+                      >
+                        <span className="font-num font-black" dir="ltr">v{v.version_no}</span>
+                        <StatusBadge status={v.status} />
+                        {!isActiveVer && (
+                          <button
+                            type="button"
+                            onClick={() => void handleActivateVersion(detFormula.id, v.version_no)}
+                            className="bravo-btn rounded-lg border px-2 py-0.5 text-[10px] font-extrabold text-white cursor-pointer hover:brightness-110"
+                            style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46' }}
+                          >
+                            {isAr ? 'تفعيل' : 'Activate'}
+                          </button>
+                        )}
+                        {detVersions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                kind: 'version',
+                                id: v.id,
+                                parentId: detFormula.id,
+                                name: `${detFormula.code} — v${v.version_no}`,
+                              })
+                            }
+                            className="bravo-btn rounded-lg border border-rose-500/40 px-2 py-0.5 text-[10px] font-extrabold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            {isAr ? 'حذف' : 'Delete'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center gap-2.5">
+              {editingFormulaId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetId = editingFormulaId;
+                    const targetLabel = `${newF.code || detFormula?.code || ''} — ${isAr ? (newF.nameAr || detFormula?.name_ar || '') : (newF.nameEn || detFormula?.name_en || '')}`;
+                    setCreateOpen(false);
+                    setEditingFormulaId(null);
+                    setDeleteTarget({
+                      kind: 'formula',
+                      id: targetId,
+                      name: targetLabel,
+                      warning: isAr
+                        ? 'سيتم حذف التركيبة بالكامل مع جميع إصداراتها ومكوّناتها وخطوات التحضير وأي أوامر تشغيل مرتبطة بها.'
+                        : 'Deletes this formulation, all versions, ingredients, SOP steps, and linked orders.',
+                    });
+                  }}
+                  className="bravo-btn inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold text-white cursor-pointer hover:brightness-110"
+                  style={{
+                    background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
+                    borderColor: '#9f1239',
+                  }}
+                >
+                  <Icon3D name="trash" size="xs" glow={false} />
+                  <span>{isAr ? 'حذف التركيبة' : 'Delete Formula'}</span>
+                </button>
+              )}
+              <span className="text-[11px] font-bold hidden md:inline" style={{ color: 'var(--text-muted)' }}>
+                {Math.abs(totalPct - 100) <= 0.01
+                  ? isAr ? 'المعادلة متوازنة وجاهزة للاعتماد (100.00%)' : 'Formula balanced & ready (100.00%)'
+                  : isAr ? `المتبقي لموازنة المعادلة: ${(100 - totalPct).toFixed(2)}%` : `Remaining to balance: ${(100 - totalPct).toFixed(2)}%`}
+              </span>
+            </div>
             <div className="flex items-center gap-2 ms-auto">
               <button
                 type="button"
                 onClick={() => { setCreateOpen(false); setEditingFormulaId(null); }}
-                className="bravo-btn bravo-btn-ghost rounded-xl border px-4 py-2 font-bold"
+                className="bravo-btn bravo-btn-ghost rounded-xl border px-4 py-2 font-bold cursor-pointer"
                 style={{ borderColor: 'var(--border-subtle)' }}
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
