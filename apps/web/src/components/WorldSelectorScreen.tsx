@@ -328,10 +328,10 @@ export function WorldSelectorScreen() {
                     alt={title}
                     objectPosition={
                       w.id === 'cosmetics'
-                        ? 'center 24%'
+                        ? 'center 18%'
                         : w.id === 'detergents'
-                          ? 'center 64%'
-                          : 'center 50%'
+                          ? 'center 55%'
+                          : 'center 52%'
                     }
                     loading="eager"
                     className="absolute inset-0 h-full w-full"
