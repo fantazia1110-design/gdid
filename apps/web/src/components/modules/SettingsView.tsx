@@ -393,7 +393,7 @@ export function SettingsView() {
             <button
               type="button"
               onClick={() => void resetEngine()}
-              className="bravo-btn w-full rounded-xl border border-rose-500/35 text-rose-300 py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 mt-2"
+              className="bravo-btn bravo-btn-danger w-full rounded-xl py-2.5 text-xs mt-2"
             >
               <Icon3D name="reset" size="sm" glow={false} /> استعادة كل الإعدادات الافتراضية
             </button>
@@ -1381,7 +1381,7 @@ export function SettingsView() {
                   const isProtected = r.id === '4212b003-d655-4faf-96f2-c9b471a7fa82' || String(r.file_path || '').includes('1796609483908-4212b0');
                   return (
                     <div className="inline-flex items-center justify-center gap-1.5">
-                      <button type="button" onClick={() => void verifyBackup(r.id)} className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-2 py-1 text-[10.5px] font-bold">
+                      <button type="button" onClick={() => void verifyBackup(r.id)} className="bravo-btn bravo-btn-success rounded-lg px-2.5 py-1 text-[10.5px]">
                         تحقق
                       </button>
                       {!isProtected && (
@@ -1654,7 +1654,7 @@ export function SettingsView() {
                       key={sp.id}
                       type="button"
                       onClick={() => updateCurrencyPolicy({ gleamSpeed: sp.id }, `تغيير سرعة لمعان العملات إلى (${sp.ar})`)}
-                      className={`rounded-lg py-1 text-[10px] font-extrabold border cursor-pointer ${currencyPolicy.gleamSpeed === sp.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                      className={`bravo-btn rounded-lg py-1 text-[10px] font-extrabold border ${currencyPolicy.gleamSpeed === sp.id ? 'bravo-btn-primary border-transparent' : ''}`}
                       style={currencyPolicy.gleamSpeed === sp.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                     >
                       {locale === 'ar' ? sp.ar : locale === 'fr' ? sp.fr : sp.en}
@@ -1678,7 +1678,7 @@ export function SettingsView() {
                       key={it.id}
                       type="button"
                       onClick={() => updateCurrencyPolicy({ gleamIntensity: it.id }, `تغيير شدة لمعان العملات إلى (${it.ar})`)}
-                      className={`rounded-lg py-1 text-[10px] font-extrabold border cursor-pointer ${currencyPolicy.gleamIntensity === it.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                      className={`bravo-btn rounded-lg py-1 text-[10px] font-extrabold border ${currencyPolicy.gleamIntensity === it.id ? 'bravo-btn-primary border-transparent' : ''}`}
                       style={currencyPolicy.gleamIntensity === it.id ? undefined : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                     >
                       {locale === 'ar' ? it.ar : locale === 'fr' ? it.fr : it.en}
@@ -1708,7 +1708,7 @@ export function SettingsView() {
                     key={lg.id}
                     type="button"
                     onClick={() => updateCurrencyPolicy({ badgeLanguage: lg.id }, `تغيير لغة شارات العملات إلى (${lg.ar})`)}
-                    className={`rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border cursor-pointer ${currencyPolicy.badgeLanguage === lg.id ? 'bravo-btn-primary border-transparent' : ''}`}
+                    className={`bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border ${currencyPolicy.badgeLanguage === lg.id ? 'bravo-btn-primary border-transparent' : ''}`}
                     style={currencyPolicy.badgeLanguage === lg.id ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                   >
                     {locale === 'ar' ? lg.ar : locale === 'fr' ? lg.fr : lg.en}

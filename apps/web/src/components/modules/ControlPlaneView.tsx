@@ -949,7 +949,7 @@ export function ControlPlaneView() {
                                   `تم تجديد ${r.slug} سنة كاملة وتحديث التوقيع وتوثيق التعديل!`
                                 )
                               }
-                              className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-2 py-1 text-[10px] font-bold inline-flex items-center gap-0.5"
+                              className="bravo-btn bravo-btn-success rounded-lg px-2.5 py-1 text-[10px]"
                             >
                               <Icon3D name="refresh" size="xs" glow={false} /> تجديد
                             </button>
@@ -1831,7 +1831,7 @@ export function ControlPlaneView() {
                                       'تم تحويل التذكرة إلى قيد المعالجة وتوثيق التعديل'
                                     )
                                   }
-                                  className="bravo-btn rounded-lg border border-amber-400/40 text-amber-300 px-2 py-0.5 text-[10px] font-bold"
+                                  className="bravo-btn bravo-btn-warning rounded-lg px-2.5 py-0.5 text-[10px]"
                                 >
                                   بدء المعالجة
                                 </button>
@@ -1845,7 +1845,7 @@ export function ControlPlaneView() {
                                       'تم إغلاق التذكرة كمحلولة وتوثيق التعديل'
                                     )
                                   }
-                                  className="bravo-btn rounded-lg border border-emerald-400/40 text-emerald-300 px-2 py-0.5 text-[10px] font-bold"
+                                  className="bravo-btn bravo-btn-success rounded-lg px-2.5 py-0.5 text-[10px]"
                                 >
                                   تم الحل ✓
                                 </button>

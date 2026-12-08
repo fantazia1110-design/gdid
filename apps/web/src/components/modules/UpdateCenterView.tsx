@@ -182,16 +182,16 @@ export function UpdateCenterView() {
                       </button>
                     )}
                     {r.status === 'rolling_out' && (
-                      <button type="button" onClick={() => void act({ action: 'pause', releaseId: r.id }, 'تم إيقاف الطرح مؤقتًا')} className="bravo-btn rounded-lg border border-amber-500/40 text-amber-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
+                      <button type="button" onClick={() => void act({ action: 'pause', releaseId: r.id }, 'تم إيقاف الطرح مؤقتًا')} className="bravo-btn bravo-btn-warning rounded-lg px-2.5 py-1.5 text-xs">
                         <Icon3D name="pause" size="xs" glow={false} /> إيقاف
                       </button>
                     )}
                     {r.status !== 'rolled_back' && (
-                      <button type="button" onClick={() => void act({ action: 'rollback', releaseId: r.id, reason: 'Rollback from Update Center' }, `تم التراجع عن الإصدار v${r.version}!`)} className="bravo-btn rounded-lg border border-rose-500/40 text-rose-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
+                      <button type="button" onClick={() => void act({ action: 'rollback', releaseId: r.id, reason: 'Rollback from Update Center' }, `تم التراجع عن الإصدار v${r.version}!`)} className="bravo-btn bravo-btn-danger rounded-lg px-2.5 py-1.5 text-xs">
                         <Icon3D name="reset" size="xs" glow={false} /> تراجع
                       </button>
                     )}
-                    <button type="button" onClick={() => void act({ action: 'run_safe_migration', releaseId: r.id, targetMode: 'canary' }, `تم أخذ نسخة احتياطية مشفّرة إلزامية ثم ترقية قواعد Canary للإصدار v${r.version}!`)} className="bravo-btn rounded-lg border border-sky-500/40 text-sky-300 px-2.5 py-1.5 font-bold inline-flex items-center gap-1">
+                    <button type="button" onClick={() => void act({ action: 'run_safe_migration', releaseId: r.id, targetMode: 'canary' }, `تم أخذ نسخة احتياطية مشفّرة إلزامية ثم ترقية قواعد Canary للإصدار v${r.version}!`)} className="bravo-btn bravo-btn-info rounded-lg px-2.5 py-1.5 text-xs">
                       <Icon3D name="backup" className="h-3.5 w-3.5" glow={false} /> Backup + Migrate
                     </button>
                     <RowActionButtons

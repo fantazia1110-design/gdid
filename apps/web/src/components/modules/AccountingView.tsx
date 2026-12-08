@@ -171,8 +171,7 @@ export function AccountingView() {
             <button
               type="button"
               onClick={() => void downloadExport('accounting', 'xlsx')}
-              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
-              style={{ borderColor: 'var(--border-subtle)' }}
+              className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs"
             >
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
@@ -276,8 +275,7 @@ export function AccountingView() {
                 <button
                   type="button"
                   onClick={() => setJSearchInput('')}
-                  className="bravo-btn rounded-xl border border-rose-400/50 px-3 h-9 text-xs font-extrabold whitespace-nowrap text-white"
-                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', color: '#ffffff' }}
+                  className="bravo-btn bravo-btn-danger rounded-xl px-3 h-9 text-xs whitespace-nowrap"
                 >
                   مسح
                 </button>
@@ -322,7 +320,7 @@ export function AccountingView() {
                     <Icon3D name="printer" size="xs" glow={false} /> سند قيد
                   </button>
                   {j.status === 'posted' && (
-                    <button type="button" onClick={() => setRevModal({ id: j.id, entryNo: j.entry_no })} className="bravo-btn rounded-lg border border-amber-500/40 text-amber-300 px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 no-print">
+                    <button type="button" onClick={() => setRevModal({ id: j.id, entryNo: j.entry_no })} className="bravo-btn bravo-btn-warning rounded-lg px-2.5 py-1 text-[11px] no-print">
                       <Icon3D name="reset" size="xs" glow={false} /> عكس القيد
                     </button>
                   )}

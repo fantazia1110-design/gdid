@@ -231,7 +231,7 @@ export function InventoryView() {
         actions={
           <>
             <ViewToggle sectionCode="inventory" />
-            <button type="button" onClick={() => void downloadExport('inventory', 'xlsx')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => void downloadExport('inventory', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>

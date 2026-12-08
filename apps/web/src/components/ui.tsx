@@ -265,7 +265,7 @@ export function SegmentedTabs<T extends string>({
             className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-all duration-200 cursor-pointer ${
               active ? '' : 'hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] hover:-translate-y-[0.5px]'
             }`}
-            style={{ color: active ? 'var(--accent-contrast)' : 'var(--text-muted)' }}
+            style={{ color: active ? '#ffffff' : 'var(--text-secondary)' }}
           >
             {active && (
               <motion.span
@@ -280,10 +280,11 @@ export function SegmentedTabs<T extends string>({
               <span>{tab.label}</span>
               {badgeVal !== undefined && (
                 <span
-                  className="font-num rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold"
+                  className="font-num rounded-full border px-1.5 py-0.5 text-[10px] leading-none font-black"
                   style={{
-                    background: active ? 'rgba(0,0,0,0.22)' : 'var(--surface-pill)',
-                    color: active ? 'var(--accent-contrast)' : 'var(--text-secondary)',
+                    background: active ? 'color-mix(in srgb, var(--accent-deep) 78%, #020617)' : 'var(--surface-pill)',
+                    borderColor: active ? 'rgba(255,255,255,0.38)' : 'var(--border-subtle)',
+                    color: active ? '#ffffff' : 'var(--text-primary)',
                   }}
                 >
                   {badgeVal}
@@ -316,26 +317,26 @@ export function SectionHeader({
   const isGlobalSys = ['control_plane', 'sync_center', 'update_center', 'settings'].includes(activeSection);
   const wCfg = activeWorld && !isGlobalSys ? WORLD_MAP[activeWorld] : null;
   const secTheme = getSectionTheme(activeSection, activeWorld);
-  const useSec = Boolean(sectionTheming && activeWorld);
+  const useSec = Boolean(sectionTheming);
   const color = useSec ? secTheme.accent : accentVar || wCfg?.hex || 'var(--accent)';
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative mb-4 sm:mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between pb-3 sm:pb-3.5 border-b"
+      className="group relative mb-4 sm:mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between pb-3.5 sm:pb-4 border-b"
       style={{
         borderColor: useSec
-          ? `color-mix(in srgb, ${secTheme.accent} 26%, var(--border-subtle))`
+          ? `color-mix(in srgb, ${secTheme.accent} 34%, var(--border-subtle))`
           : 'var(--border-subtle)',
       }}
     >
       {useSec && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full opacity-80"
+          className="pointer-events-none absolute inset-x-0 -bottom-[1.5px] h-[3px] rounded-full"
           style={{
-            background: `linear-gradient(90deg, transparent 0%, ${secTheme.accent} 50%, transparent 100%)`,
+            background: `linear-gradient(90deg, ${secTheme.deep} 0%, ${secTheme.accent} 35%, ${secTheme.bright} 55%, ${secTheme.accent} 78%, transparent 100%)`,
           }}
         />
       )}
@@ -424,6 +425,16 @@ function solidGradientFor(accent?: string): { bg: string; border: string; badgeB
     '#f43f5e': ['#e11d48', '#be123c', '#881337'],
     '#e11d48': ['#e11d48', '#be123c', '#881337'],
     '#be123c': ['#be123c', '#9f1239', '#881337'],
+    '#dc2626': ['#ef4444', '#dc2626', '#991b1b'],
+    '#ea580c': ['#f97316', '#ea580c', '#9a3412'],
+    '#0891b2': ['#06b6d4', '#0891b2', '#155e75'],
+    '#4f46e5': ['#6366f1', '#4f46e5', '#312e81'],
+    '#c026d3': ['#d946ef', '#c026d3', '#701a75'],
+    '#db2777': ['#ec4899', '#db2777', '#831843'],
+    '#16a34a': ['#22c55e', '#16a34a', '#166534'],
+    '#4d7c0f': ['#65a30d', '#4d7c0f', '#365314'],
+    '#3b5582': ['#4f6fa8', '#3b5582', '#1e2d4a'],
+    '#475569': ['#64748b', '#475569', '#1e293b'],
     '#64748b': ['#475569', '#334155', '#1e293b'],
   };
   const hit = map[key];
@@ -555,6 +566,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   const toneMap: Record<string, string> = {
     active: '#10b981',
     approved: '#10b981',
+    passed: '#10b981',
     completed: '#10b981',
     paid: '#10b981',
     installed: '#10b981',
@@ -562,47 +574,54 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
     synced: '#10b981',
     applied: '#10b981',
     available: '#10b981',
+    in_stock: '#10b981',
     received: '#10b981',
     stable: '#10b981',
-    posted: '#38bdf8',
-    open: '#38bdf8',
-    ordered: '#38bdf8',
-    monthly: '#38bdf8',
-    duplicate_ignored: '#06b6d4',
-    quoted: '#818cf8',
-    annual: '#818cf8',
-    qc_pending: '#c084fc',
-    beta: '#c084fc',
-    in_progress: '#f59e0b',
-    rolling_out: '#f59e0b',
-    running: '#f59e0b',
-    pending: '#f59e0b',
-    partial: '#f59e0b',
-    lifetime: '#e5b94c',
-    paused: '#fb923c',
-    reversed: '#fb923c',
-    conflict: '#f43f5e',
-    rejected: '#f43f5e',
-    quarantined: '#f43f5e',
-    cancelled: '#f43f5e',
-    suspended: '#f43f5e',
-    expired: '#f43f5e',
-    rolled_back: '#f43f5e',
-    failed: '#f43f5e',
-    security_critical: '#f43f5e',
-    draft: '#64748b',
-    archived: '#64748b',
-    closed: '#64748b',
-    depleted: '#64748b',
+    posted: '#0284c7',
+    open: '#0284c7',
+    ordered: '#0284c7',
+    planned: '#0284c7',
+    monthly: '#0284c7',
+    duplicate_ignored: '#0891b2',
+    quoted: '#4f46e5',
+    reserved: '#4f46e5',
+    annual: '#4f46e5',
+    qc_pending: '#7c3aed',
+    beta: '#7c3aed',
+    canary: '#c026d3',
+    in_progress: '#d97706',
+    rolling_out: '#d97706',
+    running: '#d97706',
+    pending: '#d97706',
+    queued: '#d97706',
+    partial: '#d97706',
+    low_stock: '#ea580c',
+    lifetime: '#c2831a',
+    paused: '#ea580c',
+    reversed: '#ea580c',
+    conflict: '#e11d48',
+    rejected: '#e11d48',
+    quarantined: '#e11d48',
+    cancelled: '#e11d48',
+    suspended: '#e11d48',
+    expired: '#e11d48',
+    rolled_back: '#e11d48',
+    failed: '#e11d48',
+    security_critical: '#e11d48',
+    draft: '#475569',
+    archived: '#475569',
+    closed: '#475569',
+    depleted: '#475569',
   };
-  const pulse = ['in_progress', 'running', 'rolling_out', 'pending', 'qc_pending'].includes(s);
-  const c = toneMap[s] || '#64748b';
+  const pulse = ['in_progress', 'running', 'rolling_out', 'pending', 'qc_pending', 'queued'].includes(s);
+  const c = toneMap[s] || '#475569';
   const tone = solidGradientFor(c);
   return (
     <span
-      className="bravo-badge-hover inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white shadow-xs"
+      className="bravo-badge-hover inline-flex items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white shadow-xs"
       style={{
         background: tone.bg,
+        textShadow: '0 1px 1.5px rgba(0,0,0,0.28)',
       }}
     >
       <span className={`h-1.5 w-1.5 rounded-full shrink-0 bg-white ${pulse ? 'bravo-pulse-dot' : ''}`} />
@@ -1948,6 +1967,7 @@ export function Modal({
   subtitle,
   icon,
   accent,
+  footer,
   children,
   maxWidth = 'max-w-2xl',
 }: {
@@ -1957,9 +1977,12 @@ export function Modal({
   subtitle?: string;
   icon?: React.ReactNode;
   accent?: string;
+  footer?: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const { activeSection, activeWorld, sectionTheming, locale } = useApp();
+  const isAr = locale === 'ar';
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -1982,13 +2005,22 @@ export function Modal({
     };
   }, [open, onClose]);
 
+  const secTheme = getSectionTheme(activeSection, activeWorld);
+  const modalAccentColor = accent || (sectionTheming ? secTheme.accent : undefined);
   const badgeGradient = accent
     ? solidGradientFor(accent).bg
-    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)';
+    : sectionTheming
+      ? secTheme.gradient
+      : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)';
 
   const rimGradient = accent
-    ? `linear-gradient(90deg, ${accent}, color-mix(in srgb, ${accent} 65%, #ffffff), ${accent})`
-    : 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))';
+    ? `linear-gradient(90deg, color-mix(in srgb, ${accent} 65%, #020617), ${accent}, color-mix(in srgb, ${accent} 62%, #ffffff), ${accent}, color-mix(in srgb, ${accent} 65%, #020617))`
+    : 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))';
+
+  const resolvedIcon = icon || <Icon3D name={(activeSection || 'sparkles') as Icon3DName} size="md" glow={false} />;
+  const cssVars = modalAccentColor
+    ? ({ ['--modal-accent' as string]: modalAccentColor } as React.CSSProperties)
+    : undefined;
 
   if (!mounted) return null;
 
@@ -2001,6 +2033,7 @@ export function Modal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           className="bravo-modal-backdrop fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          style={cssVars}
           onClick={onClose}
         >
           <motion.div
@@ -2012,50 +2045,39 @@ export function Modal({
             aria-modal="true"
             aria-label={title}
             className={`bravo-modal-panel w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-[26px] sm:rounded-[22px] overflow-hidden`}
+            style={cssVars}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Top accent signature rim */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] z-10"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[4px] z-20"
               style={{ background: rimGradient }}
-            />
-            {/* Soft specular ambient halo behind header */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-16 inset-x-10 h-28 rounded-full opacity-20 blur-2xl"
-              style={{ background: badgeGradient }}
             />
 
             {/* Mobile drag handle */}
-            <div className="sm:hidden flex justify-center pt-3 pb-0.5 relative z-10">
-              <span className="h-1.5 w-11 rounded-full" style={{ background: 'var(--border-medium)' }} />
+            <div className="sm:hidden flex justify-center pt-3 pb-0.5 relative z-10 bravo-modal-header border-b-0">
+              <span className="h-1.5 w-11 rounded-full" style={{ background: modalAccentColor || 'var(--accent)' }} />
             </div>
 
-            {/* Luxury Elevated Header */}
-            <div
-              className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b"
-              style={{
-                borderColor: 'var(--border-medium)',
-                background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
-              }}
-            >
+            {/* Luxury Section-Harmonized Solid Header */}
+            <div className="bravo-modal-header relative z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4">
               <div className="flex items-center gap-3 min-w-0">
                 <span
-                  className="bravo-icon-tile-3d h-10 w-10 rounded-xl text-white border-white/30"
+                  className="bravo-icon-tile-3d h-10 w-10 rounded-xl text-white border-white/35"
                   style={{
                     background: badgeGradient,
-                    boxShadow: '0 8px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1.5px 0 rgba(255,255,255,0.42), inset 0 -2px 0 rgba(0,0,0,0.28)',
+                    boxShadow: `0 8px 18px -6px color-mix(in srgb, ${modalAccentColor || 'var(--accent)'} 70%, transparent), inset 0 1.5px 0 rgba(255,255,255,0.44), inset 0 -2px 0 rgba(0,0,0,0.3)`,
                   }}
                 >
-                  {icon || <Icon3D name="sparkles" size="md" glow={false} />}
+                  {resolvedIcon}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-[15px] sm:text-[17px] font-extrabold leading-snug truncate">
+                  <h3 className="text-[15px] sm:text-[17px] font-black leading-snug truncate" style={{ color: 'var(--text-primary)' }}>
                     {title}
                   </h3>
                   {subtitle && (
-                    <p className="text-[11.5px] truncate mt-0.5 font-medium" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-[11.5px] truncate mt-0.5 font-semibold" style={{ color: 'var(--text-muted)' }}>
                       {subtitle}
                     </p>
                   )}
@@ -2063,11 +2085,11 @@ export function Modal({
               </div>
               <div className="flex items-center gap-2 shrink-0 no-print">
                 <kbd
-                  className="hidden sm:inline-flex items-center rounded-lg border px-2 py-0.5 font-num text-[10px] font-bold select-none"
+                  className="hidden sm:inline-flex items-center rounded-lg border px-2 py-0.5 font-num text-[10px] font-extrabold select-none"
                   style={{
                     background: 'var(--surface-pill)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-muted)',
+                    borderColor: 'var(--border-medium)',
+                    color: 'var(--text-secondary)',
                   }}
                 >
                   ESC
@@ -2076,11 +2098,11 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   className="bravo-modal-close"
-                  aria-label="إغلاق"
-                  title="إغلاق (ESC)"
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  title={isAr ? 'إغلاق (ESC)' : 'Close (ESC)'}
                 >
                   <Icon3D name="close" size="xs" glow={false} />
-                  <span>إغلاق</span>
+                  <span>{isAr ? 'إغلاق' : 'Close'}</span>
                 </button>
               </div>
             </div>
@@ -2088,6 +2110,12 @@ export function Modal({
             <div className="bravo-modal-body bravo-menu-scroll relative z-10 flex-1 overflow-y-auto p-5 sm:p-6">
               {children}
             </div>
+
+            {footer && (
+              <div className="bravo-modal-footer relative z-10 flex flex-wrap items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 shrink-0 no-print">
+                {footer}
+              </div>
+            )}
           </motion.div>
         </motion.div>
       )}
@@ -2504,7 +2532,7 @@ export function DataTable<T extends object>({
                     type="button"
                     onClick={() => openPrintPreview(buildTableBundle().bundle)}
                     title={selected.size > 0 ? `طباعة / PDF (${selected.size} محدد)` : 'معاينة وطباعة الجدول فقط (PDF)'}
-                    className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                    className="bravo-btn bravo-btn-info inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
                   >
                     <Icon3D name="printer" className="h-3.5 w-3.5" glow={false} />
                     <span>طباعة / PDF</span>
@@ -2523,7 +2551,7 @@ export function DataTable<T extends object>({
                       }
                     }}
                     title={selected.size > 0 ? `تصدير Excel (${selected.size} محدد)` : 'تصدير الجدول إلى Excel أصلي (.xlsx)'}
-                    className="bravo-btn bravo-btn-ghost inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                    className="bravo-btn bravo-btn-success inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
                   >
                     <Icon3D name="download" className="h-3.5 w-3.5" glow={false} />
                     <span>Excel</span>
@@ -2536,7 +2564,7 @@ export function DataTable<T extends object>({
                       toast(`تم تصدير ${t.count} سجل إلى CSV`, 'success');
                     }}
                     title="تصدير CSV (UTF-8)"
-                    className="bravo-btn bravo-btn-ghost hidden sm:inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-bold"
+                    className="bravo-btn bravo-btn-secondary hidden sm:inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
                   >
                     <span>CSV</span>
                   </button>
@@ -2988,17 +3016,22 @@ export function ImageLightbox() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 8 }}
             transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            className="bravo-modal-panel relative max-w-4xl max-h-[90vh] flex flex-col items-center overflow-hidden rounded-[22px] p-2.5 sm:p-3 gap-2.5"
+            className="bravo-modal-panel relative max-w-4xl max-h-[90vh] flex flex-col items-center overflow-hidden rounded-[22px]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-full flex items-center justify-between gap-3 px-2 pt-0.5">
-              <span className="text-xs sm:text-sm font-extrabold truncate">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[4px] z-20"
+              style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))' }}
+            />
+            <div className="bravo-modal-header w-full flex items-center justify-between gap-3 px-4 py-3">
+              <span className="text-xs sm:text-sm font-black truncate">
                 {lightboxImage.caption || 'معاينة الصورة'}
               </span>
               <div className="flex items-center gap-2 shrink-0">
                 <kbd
-                  className="hidden sm:inline-flex rounded-lg border px-2 py-0.5 font-num text-[10px] font-bold"
-                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                  className="hidden sm:inline-flex rounded-lg border px-2 py-0.5 font-num text-[10px] font-extrabold"
+                  style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-medium)', color: 'var(--text-secondary)' }}
                 >
                   ESC
                 </kbd>
@@ -3013,11 +3046,13 @@ export function ImageLightbox() {
                 </button>
               </div>
             </div>
-            <img
-              src={assetUrl(lightboxImage.src)}
-              alt={lightboxImage.caption || 'Preview'}
-              className="max-h-[84vh] max-w-[92vw] w-auto h-auto rounded-2xl object-contain border border-white/20 shadow-2xl bg-[#06080d]"
-            />
+            <div className="p-2.5 sm:p-3 flex items-center justify-center">
+              <img
+                src={assetUrl(lightboxImage.src)}
+                alt={lightboxImage.caption || 'Preview'}
+                className="max-h-[78vh] max-w-[90vw] w-auto h-auto rounded-2xl object-contain border border-white/20 shadow-2xl bg-[#06080d]"
+              />
+            </div>
           </motion.div>
         </motion.div>
       )}
@@ -3208,12 +3243,7 @@ export function RowActionButtons({
             e.stopPropagation();
             onEdit();
           }}
-          className={`bravo-btn inline-flex items-center justify-center border font-extrabold text-white whitespace-nowrap transition-all cursor-pointer hover:brightness-110 disabled:opacity-50 ${btnCls}`}
-          style={{
-            background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-            borderColor: '#075985',
-            color: '#ffffff',
-          }}
+          className={`bravo-btn bravo-btn-info inline-flex items-center justify-center font-extrabold whitespace-nowrap ${btnCls}`}
         >
           <Pencil className={iconCls} />
           {alwaysLabel && <span>{eLabel}</span>}
@@ -3229,12 +3259,7 @@ export function RowActionButtons({
             e.stopPropagation();
             onDelete();
           }}
-          className={`bravo-btn inline-flex items-center justify-center border font-extrabold text-white whitespace-nowrap transition-all cursor-pointer hover:brightness-110 disabled:opacity-50 ${btnCls}`}
-          style={{
-            background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
-            borderColor: '#9f1239',
-            color: '#ffffff',
-          }}
+          className={`bravo-btn bravo-btn-danger inline-flex items-center justify-center font-extrabold whitespace-nowrap ${btnCls}`}
         >
           <Trash2 className={iconCls} />
           {alwaysLabel && <span>{dLabel}</span>}
@@ -3284,47 +3309,49 @@ export function ConfirmDeleteModal({
       open={open}
       onClose={() => !loading && onClose()}
       title={title || (isAr ? 'تأكيد الحذف' : 'Confirm Delete')}
+      subtitle={isAr ? 'إجراء نهائي — يرجى المراجعة قبل المتابعة' : 'Permanent action — review before confirming'}
+      accent="#e11d48"
+      icon={<AlertTriangle className="h-5 w-5" />}
       maxWidth="max-w-md"
     >
       <div className="space-y-4">
         <div
-          className="rounded-2xl border p-4 flex items-start gap-3"
+          className="rounded-2xl border-2 p-4 flex items-start gap-3"
           style={{
-            background: 'color-mix(in srgb, #e11d48 10%, var(--bg-surface))',
-            borderColor: 'color-mix(in srgb, #f43f5e 45%, var(--border-subtle))',
+            background: 'color-mix(in srgb, #e11d48 12%, var(--bg-elevated))',
+            borderColor: 'color-mix(in srgb, #f43f5e 52%, var(--border-medium))',
           }}
         >
           <span
-            className="h-10 w-10 rounded-xl shrink-0 inline-flex items-center justify-center text-white"
+            className="h-10 w-10 rounded-xl shrink-0 inline-flex items-center justify-center text-white shadow-sm"
             style={{ background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)' }}
           >
             <AlertTriangle className="h-5 w-5" />
           </span>
           <div className="space-y-1.5 min-w-0">
-            <div className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
+            <div className="text-xs sm:text-sm font-black" style={{ color: 'var(--text-primary)' }}>
               {isAr ? 'هل أنت متأكد من حذف هذا السجل؟' : 'Are you sure you want to delete this record?'}
             </div>
             {itemName && (
               <div
                 className="inline-block max-w-full truncate rounded-lg border px-2.5 py-1 text-xs font-extrabold"
-                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
+                style={{ background: 'var(--bg-surface)', borderColor: 'color-mix(in srgb, #e11d48 42%, var(--border-medium))', color: 'var(--text-primary)' }}
               >
                 {itemName}
               </div>
             )}
-            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-[11px] leading-relaxed font-medium" style={{ color: 'var(--text-secondary)' }}>
               {warning || (isAr ? 'سيتم الحذف بشكل نهائي مع تنظيف الروابط التابعة بأمان.' : 'This action permanently deletes the record and cleans up dependent links safely.')}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
           <button
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="bravo-btn-ghost px-4 py-2 text-xs font-bold rounded-xl border"
-            style={{ borderColor: 'var(--border-subtle)' }}
+            className="bravo-btn bravo-btn-ghost px-4 py-2 text-xs rounded-xl"
           >
             {isAr ? 'إلغاء' : 'Cancel'}
           </button>
@@ -3332,11 +3359,7 @@ export function ConfirmDeleteModal({
             type="button"
             disabled={loading}
             onClick={handleConfirm}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl text-white cursor-pointer transition-all hover:brightness-110 disabled:opacity-60"
-            style={{
-              background: 'linear-gradient(135deg, #f43f5e 0%, #e11d48 55%, #be123c 100%)',
-              boxShadow: '0 6px 16px -6px rgba(225, 29, 72, 0.55)',
-            }}
+            className="bravo-btn bravo-btn-danger px-4 py-2 text-xs rounded-xl"
           >
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
             <span>{isAr ? 'تأكيد الحذف' : 'Delete'}</span>
@@ -3416,15 +3439,16 @@ export function QuickEditModal({
   };
 
   return (
-    <Modal open={open} onClose={() => !saving && onClose()} title={title} maxWidth={maxWidth}>
+    <Modal
+      open={open}
+      onClose={() => !saving && onClose()}
+      title={title}
+      subtitle={subtitle}
+      icon={<Pencil className="h-4.5 w-4.5" />}
+      maxWidth={maxWidth}
+    >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {subtitle && (
-          <p className="text-xs -mt-1" style={{ color: 'var(--text-muted)' }}>
-            {subtitle}
-          </p>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {fields.map((f) => {
             const v = vals[f.key];
             const spanCls = f.fullWidth || f.type === 'textarea' ? 'sm:col-span-2' : '';
@@ -3491,20 +3515,19 @@ export function QuickEditModal({
           })}
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="flex items-center justify-end gap-2.5 pt-3.5 border-t" style={{ borderColor: 'var(--border-medium)' }}>
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="bravo-btn-ghost px-4 py-2 text-xs font-bold rounded-xl border"
-            style={{ borderColor: 'var(--border-subtle)' }}
+            className="bravo-btn bravo-btn-ghost px-4 py-2 text-xs rounded-xl"
           >
             {isAr ? 'إلغاء' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="bravo-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl"
+            className="bravo-btn bravo-btn-primary px-5 py-2 text-xs rounded-xl"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             <span>{saveLabel || (isAr ? 'حفظ التعديلات' : 'Save Changes')}</span>
@@ -3775,8 +3798,7 @@ export function SectionFilterBar({
         <button
           type="button"
           onClick={handleReset}
-          className="bravo-btn rounded-xl border border-rose-400/50 px-3 h-9 text-[11px] font-extrabold text-white inline-flex items-center gap-1 shrink-0 shadow-xs"
-          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', color: '#ffffff' }}
+          className="bravo-btn bravo-btn-danger rounded-xl px-3 h-9 text-[11px] shrink-0"
         >
           <Icon3D name="reset" size="xs" glow={false} />
           <span>{isAr ? 'إعادة ضبط' : 'Reset'}</span>

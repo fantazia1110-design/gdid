@@ -175,9 +175,9 @@ export function SyncCenterView() {
               type="button"
               onClick={() => void simulateVersionConflict()}
               disabled={!isOnline}
-              className="bravo-btn rounded-xl border border-amber-500/40 text-amber-300 px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
+              className="bravo-btn bravo-btn-warning rounded-xl px-3.5 py-2 text-xs"
             >
-              <Icon3D name="alert" className="h-4 w-4" /> اختبار كشف التعارض
+              <Icon3D name="alert" className="h-4 w-4" glow={false} /> اختبار كشف التعارض
             </button>
             <button
               type="button"
@@ -251,7 +251,7 @@ export function SyncCenterView() {
                 <div className="font-bold">
                   {c.entity_type} · <span className="font-num">{c.entity_id.slice(0, 12)}</span> · <StatusBadge status={c.resolution_status} />
                 </div>
-                <div className="text-amber-200">{c.reason_message}</div>
+                <div className="font-bold" style={{ color: 'var(--text-primary)' }}>{c.reason_message}</div>
                 <div className="font-num text-[10px] opacity-60">كود السبب: {c.reason_code}</div>
               </div>
               {c.resolution_status === 'pending' ? (
@@ -259,14 +259,14 @@ export function SyncCenterView() {
                   <button
                     type="button"
                     onClick={() => void resolveConflict(c.id, 'kept_server')}
-                    className="bravo-btn rounded-lg border border-emerald-500/40 text-emerald-300 px-3 py-1.5 font-bold"
+                    className="bravo-btn bravo-btn-success rounded-lg px-3 py-1.5 text-xs"
                   >
                     اعتماد الخادم
                   </button>
                   <button
                     type="button"
                     onClick={() => void resolveConflict(c.id, 'accepted_local')}
-                    className="bravo-btn rounded-lg border border-sky-500/40 text-sky-300 px-3 py-1.5 font-bold"
+                    className="bravo-btn bravo-btn-info rounded-lg px-3 py-1.5 text-xs"
                   >
                     اعتماد نسخة الجهاز
                   </button>

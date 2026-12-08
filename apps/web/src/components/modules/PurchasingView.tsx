@@ -125,7 +125,7 @@ export function PurchasingView() {
         icon={<Icon3D name="purchasing" className="h-7 w-7" />}
         actions={
           <>
-            <button type="button" onClick={() => void downloadExport('purchasing', 'xlsx')} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => void downloadExport('purchasing', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setQuoteOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--border-subtle)' }}>+ عرض سعر مورد</button>

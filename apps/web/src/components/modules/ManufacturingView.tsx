@@ -361,7 +361,7 @@ export function ManufacturingView() {
                   </button>
                 )}
                 {!['completed', 'cancelled'].includes(statusOrder) && (
-                  <button type="button" onClick={() => void runAction('cancel', { reason: 'إلغاء إداري' }, 'تم إلغاء أمر التصنيع وتحرير جميع الحجوزات')} className="bravo-btn rounded-lg border border-rose-500/40 text-rose-400 px-3 py-1.5 font-bold inline-flex items-center gap-1">
+                  <button type="button" onClick={() => void runAction('cancel', { reason: 'إلغاء إداري' }, 'تم إلغاء أمر التصنيع وتحرير جميع الحجوزات')} className="bravo-btn bravo-btn-danger rounded-lg px-3 py-1.5 text-xs">
                     <Icon3D name="toast_error" className="h-4 w-4" glow={false} /> إلغاء وتحرير الحجز
                   </button>
                 )}

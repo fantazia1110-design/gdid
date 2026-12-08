@@ -1160,31 +1160,51 @@ export function NetworkHubPanel() {
 
           {qrZoomOpen && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
-              style={{ background: '#0f172a' }}
+              className="bravo-modal-backdrop fixed inset-0 z-[120] flex items-center justify-center p-4"
               role="dialog"
               aria-modal="true"
               aria-label="تكبير كود QR لمسح الهاتف"
+              onClick={() => setQrZoomOpen(false)}
             >
               <div
-                className="max-w-md w-full rounded-3xl border-2 p-6 flex flex-col items-center gap-4 text-center"
-                style={{ background: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a' }}
+                className="bravo-modal-panel max-w-md w-full rounded-[22px] overflow-hidden flex flex-col"
+                onClick={(e) => e.stopPropagation()}
               >
-                <div className="text-base font-black" style={{ color: '#0f172a' }}>
-                  وجّه كاميرا الهاتف نحو الكود
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none block h-[4px] w-full shrink-0"
+                  style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))' }}
+                />
+                <div className="bravo-modal-header flex items-center justify-between gap-3 px-5 py-3.5">
+                  <div className="text-sm font-black" style={{ color: 'var(--text-primary)' }}>
+                    وجّه كاميرا الهاتف نحو الكود
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQrZoomOpen(false)}
+                    className="bravo-modal-close"
+                    aria-label="إغلاق"
+                  >
+                    <Icon3D name="close" size="xs" glow={false} />
+                    <span>إغلاق</span>
+                  </button>
                 </div>
-                <OfflineQrBox value={activeQrUrl} title={qrReach.badge} size={276} />
-                <div
-                  className="w-full font-mono text-xs font-bold px-3 py-2 rounded-xl border break-all select-all"
-                  style={{ background: '#f1f5f9', borderColor: '#cbd5e1', color: '#0f172a' }}
-                  dir="ltr"
-                >
-                  {activeQrUrl}
+                <div className="p-6 flex flex-col items-center gap-4 text-center">
+                  <div className="rounded-2xl border-2 p-3 shadow-sm" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+                    <OfflineQrBox value={activeQrUrl} title={qrReach.badge} size={264} />
+                  </div>
+                  <div
+                    className="w-full font-mono text-xs font-bold px-3 py-2 rounded-xl border break-all select-all"
+                    style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
+                    dir="ltr"
+                  >
+                    {activeQrUrl}
+                  </div>
+                  <p className="text-xs font-semibold leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    {qrReach.hint}
+                  </p>
                 </div>
-                <p className="text-xs font-bold leading-relaxed" style={{ color: '#334155' }}>
-                  {qrReach.hint}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 w-full">
+                <div className="bravo-modal-footer flex flex-wrap items-center justify-end gap-2 px-5 py-3.5">
                   <button
                     type="button"
                     onClick={() => void copyText(activeQrUrl, 'رابط الاتصال')}
@@ -1195,8 +1215,7 @@ export function NetworkHubPanel() {
                   <button
                     type="button"
                     onClick={() => setQrZoomOpen(false)}
-                    className="bravo-btn rounded-xl px-5 py-2 text-xs font-extrabold cursor-pointer"
-                    style={{ background: '#dc2626', borderColor: '#b91c1c', color: '#ffffff' }}
+                    className="bravo-btn bravo-btn-danger rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer"
                   >
                     إغلاق
                   </button>

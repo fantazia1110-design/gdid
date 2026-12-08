@@ -285,25 +285,17 @@ export function DocumentPrintModal() {
       aria-label={isAr ? `معاينة وطباعة: ${doc.title}` : `Print Preview: ${doc.title}`}
     >
       <div
-        className="bravo-modal-panel relative flex flex-col w-full max-w-[1320px] h-[96dvh] rounded-2xl overflow-hidden border shadow-2xl"
-        style={{
-          background: 'var(--bg-surface)',
-          borderColor: 'var(--border-strong)',
-          color: 'var(--text-primary)',
-        }}
+        className="bravo-modal-panel relative flex flex-col w-full max-w-[1320px] h-[96dvh] rounded-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Accent Strip */}
         <div
-          className="h-[3px] w-full shrink-0"
-          style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-deep))' }}
+          className="h-[4px] w-full shrink-0"
+          style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))' }}
         />
 
         {/* Header */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-5 py-2.5 border-b shrink-0"
-          style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-        >
+        <div className="bravo-modal-header flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-5 py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"

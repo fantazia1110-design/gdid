@@ -80,8 +80,7 @@ export function ReportsView() {
             <button
               type="button"
               onClick={() => void downloadExport('all', 'xlsx')}
-              className="bravo-btn rounded-xl border border-white/20 text-white px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', color: '#ffffff' }}
+              className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs"
             >
               <Icon3D name="download" className="h-4 w-4" glow={false} /> الحزمة الشاملة Excel (.xlsx)
             </button>
@@ -132,12 +131,11 @@ export function ReportsView() {
                 <button
                   type="button"
                   onClick={() => void downloadExport(d.key, 'xlsx')}
-                  className="bravo-btn flex-1 text-center rounded-lg border border-white/20 text-white py-1 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', color: '#ffffff' }}
+                  className="bravo-btn bravo-btn-success flex-1 text-center rounded-lg py-1 text-[11px]"
                 >
                   <Icon3D name="download" className="h-3.5 w-3.5" glow={false} /> XLSX
                 </button>
-                <button type="button" onClick={() => void downloadExport(d.key, 'csv')} className="bravo-btn flex-1 text-center rounded-lg border py-1 text-[11px] font-bold inline-flex items-center justify-center gap-1" style={{ borderColor: 'var(--border-subtle)' }}>
+                <button type="button" onClick={() => void downloadExport(d.key, 'csv')} className="bravo-btn bravo-btn-secondary flex-1 text-center rounded-lg py-1 text-[11px]">
                   CSV
                 </button>
               </div>

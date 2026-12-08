@@ -296,13 +296,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     style={
                       active
                         ? {
-                            background: 'rgba(0,0,0,0.2)',
-                            borderColor: 'rgba(255,255,255,0.28)',
+                            background: 'color-mix(in srgb, var(--accent-deep) 82%, #020617)',
+                            borderColor: 'rgba(255,255,255,0.38)',
                             color: '#ffffff',
                           }
                         : {
-                            background: 'var(--surface-pill)',
-                            borderColor: 'var(--border-subtle)',
+                            background: sectionTheming
+                              ? `color-mix(in srgb, ${secT.accent} 18%, var(--bg-surface))`
+                              : 'var(--surface-pill)',
+                            borderColor: sectionTheming
+                              ? `color-mix(in srgb, ${secT.accent} 44%, var(--border-subtle))`
+                              : 'var(--border-subtle)',
                           }
                     }
                   >
@@ -316,6 +320,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     >
                       {tr(item.labelKey)}
                     </span>
+                  )}
+                  {!compact && !active && sectionTheming && (
+                    <span
+                      aria-hidden="true"
+                      className="relative z-10 h-2.5 w-2.5 shrink-0 rounded-full border border-white/40 shadow-xs"
+                      style={{ background: secT.gradient }}
+                    />
                   )}
                   {!compact && item.id === 'sync_center' && (pendingCount > 0 || conflictCount > 0) && (
                     <span
@@ -568,8 +579,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
                               style={
                                 isCur
-                                  ? { background: 'rgba(0,0,0,0.2)', borderColor: 'rgba(255,255,255,0.28)' }
-                                  : { background: w.gradient, borderColor: 'rgba(255,255,255,0.2)' }
+                                  ? { background: '#0f172a', borderColor: 'rgba(255,255,255,0.4)' }
+                                  : { background: w.gradient, borderColor: 'rgba(255,255,255,0.28)' }
                               }
                             >
                               <Icon3D name={w.icon} className="h-5 w-5" glow={false} />
@@ -1786,16 +1797,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[3px] z-10"
-                style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent-bright), var(--accent-deep))' }}
+                className="pointer-events-none absolute inset-x-0 top-0 h-[4px] z-20"
+                style={{ background: 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))' }}
               />
-              <div
-                className="flex items-center gap-3 px-4 py-3.5 border-b"
-                style={{
-                  borderColor: 'var(--border-medium)',
-                  background: 'linear-gradient(180deg, var(--bg-elevated-2) 0%, var(--bg-elevated) 100%)',
-                }}
-              >
+              <div className="bravo-modal-header flex items-center gap-3 px-4 py-3.5">
                 <span
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/20 text-white"
                   style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))' }}
@@ -1911,8 +1916,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             className="rounded-full px-2 py-0.5 text-[9.5px] font-extrabold border"
                             style={
                               isHi
-                                ? { background: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.3)', color: '#fff' }
-                                : { background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--accent-bright)' }
+                                ? { background: '#0f172a', borderColor: 'rgba(255,255,255,0.45)', color: '#ffffff' }
+                                : { background: 'var(--surface-pill)', borderColor: 'var(--border-medium)', color: 'var(--accent-bright)' }
                             }
                           >
                             {locale === 'ar' ? 'الحالي' : 'Active'}
