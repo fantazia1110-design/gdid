@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { ConfirmDeleteModal, Modal, QuickEditModal, RowActionButtons, SectionHeader, SpotlightCard, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, Modal, QuickEditModal, RowActionButtons, SectionFilterBar, SectionHeader, SpotlightCard, StatusBadge, BravoSelect, matchesAnyField } from '../ui';
 
 export function UpdateCenterView() {
   const { apiFetch, toast } = useApp();
@@ -19,6 +19,9 @@ export function UpdateCenterView() {
   } | null>(null);
 
   const [newOpen, setNewOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [channelFilter, setChannelFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [editRel, setEditRel] = useState<{ id: string; version: string; channel: string; changelog_ar: string; status: string } | null>(null);
   const [delRel, setDelRel] = useState<{ id: string; version: string } | null>(null);
   const [form, setForm] = useState({
@@ -69,6 +72,14 @@ export function UpdateCenterView() {
     setNewOpen(false);
   };
 
+  const filteredReleases = useMemo(() => {
+    return (data?.releases || []).filter((r) => {
+      if (channelFilter !== 'all' && r.channel !== channelFilter) return false;
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      return matchesAnyField([r.version, r.channel, r.changelog_ar, r.status, r.artifact_sha256], searchQuery);
+    });
+  }, [data, searchQuery, channelFilter, statusFilter]);
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -82,9 +93,49 @@ export function UpdateCenterView() {
         }
       />
 
+      <SectionFilterBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        placeholder="ابحث برقم الإصدار (v...)، سجل التغييرات، القناة، أو بصمة SHA-256..."
+        totalCount={data?.releases?.length ?? 0}
+        filteredCount={filteredReleases.length}
+        countLabel="إصدار"
+        filters={[
+          {
+            id: 'upd-channel',
+            label: 'القناة',
+            value: channelFilter,
+            onChange: setChannelFilter,
+            options: [
+              { value: 'all', label: 'كل القنوات' },
+              { value: 'stable', label: 'Stable (مستقر)' },
+              { value: 'beta', label: 'Beta (تجريبي)' },
+              { value: 'canary', label: 'Canary (مبكر)' },
+            ],
+          },
+          {
+            id: 'upd-status',
+            label: 'الحالة',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'كل الحالات' },
+              { value: 'draft', label: 'مسودة' },
+              { value: 'rolling_out', label: 'قيد الطرح' },
+              { value: 'completed', label: 'مكتمل' },
+              { value: 'rolled_back', label: 'تم التراجع' },
+            ],
+          },
+        ]}
+      />
+
       {data && (
         <div className="space-y-4">
-          {(data.releases || []).map((r, idx) => {
+          {filteredReleases.length === 0 ? (
+            <div className="bravo-card py-12 px-6 text-center text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+              لا توجد إصدارات مطابقة لفلتر البحث الحالي
+            </div>
+          ) : filteredReleases.map((r, idx) => {
             const latestRollout = r.rollouts?.[0];
             const pct = latestRollout?.rollout_percent ?? (r.status === 'completed' ? 100 : 0);
             return (

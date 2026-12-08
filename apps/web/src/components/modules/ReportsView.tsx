@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { buildReportsSuiteBundle, deptLabel } from '@/lib/document-templates';
-import { DataTable, DeptBadge, KpiCard, SectionHeader, StatusBadge } from '../ui';
+import { DataTable, DeptBadge, KpiCard, SectionFilterBar, SectionHeader, StatusBadge, matchesAnyField } from '../ui';
 
 export function ReportsView() {
   const {
@@ -22,6 +22,8 @@ export function ReportsView() {
     toast,
     activeWorld,
   } = useApp();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sectionFilter, setSectionFilter] = useState('all');
   const [data, setData] = useState<{
     productProfit: { code: string; name_ar: string; department: string; qty_sold: string; total_revenue: string; avg_cost: string; margin_pct: string; total_profit: string }[];
     rawConsumed: { code: string; name_ar: string; uom_code: string; total_qty: string; total_cost: string }[];
@@ -90,6 +92,29 @@ export function ReportsView() {
         }
       />
 
+      <SectionFilterBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        placeholder="ابحث في ملفات التصدير أو التقارير (ربحية، مخزون، موردين، فحوصات، ضرائب)..."
+        totalCount={datasets.length}
+        filteredCount={datasets.filter((d) => matchesAnyField([d.label, d.key], searchQuery)).length}
+        countLabel="تقرير"
+        filters={[
+          {
+            id: 'rep-scope',
+            label: 'نطاق العرض',
+            value: sectionFilter,
+            onChange: setSectionFilter,
+            options: [
+              { value: 'all', label: 'كل التقارير' },
+              { value: 'exports', label: 'حزم التصدير فقط' },
+              { value: 'tables', label: 'الجداول التحليلية فقط' },
+            ],
+          },
+        ]}
+      />
+
+      {sectionFilter !== 'tables' && (
       <div className="bravo-card p-4 space-y-3 no-print">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold flex items-center gap-1.5" style={{ color: 'var(--accent)' }}>
@@ -100,7 +125,7 @@ export function ReportsView() {
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {datasets.map((d) => (
+          {datasets.filter((d) => matchesAnyField([d.label, d.key], searchQuery)).map((d) => (
             <div key={d.key} className="rounded-xl border p-3 flex flex-col justify-between gap-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
               <span className="text-xs font-bold">{d.label}</span>
               <div className="flex gap-1.5">
@@ -120,8 +145,9 @@ export function ReportsView() {
           ))}
         </div>
       </div>
+      )}
 
-      {data && (
+      {data && sectionFilter !== 'exports' && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <KpiCard index={0} label="ضريبة المخرجات (VAT مبيعات)" value={fmtMoney(data.taxSummary?.outputVat)} accent="#38BDF8" />

@@ -6,7 +6,7 @@ import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { buildPosReceiptBundle, deptLabel } from '@/lib/document-templates';
 import { executePrintDocument, loadPrintProfile, type PaperFormat } from '@/lib/print-engine';
-import { DeptBadge, FullFrameImage, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge } from '../ui';
+import { BravoSelect, DeptBadge, FullFrameImage, Modal, SectionHeader, SegmentedTabs, SpotlightCard, StatusBadge, matchesAnyField } from '../ui';
 
 interface PosProduct {
   id: string;
@@ -29,6 +29,7 @@ export function PosView() {
   const { apiFetch, openPrintPreview, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, toast, tenantSwitchCounter, user, activeWorld } = useApp();
   const [products, setProducts] = useState<PosProduct[]>([]);
   const [dept, setDept] = useState<string>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low' | 'out'>('all');
   const [warehouseId, setWarehouseId] = useState('');
   const [shifts, setShifts] = useState<
     {
@@ -110,9 +111,11 @@ export function PosView() {
 
   const filteredProducts = products.filter((p) => {
     if (dept !== 'all' && p.department !== dept) return false;
-    const q = barcodeInput.trim().toLowerCase();
-    if (!q) return true;
-    return p.name_ar.toLowerCase().includes(q) || p.code.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
+    const avail = Number(p.qty_available || 0);
+    if (stockFilter === 'in_stock' && avail <= 0) return false;
+    if (stockFilter === 'low' && !(avail > 0 && avail <= 10)) return false;
+    if (stockFilter === 'out' && avail > 0) return false;
+    return matchesAnyField([p.name_ar, p.code, p.barcode, p.department, p.uom_code], barcodeInput);
   });
 
   const subtotal = cart.reduce((a, l) => a + Number(l.item.sale_price) * l.qty, 0);
@@ -221,21 +224,45 @@ export function PosView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-4 min-w-0">
-          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-            <form onSubmit={handleBarcode} className="flex gap-2 flex-1">
+          <div className="bravo-filter-bar flex flex-wrap gap-2.5 items-center justify-between">
+            <form onSubmit={handleBarcode} className="flex gap-2 flex-1 min-w-[210px]">
               <div className="relative flex-1">
-                <Icon3D name="search" className="h-4 w-4 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Icon3D name="search" className="h-4 w-4 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   placeholder="امسح الباركود أو ابحث بالاسم / الكود واضغط Enter..."
-                  className="bravo-input w-full ps-10 pe-4 py-2.5 text-xs sm:text-sm"
+                  className="bravo-input w-full h-9 min-h-[2.25rem] ps-9 pe-7 text-xs font-semibold"
                 />
+                {barcodeInput && (
+                  <button
+                    type="button"
+                    onClick={() => setBarcodeInput('')}
+                    aria-label="مسح البحث"
+                    className="absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-black text-white cursor-pointer"
+                    style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)' }}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
-              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 text-xs">
+              <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-4 h-9 text-xs">
                 إضافة
               </button>
             </form>
+            <BravoSelect
+              value={stockFilter}
+              onValueChange={(v) => setStockFilter(v as typeof stockFilter)}
+              aria-label="حالة المخزون"
+              menuMinWidth={175}
+              className="bravo-input h-9 px-3 text-xs font-bold min-w-[130px]"
+              options={[
+                { value: 'all', label: 'كل المنتجات' },
+                { value: 'in_stock', label: 'متوفر للبيع' },
+                { value: 'low', label: 'كمية منخفضة (≤10)' },
+                { value: 'out', label: 'نفذ المخزون' },
+              ]}
+            />
             {!activeWorld && (
               <SegmentedTabs
                 layoutId="pos-dept"

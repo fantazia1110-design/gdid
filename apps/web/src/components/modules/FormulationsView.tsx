@@ -3842,16 +3842,17 @@ export function FormulationsView() {
                   <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
                     {isAr ? 'الحالة:' : 'Status:'}
                   </span>
-                  <select
+                  <BravoSelect
                     value={newF.status || 'approved'}
-                    onChange={(e) => setNewF({ ...newF, status: e.target.value })}
-                    className="bravo-input h-7 px-2 text-[11px] font-bold rounded-lg"
+                    onValueChange={(val) => setNewF({ ...newF, status: val })}
+                    className="bravo-input h-8 px-2.5 text-[11px] font-bold rounded-lg min-w-[130px]"
+                    menuMinWidth={170}
                   >
                     <option value="approved">{isAr ? 'معتمدة' : 'Approved'}</option>
                     <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
                     <option value="review">{isAr ? 'قيد المراجعة' : 'In Review'}</option>
                     <option value="archived">{isAr ? 'مؤرشفة' : 'Archived'}</option>
-                  </select>
+                  </BravoSelect>
                 </div>
               ) : (
                 <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>

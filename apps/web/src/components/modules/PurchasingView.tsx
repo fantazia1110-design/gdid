@@ -4,11 +4,13 @@ import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { buildPurchaseOrderBundle, deptLabel } from '@/lib/document-templates';
-import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionFilterBar, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect, matchesAnyField } from '../ui';
 
 export function PurchasingView() {
   const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, activeUnits, toast, tenantSwitchCounter } = useApp();
   const [tab, setTab] = useState<'pos' | 'prs' | 'quotes' | 'history'>('pos');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [data, setData] = useState<{
     requests: { id: string; request_no: string; source_mo_no: string | null; status: string; notes: string; requested_by: string; items: { itemName?: string; item_name_ar?: string; qty: number | string }[] }[];
     quotes: { id: string; quote_no: string; supplier_name: string; supplier_rating: string; total_amount: string; currency_code: string; lead_time_days: number; status: string; request_no: string | null }[];
@@ -137,7 +139,10 @@ export function PurchasingView() {
       <SegmentedTabs
         layoutId="purchasing-main-tabs"
         value={tab}
-        onChange={(v) => setTab(v as typeof tab)}
+        onChange={(v) => {
+          setTab(v as typeof tab);
+          setStatusFilter('all');
+        }}
         options={[
           { id: 'pos', label: 'أوامر الشراء', badge: data?.orders?.length ?? 0 },
           { id: 'prs', label: 'طلبات الشراء', badge: data?.requests?.length ?? 0 },
@@ -146,9 +151,42 @@ export function PurchasingView() {
         ]}
       />
 
-      {tab === 'pos' && data && (
+      {tab === 'pos' && data && (() => {
+        const allOrders = data.orders || [];
+        const filteredOrders = allOrders.filter((r) => {
+          if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+          return matchesAnyField([r.po_no, r.supplier_name, r.warehouse_name_ar, r.status, r.currency_code, r.total], searchQuery);
+        });
+        return (
+        <div className="space-y-3">
+        <SectionFilterBar
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          placeholder="ابحث برقم أمر الشراء (PO)، اسم المورد، المستودع أو الحالة..."
+          totalCount={allOrders.length}
+          filteredCount={filteredOrders.length}
+          countLabel="أمر شراء"
+          filters={[
+            {
+              id: 'po-status',
+              label: 'الحالة',
+              value: statusFilter,
+              onChange: setStatusFilter,
+              options: [
+                { value: 'all', label: 'كل الحالات' },
+                { value: 'draft', label: 'مسودة' },
+                { value: 'ordered', label: 'تم الطلب' },
+                { value: 'approved', label: 'معتمد' },
+                { value: 'partial', label: 'استلام جزئي' },
+                { value: 'received', label: 'مستلم' },
+                { value: 'cancelled', label: 'ملغي' },
+              ],
+            },
+          ]}
+        />
         <DataTable
-          rows={data.orders || []}
+          rows={filteredOrders}
+          searchable={false}
           columns={[
             { key: 'no', header: 'رقم PO', render: (r) => <span className="font-num font-bold">{r.po_no}</span> },
             { key: 'sup', header: 'المورد / المستودع', render: (r) => <div><div className="font-bold">{r.supplier_name}</div><div className="text-[10px] opacity-60">{r.warehouse_name_ar}</div></div> },
@@ -195,7 +233,9 @@ export function PurchasingView() {
             },
           ]}
         />
-      )}
+        </div>
+        );
+      })()}
 
       {tab === 'prs' && data && (
         <DataTable

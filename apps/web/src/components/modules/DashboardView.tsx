@@ -12,7 +12,7 @@ import {
   Tooltip,
 } from 'recharts';
 import { useApp } from '../AppContext';
-import { DeptBadge, FullFrameImage, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge } from '../ui';
+import { DeptBadge, FullFrameImage, KpiCard, SectionFilterBar, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge, matchesAnyField } from '../ui';
 import { Icon3D, type Icon3DName } from '../Icons3D';
 import { WORLD_MAP, getWorldTitle } from '@/lib/worlds';
 import { assetUrl } from '@/lib/static-preview';
@@ -150,6 +150,8 @@ export function DashboardView() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [pulseQuery, setPulseQuery] = useState('');
+  const [pulsePanel, setPulsePanel] = useState<'all' | 'orders' | 'alerts' | 'invoices'>('all');
   const [chartView, setChartView] = useState<'rev_profit' | 'rev_cogs'>('rev_profit');
   const [mixMetric, setMixMetric] = useState<'revenue' | 'profit'>('revenue');
   const [hoveredDept, setHoveredDept] = useState<string | null>(null);
@@ -1382,9 +1384,54 @@ export function DashboardView() {
             </SpotlightCard>
           </div>
 
+          {/* Operational Pulse Search & Filter Bar */}
+          <SectionFilterBar
+            query={pulseQuery}
+            onQueryChange={setPulseQuery}
+            placeholder={
+              isAr
+                ? 'فلتر سريع في لوحة القيادة: ابحث في أوامر التصنيع، تنبيهات النواقص والصلاحية، أو آخر الفواتير...'
+                : 'Quick dashboard filter: search manufacturing orders, stock/expiry alerts, or recent invoices...'
+            }
+            totalCount={
+              data.activeOrders.length +
+              data.lowStockItems.length +
+              data.expiryAlerts.length +
+              data.recentInvoices.length
+            }
+            filteredCount={
+              (pulsePanel === 'all' || pulsePanel === 'orders'
+                ? data.activeOrders.filter((mo) => matchesAnyField([mo.order_no, mo.formula_name_ar, mo.department, mo.status], pulseQuery)).length
+                : 0) +
+              (pulsePanel === 'all' || pulsePanel === 'alerts'
+                ? data.lowStockItems.filter((it) => matchesAnyField([it.code, it.name_ar, it.department, it.uom_code], pulseQuery)).length +
+                  data.expiryAlerts.filter((ex) => matchesAnyField([ex.lot_number, ex.name_ar, ex.code, ex.expiry_date], pulseQuery)).length
+                : 0) +
+              (pulsePanel === 'all' || pulsePanel === 'invoices'
+                ? data.recentInvoices.filter((inv) => matchesAnyField([inv.invoice_no, inv.partner_name, inv.status, inv.total], pulseQuery)).length
+                : 0)
+            }
+            countLabel={isAr ? 'عنصر' : 'items'}
+            filters={[
+              {
+                id: 'dash-pulse-panel',
+                label: isAr ? 'اللوحة' : 'Panel',
+                value: pulsePanel,
+                onChange: (v) => setPulsePanel(v as typeof pulsePanel),
+                options: [
+                  { value: 'all', label: isAr ? 'كل اللوحات (3)' : 'All panels (3)' },
+                  { value: 'orders', label: isAr ? 'خط التصنيع والأوامر' : 'Manufacturing' },
+                  { value: 'alerts', label: isAr ? 'النواقص والصلاحية' : 'Stock & Expiry' },
+                  { value: 'invoices', label: isAr ? 'أحدث الفواتير' : 'Recent Invoices' },
+                ],
+              },
+            ]}
+          />
+
           {/* Operational Pulse Feed (3 Harmonized Executive Columns) */}
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
+          <div className={`grid grid-cols-1 gap-5 items-stretch ${pulsePanel === 'all' ? 'xl:grid-cols-3' : 'xl:grid-cols-1'}`}>
             {/* 1. Manufacturing Pipeline */}
+            {(pulsePanel === 'all' || pulsePanel === 'orders') && (
             <SpotlightCard
               spotColor="var(--dept-manufacturing)"
               className="p-5 sm:p-6 flex flex-col gap-4"
@@ -1465,7 +1512,9 @@ export function DashboardView() {
                     </p>
                   </div>
                 ) : (
-                  data.activeOrders.map((mo, idx) => {
+                  data.activeOrders
+                    .filter((mo) => matchesAnyField([mo.order_no, mo.formula_name_ar, mo.department, mo.status], pulseQuery))
+                    .map((mo, idx) => {
                     const isDone = mo.status === 'completed';
                     const pct = isDone
                       ? 100
@@ -1584,8 +1633,10 @@ export function DashboardView() {
                 )}
               </div>
             </SpotlightCard>
+            )}
 
             {/* 2. Stock & Expiry Radar */}
+            {(pulsePanel === 'all' || pulsePanel === 'alerts') && (
             <SpotlightCard
               spotColor="#f59e0b"
               className="p-5 sm:p-6 flex flex-col gap-4"
@@ -1665,7 +1716,9 @@ export function DashboardView() {
                       </span>
                       <span className="font-num">{data.lowStockItems.length}</span>
                     </div>
-                    {data.lowStockItems.map((it) => {
+                    {data.lowStockItems
+                      .filter((it) => matchesAnyField([it.code, it.name_ar, it.department, it.uom_code], pulseQuery))
+                      .map((it) => {
                       const avail = Number(it.available) || 0;
                       const min = Math.max(0.01, Number(it.min_stock) || 0);
                       const ratio = Math.min(100, Math.max(6, Math.round((avail / min) * 100)));
@@ -1755,7 +1808,9 @@ export function DashboardView() {
                       </span>
                       <span className="font-num">{data.expiryAlerts.length}</span>
                     </div>
-                    {data.expiryAlerts.map((ex) => {
+                    {data.expiryAlerts
+                      .filter((ex) => matchesAnyField([ex.lot_number, ex.name_ar, ex.code, ex.expiry_date], pulseQuery))
+                      .map((ex) => {
                       const dLeft = daysUntilExpiry(ex.expiry_date);
                       const dLabel =
                         dLeft === null
@@ -1840,8 +1895,10 @@ export function DashboardView() {
                 )}
               </div>
             </SpotlightCard>
+            )}
 
             {/* 3. Recent Posted Invoices */}
+            {(pulsePanel === 'all' || pulsePanel === 'invoices') && (
             <SpotlightCard
               spotColor="var(--accent)"
               className="p-5 sm:p-6 flex flex-col gap-4"
@@ -1906,7 +1963,9 @@ export function DashboardView() {
                     </p>
                   </div>
                 ) : (
-                  data.recentInvoices.map((inv, idx) => {
+                  data.recentInvoices
+                    .filter((inv) => matchesAnyField([inv.invoice_no, inv.partner_name, inv.status, inv.total], pulseQuery))
+                    .map((inv, idx) => {
                     const st = (inv.status || '').toLowerCase();
                     const isPaid = st === 'paid';
                     const stripeColor = isPaid ? '#10b981' : st === 'partial' ? '#f59e0b' : '#0284c7';
@@ -1985,6 +2044,7 @@ export function DashboardView() {
                 )}
               </div>
             </SpotlightCard>
+            )}
           </div>
         </>
       ) : null}

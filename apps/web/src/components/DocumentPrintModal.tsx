@@ -16,6 +16,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { BravoSelect } from './ui';
 import {
   clearPrintHostFallback,
   DEFAULT_PRINT_PROFILE,
@@ -434,19 +435,18 @@ export function DocumentPrintModal() {
               </button>
             </div>
 
-            {/* Stamp Selector */}
-            <select
+            {/* Stamp Selector — Unified Solid BravoSelect */}
+            <BravoSelect
               value={stamp}
-              onChange={(e) => setStamp(e.target.value as PrintCopyStamp)}
+              onValueChange={(val) => setStamp(val as PrintCopyStamp)}
               aria-label={isAr ? 'علامة النسخة' : 'Copy Stamp'}
-              className="bravo-input rounded-lg px-2 py-1 text-[11px] font-bold h-7"
-            >
-              {ALL_STAMPS.map((st) => (
-                <option key={st || 'none'} value={st}>
-                  {isAr ? STAMP_LABELS[st].ar : STAMP_LABELS[st].en}
-                </option>
-              ))}
-            </select>
+              className="bravo-input rounded-lg px-2.5 text-[11px] font-bold h-8 min-w-[128px]"
+              menuMinWidth={190}
+              options={ALL_STAMPS.map((st) => ({
+                value: st,
+                label: isAr ? STAMP_LABELS[st].ar : STAMP_LABELS[st].en,
+              }))}
+            />
 
             {/* Optional Hide Prices Toggle (Delivery Note Mode!) */}
             {doc.supportsPriceToggle && (

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
-import { KpiCard, SectionHeader, StatusBadge } from '../ui';
+import { KpiCard, SectionFilterBar, SectionHeader, StatusBadge, matchesAnyField } from '../ui';
 
 export function SyncCenterView() {
   const {
@@ -25,6 +25,8 @@ export function SyncCenterView() {
     tenantSwitchCounter,
   } = useApp();
 
+  const [syncQuery, setSyncQuery] = useState('');
+  const [syncStatusFilter, setSyncStatusFilter] = useState('all');
   const [serverData, setServerData] = useState<{
     summary: { totalOperations: number; pendingConflicts: number; duplicatesPrevented: number };
     conflicts: {
@@ -279,41 +281,83 @@ export function SyncCenterView() {
         </div>
       )}
 
-      {/* Local Queue + Server Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-        <div className="bravo-card p-4 space-y-2">
-          <h4 className="font-extrabold">قائمة الانتظار المحلية (Browser Offline Queue)</h4>
-          {offlineQueue.length === 0 ? (
-            <p className="py-6 text-center opacity-60">القائمة فارغة — اضغط &quot;إضافة عملية لقائمة الانتظار&quot; للتجربة</p>
-          ) : (
-            offlineQueue.slice(0, 10).map((q) => (
-              <div key={q.operationId} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
-                <div>
-                  <span className="font-bold">{q.entityType}.{q.action}</span>
-                  <div className="font-num text-[10px] opacity-60">{q.label} · {q.operationId.slice(0, 14)}…</div>
-                </div>
-                <StatusBadge status={q.status === 'synced' ? 'approved' : q.status} label={q.status} />
-              </div>
-            ))
-          )}
-        </div>
-        <div className="bravo-card p-4 space-y-2">
-          <h4 className="font-extrabold">سجل المزامنة بالسيرفر (Idempotent Log)</h4>
-          {!serverData || serverData.operations.length === 0 ? (
-            <p className="py-6 text-center opacity-60">لا توجد عمليات مزامنة مسجلة بعد</p>
-          ) : (
-            serverData.operations.slice(0, 10).map((op) => (
-              <div key={op.operation_id} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
-                <div>
-                  <span className="font-bold">{op.entity_type}.{op.action}</span>
-                  <div className="font-num text-[10px] opacity-60">{op.device_id} · {op.result_message}</div>
-                </div>
-                <StatusBadge status={op.status === 'applied' ? 'approved' : op.status} label={op.status} />
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+      {/* Search & Filter Bar for Offline Queue & Server Log */}
+      {(() => {
+        const filteredQueue = offlineQueue.filter((q) => {
+          if (syncStatusFilter !== 'all' && q.status !== syncStatusFilter) return false;
+          return matchesAnyField([q.entityType, q.action, q.label, q.operationId, q.status], syncQuery);
+        });
+        const filteredOps = (serverData?.operations || []).filter((op) => {
+          if (syncStatusFilter !== 'all' && op.status !== syncStatusFilter) return false;
+          return matchesAnyField([op.entity_type, op.action, op.device_id, op.result_message, op.operation_id, op.status], syncQuery);
+        });
+        return (
+        <>
+          <SectionFilterBar
+            query={syncQuery}
+            onQueryChange={setSyncQuery}
+            placeholder="ابحث في طابور الأوفلاين أو سجل المزامنة بالكيان، الجهاز، رقم العملية أو النتيجة..."
+            totalCount={offlineQueue.length + (serverData?.operations.length ?? 0)}
+            filteredCount={filteredQueue.length + filteredOps.length}
+            countLabel="عملية"
+            filters={[
+              {
+                id: 'sync-status',
+                label: 'الحالة',
+                value: syncStatusFilter,
+                onChange: setSyncStatusFilter,
+                options: [
+                  { value: 'all', label: 'كل الحالات' },
+                  { value: 'pending', label: 'قيد الانتظار' },
+                  { value: 'synced', label: 'تمت المزامنة' },
+                  { value: 'applied', label: 'مطبق بالسيرفر' },
+                  { value: 'conflict', label: 'تعارض' },
+                  { value: 'failed', label: 'فشل' },
+                ],
+              },
+            ]}
+          />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div className="bravo-card p-4 space-y-2">
+              <h4 className="font-extrabold">قائمة الانتظار المحلية (Browser Offline Queue)</h4>
+              {filteredQueue.length === 0 ? (
+                <p className="py-6 text-center opacity-60">
+                  {offlineQueue.length === 0 ? 'القائمة فارغة — اضغط "إضافة عملية لقائمة الانتظار" للتجربة' : 'لا توجد عمليات مطابقة للبحث'}
+                </p>
+              ) : (
+                filteredQueue.slice(0, 15).map((q) => (
+                  <div key={q.operationId} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
+                    <div>
+                      <span className="font-bold">{q.entityType}.{q.action}</span>
+                      <div className="font-num text-[10px] opacity-60">{q.label} · {q.operationId.slice(0, 14)}…</div>
+                    </div>
+                    <StatusBadge status={q.status === 'synced' ? 'approved' : q.status} label={q.status} />
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="bravo-card p-4 space-y-2">
+              <h4 className="font-extrabold">سجل المزامنة بالسيرفر (Idempotent Log)</h4>
+              {filteredOps.length === 0 ? (
+                <p className="py-6 text-center opacity-60">
+                  {!serverData || serverData.operations.length === 0 ? 'لا توجد عمليات مزامنة مسجلة بعد' : 'لا توجد سجلات مطابقة للبحث'}
+                </p>
+              ) : (
+                filteredOps.slice(0, 15).map((op) => (
+                  <div key={op.operation_id} className="rounded-lg px-3 py-2 flex justify-between items-center" style={{ background: 'var(--bg-elevated)' }}>
+                    <div>
+                      <span className="font-bold">{op.entity_type}.{op.action}</span>
+                      <div className="font-num text-[10px] opacity-60">{op.device_id} · {op.result_message}</div>
+                    </div>
+                    <StatusBadge status={op.status === 'applied' ? 'approved' : op.status} label={op.status} />
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+        );
+      })()}
     </div>
   );
 }

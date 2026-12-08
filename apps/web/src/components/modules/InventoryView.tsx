@@ -13,9 +13,11 @@ import {
   Modal,
   QuickEditModal,
   RowActionButtons,
+  SectionFilterBar,
   SectionHeader,
   SegmentedTabs,
   ServerPaginationBar,
+  matchesAnyField,
   StatusBadge,
   ViewToggle,
   ZoomableThumb,
@@ -36,6 +38,9 @@ export function InventoryView() {
   const [tab, setTab] = useState<'items' | 'batches' | 'movements' | 'converter'>('items');
   const [deptFilter, setDeptFilter] = useState(activeWorld || 'all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [stockFilter, setStockFilter] = useState('all');
+  const [policyFilter, setPolicyFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [itemPage, setItemPage] = useState(1);
   const [itemLimit, setItemLimit] = useState(50);
   const [batchPage, setBatchPage] = useState(1);
@@ -256,7 +261,7 @@ export function InventoryView() {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-3">
         <SegmentedTabs
           layoutId="inventory-tabs"
           value={tab}
@@ -269,36 +274,98 @@ export function InventoryView() {
           ]}
         />
 
-        {tab === 'items' && (
-          <div className="flex flex-wrap gap-2">
-            {!activeWorld && (
-              <BravoSelect value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
-                <option value="all">كل الأقسام</option>
-                <option value="detergents">المنظفات</option>
-                <option value="cosmetics">التجميل</option>
-                <option value="perfumes">العطور</option>
-              </BravoSelect>
-            )}
-            <BravoSelect value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bravo-input px-2.5 py-1.5 text-xs">
-              <option value="all">كل الأنواع</option>
-              <option value="raw_material">مواد خام</option>
-              <option value="chemical">كيماويات</option>
-              <option value="oil">زيوت</option>
-              <option value="fragrance">عطور مركزة</option>
-              <option value="bottle">عبوات وزجاجات</option>
-              <option value="label">استيكرات</option>
-              <option value="carton">كراتين</option>
-              <option value="finished_good">منتجات نهائية</option>
-            </BravoSelect>
-          </div>
+        {tab === 'items' && data && (
+          <SectionFilterBar
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            placeholder="ابحث بالكود أو اسم الصنف (عربي / إنجليزي) أو الباركود أو الوحدة..."
+            totalCount={data.items.length}
+            filteredCount={
+              data.items.filter((it) => {
+                if (stockFilter === 'low' && !it.is_low_stock) return false;
+                if (stockFilter === 'ok' && it.is_low_stock) return false;
+                if (policyFilter !== 'all' && it.allocation_policy !== policyFilter) return false;
+                return matchesAnyField([it.code, it.name_ar, it.name_en, it.item_type, it.department, it.uom_code, it.allocation_policy], searchQuery);
+              }).length
+            }
+            countLabel="صنف"
+            filters={[
+              ...(!activeWorld
+                ? [
+                    {
+                      id: 'inv-dept',
+                      label: 'القسم',
+                      value: deptFilter,
+                      onChange: setDeptFilter,
+                      options: [
+                        { value: 'all', label: 'كل الأقسام' },
+                        { value: 'detergents', label: 'المنظفات' },
+                        { value: 'cosmetics', label: 'التجميل' },
+                        { value: 'perfumes', label: 'العطور' },
+                      ],
+                    },
+                  ]
+                : []),
+              {
+                id: 'inv-type',
+                label: 'النوع',
+                value: typeFilter,
+                onChange: setTypeFilter,
+                options: [
+                  { value: 'all', label: 'كل الأنواع' },
+                  { value: 'raw_material', label: 'مواد خام' },
+                  { value: 'chemical', label: 'كيماويات' },
+                  { value: 'oil', label: 'زيوت' },
+                  { value: 'fragrance', label: 'عطور مركزة' },
+                  { value: 'bottle', label: 'عبوات وزجاجات' },
+                  { value: 'label', label: 'استيكرات' },
+                  { value: 'carton', label: 'كراتين' },
+                  { value: 'finished_good', label: 'منتجات نهائية' },
+                ],
+              },
+              {
+                id: 'inv-stock',
+                label: 'حالة المخزون',
+                value: stockFilter,
+                onChange: setStockFilter,
+                options: [
+                  { value: 'all', label: 'كل الأرصدة' },
+                  { value: 'low', label: 'نقص مخزون فقط' },
+                  { value: 'ok', label: 'متوفر (آمن)' },
+                ],
+              },
+              {
+                id: 'inv-policy',
+                label: 'السياسة',
+                value: policyFilter,
+                onChange: setPolicyFilter,
+                options: [
+                  { value: 'all', label: 'كل السياسات' },
+                  { value: 'FEFO', label: 'FEFO (الأقرب صلاحية)' },
+                  { value: 'FIFO', label: 'FIFO (الأول دخولاً)' },
+                ],
+              },
+            ]}
+          />
         )}
       </div>
 
       {/* Tab Content */}
-      {tab === 'items' && data && (
-        viewMode === 'grid' ? (
+      {tab === 'items' && data && (() => {
+        const filteredItems = data.items.filter((it) => {
+          if (stockFilter === 'low' && !it.is_low_stock) return false;
+          if (stockFilter === 'ok' && it.is_low_stock) return false;
+          if (policyFilter !== 'all' && it.allocation_policy !== policyFilter) return false;
+          return matchesAnyField([it.code, it.name_ar, it.name_en, it.item_type, it.department, it.uom_code, it.allocation_policy], searchQuery);
+        });
+        return viewMode === 'grid' ? (
+          filteredItems.length === 0 ? (
+            <div className="bravo-card py-12 px-6 text-center text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+              لا توجد أصناف مطابقة لفلتر البحث الحالي
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-            {data.items.map((it) => (
+            {filteredItems.map((it) => (
               <div key={it.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                   <FullFrameImage
@@ -352,9 +419,11 @@ export function InventoryView() {
               </div>
             ))}
           </div>
+          )
         ) : (
           <DataTable
-            rows={data.items}
+            rows={filteredItems}
+            searchable={false}
             enablePrint
             columns={[
               { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url || `/images/dept-${r.department || 'detergents'}.jpg`} alt={r.name_ar} /> },
@@ -394,8 +463,8 @@ export function InventoryView() {
               },
             ]}
           />
-        )
-      )}
+        );
+      })()}
 
       {tab === 'items' && data?.pagination?.items && (
         <ServerPaginationBar

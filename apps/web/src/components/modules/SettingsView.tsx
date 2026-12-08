@@ -20,7 +20,7 @@ import {
 import { useApp, type NavSectionId, type SettingsTabId } from '../AppContext';
 import { UnitsPackagingStudio } from './UnitsPackagingStudio';
 import { NetworkHubPanel } from './NetworkHubPanel';
-import { ConfirmDeleteModal, CurrencyBadge, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, CurrencyBadge, DataTable, Modal, QuickEditModal, RowActionButtons, SectionFilterBar, SectionHeader, SegmentedTabs, StatusBadge, BravoSelect, matchesAnyField } from '../ui';
 import { getCurrencyDef, getCurrencyName, getCurrencyRegion, getCurrencyShortLabel, getCurrencyVisual } from '@/lib/currency-meta';
 import {
   DEFAULT_FONT_SCALE,
@@ -112,6 +112,10 @@ export function SettingsView() {
   const [convAmt, setConvAmt] = useState('100');
   const [convFrom, setConvFrom] = useState('USD');
   const [convTo, setConvTo] = useState('EGP');
+  const [fxQuery, setFxQuery] = useState('');
+  const [fxRegion, setFxRegion] = useState('all');
+  const [specQuery, setSpecQuery] = useState('');
+  const [specScope, setSpecScope] = useState<'active' | 'all'>('active');
 
   const loadSettings = async () => {
     try {
@@ -1197,8 +1201,34 @@ export function SettingsView() {
                   إعادة ضبط المحرك
                 </button>
               </div>
+              <SectionFilterBar
+                query={specQuery}
+                onQueryChange={setSpecQuery}
+                placeholder="ابحث في الإعدادات (الاسم العربي، الإنجليزي، أو المفتاح)..."
+                totalCount={(specScope === 'all' || specQuery.trim() ? specs : specs.filter((s) => s.engine === activeEngine)).length}
+                filteredCount={
+                  specs
+                    .filter((s) => (specScope === 'all' || specQuery.trim() ? true : s.engine === activeEngine))
+                    .filter((s) => matchesAnyField([s.labelAr, s.labelEn, s.key, s.engine, `${s.engine}.${s.key}`], specQuery))
+                    .length
+                }
+                countLabel="إعداد"
+                filters={[
+                  {
+                    id: 'spec-scope',
+                    label: 'نطاق البحث',
+                    value: specScope,
+                    onChange: (v) => setSpecScope(v as 'active' | 'all'),
+                    options: [
+                      { value: 'active', label: 'المحرك الحالي فقط' },
+                      { value: 'all', label: 'كل المحركات (10)' },
+                    ],
+                  },
+                ]}
+              />
               {specs
-                .filter((s) => s.engine === activeEngine)
+                .filter((s) => (specScope === 'all' || specQuery.trim() ? true : s.engine === activeEngine))
+                .filter((s) => matchesAnyField([s.labelAr, s.labelEn, s.key, s.engine, `${s.engine}.${s.key}`], specQuery))
                 .map((s) => {
                   const fullKey = `${s.engine}.${s.key}`;
                   const entry = values[fullKey];
@@ -1776,8 +1806,47 @@ export function SettingsView() {
                 عدّل سعر أي عملة مقابل الدولار لتتحدّث كل الأسعار المتقاطعة تلقائيًا في قاعدة البيانات وسجل النظام المركزي
               </span>
             </div>
+            <SectionFilterBar
+              query={fxQuery}
+              onQueryChange={setFxQuery}
+              placeholder="ابحث بالعملة (EGP، SAR، USD، جنيه، ريال، يورو، درهم)..."
+              totalCount={WORLD_CURRENCIES.length}
+              filteredCount={
+                WORLD_CURRENCIES.filter((c) => {
+                  const reg = getCurrencyRegion(c.code, 'ar');
+                  if (fxRegion !== 'all' && reg !== fxRegion) return false;
+                  return matchesAnyField(
+                    [c.code, c.symbol, c.nameAr, c.nameEn, reg, getCurrencyName(c.code, 'ar'), getCurrencyName(c.code, 'en')],
+                    fxQuery
+                  );
+                }).length
+              }
+              countLabel="عملة"
+              filters={[
+                {
+                  id: 'fx-region',
+                  label: 'المنطقة',
+                  value: fxRegion,
+                  onChange: setFxRegion,
+                  options: [
+                    { value: 'all', label: 'كل المناطق' },
+                    ...Array.from(new Set(WORLD_CURRENCIES.map((c) => getCurrencyRegion(c.code, 'ar')))).map((reg) => ({
+                      value: reg,
+                      label: reg,
+                    })),
+                  ],
+                },
+              ]}
+            />
             <div className="bravo-fx-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {WORLD_CURRENCIES.map((c) => {
+              {WORLD_CURRENCIES.filter((c) => {
+                const reg = getCurrencyRegion(c.code, 'ar');
+                if (fxRegion !== 'all' && reg !== fxRegion) return false;
+                return matchesAnyField(
+                  [c.code, c.symbol, c.nameAr, c.nameEn, reg, getCurrencyName(c.code, 'ar'), getCurrencyName(c.code, 'en')],
+                  fxQuery
+                );
+              }).map((c) => {
                 const isCur = c.code === activeCurrency;
                 const isBase = c.code === (user?.baseCurrency || 'EGP');
                 const vis = getCurrencyVisual(c.code);

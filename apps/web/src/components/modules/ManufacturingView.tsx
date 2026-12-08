@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getQualityTierLabel } from '@bravo/core/client';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { buildManufacturingOrderBundle, deptLabel } from '@/lib/document-templates';
-import { ConfirmDeleteModal, DataTable, DeptBadge, Modal, QualityTierBadge, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, ViewToggle, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, Modal, QualityTierBadge, QuickEditModal, RowActionButtons, SectionFilterBar, SectionHeader, StatusBadge, ViewToggle, BravoSelect, matchesAnyField } from '../ui';
 
 interface MoRow {
   id: string; order_no: string; department: string; formula_code: string; formula_name_ar: string;
@@ -22,6 +22,9 @@ const sumStr = (...vals: (string | number | null | undefined)[]) =>
 export function ManufacturingView() {
   const { apiFetch, openPrintPreview, user, activeCurrency, locale, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, containerUnits, openSettingsTab, toast, viewModes, tenantSwitchCounter, activeWorld } = useApp();
   const [orders, setOrders] = useState<MoRow[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('all');
   const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
   const [fgItems, setFgItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
@@ -152,6 +155,16 @@ export function ManufacturingView() {
   };
 
   const statusOrder = String(detail?.order?.status || '');
+  const filteredOrders = useMemo(() => {
+    return orders.filter((mo) => {
+      if (statusFilter !== 'all' && mo.status !== statusFilter) return false;
+      if (!activeWorld && deptFilter !== 'all' && mo.department !== deptFilter) return false;
+      return matchesAnyField(
+        [mo.order_no, mo.formula_name_ar, mo.formula_code, mo.output_lot_number, mo.department, mo.status],
+        searchQuery
+      );
+    });
+  }, [orders, searchQuery, statusFilter, deptFilter, activeWorld]);
 
   return (
     <div className="space-y-5">
@@ -170,9 +183,55 @@ export function ManufacturingView() {
         }
       />
 
+      <SectionFilterBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        placeholder={locale === 'ar' ? 'ابحث برقم أمر التصنيع، اسم التركيبة، الكود أو رقم التشغيلة...' : 'Search MO number, formula, code, or lot...'}
+        totalCount={orders.length}
+        filteredCount={filteredOrders.length}
+        countLabel={locale === 'ar' ? 'أمر' : 'orders'}
+        filters={[
+          ...(!activeWorld
+            ? [
+                {
+                  id: 'mo-dept',
+                  label: 'القسم',
+                  value: deptFilter,
+                  onChange: setDeptFilter,
+                  options: [
+                    { value: 'all', label: 'كل الأقسام' },
+                    { value: 'detergents', label: 'المنظفات' },
+                    { value: 'cosmetics', label: 'التجميل' },
+                    { value: 'perfumes', label: 'العطور' },
+                  ],
+                },
+              ]
+            : []),
+          {
+            id: 'mo-status',
+            label: 'الحالة',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'كل الحالات' },
+              { value: 'planned', label: 'مخطط' },
+              { value: 'reserved', label: 'محجوز الخامات' },
+              { value: 'in_progress', label: 'قيد التشغيل' },
+              { value: 'completed', label: 'مكتمل' },
+              { value: 'cancelled', label: 'ملغي' },
+            ],
+          },
+        ]}
+      />
+
       {viewMode === 'grid' ? (
+        filteredOrders.length === 0 ? (
+          <div className="bravo-card py-12 px-6 text-center text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+            لا توجد أوامر تصنيع مطابقة لفلتر البحث الحالي
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {orders.map((mo) => {
+          {filteredOrders.map((mo) => {
             const plannedTot = sumStr(mo.planned_raw_cost, mo.planned_pkg_cost, mo.planned_overhead);
             return (
               <div key={mo.id} className="bravo-card bravo-card-interactive p-4 space-y-3">
@@ -209,9 +268,11 @@ export function ManufacturingView() {
             );
           })}
         </div>
+        )
       ) : (
         <DataTable
-          rows={orders}
+          rows={filteredOrders}
+          searchable={false}
           enablePrint
           columns={[
             { key: 'no', header: 'رقم الأمر', sortValue: (r) => r.order_no, render: (r) => <span className="font-num font-extrabold">{r.order_no}</span> },

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { buildQcCertificateBundle, deptLabel } from '@/lib/document-templates';
-import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, Modal, QuickEditModal, RowActionButtons, SectionFilterBar, SectionHeader, StatusBadge, BravoSelect, matchesAnyField } from '../ui';
 
 interface QcRow {
   id: string; inspection_no: string; inspection_type: string; item_code: string | null; item_name_ar: string | null;
@@ -16,6 +16,9 @@ interface QcRow {
 export function QcView() {
   const { apiFetch, downloadExport, openPrintPreview, user, activeWorld, activeCurrency, locale, fmtMoneyText, fmtNum, toast, tenantSwitchCounter } = useApp();
   const [rows, setRows] = useState<QcRow[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [batches, setBatches] = useState<{ id: string; lot_number: string; item_id: string; item_name_ar: string; status: string }[]>([]);
   const [newOpen, setNewOpen] = useState(false);
   const [editRow, setEditRow] = useState<QcRow | null>(null);
@@ -95,6 +98,26 @@ export function QcView() {
     }
   };
 
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
+      if (typeFilter !== 'all' && r.inspection_type !== typeFilter) return false;
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      return matchesAnyField(
+        [
+          r.inspection_no,
+          r.item_name_ar,
+          r.mo_no,
+          r.lot_number,
+          r.batch_status,
+          r.notes,
+          r.status,
+          ...(r.parameters || []).map((p) => `${p.name} ${p.actual ?? p.measured ?? ''}`),
+        ],
+        searchQuery
+      );
+    });
+  }, [rows, searchQuery, typeFilter, statusFilter]);
+
   return (
     <div className="space-y-5">
       <SectionHeader
@@ -114,8 +137,46 @@ export function QcView() {
         }
       />
 
+      <SectionFilterBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        placeholder="ابحث برقم الفحص، الصنف، رقم التشغيلة، أمر التصنيع أو معايير المختبر..."
+        totalCount={rows.length}
+        filteredCount={filteredRows.length}
+        countLabel="فحص"
+        filters={[
+          {
+            id: 'qc-type',
+            label: 'المرحلة',
+            value: typeFilter,
+            onChange: setTypeFilter,
+            options: [
+              { value: 'all', label: 'كل المراحل' },
+              { value: 'incoming', label: 'وارد خامات' },
+              { value: 'in_process', label: 'أثناء التشغيل' },
+              { value: 'final', label: 'منتج نهائي' },
+            ],
+          },
+          {
+            id: 'qc-status',
+            label: 'القرار',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            options: [
+              { value: 'all', label: 'كل الحالات' },
+              { value: 'pending', label: 'قيد الفحص' },
+              { value: 'passed', label: 'معتمد / مطابق' },
+              { value: 'approved', label: 'معتمد' },
+              { value: 'failed', label: 'مرفوض' },
+              { value: 'quarantined', label: 'معزول (حجر)' },
+            ],
+          },
+        ]}
+      />
+
       <DataTable
-        rows={rows}
+        rows={filteredRows}
+        searchable={false}
         enablePrint
         columns={[
           { key: 'no', header: 'رقم الفحص', render: (r) => <span className="font-num font-bold">{r.inspection_no}</span> },

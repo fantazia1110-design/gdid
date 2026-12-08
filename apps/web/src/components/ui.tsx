@@ -18,6 +18,32 @@ import {
 } from 'lucide-react';
 import { useApp } from './AppContext';
 import { matchesDigitAgnostic } from '@/lib/numeral-engine';
+
+/** Normalize Arabic letters (alef/teh/yaa/diacritics) for forgiving instant search */
+function normalizeArabicSearchText(input: string): string {
+  return input
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي');
+}
+
+/** Digit-agnostic + Arabic-normalized instant search matcher exported for ALL views */
+export function matchesSmartSearch(haystack: unknown, query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  if (haystack === null || haystack === undefined) return false;
+  const text = String(haystack);
+  if (!text) return false;
+  if (matchesDigitAgnostic(text, q)) return true;
+  return matchesDigitAgnostic(normalizeArabicSearchText(text), normalizeArabicSearchText(q));
+}
+
+export function matchesAnyField(fields: unknown[], query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  return fields.some((f) => matchesSmartSearch(f, q));
+}
 import { FORMULATION_QUALITY_TIERS, normalizeQualityTier, type FormulationQualityTier } from '@bravo/core/client';
 import { assetUrl } from '@/lib/static-preview';
 import { Icon3D, type Icon3DName } from './Icons3D';
@@ -983,14 +1009,12 @@ export function QualityTierSelector({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.flipUp ? 4 : -4, scale: 0.98 }}
                 transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="bravo-popover fixed z-[9999] rounded-2xl border p-2 space-y-1.5 shadow-2xl"
+                className="bravo-popover fixed z-[9999] p-2 space-y-1.5"
                 style={{
                   top: pos.top,
                   left: pos.left,
                   width: pos.width,
                   transform: pos.flipUp ? 'translateY(-100%)' : undefined,
-                  borderColor: 'var(--border-medium)',
-                  background: 'var(--bg-surface)',
                 }}
               >
                 <div
@@ -1173,8 +1197,8 @@ export function QualityTierFilterDropdown({
           className="font-num inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[10px] font-black"
           style={
             activeVis
-              ? { background: 'rgba(0,0,0,0.25)', color: '#ffffff' }
-              : { background: 'var(--bg-elevated)', color: 'var(--text-secondary)' }
+              ? { background: '#0f172a', color: '#ffffff' }
+              : { background: 'var(--bg-elevated)', color: 'var(--text-primary)' }
           }
         >
           {fmtNum(counts[value], 0)}
@@ -1193,14 +1217,12 @@ export function QualityTierFilterDropdown({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.flipUp ? 4 : -4, scale: 0.98 }}
                 transition={{ duration: 0.15, ease: 'easeOut' }}
-                className="bravo-popover fixed z-[9999] rounded-2xl border p-1.5 space-y-1 shadow-2xl"
+                className="bravo-popover fixed z-[9999] p-1.5 space-y-1"
                 style={{
                   top: pos.top,
                   left: pos.left,
                   width: pos.width,
                   transform: pos.flipUp ? 'translateY(-100%)' : undefined,
-                  borderColor: 'var(--border-medium)',
-                  background: 'var(--bg-surface)',
                 }}
               >
                 {/* All Tiers option */}
@@ -1546,16 +1568,16 @@ export function BravoSelect({
     [options, strValue]
   );
 
-  const showSearch = searchable !== undefined ? searchable : options.length >= 6;
+  const showSearch = searchable !== undefined ? searchable : options.length >= 4;
 
   const filtered = useMemo(() => {
     const q = query.trim();
     if (!q) return options;
     return options.filter(
       (o) =>
-        matchesDigitAgnostic(o.label, q) ||
-        matchesDigitAgnostic(o.value, q) ||
-        (o.hint && matchesDigitAgnostic(o.hint, q))
+        matchesSmartSearch(o.label, q) ||
+        matchesSmartSearch(o.value, q) ||
+        (o.hint && matchesSmartSearch(o.hint, q))
     );
   }, [options, query]);
 
@@ -1784,10 +1806,9 @@ export function BravoSelect({
             {displayLabel}
           </span>
         </span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          style={{ color: open ? 'var(--accent-bright)' : 'var(--text-muted)' }}
-        />
+        <span className="bravo-select-chevron" aria-hidden="true">
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </span>
       </button>
 
       {mounted &&
@@ -1804,7 +1825,7 @@ export function BravoSelect({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.openUp ? 4 : -4, scale: 0.97 }}
                 transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                className="bravo-popover fixed z-[140] p-1.5 no-print"
+                className="bravo-popover fixed z-[160] p-2 no-print"
                 style={{
                   position: 'fixed',
                   ...(pos.openUp ? { bottom: pos.bottom } : { top: pos.top }),
@@ -1815,9 +1836,9 @@ export function BravoSelect({
               >
                 {showSearch && (
                   <div
-                    className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 mb-1.5"
+                    className="flex items-center gap-2 rounded-xl border px-2.5 py-1.5 mb-2"
                     style={{
-                      background: 'var(--bg-elevated)',
+                      background: 'var(--bg-elevated-2)',
                       borderColor: 'var(--border-medium)',
                     }}
                   >
@@ -1831,7 +1852,7 @@ export function BravoSelect({
                         setHiIdx(0);
                       }}
                       placeholder={searchPlaceholder || (isAr ? 'بحث سريع داخل القائمة...' : 'Filter options...')}
-                      className="flex-1 min-w-0 bg-transparent text-xs font-semibold outline-none"
+                      className="flex-1 min-w-0 bg-transparent text-xs font-bold outline-none"
                       style={{ color: 'var(--text-primary)' }}
                     />
                     {query ? (
@@ -1842,17 +1863,16 @@ export function BravoSelect({
                           setHiIdx(0);
                           searchRef.current?.focus();
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold cursor-pointer shrink-0"
-                        style={{ background: 'var(--bg-elevated-2)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
+                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold cursor-pointer shrink-0 text-white"
+                        style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#fb7185' }}
                         aria-label={isAr ? 'مسح البحث' : 'Clear search'}
                       >
-                        <Icon3D name="close" size="xs" glow={false} />
-                        <span>{isAr ? 'مسح' : 'Clear'}</span>
+                        <span>×</span>
                       </button>
                     ) : (
                       <span
-                        className="font-num rounded-md px-1.5 py-0.5 text-[10px] font-extrabold shrink-0"
-                        style={{ background: 'var(--surface-pill)', color: 'var(--text-muted)' }}
+                        className="font-num rounded-md px-1.5 py-0.5 text-[10px] font-extrabold shrink-0 text-white"
+                        style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)' }}
                       >
                         {options.length}
                       </span>
@@ -1862,13 +1882,13 @@ export function BravoSelect({
 
                 <div
                   ref={listRef}
-                  className="bravo-menu-scroll overflow-y-auto space-y-0.5 pe-0.5"
+                  className="bravo-menu-scroll overflow-y-auto space-y-1 pe-0.5"
                   style={{ maxHeight: pos.maxH }}
                 >
                   {filtered.length === 0 ? (
                     <div
-                      className="py-5 px-3 text-center text-xs font-semibold"
-                      style={{ color: 'var(--text-muted)' }}
+                      className="py-5 px-3 text-center text-xs font-bold rounded-xl border"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                     >
                       {isAr ? 'لا توجد خيارات مطابقة' : 'No matching options'}
                     </div>
@@ -1896,15 +1916,15 @@ export function BravoSelect({
                           <span className="truncate flex-1 leading-snug">{opt.label}</span>
                           {opt.hint && (
                             <span
-                              className="text-[11px] font-num font-semibold shrink-0"
-                              style={{ color: isSel ? 'rgba(255,255,255,0.92)' : 'var(--text-muted)' }}
+                              className="text-[11px] font-num font-bold shrink-0"
+                              style={{ color: isSel ? '#ffffff' : 'var(--text-secondary)' }}
                             >
                               {opt.hint}
                             </span>
                           )}
                           {isSel && (
-                            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
-                              <Check className="h-3 w-3 stroke-[2.8]" />
+                            <span className="bravo-option-check">
+                              <Check className="h-3 w-3 stroke-[3]" />
                             </span>
                           )}
                         </button>
@@ -2141,6 +2161,8 @@ export function DataTable<T extends object>({
   enablePrint,
   enableExport = true,
   exportTitle,
+  searchable = true,
+  searchPlaceholder,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -2150,10 +2172,14 @@ export function DataTable<T extends object>({
   enablePrint?: boolean;
   enableExport?: boolean;
   exportTitle?: string;
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }) {
   const { user, activeWorld, activeCurrency, locale, fmtMoneyText, fmtNum, fmtUnit, openPrintPreview, toast, activeSection } = useApp();
+  const isAr = locale === 'ar';
   const [sortKey, setSortKey] = useState<string>('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [tableQuery, setTableQuery] = useState('');
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(
     () => new Set(columns.filter((c) => c.defaultVisible === false).map((c) => c.key))
   );
@@ -2225,17 +2251,37 @@ export function DataTable<T extends object>({
 
   const visibleCols = useMemo(() => columns.filter((c) => !hiddenCols.has(c.key)), [columns, hiddenCols]);
 
+  const filteredRows = useMemo(() => {
+    const q = tableQuery.trim();
+    if (!searchable || !q) return rows;
+    return rows.filter((row) => {
+      const rec = row as Record<string, unknown>;
+      for (const val of Object.values(rec)) {
+        if (typeof val === 'string' || typeof val === 'number') {
+          if (matchesSmartSearch(val, q)) return true;
+        }
+      }
+      for (const c of columns) {
+        if (c.exportValue && matchesSmartSearch(c.exportValue(row), q)) return true;
+        if (c.sortValue && matchesSmartSearch(c.sortValue(row), q)) return true;
+        const rendered = extractReactNodeText(c.render(row));
+        if (rendered && matchesSmartSearch(rendered, q)) return true;
+      }
+      return false;
+    });
+  }, [rows, columns, tableQuery, searchable]);
+
   const sorted = useMemo(() => {
-    if (!sortKey) return rows;
+    if (!sortKey) return filteredRows;
     const col = columns.find((c) => c.key === sortKey);
-    if (!col?.sortValue) return rows;
-    return [...rows].sort((a, b) => {
+    if (!col?.sortValue) return filteredRows;
+    return [...filteredRows].sort((a, b) => {
       const av = col.sortValue!(a);
       const bv = col.sortValue!(b);
       if (typeof av === 'number' && typeof bv === 'number') return sortDir === 'asc' ? av - bv : bv - av;
       return sortDir === 'asc' ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
     });
-  }, [rows, sortKey, sortDir, columns]);
+  }, [filteredRows, sortKey, sortDir, columns]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -2267,9 +2313,64 @@ export function DataTable<T extends object>({
 
   return (
     <div className="space-y-3">
+      {/* Mobile Quick Search (<768px) */}
+      {searchable && rows.length > 0 && (
+        <div className="md:hidden print:hidden bravo-filter-bar flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Icon3D name="search" size="xs" glow={false} className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={tableQuery}
+              onChange={(e) => {
+                setTableQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder={searchPlaceholder || (isAr ? 'بحث سريع في الجدول...' : 'Quick filter table...')}
+              className="bravo-input w-full min-h-[2.1rem] h-[2.1rem] ps-8 pe-7 text-xs"
+            />
+            {tableQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTableQuery('');
+                  setPage(1);
+                }}
+                aria-label={isAr ? 'مسح البحث' : 'Clear'}
+                className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-black text-white cursor-pointer"
+                style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)' }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <span
+            className="font-num shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold text-white"
+            style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)' }}
+          >
+            {tableQuery.trim() ? `${sorted.length}/${rows.length}` : rows.length}
+          </span>
+        </div>
+      )}
+
       {/* Mobile Touch Cards (<768px) */}
       <div className="grid grid-cols-1 gap-3 md:hidden print:hidden">
-        {paged.map((row, idx) => {
+        {paged.length === 0 && tableQuery.trim() ? (
+          <div className="bravo-card py-10 px-4 flex flex-col items-center justify-center gap-2 text-center">
+            <p className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+              {isAr ? 'لا توجد نتائج مطابقة للبحث' : 'No rows match your search'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setTableQuery('');
+                setPage(1);
+              }}
+              className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1 text-[11px]"
+            >
+              {isAr ? 'عرض الكل' : 'Show all'}
+            </button>
+          </div>
+        ) : paged.map((row, idx) => {
           const rid = String((row as Record<string, unknown>).id ?? idx);
           return mobileCard ? (
             <div key={rid} className="bravo-tile-interactive rounded-[var(--radius-card)]">{mobileCard(row)}</div>
@@ -2296,17 +2397,48 @@ export function DataTable<T extends object>({
       <div className="hidden md:block print:block bravo-table-shell overflow-visible!">
         {/* Integrated Table Control Bar */}
         <div
-          className="bravo-table-bar flex items-center justify-between gap-3 text-xs no-print rounded-t-[calc(var(--radius-card)-1px)]"
+          className="bravo-table-bar flex flex-wrap items-center justify-between gap-2.5 text-xs no-print rounded-t-[calc(var(--radius-card)-1px)]"
           style={{ color: 'var(--text-muted)' }}
         >
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
             <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold text-[11px] border"
-              style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold text-[11px] border shrink-0"
+              style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
             >
-              <span className="font-num font-extrabold" style={{ color: 'var(--accent)' }}>{sorted.length}</span>
-              <span>سجل</span>
+              <span className="font-num font-black" style={{ color: 'var(--accent-bright)' }}>
+                {tableQuery.trim() ? `${sorted.length} / ${rows.length}` : sorted.length}
+              </span>
+              <span>{isAr ? 'سجل' : 'rows'}</span>
             </span>
+            {searchable && (
+              <div className="relative min-w-[180px] max-w-[310px] flex-1">
+                <Icon3D name="search" size="xs" glow={false} className="absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={tableQuery}
+                  onChange={(e) => {
+                    setTableQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={searchPlaceholder || (isAr ? 'فلتر بحث سريع في الجدول...' : 'Quick filter table...')}
+                  className="bravo-input w-full min-h-[2rem] h-[2rem] ps-8 pe-7 text-[11.5px] font-semibold"
+                />
+                {tableQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTableQuery('');
+                      setPage(1);
+                    }}
+                    aria-label={isAr ? 'مسح البحث' : 'Clear'}
+                    className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-px text-[10px] font-black text-white cursor-pointer"
+                    style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)' }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )}
             {selected.size > 0 && (
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold border border-white/15 text-white shadow-xs"
@@ -2457,7 +2589,7 @@ export function DataTable<T extends object>({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: colPos.openUp ? 4 : -4, scale: 0.96 }}
                       transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                      className="bravo-popover fixed z-[130] w-64 p-2 space-y-1.5 no-print"
+                      className="bravo-popover fixed z-[150] w-64 p-2 space-y-1.5 no-print"
                       style={{
                         position: 'fixed',
                         ...(colPos.openUp ? { bottom: colPos.bottom } : { top: colPos.top }),
@@ -2587,7 +2719,27 @@ export function DataTable<T extends object>({
               </tr>
             </thead>
             <tbody>
-              {paged.map((row, idx) => {
+              {paged.length === 0 && tableQuery.trim() ? (
+                <tr>
+                  <td colSpan={visibleCols.length + 1} className="py-10 text-center">
+                    <div className="inline-flex flex-col items-center gap-2">
+                      <span className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+                        {isAr ? `لا توجد سجلات مطابقة لـ "${tableQuery.trim()}"` : `No rows matching "${tableQuery.trim()}"`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTableQuery('');
+                          setPage(1);
+                        }}
+                        className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1 text-[11px]"
+                      >
+                        {isAr ? 'مسح فلتر البحث' : 'Clear search'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : paged.map((row, idx) => {
                 const rid = String((row as Record<string, unknown>).id ?? idx);
                 const isSel = selected.has(rid);
                 return (
@@ -3311,18 +3463,13 @@ export function QuickEditModal({
                     className="bravo-input w-full text-xs resize-y"
                   />
                 ) : f.type === 'select' ? (
-                  <select
+                  <BravoSelect
                     value={String(v ?? '')}
                     required={f.required}
-                    onChange={(e) => setVals((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    onValueChange={(val) => setVals((prev) => ({ ...prev, [f.key]: val }))}
+                    options={(f.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
                     className="bravo-input w-full text-xs"
-                  >
-                    {(f.options || []).map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 ) : (
                   <input
                     type={f.type || 'text'}
@@ -3504,3 +3651,138 @@ export function ServerPaginationBar({
     </div>
   );
 }
+
+/**
+ * Unified Solid Section Search & Filter Bar
+ * Renders a crisp opaque search input + one or more unified BravoSelect filter dropdowns
+ * + live solid match badge + one-click reset button across every section in the app.
+ */
+export interface SectionFilterConfig {
+  id: string;
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: BravoSelectOption[];
+  minWidth?: number;
+  searchable?: boolean;
+}
+
+export function SectionFilterBar({
+  query,
+  onQueryChange,
+  placeholder,
+  filters = [],
+  totalCount,
+  filteredCount,
+  countLabel,
+  onReset,
+  trailing,
+  className = '',
+}: {
+  query: string;
+  onQueryChange: (val: string) => void;
+  placeholder?: string;
+  filters?: SectionFilterConfig[];
+  totalCount?: number;
+  filteredCount?: number;
+  countLabel?: string;
+  onReset?: () => void;
+  trailing?: React.ReactNode;
+  className?: string;
+}) {
+  const { locale, fmtNum } = useApp();
+  const isAr = locale === 'ar';
+  const hasActiveFilter =
+    query.trim().length > 0 ||
+    filters.some((f) => f.value !== 'all' && f.value !== '');
+
+  const handleReset = () => {
+    onQueryChange('');
+    for (const f of filters) {
+      const def = f.options.find((o) => o.value === 'all' || o.value === '')?.value ?? f.options[0]?.value ?? 'all';
+      f.onChange(def);
+    }
+    onReset?.();
+  };
+
+  return (
+    <div className={`bravo-filter-bar flex flex-wrap items-center gap-2.5 no-print ${className}`}>
+      {/* Instant Search Input */}
+      <div className="relative flex-1 min-w-[200px]">
+        <Icon3D
+          name="search"
+          size="sm"
+          glow={false}
+          className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none"
+        />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder={placeholder || (isAr ? 'ابحث بالاسم أو الكود أو الحالة...' : 'Search by name, code, or status...')}
+          className="bravo-input w-full h-9 min-h-[2.25rem] ps-9 pe-8 text-xs font-semibold"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => onQueryChange('')}
+            aria-label={isAr ? 'مسح البحث' : 'Clear search'}
+            className="absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-black text-white cursor-pointer"
+            style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)' }}
+          >
+            ×
+          </button>
+        )}
+      </div>
+
+      {/* Unified Solid Dropdown Filters */}
+      {filters.map((f) => (
+        <div key={f.id} className="shrink-0">
+          <BravoSelect
+            value={f.value}
+            onValueChange={f.onChange}
+            options={f.options}
+            searchable={f.searchable}
+            aria-label={f.label || f.id}
+            menuMinWidth={f.minWidth ?? 190}
+            className="bravo-input h-9 px-3 text-xs font-bold min-w-[138px]"
+          />
+        </div>
+      ))}
+
+      {/* Optional Trailing Controls */}
+      {trailing}
+
+      {/* Match Count & Reset */}
+      {typeof totalCount === 'number' && typeof filteredCount === 'number' && (
+        <span
+          className="inline-flex items-center gap-1.5 rounded-xl border px-3 h-9 text-[11px] font-extrabold text-white shrink-0 shadow-xs"
+          style={{
+            background: hasActiveFilter
+              ? 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)'
+              : 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
+            borderColor: 'rgba(255,255,255,0.2)',
+          }}
+        >
+          <span className="font-num font-black">
+            {hasActiveFilter ? `${fmtNum(filteredCount, 0)} / ${fmtNum(totalCount, 0)}` : fmtNum(totalCount, 0)}
+          </span>
+          {countLabel && <span className="text-white/90">{countLabel}</span>}
+        </span>
+      )}
+
+      {hasActiveFilter && (
+        <button
+          type="button"
+          onClick={handleReset}
+          className="bravo-btn rounded-xl border border-rose-400/50 px-3 h-9 text-[11px] font-extrabold text-white inline-flex items-center gap-1 shrink-0 shadow-xs"
+          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', color: '#ffffff' }}
+        >
+          <Icon3D name="reset" size="xs" glow={false} />
+          <span>{isAr ? 'إعادة ضبط' : 'Reset'}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+

@@ -262,21 +262,22 @@ export function AccountingView() {
 
       {data && tab === 'journals' && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-[220px] max-w-sm flex-1">
+          <div className="bravo-filter-bar flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex items-center gap-2 min-w-[240px] max-w-md flex-1">
+              <Icon3D name="search" size="sm" glow={false} className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={jSearchInput}
                 onChange={(e) => setJSearchInput(e.target.value)}
                 placeholder="بحث برقم القيد أو البيان أو نوع المستند..."
-                className="bravo-input w-full px-3 py-2 text-xs"
+                className="bravo-input w-full h-9 min-h-[2.25rem] ps-9 pe-3 text-xs font-semibold"
               />
               {jSearchInput && (
                 <button
                   type="button"
                   onClick={() => setJSearchInput('')}
-                  className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
-                  style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  className="bravo-btn rounded-xl border border-rose-400/50 px-3 h-9 text-xs font-extrabold whitespace-nowrap text-white"
+                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', color: '#ffffff' }}
                 >
                   مسح
                 </button>

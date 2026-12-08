@@ -583,8 +583,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               </div>
                             </div>
                             {isCur && (
-                              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
-                                <Check className="h-3 w-3 stroke-[2.8]" />
+                              <span className="bravo-option-check">
+                                <Check className="h-3 w-3 stroke-[3]" />
                               </span>
                             )}
                           </button>
@@ -1026,14 +1026,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 className="font-num rounded-lg border px-2 py-0.5 text-[10px] font-black"
                                 style={
                                   isCur
-                                    ? { background: 'rgba(0,0,0,0.28)', borderColor: 'rgba(255,255,255,0.35)', color: '#ffffff' }
+                                    ? { background: '#0f172a', borderColor: 'rgba(255,255,255,0.45)', color: '#ffffff' }
                                     : { background: 'var(--bg-base)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
                                 }
                               >
                                 {formatUsdPegLabel(c.code, perUsd, currencyDisplayLocale, effectiveNumeralStyle, numeralFormatOpts)}
                               </span>
                               {isCur && (
-                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/25 text-white">
+                                <span className="bravo-option-check">
                                   <Check className="h-3 w-3 stroke-[3]" />
                                 </span>
                               )}

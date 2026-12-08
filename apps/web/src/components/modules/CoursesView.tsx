@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import { getCurrencyShortLabel } from '@/lib/currency-meta';
-import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QuickEditModal, RowActionButtons, SectionHeader, StatusBadge, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QuickEditModal, RowActionButtons, SectionFilterBar, SectionHeader, StatusBadge, BravoSelect, matchesAnyField } from '../ui';
 
 interface CourseRow {
   id: string; code: string; content_type: string; title_ar: string; title_en: string;
@@ -16,6 +16,9 @@ export function CoursesView() {
   const { apiFetch, fmtMoney, activeCurrency, currencyDisplayLocale, toast, tenantSwitchCounter, activeWorld } = useApp();
   const activeCurrSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [catFilter, setCatFilter] = useState('all');
   const [enrollments, setEnrollments] = useState<{ id: string; buyer_name: string; buyer_email: string; access_license_key: string; title_ar: string; content_type: string; amount_paid: string; status: string; enrolled_at: string }[]>([]);
   const [sellTarget, setSellTarget] = useState<CourseRow | null>(null);
   const [buyer, setBuyer] = useState({ buyerName: '', buyerEmail: '' });
@@ -71,6 +74,14 @@ export function CoursesView() {
     }
   };
 
+  const filteredCourses = useMemo(() => {
+    return courses.filter((c) => {
+      if (typeFilter !== 'all' && c.content_type !== typeFilter) return false;
+      if (!activeWorld && catFilter !== 'all' && c.category !== catFilter) return false;
+      return matchesAnyField([c.code, c.title_ar, c.title_en, c.description, c.category, c.content_type], searchQuery);
+    });
+  }, [courses, searchQuery, typeFilter, catFilter, activeWorld]);
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -84,8 +95,51 @@ export function CoursesView() {
         }
       />
 
+      <SectionFilterBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        placeholder="ابحث باسم الدورة أو الكتاب، الكود، أو الوصف..."
+        totalCount={courses.length}
+        filteredCount={filteredCourses.length}
+        countLabel="محتوى"
+        filters={[
+          {
+            id: 'crs-type',
+            label: 'النوع',
+            value: typeFilter,
+            onChange: setTypeFilter,
+            options: [
+              { value: 'all', label: 'كل الأنواع' },
+              { value: 'course', label: 'دورات تدريبية' },
+              { value: 'book', label: 'كتب رقمية PDF' },
+            ],
+          },
+          ...(!activeWorld
+            ? [
+                {
+                  id: 'crs-cat',
+                  label: 'القسم',
+                  value: catFilter,
+                  onChange: setCatFilter,
+                  options: [
+                    { value: 'all', label: 'كل الأقسام' },
+                    { value: 'detergents', label: 'المنظفات' },
+                    { value: 'cosmetics', label: 'التجميل' },
+                    { value: 'perfumes', label: 'العطور' },
+                  ],
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      {filteredCourses.length === 0 ? (
+        <div className="bravo-card py-12 px-6 text-center text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+          لا توجد دورات أو كتب مطابقة لفلتر البحث الحالي
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {courses.map((c) => (
+        {filteredCourses.map((c) => (
           <div key={c.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
             <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
               <FullFrameImage
@@ -124,6 +178,7 @@ export function CoursesView() {
           </div>
         ))}
       </div>
+      )}
 
       <div className="space-y-2">
         <h3 className="text-sm font-extrabold flex items-center gap-1.5"><Icon3D name="shield" className="h-5 w-5" /> تراخيص الوصول الرقمية الصادرة ({enrollments.length})</h3>
