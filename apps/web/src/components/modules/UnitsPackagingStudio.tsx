@@ -1049,12 +1049,11 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
         onClose={() => setModalOpen(false)}
         title={form.id ? `تعديل: ${form.nameAr} (${form.code})` : 'إضافة وحدة قياس / عبوة / كرتونة جديدة'}
         subtitle="ستظهر تلقائيًا في المخازن، حاسبة التكاليف، أوامر التصنيع، المشتريات، المبيعات، ومحوّل الوحدات"
-        accent={CAT_META[form.category].color}
         maxWidth="max-w-2xl"
       >
         <form onSubmit={submitForm} className="space-y-4 text-xs">
           {/* Category Selector */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {(
               [
                 { id: 'measure', label: 'وحدة قياس', sub: 'وزن · حجم · عدد', icon: 'scale' },
@@ -1229,7 +1228,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
           </div>
 
           {/* Physical Specs & Default Packaging Cost */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="font-bold block mb-1">الوزن الصافي (جم)</label>
               <input

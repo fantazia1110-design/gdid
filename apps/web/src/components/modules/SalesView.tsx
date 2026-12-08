@@ -337,21 +337,21 @@ export function SalesView() {
         onLimitChange={(n) => { setLimit(n); setPage(1); }}
       />
 
-      <Modal open={Boolean(printInv)} onClose={() => setPrintInv(null)} title={printInv ? `معاينة ${INV_TYPE_LABELS[printInv.invoice_type] || ''} — ${printInv.invoice_no}` : ''} subtitle="نسخة جاهزة للطباعة أو الحفظ بصيغة PDF" icon={<Icon3D name="sales" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-2xl">
+      <Modal open={Boolean(printInv)} onClose={() => setPrintInv(null)} title={printInv ? `معاينة ${INV_TYPE_LABELS[printInv.invoice_type] || ''} — ${printInv.invoice_no}` : ''} subtitle="نسخة جاهزة للطباعة أو الحفظ بصيغة PDF" icon={<Icon3D name="sales" className="h-5 w-5" glow={false} />} maxWidth="max-w-2xl">
         {printInv && (
           <div className="space-y-4 text-xs">
-            <div className="flex justify-between items-start border-b pb-4" style={{ borderColor: 'var(--border-subtle)' }}>
-              <div>
+            <div className="flex flex-wrap justify-between items-start gap-2.5 border-b pb-4" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="min-w-0">
                 <div className="text-lg font-extrabold" style={{ color: 'var(--accent)' }}>{user?.companyName}</div>
                 <div className="text-[11px] opacity-70">BRAVO ERP 2027 · فاتورة إلكترونية موثّقة</div>
               </div>
-              <div className="text-end">
-                <div className="font-num text-sm font-extrabold">{printInv.invoice_no}</div>
+              <div className="sm:text-end space-y-1">
+                <div className="font-num text-sm font-extrabold" dir="ltr">{printInv.invoice_no}</div>
                 <div className="font-num text-[11px] opacity-70">{String(printInv.issued_at).slice(0, 16).replace('T', ' ')}</div>
                 <StatusBadge status={printInv.status} />
               </div>
             </div>
-            <div className="flex justify-between rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
+            <div className="flex flex-wrap justify-between gap-2 rounded-xl p-3" style={{ background: 'var(--bg-elevated)' }}>
               <span><strong>الطرف:</strong> {printInv.partner_name}</span>
               <span><strong>الدفع:</strong> {printInv.payment_method}</span>
             </div>
@@ -472,9 +472,9 @@ export function SalesView() {
         )}
       </Modal>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="إصدار فاتورة مبيعات / عرض سعر" subtitle="يُولّد القيد المحاسبي وحركة المخزون تلقائيًا للفواتير المعتمدة" icon={<Icon3D name="sales" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-md">
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="إصدار فاتورة مبيعات / عرض سعر" subtitle="يُولّد القيد المحاسبي وحركة المخزون تلقائيًا للفواتير المعتمدة" icon={<Icon3D name="sales" className="h-5 w-5" glow={false} />} maxWidth="max-w-lg">
         <form onSubmit={createInvoice} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">نوع المستند</label>
               <BravoSelect value={form.invoiceType} onChange={(e) => setForm({ ...form, invoiceType: e.target.value as 'sales' | 'quotation' | 'tax_invoice' })} className="bravo-input w-full px-3 py-2">
@@ -490,19 +490,22 @@ export function SalesView() {
           </div>
           <div><label className="font-bold block mb-1">العميل</label><BravoSelect value={form.partnerId} onChange={(e) => setForm({ ...form, partnerId: e.target.value })} className="bravo-input w-full px-3 py-2">{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">المنتج</label><BravoSelect value={form.itemId} onChange={(e) => { const p = products.find((x) => x.id === e.target.value); setForm({ ...form, itemId: e.target.value, uomCode: p?.uom_code || form.uomCode, unitPrice: p ? String(Number(p.sale_price)) : form.unitPrice }); }} className="bravo-input w-full px-3 py-2">{products.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar} (متاح: {fmtNum(p.qty_available, 0)} {fmtUnit(p.uom_code)})</option>)}</BravoSelect></div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">الوحدة / الكرتونة</label>
-              <BravoSelect value={form.uomCode} onChange={(e) => setForm({ ...form, uomCode: e.target.value })} className="bravo-input w-full px-2 py-2 text-[11px]" searchable>
+              <BravoSelect value={form.uomCode} onChange={(e) => setForm({ ...form, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
                 {activeUnits.map((u) => <option key={u.code} value={u.code}>{u.name_ar} ({u.code})</option>)}
               </BravoSelect>
             </div>
-            <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={form.taxPct} onChange={(e) => setForm({ ...form, taxPct: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+            <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={form.taxPct} onChange={(e) => setForm({ ...form, taxPct: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
           <div><label className="font-bold block mb-1">المبلغ المدفوع فورًا</label><input type="number" step="0.01" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إصدار المستند</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setCreateOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">إصدار المستند</button>
+          </div>
         </form>
       </Modal>
 

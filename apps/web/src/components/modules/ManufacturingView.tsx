@@ -597,7 +597,7 @@ export function ManufacturingView() {
         )}
       </Modal>
 
-      <Modal open={completeOpen} onClose={() => setCompleteOpen(false)} title="إتمام أمر التصنيع واستلام المنتج النهائي" subtitle="ترحيل المنتج النهائي وحساب الانحراف الفعلي للتكلفة" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-md">
+      <Modal open={completeOpen} onClose={() => setCompleteOpen(false)} title="إتمام أمر التصنيع واستلام المنتج النهائي" subtitle="ترحيل المنتج النهائي وحساب الانحراف الفعلي للتكلفة" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -610,50 +610,70 @@ export function ManufacturingView() {
               bypassQcGate: compForm.bypassQcGate,
             }, 'تم استلام المنتج النهائي في المخزون وترحيل القيد المحاسبي!');
           }}
-          className="space-y-3 text-xs"
+          className="space-y-3.5 text-xs"
         >
-          <div className="grid grid-cols-3 gap-2">
-            <div><label className="font-bold block mb-1">الوحدات السليمة</label><input type="number" required value={compForm.completedUnits} onChange={(e) => setCompForm({ ...compForm, completedUnits: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">التالف (Scrap)</label><input type="number" value={compForm.scrapUnits} onChange={(e) => setCompForm({ ...compForm, scrapUnits: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">تشغيل فعلي</label><input type="number" value={compForm.actualOverhead} onChange={(e) => setCompForm({ ...compForm, actualOverhead: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div><label className="font-bold block mb-1">الوحدات السليمة</label><input type="number" required value={compForm.completedUnits} onChange={(e) => setCompForm({ ...compForm, completedUnits: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">التالف (Scrap)</label><input type="number" value={compForm.scrapUnits} onChange={(e) => setCompForm({ ...compForm, scrapUnits: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">تشغيل فعلي</label><input type="number" value={compForm.actualOverhead} onChange={(e) => setCompForm({ ...compForm, actualOverhead: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
-          <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={compForm.isPartial} onChange={(e) => setCompForm({ ...compForm, isPartial: e.target.checked })} /> استلام جزئي</label>
-          <label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={compForm.bypassQcGate} onChange={(e) => setCompForm({ ...compForm, bypassQcGate: e.target.checked })} /> استلام مباشر مع فتح شهادة جودة لاحقة</label>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">اعتماد الاستلام والقيد</button>
+          <label className="flex items-center gap-2 font-bold cursor-pointer"><input type="checkbox" checked={compForm.isPartial} onChange={(e) => setCompForm({ ...compForm, isPartial: e.target.checked })} /> استلام جزئي</label>
+          <label className="flex items-center gap-2 font-bold cursor-pointer"><input type="checkbox" checked={compForm.bypassQcGate} onChange={(e) => setCompForm({ ...compForm, bypassQcGate: e.target.checked })} /> استلام مباشر مع فتح شهادة جودة لاحقة</label>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setCompleteOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">اعتماد الاستلام والقيد</button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="فتح أمر تصنيع جديد" subtitle="يُنشأ كمسودة وفحص فوري للمخزون دون خصم خامات" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} accent="#2563eb">
-        <form onSubmit={handleCreate} className="space-y-3 text-xs">
-          <div><label className="font-bold block mb-1">التركيبة المعتمدة</label><BravoSelect value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">{formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar} [{getQualityTierLabel(f.quality_tier, 'ar', true)}]</option>)}</BravoSelect></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="font-bold block mb-1">المستودع</label><BravoSelect required value={newMo.warehouseId} onChange={(e) => setNewMo({ ...newMo, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
-            <div><label className="font-bold block mb-1">المنتج النهائي</label><BravoSelect value={newMo.finishedItemId} onChange={(e) => setNewMo({ ...newMo, finishedItemId: e.target.value })} className="bravo-input w-full px-3 py-2"><option value="">— اختياري —</option>{fgItems.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="فتح أمر تصنيع جديد" subtitle="يُنشأ كمسودة وفحص فوري للمخزون دون خصم خامات" icon={<Icon3D name="manufacturing" className="h-5 w-5" glow={false} />} maxWidth="max-w-xl">
+        <form onSubmit={handleCreate} className="space-y-3.5 text-xs">
+          <div>
+            <label className="font-bold block mb-1">التركيبة المعتمدة</label>
+            <BravoSelect value={newMo.formulationId} onChange={(e) => setNewMo({ ...newMo, formulationId: e.target.value })} className="bravo-input w-full px-3 py-2">
+              {formulas.map((f) => <option key={f.id} value={f.id}>{f.code} — {f.name_ar} [{getQualityTierLabel(f.quality_tier, 'ar', true)}]</option>)}
+            </BravoSelect>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold block mb-1">المستودع</label>
+              <BravoSelect required value={newMo.warehouseId} onChange={(e) => setNewMo({ ...newMo, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">
+                {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}
+              </BravoSelect>
+            </div>
+            <div>
+              <label className="font-bold block mb-1">المنتج النهائي</label>
+              <BravoSelect value={newMo.finishedItemId} onChange={(e) => setNewMo({ ...newMo, finishedItemId: e.target.value })} className="bravo-input w-full px-3 py-2">
+                <option value="">— اختياري —</option>
+                {fgItems.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}
+              </BravoSelect>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div><label className="font-bold block mb-1">الوزن (kg)</label><input type="number" step="0.5" required value={newMo.plannedWeightKg} onChange={(e) => setNewMo({ ...newMo, plannedWeightKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">وزن الوحدة (g)</label><input type="number" step="1" required value={newMo.unitWeightGrams} onChange={(e) => setNewMo({ ...newMo, unitWeightGrams: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">تكلفة تشغيل مخططة</label><input type="number" value={newMo.plannedOverheadCost} onChange={(e) => setNewMo({ ...newMo, plannedOverheadCost: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
           {containerUnits.filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0).length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-              <span className="font-bold" style={{ color: 'var(--text-muted)' }}>مقاس عبوة جاهز:</span>
+            <div
+              className="rounded-xl border px-3 py-2 flex flex-wrap items-center gap-1.5 text-[11px]"
+              style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+            >
+              <span className="font-extrabold" style={{ color: 'var(--text-muted)' }}>مقاس عبوة جاهز:</span>
               {containerUnits
                 .filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0)
                 .slice(0, 8)
                 .map((u) => {
                   const g = String(Number(u.net_weight_g || u.net_volume_ml));
+                  const active = newMo.unitWeightGrams === g;
                   return (
                     <button
                       key={u.id}
                       type="button"
                       onClick={() => setNewMo({ ...newMo, unitWeightGrams: g })}
-                      className={`rounded-lg border px-2 py-0.5 font-bold cursor-pointer ${
-                        newMo.unitWeightGrams === g ? 'bravo-btn-primary border-transparent' : ''
+                      className={`bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer ${
+                        active ? 'bravo-btn-primary' : 'bravo-btn-ghost'
                       }`}
-                      style={newMo.unitWeightGrams === g ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                     >
                       {u.name_ar}
                     </button>
@@ -662,20 +682,25 @@ export function ManufacturingView() {
               <button
                 type="button"
                 onClick={() => { setCreateOpen(false); openSettingsTab('units'); }}
-                className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer ms-auto"
+                className="bravo-btn bravo-btn-secondary rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer sm:ms-auto whitespace-nowrap"
               >
                 + إدارة العبوات
               </button>
             </div>
           )}
           <div className="bravo-table-shell">
-            <div className="bravo-table-bar flex justify-between items-center gap-2">
+            <div className="bravo-table-bar flex flex-wrap justify-between items-center gap-2">
               <span className="font-extrabold text-xs">مواد التعبئة والتغليف (اختياري)</span>
               <button
                 type="button"
-                onClick={() => packItems[0] && setNewMo({ ...newMo, packaging: [...newMo.packaging, { itemId: packItems[0].id, qtyPerUnit: '1' }] })}
-                className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20"
-                style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+                onClick={() => {
+                  if (!packItems[0]) {
+                    toast('لا توجد مواد تعبئة وتغليف مضافة في المخزون (عبوة / غطاء / استيكر / كرتونة)', 'warning');
+                    return;
+                  }
+                  setNewMo({ ...newMo, packaging: [...newMo.packaging, { itemId: packItems[0].id, qtyPerUnit: '1' }] });
+                }}
+                className="bravo-btn bravo-btn-secondary rounded-lg px-3 py-1 text-[11px] font-extrabold whitespace-nowrap cursor-pointer"
               >
                 + عبوة / استيكر
               </button>
@@ -686,7 +711,7 @@ export function ManufacturingView() {
                   <thead>
                     <tr>
                       <th className="w-9 text-center">#</th>
-                      <th className="text-start">مادة التعبئة</th>
+                      <th className="text-start min-w-[160px]">مادة التعبئة</th>
                       <th className="text-center w-32">الكمية / وحدة</th>
                       <th className="w-11 text-center">حذف</th>
                     </tr>
@@ -712,8 +737,7 @@ export function ManufacturingView() {
                           <button
                             type="button"
                             onClick={() => setNewMo({ ...newMo, packaging: newMo.packaging.filter((_, i) => i !== idx) })}
-                            className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-white text-[10.5px] font-extrabold border whitespace-nowrap"
-                            style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)', borderColor: '#881337', color: '#ffffff' }}
+                            className="bravo-btn bravo-btn-danger inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-[10.5px] font-extrabold whitespace-nowrap"
                           >
                             حذف
                           </button>
@@ -725,7 +749,10 @@ export function ManufacturingView() {
               </div>
             )}
           </div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء مسودة وفحص المخزون</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setCreateOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">إنشاء مسودة وفحص المخزون</button>
+          </div>
         </form>
       </Modal>
 

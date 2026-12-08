@@ -800,7 +800,7 @@ export function AccountingView() {
         </div>
       )}
 
-      <Modal open={jOpen} onClose={() => setJOpen(false)} title="إنشاء وترحيل قيد يومية مزدوج" subtitle="يشترط تساوي إجمالي المدين والدائن قبل الترحيل للأستاذ العام" icon={<Icon3D name="accounting" className="h-5 w-5" glow={false} />} accent="#2563eb" maxWidth="max-w-2xl">
+      <Modal open={jOpen} onClose={() => setJOpen(false)} title="إنشاء وترحيل قيد يومية مزدوج" subtitle="يشترط تساوي إجمالي المدين والدائن قبل الترحيل للأستاذ العام" icon={<Icon3D name="accounting" className="h-5 w-5" glow={false} />} maxWidth="max-w-2xl">
         <form onSubmit={postJournal} className="space-y-4 text-xs">
           <div>
             <label className="bravo-field-label"><span>البيان / وصف القيد المحاسبي</span></label>
@@ -825,8 +825,7 @@ export function AccountingView() {
                 <button
                   type="button"
                   onClick={() => setJForm({ ...jForm, lines: [...jForm.lines, { accountCode: '1110', debit: '0', credit: '0' }] })}
-                  className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20"
-                  style={{ background: 'linear-gradient(135deg, #0284c7, #1d4ed8)' }}
+                  className="bravo-btn bravo-btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap cursor-pointer"
                 >
                   + سطر
                 </button>
@@ -892,9 +891,9 @@ export function AccountingView() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setJOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">ترحيل القيد</button>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setJOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">ترحيل القيد</button>
           </div>
         </form>
       </Modal>
@@ -903,7 +902,10 @@ export function AccountingView() {
         <form onSubmit={reverseEntry} className="space-y-3 text-xs">
           <p style={{ color: 'var(--text-muted)' }}>وفق قواعد النزاهة المحاسبية، لا يُعدَّل القيد المرحّل مباشرة؛ سيتم توليد قيد عكسي موثق بسجل التدقيق.</p>
           <input required value={revReason} onChange={(e) => setRevReason(e.target.value)} className="bravo-input w-full px-3 py-2" />
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تأكيد العكس</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setRevModal(null)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-danger w-full sm:w-auto rounded-xl px-5 py-2">تأكيد العكس</button>
+          </div>
         </form>
       </Modal>
 

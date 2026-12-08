@@ -199,7 +199,6 @@ export function PartnersView() {
         title={stmt ? `كشف حساب: ${stmt.partner.name}` : ''}
         subtitle={stmt ? `كود الحساب ${stmt.partner.code} — ملخص الفواتير والمدفوعات الموثق` : undefined}
         icon={<Icon3D name="partners" className="h-5 w-5" glow={false} />}
-        accent="#0284c7"
         maxWidth="max-w-3xl"
       >
         {stmt && (
@@ -363,9 +362,9 @@ export function PartnersView() {
         )}
       </Modal>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة عميل أو مورد" subtitle="تعريف بطاقة شريك تجاري والحد الائتماني المعتمد" icon={<Icon3D name="partners" className="h-5 w-5" glow={false} />} accent="#2563eb" maxWidth="max-w-md">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة عميل أو مورد" subtitle="تعريف بطاقة شريك تجاري والحد الائتماني المعتمد" icon={<Icon3D name="partners" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={submit} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">الكود</label><input required dir="ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="CUS-010" className="bravo-input w-full px-3 py-2" /></div>
             <div>
               <label className="font-bold block mb-1">النوع</label>
@@ -375,12 +374,15 @@ export function PartnersView() {
             </div>
           </div>
           <div><label className="font-bold block mb-1">الاسم التجاري</label><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">الهاتف</label><input dir="ltr" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">البريد</label><input type="email" dir="ltr" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           </div>
           <div><label className="font-bold block mb-1">الحد الائتماني</label><input type="number" value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">حفظ</button>
+          </div>
         </form>
       </Modal>
 

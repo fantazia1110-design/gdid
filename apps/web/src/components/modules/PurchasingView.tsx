@@ -295,36 +295,42 @@ export function PurchasingView() {
         />
       )}
 
-      <Modal open={poOpen} onClose={() => setPoOpen(false)} title="إنشاء أمر شراء جديد" subtitle="إصدار PO موثق مرتبط بالمورد والمستودع المستلم" icon={<Icon3D name="purchasing" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-md">
+      <Modal open={poOpen} onClose={() => setPoOpen(false)} title="إنشاء أمر شراء جديد" subtitle="إصدار PO موثق مرتبط بالمورد والمستودع المستلم" icon={<Icon3D name="purchasing" className="h-5 w-5" glow={false} />} maxWidth="max-w-lg">
         <form onSubmit={createPo} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">المورد</label><BravoSelect value={poForm.supplierId} onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">المستودع المستلم</label><BravoSelect value={poForm.warehouseId} onChange={(e) => setPoForm({ ...poForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={poForm.itemId} onChange={(e) => { const it = items.find((x) => x.id === e.target.value); setPoForm({ ...poForm, itemId: e.target.value, uomCode: it?.uom_code || poForm.uomCode, unitPrice: it ? String(Number(it.purchase_price)) : poForm.unitPrice }); }} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar} ({fmtUnit(i.uom_code)})</option>)}</BravoSelect></div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">الوحدة / العبوة</label>
-              <BravoSelect value={poForm.uomCode} onChange={(e) => setPoForm({ ...poForm, uomCode: e.target.value })} className="bravo-input w-full px-2 py-2 text-[11px]" searchable>
+              <BravoSelect value={poForm.uomCode} onChange={(e) => setPoForm({ ...poForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
                 {activeUnits.map((u) => <option key={u.code} value={u.code}>{u.name_ar} ({u.code})</option>)}
               </BravoSelect>
             </div>
-            <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.1" required value={poForm.qty} onChange={(e) => setPoForm({ ...poForm, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={poForm.unitPrice} onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={poForm.taxPct} onChange={(e) => setPoForm({ ...poForm, taxPct: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+            <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.1" required value={poForm.qty} onChange={(e) => setPoForm({ ...poForm, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={poForm.unitPrice} onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">ضريبة %</label><input type="number" step="0.5" value={poForm.taxPct} onChange={(e) => setPoForm({ ...poForm, taxPct: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إصدار PO</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setPoOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">إصدار PO</button>
+          </div>
         </form>
       </Modal>
 
-      <Modal open={quoteOpen} onClose={() => setQuoteOpen(false)} title="إضافة عرض سعر مورد" subtitle="حفظ السعر ومدة التوريد للمقارنة قبل إصدار أمر الشراء" icon={<Icon3D name="purchasing" className="h-5 w-5" glow={false} />} accent="#d97706" maxWidth="max-w-md">
+      <Modal open={quoteOpen} onClose={() => setQuoteOpen(false)} title="إضافة عرض سعر مورد" subtitle="حفظ السعر ومدة التوريد للمقارنة قبل إصدار أمر الشراء" icon={<Icon3D name="purchasing" className="h-5 w-5" glow={false} />} maxWidth="max-w-lg">
         <form onSubmit={addQuote} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">المورد</label><BravoSelect value={qForm.supplierId} onChange={(e) => setQForm({ ...qForm, supplierId: e.target.value })} className="bravo-input w-full px-3 py-2">{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={qForm.itemId} onChange={(e) => setQForm({ ...qForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
-          <div className="grid grid-cols-3 gap-2">
-            <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={qForm.qty} onChange={(e) => setQForm({ ...qForm, qty: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={qForm.unitPrice} onChange={(e) => setQForm({ ...qForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">التوريد (يوم)</label><input type="number" required value={qForm.leadTimeDays} onChange={(e) => setQForm({ ...qForm, leadTimeDays: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={qForm.qty} onChange={(e) => setQForm({ ...qForm, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">السعر</label><input type="number" step="0.01" required value={qForm.unitPrice} onChange={(e) => setQForm({ ...qForm, unitPrice: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">التوريد (يوم)</label><input type="number" required value={qForm.leadTimeDays} onChange={(e) => setQForm({ ...qForm, leadTimeDays: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ العرض</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setQuoteOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">حفظ العرض</button>
+          </div>
         </form>
       </Modal>
 

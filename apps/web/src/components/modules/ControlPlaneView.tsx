@@ -1874,11 +1874,10 @@ export function ControlPlaneView() {
         title="إنشاء شركة جديدة + قاعدة PostgreSQL مستقلة"
         subtitle="تخصيص بيئة معزولة (public) مع ترخيص موقّع رقميًا Ed25519"
         icon={<Icon3D name="control_plane" className="h-5 w-5" glow={false} />}
-        accent="#7c3aed"
         maxWidth="max-w-lg"
       >
         <form onSubmit={provisionTenant} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">الكود (Slug)</label>
               <input
@@ -1915,7 +1914,7 @@ export function ControlPlaneView() {
               className="bravo-input w-full px-3 py-2"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="font-bold block mb-1">نوع البيع</label>
               <BravoSelect
@@ -1985,8 +1984,11 @@ export function ControlPlaneView() {
               className="bravo-input w-full px-3 py-2"
             />
           </div>
-          <div className="flex justify-end">
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2.5">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setProvOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">
+              إلغاء
+            </button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2.5">
               إنشاء القاعدة والترخيص Ed25519
             </button>
           </div>
@@ -2000,7 +2002,6 @@ export function ControlPlaneView() {
         title={editTenant ? `تعديل بيانات الشركة: ${editTenant.company_name}` : ''}
         subtitle={editTenant ? `${editTenant.db_name} · يتم توثيق كل تعديل تلقائيًا في السجل المركزي` : undefined}
         icon={<Icon3D name="edit" size="sm" glow={false} />}
-        accent="#c026d3"
         maxWidth="max-w-lg"
       >
         <form onSubmit={submitEditTenant} className="space-y-3 text-xs">
@@ -2013,7 +2014,7 @@ export function ControlPlaneView() {
               className="bravo-input w-full px-3 py-2"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">كود الدولة</label>
               <input
@@ -2104,7 +2105,6 @@ export function ControlPlaneView() {
         title="توثيق تعديل جديد في النظام المركزي"
         subtitle="إضافة سجل رسمي موثّق بالوقت والمستخدم داخل public.central_audit_logs"
         icon={<Icon3D name="history" size="sm" glow={false} />}
-        accent="#059669"
         maxWidth="max-w-lg"
       >
         <form onSubmit={submitManualLog} className="space-y-3 text-xs">
@@ -2118,7 +2118,7 @@ export function ControlPlaneView() {
               className="bravo-input w-full px-3 py-2"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">تصنيف التعديل</label>
               <BravoSelect
@@ -2147,7 +2147,7 @@ export function ControlPlaneView() {
               </BravoSelect>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="font-bold block mb-1">الشركة (اختياري)</label>
               <BravoSelect
@@ -2215,11 +2215,10 @@ export function ControlPlaneView() {
         title="فتح تذكرة دعم فني جديدة"
         subtitle="تُسجّل التذكرة مباشرة في قاعدة التحكم المركزي وسجل التعديلات"
         icon={<Icon3D name="lifebuoy" size="sm" glow={false} />}
-        accent="#0284c7"
         maxWidth="max-w-md"
       >
         <form onSubmit={submitTicket} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="font-bold block mb-1">الشركة</label>
               <BravoSelect

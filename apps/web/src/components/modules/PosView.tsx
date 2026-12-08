@@ -250,7 +250,6 @@ export function PosView() {
         title="نقطة البيع (POS)"
         subtitle="البيع السريع، السلة وإدارة الورديات"
         kicker="Point of Sale · Live GL"
-        accentVar="#10b981"
         icon={<Icon3D name="pos" className="h-7 w-7" />}
         actions={
           activeShift ? (
@@ -736,14 +735,13 @@ export function PosView() {
         title="إيصال نقطة البيع"
         subtitle={receipt ? `${receipt.invoiceNo} · دفع ${receipt.method}` : undefined}
         icon={<Icon3D name="pos" className="h-5 w-5" glow={false} />}
-        accent="#10b981"
         maxWidth="max-w-sm"
       >
         {receipt && (
           <div className="space-y-4 text-xs text-center">
             <div
               className="rounded-2xl border border-white/20 p-3.5 text-white shadow-md"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+              style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)' }}
             >
               <div className="font-extrabold text-sm">{user?.companyName}</div>
               <div className="font-num text-[11px] text-white/85 mt-0.5">
@@ -828,7 +826,7 @@ export function PosView() {
                   <Icon3D name="printer" className="h-4 w-4" /> طباعة حراري 80mm
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-1.5">
                 {(['thermal-58', 'a4-portrait'] as PaperFormat[]).map((fmt) => (
                   <button
                     key={fmt}
@@ -895,7 +893,6 @@ export function PosView() {
         title={shiftModal === 'open' ? 'فتح وردية كاشير' : 'إغلاق وردية ومطابقة الدرج'}
         subtitle={shiftModal === 'open' ? 'تحديد العهدة الافتتاحية لبدء عمليات البيع' : 'تسجيل الجرد الفعلي لحساب الفائض أو العجز'}
         icon={<Icon3D name="pos" className="h-5 w-5" glow={false} />}
-        accent={shiftModal === 'open' ? '#059669' : '#d97706'}
         maxWidth="max-w-sm"
       >
         <form onSubmit={handleShift} className="space-y-4 text-xs">

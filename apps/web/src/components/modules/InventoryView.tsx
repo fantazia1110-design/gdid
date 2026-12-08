@@ -617,9 +617,9 @@ export function InventoryView() {
       )}
 
       {/* Modals */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة صنف جديد للمخزون" subtitle="تعريف خامة أو عبوة أو منتج نهائي بسياسة صرف FEFO / FIFO" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} accent="#059669">
-        <form onSubmit={submitItem} className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة صنف جديد للمخزون" subtitle="تعريف خامة أو عبوة أو منتج نهائي بسياسة صرف FEFO / FIFO" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} maxWidth="max-w-2xl">
+        <form onSubmit={submitItem} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div><label className="font-bold block mb-1">الكود</label><input required dir="ltr" value={itemForm.code} onChange={(e) => setItemForm({ ...itemForm, code: e.target.value })} className="bravo-input w-full px-3 py-2" placeholder="RM-NEW-01" /></div>
             <div>
               <label className="font-bold block mb-1">النوع</label>
@@ -656,14 +656,14 @@ export function InventoryView() {
             <div><label className="font-bold block mb-1">الاسم بالعربية</label><input required value={itemForm.nameAr} onChange={(e) => setItemForm({ ...itemForm, nameAr: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">الاسم بالإنجليزية</label><input required dir="ltr" value={itemForm.nameEn} onChange={(e) => setItemForm({ ...itemForm, nameEn: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <div className="flex items-center justify-between gap-1 mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
                 <label className="font-bold">الوحدة / العبوة</label>
                 <button
                   type="button"
                   onClick={() => { setAddOpen(false); openSettingsTab('units'); }}
-                  className="bravo-btn bravo-btn-ghost rounded-md px-2 py-0.5 text-[10px] font-extrabold cursor-pointer"
+                  className="bravo-btn bravo-btn-secondary rounded-md px-2 py-0.5 text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
                 >
                   + إدارة الوحدات
                 </button>
@@ -677,13 +677,13 @@ export function InventoryView() {
                 ))}
               </BravoSelect>
             </div>
-            <div><label className="font-bold block mb-1">الكثافة g/ml</label><input type="number" step="0.001" value={itemForm.densityGPerMl} onChange={(e) => setItemForm({ ...itemForm, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div>
               <label className="font-bold block mb-1">السياسة</label>
               <BravoSelect value={itemForm.allocationPolicy} onChange={(e) => setItemForm({ ...itemForm, allocationPolicy: e.target.value })} className="bravo-input w-full px-3 py-2">
                 <option value="FEFO">FEFO (الأقرب انتهاءً)</option><option value="FIFO">FIFO (الوارد أولاً)</option>
               </BravoSelect>
             </div>
+            <div><label className="font-bold block mb-1">الكثافة g/ml</label><input type="number" step="0.001" value={itemForm.densityGPerMl} onChange={(e) => setItemForm({ ...itemForm, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">موقع الرف</label><input value={itemForm.rackLocation} onChange={(e) => setItemForm({ ...itemForm, rackLocation: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -692,14 +692,14 @@ export function InventoryView() {
             <div><label className="font-bold block mb-1">الحد الأدنى</label><input type="number" step="1" value={itemForm.minStock} onChange={(e) => setItemForm({ ...itemForm, minStock: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">رصيد أولي</label><input type="number" step="0.1" value={itemForm.initialQty} onChange={(e) => setItemForm({ ...itemForm, initialQty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn rounded-xl border px-4 py-2 font-bold" style={{ borderColor: 'var(--border-subtle)' }}>إلغاء</button>
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">حفظ الصنف</button>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">حفظ الصنف</button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={whOpen} onClose={() => { setWhOpen(false); setEditWhId(null); }} title={editWhId ? 'تعديل المستودع' : 'إدارة المستودعات'} subtitle="إضافة أو تعديل أو حذف المواقع التخزينية" icon={<Icon3D name="building" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-lg">
+      <Modal open={whOpen} onClose={() => { setWhOpen(false); setEditWhId(null); }} title={editWhId ? 'تعديل المستودع' : 'إدارة المستودعات'} subtitle="إضافة أو تعديل أو حذف المواقع التخزينية" icon={<Icon3D name="building" className="h-5 w-5" glow={false} />} maxWidth="max-w-lg">
         <div className="space-y-4 text-xs">
           <form onSubmit={submitWarehouse} className="space-y-3 rounded-xl border p-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -738,7 +738,7 @@ export function InventoryView() {
             <div className="space-y-1.5 max-h-52 overflow-y-auto">
               <div className="text-[11px] font-extrabold" style={{ color: 'var(--text-muted)' }}>المستودعات الحالية:</div>
               {data!.warehouses.map((w) => (
-                <div key={w.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2" style={{ background: 'var(--bg-surface)', borderColor: editWhId === w.id ? '#0284c7' : 'var(--border-subtle)' }}>
+                <div key={w.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2" style={{ background: 'var(--bg-surface)', borderColor: editWhId === w.id ? 'var(--accent)' : 'var(--border-subtle)' }}>
                   <div className="min-w-0">
                     <div className="font-bold truncate">{w.name_ar} <span className="font-num text-[10px] opacity-60">({w.code})</span></div>
                     <div className="text-[10px] opacity-65 truncate">{w.location || '—'} · {w.manager_name || '—'}</div>
@@ -758,23 +758,29 @@ export function InventoryView() {
         </div>
       </Modal>
 
-      <Modal open={trfOpen} onClose={() => setTrfOpen(false)} title="تحويل مخزني بين المستودعات" subtitle="حركة قيد مزدوج بين المستودع المرسل والمستلم" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} accent="#7c3aed" maxWidth="max-w-md">
+      <Modal open={trfOpen} onClose={() => setTrfOpen(false)} title="تحويل مخزني بين المستودعات" subtitle="حركة قيد مزدوج بين المستودع المرسل والمستلم" icon={<Icon3D name="inventory" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={submitTransfer} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={trfForm.itemId} onChange={(e) => setTrfForm({ ...trfForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar} ({fmtNum(i.qty_available, 1)})</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">من مستودع</label><BravoSelect value={trfForm.fromWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, fromWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">إلى مستودع</label><BravoSelect value={trfForm.toWarehouseId} onChange={(e) => setTrfForm({ ...trfForm, toWarehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.01" required value={trfForm.qty} onChange={(e) => setTrfForm({ ...trfForm, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تنفيذ التحويل</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setTrfOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">تنفيذ التحويل</button>
+          </div>
         </form>
       </Modal>
 
-      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="تسوية جرد مخزني (+ وارد / - منصرف)" subtitle="تُوثّق الحركة تلقائيًا في دفتر الأستاذ المخزني وسجل التدقيق" icon={<Icon3D name="scale" className="h-5 w-5" glow={false} />} accent="#d97706" maxWidth="max-w-md">
+      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="تسوية جرد مخزني (+ وارد / - منصرف)" subtitle="تُوثّق الحركة تلقائيًا في دفتر الأستاذ المخزني وسجل التدقيق" icon={<Icon3D name="scale" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={submitAdjust} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">الصنف</label><BravoSelect value={adjForm.itemId} onChange={(e) => setAdjForm({ ...adjForm, itemId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.items.map((i) => <option key={i.id} value={i.id}>{i.code} — {i.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">المستودع</label><BravoSelect value={adjForm.warehouseId} onChange={(e) => setAdjForm({ ...adjForm, warehouseId: e.target.value })} className="bravo-input w-full px-3 py-2">{data?.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name_ar}</option>)}</BravoSelect></div>
           <div><label className="font-bold block mb-1">فارق الكمية (+ أو -)</label><input type="number" step="0.01" required value={adjForm.deltaQty} onChange={(e) => setAdjForm({ ...adjForm, deltaQty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           <div><label className="font-bold block mb-1">السبب الموثق</label><input required value={adjForm.reason} onChange={(e) => setAdjForm({ ...adjForm, reason: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">اعتماد التسوية</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setAdjOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">اعتماد التسوية</button>
+          </div>
         </form>
       </Modal>
 

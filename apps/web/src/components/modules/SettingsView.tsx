@@ -2070,7 +2070,7 @@ export function SettingsView() {
         />
       )}
 
-      <Modal open={userOpen} onClose={() => setUserOpen(false)} title="إنشاء مستخدم مستقل جديد" subtitle="تعيين حساب دخول وصلاحية RBAC وتخصيص مقعد بالترخيص" icon={<Icon3D name="settings" className="h-5 w-5" glow={false} />} accent="#7c3aed" maxWidth="max-w-md">
+      <Modal open={userOpen} onClose={() => setUserOpen(false)} title="إنشاء مستخدم مستقل جديد" subtitle="تعيين حساب دخول وصلاحية RBAC وتخصيص مقعد بالترخيص" icon={<Icon3D name="settings" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={createUser} className="space-y-3.5 text-xs">
           <div>
             <label className="bravo-field-label"><span>الاسم الكامل</span></label>
@@ -2092,9 +2092,9 @@ export function SettingsView() {
               ))}
             </BravoSelect>
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <button type="button" onClick={() => setUserOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء وتخصيص مقعد</button>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setUserOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">إنشاء وتخصيص مقعد</button>
           </div>
         </form>
       </Modal>

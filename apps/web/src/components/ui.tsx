@@ -2015,11 +2015,16 @@ export function Modal({
 
   const rimGradient = accent
     ? `linear-gradient(90deg, color-mix(in srgb, ${accent} 65%, #020617), ${accent}, color-mix(in srgb, ${accent} 62%, #ffffff), ${accent}, color-mix(in srgb, ${accent} 65%, #020617))`
-    : 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))';
+    : sectionTheming
+      ? `linear-gradient(90deg, ${secTheme.deep} 0%, ${secTheme.accent} 24%, ${secTheme.bright} 50%, ${secTheme.accent} 76%, ${secTheme.deep} 100%)`
+      : 'linear-gradient(90deg, var(--accent-deep), var(--accent), var(--accent-bright), var(--accent), var(--accent-deep))';
 
   const resolvedIcon = icon || <Icon3D name={(activeSection || 'sparkles') as Icon3DName} size="md" glow={false} />;
   const cssVars = modalAccentColor
-    ? ({ ['--modal-accent' as string]: modalAccentColor } as React.CSSProperties)
+    ? ({
+        ['--modal-accent' as string]: modalAccentColor,
+        ['--table-accent' as string]: modalAccentColor,
+      } as React.CSSProperties)
     : undefined;
 
   if (!mounted) return null;
@@ -2032,19 +2037,19 @@ export function Modal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="bravo-modal-backdrop fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="bravo-modal-backdrop fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-0 sm:p-5"
           style={cssVars}
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, y: 28, scale: 0.95 }}
+            initial={{ opacity: 0, y: 28, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.96 }}
+            exit={{ opacity: 0, y: 18, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 400, damping: 32, mass: 0.85 }}
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`bravo-modal-panel w-full ${maxWidth} max-h-[92vh] flex flex-col rounded-t-[26px] sm:rounded-[22px] overflow-hidden`}
+            className={`bravo-modal-panel bravo-modal-sheet w-full min-w-0 ${maxWidth} max-h-[92dvh] sm:max-h-[90dvh] flex flex-col rounded-t-[24px] rounded-b-none sm:rounded-[22px] overflow-hidden`}
             style={cssVars}
             onClick={(e) => e.stopPropagation()}
           >
@@ -2055,16 +2060,19 @@ export function Modal({
               style={{ background: rimGradient }}
             />
 
-            {/* Mobile drag handle */}
-            <div className="sm:hidden flex justify-center pt-3 pb-0.5 relative z-10 bravo-modal-header border-b-0">
-              <span className="h-1.5 w-11 rounded-full" style={{ background: modalAccentColor || 'var(--accent)' }} />
+            {/* Mobile bottom-sheet drag indicator */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 relative z-10 bravo-modal-header border-b-0">
+              <span
+                className="h-1 w-10 rounded-full opacity-65"
+                style={{ background: modalAccentColor || 'var(--accent)' }}
+              />
             </div>
 
             {/* Luxury Section-Harmonized Solid Header */}
-            <div className="bravo-modal-header relative z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="bravo-modal-header relative z-10 flex items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-6 py-3 sm:py-4">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 <span
-                  className="bravo-icon-tile-3d h-10 w-10 rounded-xl text-white border-white/35"
+                  className="bravo-icon-tile-3d h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl text-white border-white/35"
                   style={{
                     background: badgeGradient,
                     boxShadow: `0 8px 18px -6px color-mix(in srgb, ${modalAccentColor || 'var(--accent)'} 70%, transparent), inset 0 1.5px 0 rgba(255,255,255,0.44), inset 0 -2px 0 rgba(0,0,0,0.3)`,
@@ -2072,12 +2080,12 @@ export function Modal({
                 >
                   {resolvedIcon}
                 </span>
-                <div className="min-w-0">
-                  <h3 className="text-[15px] sm:text-[17px] font-black leading-snug truncate" style={{ color: 'var(--text-primary)' }}>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[14px] sm:text-[16.5px] font-black leading-snug line-clamp-2 sm:truncate" style={{ color: 'var(--text-primary)' }}>
                     {title}
                   </h3>
                   {subtitle && (
-                    <p className="text-[11.5px] truncate mt-0.5 font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-[10.5px] sm:text-[11.5px] line-clamp-2 sm:truncate mt-0.5 font-semibold" style={{ color: 'var(--text-muted)' }}>
                       {subtitle}
                     </p>
                   )}
@@ -2085,7 +2093,7 @@ export function Modal({
               </div>
               <div className="flex items-center gap-2 shrink-0 no-print">
                 <kbd
-                  className="hidden sm:inline-flex items-center rounded-lg border px-2 py-0.5 font-num text-[10px] font-extrabold select-none"
+                  className="hidden md:inline-flex items-center rounded-lg border px-2 py-0.5 font-num text-[10px] font-extrabold select-none"
                   style={{
                     background: 'var(--surface-pill)',
                     borderColor: 'var(--border-medium)',
@@ -2107,12 +2115,16 @@ export function Modal({
               </div>
             </div>
 
-            <div className="bravo-modal-body bravo-menu-scroll relative z-10 flex-1 overflow-y-auto p-5 sm:p-6">
+            <div
+              className={`bravo-modal-body bravo-menu-scroll relative z-10 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3.5 pt-3.5 sm:px-6 sm:py-5 ${
+                footer ? 'pb-3.5' : 'pb-[calc(1rem+env(safe-area-inset-bottom))]'
+              }`}
+            >
               {children}
             </div>
 
             {footer && (
-              <div className="bravo-modal-footer relative z-10 flex flex-wrap items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 shrink-0 no-print">
+              <div className="bravo-modal-footer relative z-10 flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2 px-3.5 sm:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:py-3.5 shrink-0 no-print">
                 {footer}
               </div>
             )}
@@ -3334,7 +3346,7 @@ export function ConfirmDeleteModal({
             </div>
             {itemName && (
               <div
-                className="inline-block max-w-full truncate rounded-lg border px-2.5 py-1 text-xs font-extrabold"
+                className="inline-block max-w-full break-words rounded-lg border px-2.5 py-1 text-xs font-extrabold"
                 style={{ background: 'var(--bg-surface)', borderColor: 'color-mix(in srgb, #e11d48 42%, var(--border-medium))', color: 'var(--text-primary)' }}
               >
                 {itemName}
@@ -3346,12 +3358,12 @@ export function ConfirmDeleteModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
           <button
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="bravo-btn bravo-btn-ghost px-4 py-2 text-xs rounded-xl"
+            className="bravo-btn bravo-btn-ghost w-full sm:w-auto px-4 py-2 text-xs rounded-xl"
           >
             {isAr ? 'إلغاء' : 'Cancel'}
           </button>
@@ -3359,7 +3371,7 @@ export function ConfirmDeleteModal({
             type="button"
             disabled={loading}
             onClick={handleConfirm}
-            className="bravo-btn bravo-btn-danger px-4 py-2 text-xs rounded-xl"
+            className="bravo-btn bravo-btn-danger w-full sm:w-auto px-4 py-2 text-xs rounded-xl"
           >
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
             <span>{isAr ? 'تأكيد الحذف' : 'Delete'}</span>
@@ -3466,7 +3478,8 @@ export function QuickEditModal({
                     type="checkbox"
                     checked={Boolean(v)}
                     onChange={(e) => setVals((prev) => ({ ...prev, [f.key]: e.target.checked }))}
-                    className="h-4 w-4 accent-sky-500 cursor-pointer"
+                    className="h-4 w-4 cursor-pointer"
+                    style={{ accentColor: 'var(--accent)' }}
                   />
                 </label>
               );
@@ -3515,19 +3528,19 @@ export function QuickEditModal({
           })}
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3.5 border-t" style={{ borderColor: 'var(--border-medium)' }}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3.5 border-t" style={{ borderColor: 'var(--border-medium)' }}>
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="bravo-btn bravo-btn-ghost px-4 py-2 text-xs rounded-xl"
+            className="bravo-btn bravo-btn-ghost w-full sm:w-auto px-4 py-2 text-xs rounded-xl"
           >
             {isAr ? 'إلغاء' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="bravo-btn bravo-btn-primary px-5 py-2 text-xs rounded-xl"
+            className="bravo-btn bravo-btn-primary w-full sm:w-auto px-5 py-2 text-xs rounded-xl"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             <span>{saveLabel || (isAr ? 'حفظ التعديلات' : 'Save Changes')}</span>

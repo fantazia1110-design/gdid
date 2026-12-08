@@ -556,7 +556,7 @@ export function DocumentPrintModal() {
                     className="bravo-input w-full px-2.5 py-1.5 text-xs"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10.5px] font-bold mb-1">{isAr ? 'الرقم الضريبي (VAT)' : 'VAT / Tax ID'}</label>
                     <input
@@ -596,7 +596,7 @@ export function DocumentPrintModal() {
                     className="bravo-input w-full px-2.5 py-1.5 text-xs"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10.5px] font-bold mb-1">{isAr ? 'الهاتف' : 'Phone'}</label>
                     <input
@@ -618,7 +618,7 @@ export function DocumentPrintModal() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10.5px] font-bold mb-1">{isAr ? 'اسم البنك' : 'Bank Name'}</label>
                     <input

@@ -1213,7 +1213,7 @@ export function FormulationsView() {
   const totalPct = newF.ingredients.reduce((acc, i) => acc + (Number(i.percentage) || 0), 0);
   const modalDept = (activeWorld || newF.department) as 'detergents' | 'cosmetics' | 'perfumes';
   const modalWorld = WORLD_MAP[modalDept];
-  const modalAccent = modalWorld?.hex || 'var(--accent)';
+  const modalAccent = 'var(--accent)';
   const modalPreviewImg = newFImageFile?.dataUrl || newF.imageUrl.trim() || modalWorld?.img || '/images/hero-lab.png';
   const modalBatchKg = Math.max(0, Number(newF.baseBatchSizeKg) || 0);
   const modalDensity = Number(newF.densityGPerMl) || 0;
@@ -3812,7 +3812,6 @@ export function FormulationsView() {
             : locale === 'ar' ? 'الصورة · الهوية · درجة الجودة · المكونات (100%) · خطوات SOP · المواصفات الكاملة' : 'Photo · Identity · Quality tier · 100% formula · SOP steps · Full specs'
         }
         icon={<Icon3D name="formulations" className="h-5 w-5" glow={false} />}
-        accent={modalAccent}
         maxWidth="max-w-5xl"
       >
         <form onSubmit={handleCreateFormula} className="space-y-4 text-xs">
@@ -4490,8 +4489,7 @@ export function FormulationsView() {
               </button>
               <button
                 type="submit"
-                className="bravo-btn rounded-xl px-5 py-2 font-extrabold text-white border border-white/15 cursor-pointer"
-                style={{ background: modalAccent }}
+                className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2 font-extrabold cursor-pointer"
               >
                 {editingFormulaId
                   ? isAr ? 'حفظ جميع التعديلات' : 'Save All Changes'
@@ -4509,7 +4507,6 @@ export function FormulationsView() {
         title="إنشاء واعتماد إصدار جديد للتركيبة"
         subtitle="يحفظ سجل الإصدارات السابقة دون تعديل التشغيلات التاريخية — يشمل النسب وطريقة التحضير"
         icon={<Icon3D name="layers" className="h-5 w-5" glow={false} />}
-        accent={activeAccent}
         maxWidth="max-w-4xl"
       >
         <form onSubmit={handleCreateVersion} className="space-y-3 text-xs">
@@ -4602,7 +4599,6 @@ export function FormulationsView() {
         title={editingCatId ? (isAr ? 'تعديل التصنيف الفرعي' : 'Edit Subcategory') : (isAr ? 'إدارة التصنيفات الفرعية' : 'Manage Subcategories')}
         subtitle={isAr ? 'إضافة أو تعديل أو حذف تصنيفات التركيبات' : 'Add, edit, or delete formulation subcategories'}
         icon={<Icon3D name="grid" className="h-5 w-5" glow={false} />}
-        accent={modalAccent}
         maxWidth="max-w-lg"
       >
         <div className="space-y-4 text-xs">

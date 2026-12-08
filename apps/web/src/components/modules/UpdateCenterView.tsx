@@ -254,15 +254,18 @@ export function UpdateCenterView() {
         </div>
       )}
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء إصدار جديد موقّع رقميًا" subtitle="توقيع Ed25519 + بصمة SHA-256 لنشر آمن عبر القنوات" icon={<Icon3D name="update_center" className="h-5 w-5" glow={false} />} accent="#0284c7" maxWidth="max-w-lg">
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء إصدار جديد موقّع رقميًا" subtitle="توقيع Ed25519 + بصمة SHA-256 لنشر آمن عبر القنوات" icon={<Icon3D name="update_center" className="h-5 w-5" glow={false} />} maxWidth="max-w-lg">
         <form onSubmit={createRel} className="space-y-3 text-xs">
-          <div className="grid grid-cols-3 gap-2">
-            <div><label className="font-bold block mb-1">الإصدار</label><input required dir="ltr" value={form.version} onChange={(e) => setForm({ ...form, version: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
-            <div><label className="font-bold block mb-1">القناة</label><BravoSelect value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as 'stable' | 'beta' | 'security_critical' })} className="bravo-input w-full px-2.5 py-2"><option value="stable">Stable</option><option value="beta">Beta / Canary</option><option value="security_critical">Security Critical</option></BravoSelect></div>
-            <div><label className="font-bold block mb-1">Schema v</label><input type="number" min={1} value={form.dbMigrationVersion} onChange={(e) => setForm({ ...form, dbMigrationVersion: e.target.value })} className="bravo-input font-num w-full px-2.5 py-2" /></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label className="font-bold block mb-1">الإصدار</label><input required dir="ltr" value={form.version} onChange={(e) => setForm({ ...form, version: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
+            <div><label className="font-bold block mb-1">القناة</label><BravoSelect value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value as 'stable' | 'beta' | 'security_critical' })} className="bravo-input w-full px-3 py-2"><option value="stable">Stable</option><option value="beta">Beta / Canary</option><option value="security_critical">Security Critical</option></BravoSelect></div>
+            <div><label className="font-bold block mb-1">Schema v</label><input type="number" min={1} value={form.dbMigrationVersion} onChange={(e) => setForm({ ...form, dbMigrationVersion: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
           <textarea required rows={3} placeholder="سجل التغييرات (Changelog)" value={form.changelogAr} onChange={(e) => setForm({ ...form, changelogAr: e.target.value })} className="bravo-input w-full px-3 py-2" />
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء مسودة موقّعة</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setNewOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">إنشاء مسودة موقّعة</button>
+          </div>
         </form>
       </Modal>
 

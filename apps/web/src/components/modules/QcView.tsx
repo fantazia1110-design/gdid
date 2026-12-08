@@ -123,7 +123,6 @@ export function QcView() {
       <SectionHeader
         title="مراقبة الجودة (QC)"
         subtitle="فحص واعتماد أو عزل التشغيلات"
-        accentVar="var(--dept-detergents)"
         icon={<Icon3D name="qc" className="h-7 w-7" />}
         actions={
           <>
@@ -245,7 +244,7 @@ export function QcView() {
         ]}
       />
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء فحص جودة مخبري جديد" subtitle="تسجيل قراءات pH واللزوجة وتوثيق حالة التشغيلة" icon={<Icon3D name="qc" className="h-5 w-5" glow={false} />} accent="#0d9488" maxWidth="max-w-md">
+      <Modal open={newOpen} onClose={() => setNewOpen(false)} title="إنشاء فحص جودة مخبري جديد" subtitle="تسجيل قراءات pH واللزوجة وتوثيق حالة التشغيلة" icon={<Icon3D name="qc" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={createInspection} className="space-y-3 text-xs">
           <div>
             <label className="font-bold block mb-1">نوع الفحص</label>
@@ -261,12 +260,15 @@ export function QcView() {
               {batches.map((b) => <option key={b.id} value={b.id}>{b.lot_number} — {b.item_name_ar} ({b.status})</option>)}
             </BravoSelect>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className="font-bold block mb-1">قراءة pH</label><input value={form.phMeasured} onChange={(e) => setForm({ ...form, phMeasured: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
             <div><label className="font-bold block mb-1">اللزوجة</label><input value={form.viscosityMeasured} onChange={(e) => setForm({ ...form, viscosityMeasured: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
           <textarea placeholder="ملاحظات المختبر..." value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">إنشاء الفحص</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setNewOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">إنشاء الفحص</button>
+          </div>
         </form>
       </Modal>
 

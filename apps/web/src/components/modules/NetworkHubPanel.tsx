@@ -1189,8 +1189,8 @@ export function NetworkHubPanel() {
                     <span>إغلاق</span>
                   </button>
                 </div>
-                <div className="p-6 flex flex-col items-center gap-4 text-center">
-                  <div className="rounded-2xl border-2 p-3 shadow-sm" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
+                <div className="p-4 sm:p-6 flex flex-col items-center gap-4 text-center">
+                  <div className="rounded-2xl border-2 p-3 shadow-sm max-w-full overflow-hidden [&_svg]:max-w-full [&_svg]:h-auto" style={{ background: '#ffffff', borderColor: '#cbd5e1' }}>
                     <OfflineQrBox value={activeQrUrl} title={qrReach.badge} size={264} />
                   </div>
                   <div

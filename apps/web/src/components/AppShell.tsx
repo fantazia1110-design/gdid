@@ -1781,7 +1781,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="bravo-modal-backdrop fixed inset-0 z-[95] flex items-start justify-center pt-[9vh] px-4 no-print"
+            className="bravo-modal-backdrop fixed inset-0 z-[95] flex items-start justify-center pt-[6vh] sm:pt-[9vh] px-3 sm:px-4 no-print"
             onClick={() => setCmdOpen(false)}
           >
             <motion.div
@@ -1792,7 +1792,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               role="dialog"
               aria-modal="true"
               aria-label="Command Palette"
-              className="bravo-modal-panel w-full max-w-xl rounded-[22px] overflow-hidden"
+              className="bravo-modal-panel w-full max-w-xl max-h-[84dvh] flex flex-col rounded-[22px] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <span

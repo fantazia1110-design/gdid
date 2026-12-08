@@ -203,17 +203,20 @@ export function CoursesView() {
         />
       </div>
 
-      <Modal open={Boolean(sellTarget)} onClose={() => setSellTarget(null)} title={`إصدار ترخيص: ${sellTarget?.title_ar}`} subtitle="تسجيل بيانات المتدرب وتوليد إيصال ورخصة الوصول" icon={<Icon3D name="courses" className="h-5 w-5" glow={false} />} accent="#059669" maxWidth="max-w-md">
+      <Modal open={Boolean(sellTarget)} onClose={() => setSellTarget(null)} title={`إصدار ترخيص: ${sellTarget?.title_ar}`} subtitle="تسجيل بيانات المتدرب وتوليد إيصال ورخصة الوصول" icon={<Icon3D name="courses" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={sellCourse} className="space-y-3 text-xs">
           <div><label className="font-bold block mb-1">اسم المشتري / المتدرب</label><input required value={buyer.buyerName} onChange={(e) => setBuyer({ ...buyer, buyerName: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           <div><label className="font-bold block mb-1">البريد الإلكتروني</label><input type="email" dir="ltr" required value={buyer.buyerEmail} onChange={(e) => setBuyer({ ...buyer, buyerEmail: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
-          <div className="flex justify-end"><button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">تأكيد البيع ({sellTarget ? fmtMoney(sellTarget.price, sellTarget.currency_code) : ''})</button></div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setSellTarget(null)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">تأكيد البيع ({sellTarget ? fmtMoney(sellTarget.price, sellTarget.currency_code) : ''})</button>
+          </div>
         </form>
       </Modal>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة دورة أو كتاب صناعي" subtitle="نشر محتوى تعليمي أو كتيّب تركيبات في الأكاديمية" icon={<Icon3D name="courses" className="h-5 w-5" glow={false} />} accent="#d97706" maxWidth="max-w-md">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة دورة أو كتاب صناعي" subtitle="نشر محتوى تعليمي أو كتيّب تركيبات في الأكاديمية" icon={<Icon3D name="courses" className="h-5 w-5" glow={false} />} maxWidth="max-w-md">
         <form onSubmit={addCourse} className="space-y-3.5 text-xs">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="bravo-field-label"><span>الكود</span></label>
               <input required dir="ltr" placeholder="CRS-005" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
@@ -233,7 +236,7 @@ export function CoursesView() {
             <label className="bravo-field-label"><span>العنوان بالإنجليزية</span></label>
             <input required dir="ltr" placeholder="English Title" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="bravo-input w-full px-3 py-2" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="bravo-field-label"><span>التصنيف (القسم)</span></label>
               {activeWorld ? (
@@ -268,9 +271,9 @@ export function CoursesView() {
             <label className="bravo-field-label"><span>الوصف العلمي</span></label>
             <textarea placeholder="نبذة عن المحاور والتطبيقات..." value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="bravo-input w-full px-3 py-2" />
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn bravo-btn-ghost rounded-xl px-4 py-2 font-bold">إلغاء</button>
-            <button type="submit" className="bravo-btn bravo-btn-primary rounded-xl px-5 py-2">نشر المحتوى</button>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+            <button type="button" onClick={() => setAddOpen(false)} className="bravo-btn bravo-btn-ghost w-full sm:w-auto rounded-xl px-4 py-2 font-bold">إلغاء</button>
+            <button type="submit" className="bravo-btn bravo-btn-primary w-full sm:w-auto rounded-xl px-5 py-2">نشر المحتوى</button>
           </div>
         </form>
       </Modal>
