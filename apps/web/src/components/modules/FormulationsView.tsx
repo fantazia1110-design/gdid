@@ -17,23 +17,30 @@ import { downloadXlsxFile } from '@/lib/print-engine';
 import { assetUrl } from '@/lib/static-preview';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
 
+const FORMULA_IMG_VERSION = '2';
+
 const SEEDED_FORMULA_IMAGES: Record<string, string> = {
-  'FM-DET-101': '/images/fm-det-101.jpg',
-  'FM-DET-102': '/images/fm-det-102.jpg',
-  'FM-DET-103': '/images/fm-det-103.jpg',
-  'FM-COS-201': '/images/fm-cos-201.jpg',
-  'FM-COS-202': '/images/fm-cos-202.jpg',
-  'FM-COS-203': '/images/fm-cos-203.jpg',
-  'FM-PER-301': '/images/fm-per-301.jpg',
-  'FM-PER-302': '/images/fm-per-302.jpg',
-  'FM-PER-303': '/images/fm-per-303.jpg',
+  'FM-DET-101': `/images/fm-det-101.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-DET-102': `/images/fm-det-102.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-DET-103': `/images/fm-det-103.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-COS-201': `/images/fm-cos-201.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-COS-202': `/images/fm-cos-202.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-COS-203': `/images/fm-cos-203.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-PER-301': `/images/fm-per-301.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-PER-302': `/images/fm-per-302.jpg?v=${FORMULA_IMG_VERSION}`,
+  'FM-PER-303': `/images/fm-per-303.jpg?v=${FORMULA_IMG_VERSION}`,
 };
 
 const GENERIC_DEPT_IMG_RE = /^(\/gdid)?\/images\/dept-(detergents|cosmetics|perfumes)\.jpg(\?.*)?$/i;
+const SEEDED_FM_IMG_RE = /^(\/gdid)?\/images\/(fm-[a-z]{3}-\d{3}\.jpg)(\?.*)?$/i;
 
 function resolveFormulaImage(f: { code?: string | null; department?: string | null; image_url?: string | null }): string {
   const raw = (f.image_url || '').trim();
   if (raw && !GENERIC_DEPT_IMG_RE.test(raw)) {
+    const fmMatch = raw.match(SEEDED_FM_IMG_RE);
+    if (fmMatch) {
+      return assetUrl(`/images/${fmMatch[2]}?v=${FORMULA_IMG_VERSION}`);
+    }
     return assetUrl(raw);
   }
   const codeKey = (f.code || '').trim().toUpperCase();
@@ -43,6 +50,36 @@ function resolveFormulaImage(f: { code?: string | null; department?: string | nu
   const dept = f.department as IndustrialWorld | undefined;
   return (dept && WORLD_MAP[dept]?.img) || assetUrl('/images/hero-lab.png');
 }
+
+const BOUTIQUE_TIER_PILL: Record<
+  FormulationQualityTier,
+  { ar: string; en: string; lightBg: string; lightText: string; darkBg: string; darkText: string }
+> = {
+  vip: {
+    ar: 'فاخر VIP',
+    en: 'VIP',
+    lightBg: '#fdf2dc',
+    lightText: '#7c4a03',
+    darkBg: 'rgba(245, 196, 81, 0.16)',
+    darkText: '#fde68a',
+  },
+  medium: {
+    ar: 'قياسي',
+    en: 'Standard',
+    lightBg: '#e4eefc',
+    lightText: '#1e3a8a',
+    darkBg: 'rgba(56, 189, 248, 0.15)',
+    darkText: '#bae6fd',
+  },
+  economy: {
+    ar: 'تجاري',
+    en: 'Economy',
+    lightBg: '#f3ebe2',
+    lightText: '#6b4423',
+    darkBg: 'rgba(251, 191, 36, 0.13)',
+    darkText: '#fed7aa',
+  },
+};
 import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
 
 interface DraftPrepStep {
@@ -1633,11 +1670,13 @@ export function FormulationsView() {
           )}
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5 items-stretch">
           {visibleRows.map((f) => {
-            const title = locale === 'ar' ? f.name_ar : f.name_en;
-            const wCfg = WORLD_MAP[f.department as IndustrialWorld];
-            const cardAccent = wCfg?.hex || 'var(--accent)';
+            const primaryName = isAr ? f.name_ar : (f.name_en || f.name_ar);
+            const secondaryName = isAr ? f.name_en : (f.name_ar !== f.name_en ? f.name_ar : '');
+            const tierKey = normalizeQualityTier(f.quality_tier);
+            const pill = BOUTIQUE_TIER_PILL[tierKey];
+            const subcatLabel = f.subcategory ? getSubcatLabel(f.subcategory) : '';
             return (
               <article
                 key={f.id}
@@ -1650,44 +1689,79 @@ export function FormulationsView() {
                     void openDetail(f.id);
                   }
                 }}
-                aria-label={title}
-                className="group bravo-card bravo-card-interactive relative overflow-hidden flex flex-col cursor-pointer outline-none focus-visible:ring-2 min-w-0"
+                aria-label={primaryName}
+                className="group relative flex flex-col overflow-hidden rounded-[20px] sm:rounded-[22px] border cursor-pointer outline-none focus-visible:ring-2 min-w-0 transition-all duration-300 ease-out hover:-translate-y-1.5"
+                style={
+                  isLightTheme
+                    ? {
+                        background: '#ffffff',
+                        borderColor: '#ebe2d8',
+                        boxShadow: '0 2px 12px -4px rgba(32, 20, 14, 0.06)',
+                      }
+                    : {
+                        background: 'linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%)',
+                        borderColor: 'var(--border-medium)',
+                        boxShadow: '0 10px 26px -18px rgba(0, 0, 0, 0.72)',
+                      }
+                }
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] opacity-85"
-                  style={{ background: `linear-gradient(90deg, transparent, ${cardAccent}, transparent)` }}
-                />
-
-                {/* Full-Bleed Unobstructed Product Photo */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
-                  <FullFrameImage
+                {/* Luxury Pure-White Vertical Studio Packshot Stage */}
+                <div
+                  className={
+                    isLightTheme
+                      ? 'relative aspect-[4/5] w-full overflow-hidden bg-white px-2 pt-3 pb-1 sm:px-3 sm:pt-4 sm:pb-2 flex items-center justify-center'
+                      : 'relative aspect-[4/5] overflow-hidden bg-white mx-2.5 mt-2.5 sm:mx-3 sm:mt-3 rounded-[14px] sm:rounded-[16px] p-2 sm:p-3 flex items-center justify-center shadow-inner'
+                  }
+                >
+                  <img
                     src={resolveFormulaImage(f)}
-                    alt={title}
-                    className="absolute inset-0 h-full w-full"
-                    imgClassName="pointer-events-none transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                    alt={primaryName}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-contain select-none pointer-events-none transition-transform duration-500 ease-out group-hover:scale-[1.06]"
                   />
                 </div>
 
-                {/* Simplified Card Footer — Full Product Name (never truncated) */}
-                <div className="px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2 flex-1 min-w-0">
-                  <h3
-                    className="text-[12.5px] sm:text-[13.5px] lg:text-[14px] font-extrabold leading-relaxed break-words min-w-0 flex-1 text-center sm:text-start"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {title}
-                  </h3>
-                  <span
-                    aria-hidden="true"
-                    className="hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-105"
-                    style={{
-                      background: `color-mix(in srgb, ${cardAccent} 14%, var(--bg-elevated))`,
-                      borderColor: `color-mix(in srgb, ${cardAccent} 36%, var(--border-subtle))`,
-                      color: cardAccent,
-                    }}
-                  >
-                    {rtl ? <ArrowLeft className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5" />}
-                  </span>
+                {/* Centered Boutique Typography Stack — Full Names (Never Truncated) */}
+                <div className="px-2.5 pt-2.5 pb-4 sm:px-4 sm:pt-3.5 sm:pb-5 flex-1 flex flex-col items-center justify-between text-center gap-2 min-w-0">
+                  <div className="space-y-1 min-w-0 w-full">
+                    <h3
+                      className="text-[13px] sm:text-[15px] font-extrabold leading-snug break-words"
+                      style={{ color: isLightTheme ? '#5c1623' : 'var(--text-primary)' }}
+                    >
+                      {primaryName}
+                    </h3>
+                    {secondaryName && (
+                      <p
+                        dir={isAr ? 'ltr' : 'rtl'}
+                        className="text-[10.5px] sm:text-[12px] italic font-serif leading-snug break-words"
+                        style={{ color: isLightTheme ? '#57534e' : 'var(--text-secondary)' }}
+                      >
+                        {secondaryName}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Quiet Centered Pill + Subcategory Row */}
+                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-0.5 text-[10px] sm:text-[11px]">
+                    <span
+                      className="inline-flex items-center rounded-full px-2.5 py-0.5 font-bold leading-tight whitespace-nowrap"
+                      style={{
+                        background: isLightTheme ? pill.lightBg : pill.darkBg,
+                        color: isLightTheme ? pill.lightText : pill.darkText,
+                      }}
+                    >
+                      {isAr ? pill.ar : pill.en}
+                    </span>
+                    {subcatLabel && (
+                      <span
+                        className="font-medium leading-tight break-words"
+                        style={{ color: isLightTheme ? '#6b7280' : 'var(--text-muted)' }}
+                      >
+                        {subcatLabel}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -1702,10 +1776,11 @@ export function FormulationsView() {
               key: 'img',
               header: 'الصورة',
               render: (r) => (
-                <ZoomableThumb
-                  src={resolveFormulaImage(r)}
-                  alt={r.name_ar}
-                />
+                  <ZoomableThumb
+                    src={resolveFormulaImage(r)}
+                    alt={r.name_ar}
+                    className="h-14 w-11 !bg-white"
+                  />
               ),
             },
             { key: 'code', header: 'الكود', sortValue: (r) => r.code, render: (r) => <span className="bravo-code-chip" dir="ltr">{r.code}</span> },
@@ -1911,17 +1986,19 @@ export function FormulationsView() {
 
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 min-w-0">
-                    <div className="flex flex-col items-center gap-1.5 w-full sm:w-52 md:w-60 lg:w-64 shrink-0">
+                    <div className="flex flex-col items-center gap-1.5 w-36 sm:w-40 md:w-44 mx-auto sm:mx-0 shrink-0">
                       <div
-                        className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden border shadow-md"
-                        style={{ borderColor: `color-mix(in srgb, ${activeAccent} 55%, var(--border-subtle))` }}
+                        className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden border shadow-md bg-white p-1.5"
+                        style={{ borderColor: `color-mix(in srgb, ${activeAccent} 45%, var(--border-subtle))` }}
                       >
                         <FullFrameImage
                           src={resolveFormulaImage(detFormula)}
                           alt={isAr ? detFormula.name_ar : detFormula.name_en}
+                          fit="contain"
                           loading="eager"
                           zoomable
-                          className="absolute inset-0 h-full w-full"
+                          className="absolute inset-0 h-full w-full !bg-white"
+                          imgClassName="p-1.5"
                         />
                       </div>
                       <label
@@ -4000,11 +4077,13 @@ export function FormulationsView() {
                         : isAr ? 'صورة القسم' : 'Default'}
                   </span>
                 </div>
-                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="relative aspect-[4/5] max-w-[200px] mx-auto w-full overflow-hidden rounded-xl border bg-white" style={{ borderColor: 'var(--border-subtle)' }}>
                   <FullFrameImage
                     src={modalPreviewImg}
                     alt={newF.nameAr || 'Formula preview'}
-                    className="absolute inset-0 h-full w-full"
+                    fit="contain"
+                    className="absolute inset-0 h-full w-full !bg-white"
+                    imgClassName="p-2"
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
