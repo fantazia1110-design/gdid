@@ -572,7 +572,7 @@ export function InventoryView() {
                 <BravoSelect value={conv.fromUnit} onChange={(e) => setConv({ ...conv, fromUnit: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
                   {activeUnits.map((u) => (
                     <option key={u.code} value={u.code}>
-                      {locale === 'ar' ? `${u.name_ar} (${u.code})` : `${u.name_en} (${u.code})`}
+                      {fmtUnit(u.code)}
                     </option>
                   ))}
                 </BravoSelect>
@@ -582,7 +582,7 @@ export function InventoryView() {
                 <BravoSelect value={conv.toUnit} onChange={(e) => setConv({ ...conv, toUnit: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
                   {activeUnits.map((u) => (
                     <option key={u.code} value={u.code}>
-                      {locale === 'ar' ? `${u.name_ar} (${u.code})` : `${u.name_en} (${u.code})`}
+                      {fmtUnit(u.code)}
                     </option>
                   ))}
                 </BravoSelect>
@@ -671,8 +671,7 @@ export function InventoryView() {
               <BravoSelect value={itemForm.uomCode} onChange={(e) => setItemForm({ ...itemForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
                 {activeUnits.map((u) => (
                   <option key={u.code} value={u.code}>
-                    {u.category === 'carton' ? '[كرتونة] ' : u.category === 'container' ? '[عبوة] ' : ''}
-                    {locale === 'ar' ? `${u.name_ar} (${u.code})` : `${u.name_en} (${u.code})`}
+                    {fmtUnit(u.code)}
                   </option>
                 ))}
               </BravoSelect>
@@ -828,7 +827,7 @@ export function InventoryView() {
           },
           {
             key: 'uomCode', label: 'الوحدة', type: 'select',
-            options: activeUnits.map((u) => ({ value: u.code, label: `${u.name_ar} (${u.code})` })),
+            options: activeUnits.map((u) => ({ value: u.code, label: fmtUnit(u.code) })),
           },
           {
             key: 'allocationPolicy', label: 'سياسة الصرف', type: 'select',

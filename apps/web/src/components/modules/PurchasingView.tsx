@@ -304,7 +304,7 @@ export function PurchasingView() {
             <div>
               <label className="font-bold block mb-1">الوحدة / العبوة</label>
               <BravoSelect value={poForm.uomCode} onChange={(e) => setPoForm({ ...poForm, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
-                {activeUnits.map((u) => <option key={u.code} value={u.code}>{u.name_ar} ({u.code})</option>)}
+                {activeUnits.map((u) => <option key={u.code} value={u.code}>{fmtUnit(u.code)}</option>)}
               </BravoSelect>
             </div>
             <div><label className="font-bold block mb-1">الكمية</label><input type="number" step="0.1" required value={poForm.qty} onChange={(e) => setPoForm({ ...poForm, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>

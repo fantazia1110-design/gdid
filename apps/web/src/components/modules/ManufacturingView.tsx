@@ -47,7 +47,7 @@ export function ManufacturingView() {
   });
 
   const scalableUnits = useMemo(() => buildAllMeasurementUnits(units, { scalableOnly: true }), [units]);
-  const scalableUnitOptions = useMemo(() => toBravoUnitOptions(scalableUnits, locale), [scalableUnits, locale]);
+  const scalableUnitOptions = useMemo(() => toBravoUnitOptions(scalableUnits, locale, fmtUnit), [scalableUnits, locale, fmtUnit]);
   const selectedMoDensity = useMemo(() => {
     const f = formulas.find((x) => x.id === newMo.formulationId);
     const d = Number(f?.density_g_ml);

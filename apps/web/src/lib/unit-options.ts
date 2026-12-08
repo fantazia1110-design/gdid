@@ -184,16 +184,28 @@ export function getPresetsForUnit(u: UnifiedUnitOption | undefined): number[] {
   return [1, 2, 5, 10, 20, 50];
 }
 
-/** Formats all units as rich BravoSelectOption entries with Arabic/English group hints. */
+/**
+ * Formats all measurement units as crisp BravoSelectOption entries showing
+ * ONE single clean unit name controlled by the global `fmtUnit` setting.
+ */
 export function toBravoUnitOptions(
   list: UnifiedUnitOption[],
-  locale: string
+  locale: string,
+  fmtUnitFn?: (code: string | null | undefined, opts?: { compact?: boolean }) => string
 ): BravoSelectOption[] {
   const isAr = locale === 'ar';
   const isFr = locale === 'fr';
+  const labelOf = (code: string, fallback: UnifiedUnitOption): string => {
+    if (fmtUnitFn) {
+      const res = fmtUnitFn(code);
+      if (res) return res;
+    }
+    return isAr ? fallback.shortAr : isFr ? fallback.nameFr : fallback.nameEn;
+  };
+  const unitRef = (code: string, arFallback: string, enFallback: string): string =>
+    fmtUnitFn ? fmtUnitFn(code) : isAr ? arFallback : enFallback;
+
   return list.map((u) => {
-    const name = isAr ? u.nameAr : isFr ? u.nameFr : u.nameEn;
-    const codeLabel = u.code === 'l' ? 'L' : u.code;
     let groupTag = '';
     if (u.category === 'carton') groupTag = isAr ? 'كرتونة' : 'Carton';
     else if (u.category === 'container') groupTag = isAr ? 'عبوة' : 'Pack';
@@ -203,30 +215,30 @@ export function toBravoUnitOptions(
 
     let eq = '';
     if (u.category === 'measure' && u.dimension === 'mass') {
-      if (u.code === 'ton') eq = isAr ? '1,000 كجم' : '1,000 kg';
-      else if (u.code === 'kg') eq = isAr ? '1,000 جم' : '1,000 g';
-      else if (u.code === 'mg') eq = isAr ? '0.001 جم' : '0.001 g';
-      else if (u.code === 'oz') eq = isAr ? '28.35 جم' : '28.35 g';
-      else if (u.code === 'lb') eq = isAr ? '453.6 جم' : '453.6 g';
+      if (u.code === 'ton') eq = `1,000 ${unitRef('kg', 'كجم', 'kg')}`;
+      else if (u.code === 'kg') eq = `1,000 ${unitRef('g', 'جم', 'g')}`;
+      else if (u.code === 'mg') eq = `0.001 ${unitRef('g', 'جم', 'g')}`;
+      else if (u.code === 'oz') eq = `28.35 ${unitRef('g', 'جم', 'g')}`;
+      else if (u.code === 'lb') eq = `453.6 ${unitRef('g', 'جم', 'g')}`;
     } else if (u.category === 'measure' && u.dimension === 'volume') {
-      if (u.code === 'm3') eq = isAr ? '1,000 لتر' : '1,000 L';
-      else if (u.code === 'l') eq = isAr ? '1,000 مل' : '1,000 ml';
-      else if (u.code === 'gal') eq = isAr ? '3.785 لتر' : '3.785 L';
-      else if (u.code === 'fl_oz') eq = isAr ? '29.57 مل' : '29.57 ml';
-      else if (u.code === 'cm3') eq = isAr ? '1 مل' : '1 ml';
+      if (u.code === 'm3') eq = `1,000 ${unitRef('l', 'لتر', 'L')}`;
+      else if (u.code === 'l') eq = `1,000 ${unitRef('ml', 'مل', 'ml')}`;
+      else if (u.code === 'gal') eq = `3.785 ${unitRef('l', 'لتر', 'L')}`;
+      else if (u.code === 'fl_oz') eq = `29.57 ${unitRef('ml', 'مل', 'ml')}`;
+      else if (u.code === 'cm3') eq = `1 ${unitRef('ml', 'مل', 'ml')}`;
     } else if (u.netWeightG && u.netWeightG >= 1000) {
-      eq = `${Number((u.netWeightG / 1000).toFixed(2))} ${isAr ? 'كجم' : 'kg'}`;
+      eq = `${Number((u.netWeightG / 1000).toFixed(2))} ${unitRef('kg', 'كجم', 'kg')}`;
     } else if (u.netWeightG) {
-      eq = `${u.netWeightG} ${isAr ? 'جم' : 'g'}`;
+      eq = `${u.netWeightG} ${unitRef('g', 'جم', 'g')}`;
     } else if (u.netVolumeMl && u.netVolumeMl >= 1000) {
-      eq = `${Number((u.netVolumeMl / 1000).toFixed(2))} ${isAr ? 'لتر' : 'L'}`;
+      eq = `${Number((u.netVolumeMl / 1000).toFixed(2))} ${unitRef('l', 'لتر', 'L')}`;
     } else if (u.netVolumeMl) {
-      eq = `${u.netVolumeMl} ${isAr ? 'مل' : 'ml'}`;
+      eq = `${u.netVolumeMl} ${unitRef('ml', 'مل', 'ml')}`;
     }
 
     return {
       value: u.code,
-      label: isAr ? `${name} (${u.shortAr === name ? codeLabel : `${u.shortAr} · ${codeLabel}`})` : `${name} (${codeLabel})`,
+      label: labelOf(u.code, u),
       hint: eq ? `${groupTag} · ${eq}` : groupTag,
     };
   });

@@ -259,7 +259,14 @@ describe('Automatic Arabic / English Numeral System Engine', () => {
   it('supports built-in ton, 24 quick packaging templates, unit label display modes, and custom container/carton conversions', () => {
     expect(BUILTIN_UNITS.some((u) => u.code === 'ton')).toBe(true);
     expect(UNIT_QUICK_TEMPLATES.length).toBeGreaterThanOrEqual(24);
-    expect(DEFAULT_SETTINGS_SPECS.length).toBe(64);
+    expect(DEFAULT_SETTINGS_SPECS.length).toBe(65);
+    expect(DEFAULT_SETTINGS_SPECS.some((s) => s.engine === 'currency_units' && s.key === 'unitBadgeShape')).toBe(true);
+    expect(formatUnitLabel('kg', [], { display: 'short_ar' })).toBe('كجم');
+    expect(formatUnitLabel('kg', [], { display: 'name_ar' })).toBe('كيلوجرام');
+    expect(formatUnitLabel('kg', [], { display: 'name_en' })).toBe('Kilogram');
+    expect(formatUnitLabel('l', [], { display: 'code' })).toBe('L');
+    expect(formatUnitLabel('oz', [], { display: 'name_ar' })).toBe('أونصة');
+    expect(formatUnitLabel('lb', [], { display: 'name_ar' })).toBe('رطل');
 
     // 1.5 ton -> 1500 kg
     expect(convertUnit(1.5, 'ton', 'kg').value.toNumber()).toBe(1500);

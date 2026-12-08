@@ -494,7 +494,7 @@ export function SalesView() {
             <div>
               <label className="font-bold block mb-1">الوحدة / الكرتونة</label>
               <BravoSelect value={form.uomCode} onChange={(e) => setForm({ ...form, uomCode: e.target.value })} className="bravo-input w-full px-3 py-2" searchable>
-                {activeUnits.map((u) => <option key={u.code} value={u.code}>{u.name_ar} ({u.code})</option>)}
+                {activeUnits.map((u) => <option key={u.code} value={u.code}>{fmtUnit(u.code)}</option>)}
               </BravoSelect>
             </div>
             <div><label className="font-bold block mb-1">الكمية</label><input type="number" required value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>

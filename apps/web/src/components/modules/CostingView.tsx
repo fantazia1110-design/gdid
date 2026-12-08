@@ -492,6 +492,7 @@ export function CostingView() {
     fmtMoney,
     fmtMoneyText,
     fmtNum,
+    fmtUnit,
     activeCurrency,
     currencyDisplayLocale,
     activeUnits,
@@ -3446,7 +3447,7 @@ export function CostingView() {
                       { value: 'dozen', label: 'لكل دستة (12)', hint: 'عدد' },
                       { value: 'g100', label: 'لكل 100 جم', hint: 'وزن' },
                       { value: 'ml100', label: 'لكل 100 مل', hint: 'حجم' },
-                      ...toBravoUnitOptions(allSalePriceMeasureUnits, 'ar').map((o) => ({
+                      ...toBravoUnitOptions(allSalePriceMeasureUnits, 'ar', fmtUnit).map((o) => ({
                         ...o,
                         label: `لكل ${o.label}`,
                       })),

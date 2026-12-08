@@ -4,7 +4,8 @@ export type NumeralStyle = 'auto' | ResolvedNumeralStyle;
 export type ArabicDecimalSep = 'momayyez' | 'dot' | 'comma';
 export type ThousandsSepMode = 'auto' | 'arabic_comma' | 'comma' | 'space' | 'none';
 export type ArabicPercentSign = 'standard' | 'arabic';
-export type UnitLabelDisplay = 'auto' | 'name_ar' | 'code' | 'both';
+export type UnitLabelDisplay = 'auto' | 'short_ar' | 'name_ar' | 'name_en' | 'code' | 'both';
+export type UnitBadgeShape = 'plain' | 'soft' | 'pill' | 'outline';
 
 export interface NumeralFormatOptions {
   arabicDecimalSep?: ArabicDecimalSep;
@@ -78,7 +79,18 @@ export function isValidArabicPercentSign(value: unknown): value is ArabicPercent
 }
 
 export function isValidUnitLabelDisplay(value: unknown): value is UnitLabelDisplay {
-  return value === 'auto' || value === 'name_ar' || value === 'code' || value === 'both';
+  return (
+    value === 'auto' ||
+    value === 'short_ar' ||
+    value === 'name_ar' ||
+    value === 'name_en' ||
+    value === 'code' ||
+    value === 'both'
+  );
+}
+
+export function isValidUnitBadgeShape(value: unknown): value is UnitBadgeShape {
+  return value === 'plain' || value === 'soft' || value === 'pill' || value === 'outline';
 }
 
 export function clampDecimals(value: unknown, fallback = 2): number {

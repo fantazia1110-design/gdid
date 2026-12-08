@@ -710,9 +710,216 @@ const PHASE_STYLES: Record<string, { color: string; bar: string; bg: string; bor
   },
 };
 
-function getPhaseStyle(phase: string) {
+interface DeptPalette {
+  kpi: [
+    { bg: string; border: string; shadow: string },
+    { bg: string; border: string; shadow: string },
+    { bg: string; border: string; shadow: string },
+    { bg: string; border: string; shadow: string },
+  ];
+  sop: [
+    { bg: string; border: string },
+    { bg: string; border: string },
+    { bg: string; border: string },
+  ];
+  phases: Record<string, { color: string; bg: string; border: string; label: string }>;
+  highlightHex: string;
+  softBg: string;
+  softBorder: string;
+  softTextDark: string;
+  softTextLight: string;
+}
+
+const DEPT_PALETTES: Record<IndustrialWorld, DeptPalette> = {
+  detergents: {
+    kpi: [
+      {
+        bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #075985 100%)',
+        border: 'rgba(125, 211, 252, 0.55)',
+        shadow: '0 14px 30px -16px rgba(14, 165, 233, 0.55), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 55%, #155e75 100%)',
+        border: 'rgba(103, 232, 249, 0.5)',
+        shadow: '0 14px 30px -16px rgba(6, 182, 212, 0.5), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%)',
+        border: 'rgba(147, 197, 253, 0.5)',
+        shadow: '0 14px 30px -16px rgba(37, 99, 235, 0.5), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #0369a1 0%, #0c4a6e 55%, #082f49 100%)',
+        border: 'rgba(56, 189, 248, 0.45)',
+        shadow: '0 14px 30px -16px rgba(3, 105, 161, 0.55), inset 0 1px 0 rgba(255,255,255,0.26)',
+      },
+    ],
+    sop: [
+      { bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #075985 100%)', border: 'rgba(125,211,252,0.5)' },
+      { bg: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 55%, #155e75 100%)', border: 'rgba(103,232,249,0.5)' },
+      { bg: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%)', border: 'rgba(147,197,253,0.5)' },
+    ],
+    phases: {
+      A: { color: '#0284c7', bg: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)', border: '#0ea5e9', label: 'A' },
+      B: { color: '#0891b2', bg: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)', border: '#06b6d4', label: 'B' },
+      C: { color: '#2563eb', bg: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', border: '#3b82f6', label: 'C' },
+      D: { color: '#4f46e5', bg: 'linear-gradient(135deg, #6366f1 0%, #4338ca 100%)', border: '#6366f1', label: 'D' },
+      E: { color: '#0369a1', bg: 'linear-gradient(135deg, #0369a1 0%, #0c4a6e 100%)', border: '#0369a1', label: 'E' },
+    },
+    highlightHex: '#0284c7',
+    softBg: 'rgba(14, 165, 233, 0.11)',
+    softBorder: 'rgba(14, 165, 233, 0.30)',
+    softTextDark: '#7dd3fc',
+    softTextLight: '#0369a1',
+  },
+  cosmetics: {
+    kpi: [
+      {
+        bg: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #4c1d95 100%)',
+        border: 'rgba(196, 181, 253, 0.55)',
+        shadow: '0 14px 30px -16px rgba(139, 92, 246, 0.55), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #a855f7 0%, #9333ea 55%, #581c87 100%)',
+        border: 'rgba(216, 180, 254, 0.5)',
+        shadow: '0 14px 30px -16px rgba(168, 85, 247, 0.5), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #c026d3 0%, #a21caf 55%, #701a75 100%)',
+        border: 'rgba(240, 171, 252, 0.5)',
+        shadow: '0 14px 30px -16px rgba(192, 38, 211, 0.5), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #db2777 0%, #be185d 55%, #831843 100%)',
+        border: 'rgba(249, 168, 212, 0.48)',
+        shadow: '0 14px 30px -16px rgba(219, 39, 119, 0.5), inset 0 1px 0 rgba(255,255,255,0.26)',
+      },
+    ],
+    sop: [
+      { bg: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #4c1d95 100%)', border: 'rgba(196,181,253,0.5)' },
+      { bg: 'linear-gradient(135deg, #c026d3 0%, #a21caf 55%, #701a75 100%)', border: 'rgba(240,171,252,0.5)' },
+      { bg: 'linear-gradient(135deg, #db2777 0%, #be185d 55%, #831843 100%)', border: 'rgba(249,168,212,0.5)' },
+    ],
+    phases: {
+      A: { color: '#7c3aed', bg: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)', border: '#8b5cf6', label: 'A' },
+      B: { color: '#9333ea', bg: 'linear-gradient(135deg, #a855f7 0%, #7e22ce 100%)', border: '#a855f7', label: 'B' },
+      C: { color: '#a21caf', bg: 'linear-gradient(135deg, #c026d3 0%, #86198f 100%)', border: '#c026d3', label: 'C' },
+      D: { color: '#be185d', bg: 'linear-gradient(135deg, #ec4899 0%, #be185d 100%)', border: '#ec4899', label: 'D' },
+      E: { color: '#6d28d9', bg: 'linear-gradient(135deg, #6366f1 0%, #4c1d95 100%)', border: '#6366f1', label: 'E' },
+    },
+    highlightHex: '#7c3aed',
+    softBg: 'rgba(139, 92, 246, 0.11)',
+    softBorder: 'rgba(139, 92, 246, 0.30)',
+    softTextDark: '#ddd6fe',
+    softTextLight: '#6d28d9',
+  },
+  perfumes: {
+    kpi: [
+      {
+        bg: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
+        border: 'rgba(253, 230, 138, 0.55)',
+        shadow: '0 14px 30px -16px rgba(217, 119, 6, 0.55), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #c2831a 0%, #925d0b 55%, #5c3704 100%)',
+        border: 'rgba(252, 211, 77, 0.5)',
+        shadow: '0 14px 30px -16px rgba(194, 131, 26, 0.5), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #b45309 0%, #9a3412 55%, #62220b 100%)',
+        border: 'rgba(253, 186, 116, 0.5)',
+        shadow: '0 14px 30px -16px rgba(180, 83, 9, 0.5), inset 0 1px 0 rgba(255,255,255,0.28)',
+      },
+      {
+        bg: 'linear-gradient(135deg, #78521b 0%, #5b3b10 55%, #3b2406 100%)',
+        border: 'rgba(217, 155, 38, 0.45)',
+        shadow: '0 14px 30px -16px rgba(120, 82, 27, 0.55), inset 0 1px 0 rgba(255,255,255,0.24)',
+      },
+    ],
+    sop: [
+      { bg: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)', border: 'rgba(253,230,138,0.5)' },
+      { bg: 'linear-gradient(135deg, #c2831a 0%, #925d0b 55%, #5c3704 100%)', border: 'rgba(252,211,77,0.5)' },
+      { bg: 'linear-gradient(135deg, #b45309 0%, #9a3412 55%, #62220b 100%)', border: 'rgba(253,186,116,0.5)' },
+    ],
+    phases: {
+      A: { color: '#b45309', bg: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', border: '#d97706', label: 'A' },
+      B: { color: '#925d0b', bg: 'linear-gradient(135deg, #ca8a04 0%, #925d0b 100%)', border: '#ca8a04', label: 'B' },
+      C: { color: '#9a3412', bg: 'linear-gradient(135deg, #c2410c 0%, #9a3412 100%)', border: '#c2410c', label: 'C' },
+      D: { color: '#78350f', bg: 'linear-gradient(135deg, #92400e 0%, #78350f 100%)', border: '#92400e', label: 'D' },
+      E: { color: '#5b3b10', bg: 'linear-gradient(135deg, #78521b 0%, #5b3b10 100%)', border: '#78521b', label: 'E' },
+    },
+    highlightHex: '#b45309',
+    softBg: 'rgba(217, 119, 6, 0.12)',
+    softBorder: 'rgba(217, 119, 6, 0.32)',
+    softTextDark: '#fde68a',
+    softTextLight: '#92400e',
+  },
+};
+
+function getDeptPalette(worldId?: string | null): DeptPalette {
+  if (worldId === 'cosmetics') return DEPT_PALETTES.cosmetics;
+  if (worldId === 'perfumes') return DEPT_PALETTES.perfumes;
+  return DEPT_PALETTES.detergents;
+}
+
+function getPhaseStyle(phase: string, worldId?: string | null) {
   const key = (phase || 'A').trim().toUpperCase().charAt(0);
+  if (worldId === 'detergents' || worldId === 'cosmetics' || worldId === 'perfumes') {
+    const dp = DEPT_PALETTES[worldId].phases;
+    return dp[key] || dp.A;
+  }
   return PHASE_STYLES[key] || PHASE_STYLES.A;
+}
+
+function buildTierVariantPercentages(
+  ingredients: { itemId: string; itemName: string; percentage: number }[],
+  nativeTier: FormulationQualityTier,
+  targetTier: FormulationQualityTier
+): number[] {
+  const basePcts = ingredients.map((i) => Math.max(0, Number(i.percentage) || 0));
+  if (nativeTier === targetTier || ingredients.length < 2) return basePcts;
+  const ratio = TIER_CONCENTRATION_FACTOR[targetTier] / TIER_CONCENTRATION_FACTOR[nativeTier];
+  const carrierRx = /ماء|water|aqua|إيثانول|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
+  const fixedRx = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|ستريك|citric|صودا|naoh|هيدروكسيد|لون|dye|color|pigment|ملون/i;
+
+  let carrierIdx = -1;
+  let bestCarrierPct = -1;
+  ingredients.forEach((ing, idx) => {
+    if (carrierRx.test(ing.itemName) && basePcts[idx] > bestCarrierPct) {
+      bestCarrierPct = basePcts[idx];
+      carrierIdx = idx;
+    }
+  });
+  if (carrierIdx < 0) {
+    carrierIdx = basePcts.reduce((best, p, idx) => (p > basePcts[best] ? idx : best), 0);
+  }
+  const fixedIdx = new Set<number>();
+  ingredients.forEach((ing, idx) => {
+    if (idx !== carrierIdx && fixedRx.test(ing.itemName)) fixedIdx.add(idx);
+  });
+  const fixedSum = Array.from(fixedIdx).reduce((s, idx) => s + basePcts[idx], 0);
+  const activeIndices = ingredients.map((_, idx) => idx).filter((idx) => idx !== carrierIdx && !fixedIdx.has(idx));
+
+  const next = [...basePcts];
+  let rawActiveSum = 0;
+  for (const idx of activeIndices) {
+    const scaledVal = Math.max(0.05, basePcts[idx] * ratio);
+    next[idx] = scaledVal;
+    rawActiveSum += scaledVal;
+  }
+  const maxActiveBudget = Math.max(1, 95 - fixedSum);
+  if (rawActiveSum > maxActiveBudget && rawActiveSum > 0) {
+    const clampScale = maxActiveBudget / rawActiveSum;
+    for (const idx of activeIndices) next[idx] = next[idx] * clampScale;
+  }
+  let roundedNonCarrier = 0;
+  for (let idx = 0; idx < next.length; idx++) {
+    if (idx === carrierIdx) continue;
+    next[idx] = Number(next[idx].toFixed(2));
+    roundedNonCarrier += next[idx];
+  }
+  next[carrierIdx] = Number(Math.max(0, 100 - roundedNonCarrier).toFixed(2));
+  return next;
 }
 
 interface FormulaRow {
@@ -792,11 +999,17 @@ function findSiblingForTier(
   if (candidates.length === 0) return null;
 
   const code = (formula.code || '').trim().toUpperCase();
-  const codePrefixMatch = code.match(/^(.+?)(\d{2,})$/);
+  const strippedBase = code.replace(/-(VIP|MED|ECO)$/i, '');
+  const byTierSuffix = candidates.find(
+    (c) => (c.code || '').trim().toUpperCase().replace(/-(VIP|MED|ECO)$/i, '') === strippedBase
+  );
+  if (byTierSuffix) return byTierSuffix;
+
+  const codePrefixMatch = strippedBase.match(/^(.+?)(\d{2,})$/);
   if (codePrefixMatch) {
     const familyPrefix = codePrefixMatch[1] + codePrefixMatch[2].slice(0, -1);
     const byCode = candidates.find((c) => {
-      const m = (c.code || '').trim().toUpperCase().match(/^(.+?)(\d{2,})$/);
+      const m = (c.code || '').trim().toUpperCase().replace(/-(VIP|MED|ECO)$/i, '').match(/^(.+?)(\d{2,})$/);
       return m && m[1] + m[2].slice(0, -1) === familyPrefix;
     });
     if (byCode) return byCode;
@@ -922,7 +1135,12 @@ function computeLiveScaledFormula(
 }
 
 export function FormulationsView() {
-  const { apiFetch, openPrintPreview, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, units, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
+  const { apiFetch, openPrintPreview, openSettingsTab, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, units, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
+  const unitKg = fmtUnit('kg');
+  const unitG = fmtUnit('g');
+  const unitL = fmtUnit('l');
+  const unitMl = fmtUnit('ml');
+  const densityUnit = `${unitG}/${unitMl}`;
   const isLightTheme = visual.theme === 'light_professional';
   const isAr = locale === 'ar';
   const [deptFilter, setDeptFilter] = useState<string>(activeWorld || focusDepartment || 'all');
@@ -937,7 +1155,7 @@ export function FormulationsView() {
   const [search, setSearch] = useState('');
   const [qualityFilter, setQualityFilter] = useState<'all' | FormulationQualityTier>('all');
   const [tierCounts, setTierCounts] = useState({ all: 0, vip: 0, medium: 0, economy: 0 });
-  const [detailTab, setDetailTab] = useState<'ingredients' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
+  const [detailTab, setDetailTab] = useState<'ingredients' | 'tiers' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
@@ -975,6 +1193,9 @@ export function FormulationsView() {
   const [scaleUnit, setScaleUnit] = useState<string>('kg');
   const [scaleKg, setScaleKg] = useState<number>(100);
   const [previewTierOverride, setPreviewTierOverride] = useState<FormulationQualityTier | null>(null);
+  const [siblingDetails, setSiblingDetails] = useState<Record<string, { formula: Record<string, string>; scaled: ScaledFormulaData }>>({});
+  const [autoCreateAllThreeTiers, setAutoCreateAllThreeTiers] = useState<boolean>(true);
+  const [generatingTiers, setGeneratingTiers] = useState<boolean>(false);
   const [modalBatchUnit, setModalBatchUnit] = useState<string>('kg');
   const [diffResult, setDiffResult] = useState<Record<string, unknown> | null>(null);
 
@@ -983,8 +1204,8 @@ export function FormulationsView() {
     [units]
   );
   const allScalableUnitOptions = useMemo(
-    () => toBravoUnitOptions(allScalableUnits, locale),
-    [allScalableUnits, locale]
+    () => toBravoUnitOptions(allScalableUnits, locale, fmtUnit),
+    [allScalableUnits, locale, fmtUnit]
   );
   const activeScaleUnitObj = useMemo(
     () => allScalableUnits.find((u) => u.code === scaleUnit.toLowerCase()) || allScalableUnits.find((u) => u.code === 'kg') || allScalableUnits[0],
@@ -1248,6 +1469,7 @@ export function FormulationsView() {
     setSubcatFilter('all');
     setRows([]);
     setAllDeptRows([]);
+    setSiblingDetails({});
     setCategories([]);
     setRawItems([]);
     if (activeWorld) {
@@ -1528,6 +1750,143 @@ export function FormulationsView() {
   const modalEstCostPerL = modalDensity > 0 ? modalEstCostPerKg * modalDensity : null;
   const modalEstBatchCost = modalEstCostPerKg * modalBatchKg;
 
+  const buildSiblingPayload = (
+    base: {
+      code: string;
+      nameAr: string;
+      nameEn: string;
+      department: string;
+      subcategory: string;
+      nativeTier: FormulationQualityTier;
+      status: string;
+      imageUrl?: string;
+      baseBatchSizeKg: string;
+      densityGPerMl: string;
+      description: string;
+      safetyPrecautions: string;
+      equipmentRequired: string;
+      finalSpecs: string;
+      notes: string;
+      ingredients: { itemId: string; itemName: string; additionOrder: number; phase: string; percentage: number; notes?: string }[];
+      steps: unknown[];
+    },
+    targetTier: FormulationQualityTier
+  ) => {
+    const suffixCode: Record<FormulationQualityTier, string> = { vip: 'VIP', medium: 'MED', economy: 'ECO' };
+    const suffixAr: Record<FormulationQualityTier, string> = {
+      vip: 'جودة عالية VIP',
+      medium: 'جودة متوسطة قياسية',
+      economy: 'جودة شعبية اقتصادية',
+    };
+    const suffixEn: Record<FormulationQualityTier, string> = {
+      vip: 'VIP Premium',
+      medium: 'Standard Medium',
+      economy: 'Economy Commercial',
+    };
+    const cleanCode = base.code.trim().replace(/-(VIP|MED|ECO)$/i, '');
+    const pcts = buildTierVariantPercentages(base.ingredients, base.nativeTier, targetTier);
+    const baseDens = Number(base.densityGPerMl) || 1;
+    const densShift = targetTier === 'vip' ? 0.008 : targetTier === 'economy' ? -0.012 : 0;
+    const nativeShift = base.nativeTier === 'vip' ? 0.008 : base.nativeTier === 'economy' ? -0.012 : 0;
+    const nextDens = Math.max(0.5, Number((baseDens + (densShift - nativeShift)).toFixed(3)));
+    const stripTierTag = (s: string) =>
+      s.replace(/\s*[—–-]\s*(جودة عالية VIP|جودة متوسطة قياسية|جودة شعبية اقتصادية|VIP Premium|Standard Medium|Economy Commercial)\s*$/i, '').trim();
+
+    return {
+      code: `${cleanCode}-${suffixCode[targetTier]}`,
+      nameAr: `${stripTierTag(base.nameAr)} — ${suffixAr[targetTier]}`,
+      nameEn: base.nameEn ? `${stripTierTag(base.nameEn)} — ${suffixEn[targetTier]}` : `${cleanCode} ${suffixEn[targetTier]}`,
+      department: base.department,
+      subcategory: base.subcategory,
+      qualityTier: targetTier,
+      status: base.status || 'approved',
+      imageUrl: base.imageUrl || '',
+      changeSummary: isAr ? `إصدار ${suffixAr[targetTier]} مولّد تلقائيًا` : `Auto-generated ${suffixEn[targetTier]} tier`,
+      baseBatchSizeKg: base.baseBatchSizeKg,
+      densityGPerMl: String(nextDens),
+      description: base.description || (isAr ? `تركيبة ${suffixAr[targetTier]} متوازنة ومعتمدة.` : `${suffixEn[targetTier]} balanced formulation.`),
+      safetyPrecautions: base.safetyPrecautions,
+      equipmentRequired: base.equipmentRequired,
+      finalSpecs: base.finalSpecs,
+      notes: base.notes,
+      ingredients: base.ingredients.map((ing, idx) => ({
+        itemId: ing.itemId,
+        additionOrder: idx + 1,
+        phase: ing.phase,
+        percentage: pcts[idx],
+        notes: ing.notes || '',
+      })),
+      steps: base.steps,
+    };
+  };
+
+  const handleGenerateMissingTiers = async () => {
+    if (!detFormula || !rawDetScaled) return;
+    const native = normalizeQualityTier(detFormula.quality_tier);
+    const pool = allDeptRows.length > 0 ? allDeptRows : rows;
+    const missing = (['vip', 'medium', 'economy'] as FormulationQualityTier[]).filter(
+      (t) => t !== native && !findSiblingForTier(detFormula, pool, t)
+    );
+    if (missing.length === 0) {
+      toast(isAr ? 'التركيبة تحتوي بالفعل على جميع الجودات الثلاث!' : 'All 3 quality tiers already exist!', 'success');
+      return;
+    }
+    setGeneratingTiers(true);
+    let createdCount = 0;
+    try {
+      const baseData = {
+        code: detFormula.code,
+        nameAr: detFormula.name_ar,
+        nameEn: detFormula.name_en || '',
+        department: detFormula.department,
+        subcategory: detFormula.subcategory,
+        nativeTier: native,
+        status: detFormula.status || 'approved',
+        imageUrl: detFormula.image_url || '',
+        baseBatchSizeKg: String(detFormula.base_batch_size_kg || 100),
+        densityGPerMl: String(rawDetScaled.formulaDensityGPerMl || detFormula.density_g_ml || 1),
+        description: detFormula.description || '',
+        safetyPrecautions: detFormula.safety_precautions || '',
+        equipmentRequired: detFormula.equipment_required || '',
+        finalSpecs: detFormula.final_specs || '',
+        notes: detFormula.notes || '',
+        ingredients: rawDetScaled.ingredients.map((i) => ({
+          itemId: i.itemId,
+          itemName: i.itemName,
+          additionOrder: i.additionOrder,
+          phase: i.phase,
+          percentage: Number(i.percentage),
+          notes: i.notes || '',
+        })),
+        steps: detSteps.map((s, idx) => ({
+          stepNo: s.step_no || idx + 1,
+          title: s.title,
+          instruction: s.instruction,
+          stirringMinutes: Number(s.stirring_minutes) || 0,
+          stirringRpm: Number(s.stirring_rpm) || 0,
+          temperatureC: Number(s.temperature_c) || 25,
+          equipment: s.equipment || '',
+        })),
+      };
+      for (const tier of missing) {
+        const body = buildSiblingPayload(baseData, tier);
+        await apiFetch('/api/v1/formulations', { method: 'POST', body: JSON.stringify(body) });
+        createdCount++;
+      }
+      toast(
+        isAr
+          ? `تم توليد ${createdCount} جودة إضافية متوازنة (100%) بنجاح — أصبحت التركيبة بـ 3 جودات كاملة!`
+          : `Generated ${createdCount} additional quality tier(s) successfully!`,
+        'success'
+      );
+      await load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed generating quality tiers', 'error');
+    } finally {
+      setGeneratingTiers(false);
+    }
+  };
+
   const handleCreateFormula = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -1581,6 +1940,7 @@ export function FormulationsView() {
       };
 
       let savedId = editingFormulaId || undefined;
+      let extraTiersCreated = 0;
       if (editingFormulaId) {
         await apiFetch(`/api/v1/formulations/${editingFormulaId}`, {
           method: 'PATCH',
@@ -1592,6 +1952,48 @@ export function FormulationsView() {
           body: JSON.stringify(payload),
         });
         savedId = created?.id;
+        if (autoCreateAllThreeTiers && savedId) {
+          const native = normalizeQualityTier(newF.qualityTier);
+          const otherTiers = (['vip', 'medium', 'economy'] as FormulationQualityTier[]).filter((t) => t !== native);
+          const baseIngsWithNames = newF.ingredients.map((i, idx) => ({
+            itemId: i.itemId,
+            itemName: rawItems.find((r) => r.id === i.itemId)?.name_ar || '',
+            additionOrder: idx + 1,
+            phase: i.phase,
+            percentage: Number(i.percentage),
+            notes: i.notes || '',
+          }));
+          for (const t of otherTiers) {
+            try {
+              const sibBody = buildSiblingPayload(
+                {
+                  code: newF.code,
+                  nameAr: newF.nameAr,
+                  nameEn: newF.nameEn,
+                  department: modalDept,
+                  subcategory: newF.subcategory,
+                  nativeTier: native,
+                  status: newF.status || 'approved',
+                  imageUrl: newFImageFile ? '' : newF.imageUrl.trim(),
+                  baseBatchSizeKg: String(Number(modalBatchKg.toFixed(6))),
+                  densityGPerMl: newF.densityGPerMl,
+                  description: newF.description,
+                  safetyPrecautions: newF.safetyPrecautions,
+                  equipmentRequired: newF.equipmentRequired,
+                  finalSpecs: composedFinalSpecs,
+                  notes: composedNotes,
+                  ingredients: baseIngsWithNames,
+                  steps: sanitizedSteps,
+                },
+                t
+              );
+              await apiFetch('/api/v1/formulations', { method: 'POST', body: JSON.stringify(sibBody) });
+              extraTiersCreated++;
+            } catch {
+              // Keep primary formulation even if sibling code already exists
+            }
+          }
+        }
       }
 
       if (newFImageFile && savedId) {
@@ -1615,7 +2017,11 @@ export function FormulationsView() {
       toast(
         editingFormulaId
           ? isAr ? 'تم حفظ جميع تعديلات التركيبة بنجاح!' : 'Formulation changes saved!'
-          : locale === 'ar' ? 'تم إنشاء التركيبة وخطوات التحضير واعتماد الإصدار v1 بنجاح!' : 'Formulation & preparation steps created and v1 approved!',
+          : extraTiersCreated > 0
+            ? isAr
+              ? `تم إنشاء التركيبة بـ ${extraTiersCreated + 1} جودات مختلفة (VIP / متوسطة / شعبية) واعتماد الإصدار v1 بنجاح!`
+              : `Created formulation with ${extraTiersCreated + 1} quality tiers and approved v1!`
+            : locale === 'ar' ? 'تم إنشاء التركيبة وخطوات التحضير واعتماد الإصدار v1 بنجاح!' : 'Formulation & preparation steps created and v1 approved!',
         'success'
       );
       const editedTarget = editingFormulaId;
@@ -1709,6 +2115,116 @@ export function FormulationsView() {
     };
   }, [detFormula, allDeptRows, rows]);
 
+  const missingSiblingTiers = useMemo(() => {
+    if (!detFormula) return [] as FormulationQualityTier[];
+    return (['vip', 'medium', 'economy'] as FormulationQualityTier[]).filter(
+      (t) => t !== nativeQualityTier && !siblingTierMap[t]
+    );
+  }, [detFormula, nativeQualityTier, siblingTierMap]);
+
+  // Cache real sibling formulation details for the read-only 3-Tier Comparison tab
+  useEffect(() => {
+    if (!detFormula) return;
+    const idsToFetch = (['vip', 'medium', 'economy'] as FormulationQualityTier[])
+      .map((t) => siblingTierMap[t]?.id)
+      .filter((id): id is string => Boolean(id && id !== detFormula.id && !siblingDetails[id]));
+    if (idsToFetch.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      idsToFetch.map(async (sid) => {
+        try {
+          const r = await apiFetch<{ formula?: Record<string, string>; scaled?: ScaledFormulaData }>(`/api/v1/formulations/${sid}`);
+          if (r?.formula && r?.scaled) return [sid, { formula: r.formula, scaled: r.scaled }] as const;
+        } catch {
+          // Graceful fallback to live computed tier comparison
+        }
+        return null;
+      })
+    ).then((entries) => {
+      if (cancelled) return;
+      const valid = entries.filter((e): e is readonly [string, { formula: Record<string, string>; scaled: ScaledFormulaData }] => Boolean(e));
+      if (valid.length === 0) return;
+      setSiblingDetails((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of valid) next[k] = v;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detFormula?.id, siblingTierMap.vip?.id, siblingTierMap.medium?.id, siblingTierMap.economy?.id]);
+
+  const threeTierComparison = useMemo(() => {
+    if (!detFormula || !rawDetScaled) return [];
+    const order: FormulationQualityTier[] = ['vip', 'medium', 'economy'];
+    return order.map((tier) => {
+      const meta = FORMULATION_QUALITY_TIERS[tier];
+      const isNative = tier === nativeQualityTier;
+      const sib = siblingTierMap[tier];
+      const cached = sib ? siblingDetails[sib.id] : undefined;
+      if (isNative) {
+        return {
+          tier,
+          meta,
+          isReal: true,
+          isCurrent: effectiveQualityTier === tier && !previewTierOverride,
+          code: detFormula.code,
+          nameAr: detFormula.name_ar,
+          nameEn: detFormula.name_en,
+          scaled: computeLiveScaledFormula(rawDetScaled, nativeQualityTier, nativeQualityTier, scaleKg),
+          formulaId: detFormula.id,
+        };
+      }
+      if (sib && cached) {
+        return {
+          tier,
+          meta,
+          isReal: true,
+          isCurrent: false,
+          code: cached.formula.code || sib.code,
+          nameAr: cached.formula.name_ar || sib.name_ar,
+          nameEn: cached.formula.name_en || sib.name_en,
+          scaled: computeLiveScaledFormula(cached.scaled, tier, tier, scaleKg),
+          formulaId: sib.id,
+        };
+      }
+      return {
+        tier,
+        meta,
+        isReal: Boolean(sib),
+        isCurrent: effectiveQualityTier === tier && previewTierOverride === tier,
+        code: sib?.code || `${detFormula.code}-${tier === 'vip' ? 'VIP' : tier === 'medium' ? 'MED' : 'ECO'}`,
+        nameAr: sib?.name_ar || `${detFormula.name_ar} — ${meta.labelAr}`,
+        nameEn: sib?.name_en || `${detFormula.name_en || detFormula.code} — ${meta.labelEn}`,
+        scaled: computeLiveScaledFormula(rawDetScaled, nativeQualityTier, tier, scaleKg),
+        formulaId: sib?.id || null,
+      };
+    });
+  }, [detFormula, rawDetScaled, nativeQualityTier, effectiveQualityTier, previewTierOverride, siblingTierMap, siblingDetails, scaleKg]);
+
+  const comparisonIngredientKeys = useMemo(() => {
+    const map = new Map<string, { itemId: string; itemCode: string; itemName: string; phase: string; order: number }>();
+    for (const col of threeTierComparison) {
+      for (const ing of col.scaled.ingredients) {
+        const key = ing.itemCode || ing.itemId;
+        if (!map.has(key)) {
+          map.set(key, {
+            itemId: ing.itemId,
+            itemCode: ing.itemCode,
+            itemName: ing.itemName,
+            phase: ing.phase,
+            order: ing.additionOrder,
+          });
+        }
+      }
+    }
+    return Array.from(map.entries())
+      .map(([key, val]) => ({ key, ...val }))
+      .sort((a, b) => a.phase.localeCompare(b.phase) || a.order - b.order);
+  }, [threeTierComparison]);
+
   const activeScalePresets = useMemo(
     () => getPresetsForUnit(activeScaleUnitObj),
     [activeScaleUnitObj]
@@ -1721,10 +2237,10 @@ export function FormulationsView() {
       const isNative = tier === nativeQualityTier;
       const sib = siblingTierMap[tier];
       const hint = isNative
-        ? `${detFormula?.code || ''} · ${isAr ? 'التركيبة الحالية' : 'Current'}`
+        ? `${detFormula?.code || ''} · ${isAr ? 'الحالية' : 'Current'}`
         : sib
-          ? `${sib.code} · ${isAr ? 'تركيبة معتمدة' : 'Linked formula'}`
-          : `${meta.targetMarginHint} · ${isAr ? 'معاينة نسب فورية' : 'Live preview'}`;
+          ? `${sib.code} · ${isAr ? 'معتمدة' : 'Linked'}`
+          : `${meta.targetMarginHint} · ${isAr ? 'محسوبة فوريًا' : 'Live tier'}`;
       return {
         value: tier,
         label: isAr ? meta.labelAr : meta.labelEn,
@@ -1740,6 +2256,7 @@ export function FormulationsView() {
     : activeWorld
       ? WORLD_MAP[activeWorld]
       : null;
+  const detPalette = getDeptPalette(detWorld?.id);
   const activeAccent = detWorld?.hex || 'var(--accent)';
   const activeAccentBright = isLightTheme
     ? (detWorld?.hexDeep || 'var(--accent-bright)')
@@ -2339,9 +2856,10 @@ export function FormulationsView() {
                       <div className="px-3 py-2.5 text-center space-y-0.5">
                         <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
                           {fmtNum(detFormula.base_batch_size_kg, 0)}
+                          <span className="bravo-unit-tag">{unitKg}</span>
                         </div>
-                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'الدفعة الأساسية (كجم)' : 'Base (kg)'}
+                        <div className="text-[10.5px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'الدفعة الأساسية' : 'Base Batch'}
                         </div>
                       </div>
                       <div
@@ -2349,10 +2867,15 @@ export function FormulationsView() {
                         style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
                       >
                         <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
-                          {detScaled.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl).toFixed(3) : '—'}
+                          {detScaled.formulaDensityGPerMl ? (
+                            <>
+                              {Number(detScaled.formulaDensityGPerMl).toFixed(3)}
+                              <span className="bravo-unit-tag">{densityUnit}</span>
+                            </>
+                          ) : '—'}
                         </div>
-                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
-                          {isAr ? 'الكثافة (جم/مل)' : 'Density'}
+                        <div className="text-[10.5px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'الكثافة' : 'Density'}
                         </div>
                       </div>
                       <div
@@ -2362,7 +2885,7 @@ export function FormulationsView() {
                         <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
                           {fmtNum(detScaled.ingredients.length, 0)}
                         </div>
-                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                        <div className="text-[10.5px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
                           {isAr ? 'عدد المكونات' : 'Materials'}
                         </div>
                       </div>
@@ -2373,11 +2896,11 @@ export function FormulationsView() {
                         <div
                           className="font-num text-base sm:text-lg font-black leading-tight"
                           dir="ltr"
-                          style={{ color: FORMULATION_QUALITY_TIERS[effectiveQualityTier].badgeHex }}
+                          style={{ color: activeAccentBright }}
                         >
                           {FORMULATION_QUALITY_TIERS[effectiveQualityTier].targetMarginHint}
                         </div>
-                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                        <div className="text-[10.5px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
                           {isAr ? 'الهامش المستهدف' : 'Target Margin'}
                         </div>
                       </div>
@@ -2386,48 +2909,50 @@ export function FormulationsView() {
                 </div>
               </div>
 
-              {/* Clean 4-Tab Detail Navigation (all sections automatically expand when printing) */}
+              {/* Clean 5-Tab Detail Navigation (includes Read-Only 3-Quality Comparison) */}
               <div className="no-print overflow-x-auto">
                 <SegmentedTabs
                   layoutId="formula-detail-tabs"
                   value={detailTab}
-                  onChange={(v) => setDetailTab(v as 'ingredients' | 'sop' | 'safety_qc' | 'versions')}
+                  onChange={(v) => setDetailTab(v as 'ingredients' | 'tiers' | 'sop' | 'safety_qc' | 'versions')}
                   options={[
-                    { id: 'ingredients', label: isAr ? 'الخامات والتحجيم' : 'Ingredients & Scale', icon: <Icon3D name="formulations" size="xs" glow={false} />, badge: detScaled.ingredients.length },
-                    { id: 'sop', label: isAr ? 'خطوات التحضير (SOP)' : 'SOP Steps', icon: <Icon3D name="layers" size="xs" glow={false} />, badge: detSteps.length },
-                    { id: 'safety_qc', label: isAr ? 'الجودة والسلامة' : 'Safety & QC', icon: <Icon3D name="shield" size="xs" glow={false} /> },
-                    { id: 'versions', label: isAr ? 'الإصدارات' : 'Versions', icon: <Icon3D name="history" size="xs" glow={false} />, badge: detVersions.length },
+                    { id: 'ingredients', label: isAr ? 'الخامات والتحجيم' : 'Ingredients & Scale', icon: <Icon3D name="formulations" size="xs" glow={false} />, badge: detScaled.ingredients.length, color: activeAccent },
+                    { id: 'tiers', label: isAr ? 'مقارنة الـ 3 جودات' : '3 Quality Tiers', icon: <Icon3D name="sparkles" size="xs" glow={false} />, badge: 3, color: activeAccent },
+                    { id: 'sop', label: isAr ? 'خطوات التحضير (SOP)' : 'SOP Steps', icon: <Icon3D name="layers" size="xs" glow={false} />, badge: detSteps.length, color: activeAccent },
+                    { id: 'safety_qc', label: isAr ? 'الجودة والسلامة' : 'Safety & QC', icon: <Icon3D name="shield" size="xs" glow={false} />, color: activeAccent },
+                    { id: 'versions', label: isAr ? 'الإصدارات' : 'Versions', icon: <Icon3D name="history" size="xs" glow={false} />, badge: detVersions.length, color: activeAccent },
                   ]}
                 />
               </div>
 
               {/* TAB 1: Live Quality & Auto-Scaling Studio + KPI Summary + Scaled Ingredients Table */}
               <div className={detailTab === 'ingredients' ? 'space-y-5' : 'hidden print:block space-y-5'}>
-              {/* 2. Redesigned Instant Live Auto-Scaling & Quality Tier Studio (Read-Only, No Apply Button) */}
+              {/* 2. Redesigned Instant Live Auto-Scaling & Quality Tier Studio (Read-Only, Department-Harmonized, No Apply Button) */}
               <div
-                className="bravo-card relative overflow-hidden p-4 sm:p-5 space-y-4 no-print"
+                className="bravo-card relative overflow-hidden p-5 sm:p-6 space-y-5 no-print"
                 style={{
-                  borderColor: `color-mix(in srgb, ${activeAccent} 24%, var(--border-subtle))`,
-                  background: `linear-gradient(180deg, color-mix(in srgb, ${activeAccent} 4.5%, var(--bg-surface)) 0%, var(--bg-surface) 100%)`,
+                  borderColor: detPalette.softBorder,
+                  background: `linear-gradient(180deg, ${detPalette.softBg} 0%, var(--bg-surface) 38%, var(--bg-surface) 100%)`,
+                  boxShadow: `0 10px 26px -18px rgba(2, 6, 23, 0.35), inset 0 3px 0 ${activeAccent}`,
                 }}
               >
                 {/* Header Row */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-sm"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/25 shadow-sm"
                       style={{
-                        background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
+                        background: detWorld?.gradient || activeAccent,
                       }}
                     >
                       <Icon3D name="scale" className="h-5 w-5" glow={false} />
                     </span>
-                    <div className="min-w-0">
-                      <h2 className="text-sm sm:text-[15px] font-extrabold tracking-tight flex items-center gap-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <h2 className="text-sm sm:text-base font-black tracking-tight flex flex-wrap items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                         <span>{isAr ? 'تغيير حجم التركيبة تلقائيًا' : 'Live Batch & Quality Auto-Scaler'}</span>
                         {scalingBusy && <Loader2 className="h-3.5 w-3.5 animate-spin opacity-75" />}
                       </h2>
-                      <p className="text-[11.5px] mt-0.5 leading-snug" style={{ color: 'var(--text-muted)' }}>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                         {isAr
                           ? 'تتحدث المكونات والنسب والأوزان والتكاليف لحظيًا عند تغيير الجودة أو الكمية أو وحدة القياس'
                           : 'Ingredients, percentages, weights, and costs recalculate automatically as you adjust quality, quantity, or unit'}
@@ -2438,15 +2963,15 @@ export function FormulationsView() {
                   <div className="flex flex-wrap items-center gap-2">
                     {previewTierOverride ? (
                       <div
-                        className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold"
+                        className="inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold"
                         style={{
-                          background: 'rgba(245, 158, 11, 0.12)',
-                          borderColor: 'rgba(245, 158, 11, 0.35)',
-                          color: isLightTheme ? '#92400e' : '#fcd34d',
+                          background: detPalette.softBg,
+                          borderColor: detPalette.softBorder,
+                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
-                        <span>{isAr ? 'معاينة نسب محسوبة تلقائيًا — بدون تعديل الأصل' : 'Simulated preview — original unchanged'}</span>
+                        <span className="h-2 w-2 rounded-full shrink-0" style={{ background: activeAccent }} />
+                        <span>{isAr ? 'معاينة جودة محسوبة تلقائيًا — بدون تعديل الأصل' : 'Simulated tier preview — original unchanged'}</span>
                         <button
                           type="button"
                           onClick={() => setPreviewTierOverride(null)}
@@ -2457,14 +2982,14 @@ export function FormulationsView() {
                       </div>
                     ) : (
                       <span
-                        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold"
+                        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold"
                         style={{
-                          background: 'rgba(16, 185, 129, 0.10)',
-                          borderColor: 'rgba(16, 185, 129, 0.28)',
-                          color: isLightTheme ? '#047857' : '#6ee7b7',
+                          background: detPalette.softBg,
+                          borderColor: detPalette.softBorder,
+                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                        <span className="h-2 w-2 rounded-full animate-pulse shrink-0" style={{ background: activeAccent }} />
                         <span>{isAr ? 'حساب تلقائي فوري' : 'Instant live sync'}</span>
                       </span>
                     )}
@@ -2473,20 +2998,28 @@ export function FormulationsView() {
 
                 {/* Main 3-Column Control Strip: Quality Tier Dropdown | Live Quantity | All Units Dropdown */}
                 <div
-                  className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-2xl border p-3 sm:p-3.5"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-4 rounded-2xl border p-4"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
-                  {/* 1. Quality Tier Dropdown (switches sibling formula OR simulates concentrations read-only) */}
-                  <div className="md:col-span-4 space-y-1.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                  {/* 1. Quality Tier Dropdown (3 real tiers VIP / Medium / Economy — strictly read-only switching) */}
+                  <div className="md:col-span-4 space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <label className="text-xs font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                         <span
                           className="h-2 w-2 rounded-full shrink-0"
-                          style={{ background: FORMULATION_QUALITY_TIERS[effectiveQualityTier].badgeHex }}
+                          style={{ background: activeAccent }}
                         />
                         <span>{isAr ? 'درجة الجودة' : 'Quality Tier'}</span>
                       </label>
-                      <span className="font-num text-[10px] font-bold" dir="ltr" style={{ color: FORMULATION_QUALITY_TIERS[effectiveQualityTier].badgeHex }}>
+                      <span
+                        className="font-num text-[10.5px] font-extrabold rounded-full px-2 py-0.5 border"
+                        dir="ltr"
+                        style={{
+                          background: detPalette.softBg,
+                          borderColor: detPalette.softBorder,
+                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                        }}
+                      >
                         {FORMULATION_QUALITY_TIERS[effectiveQualityTier].targetMarginHint}
                       </span>
                     </div>
@@ -2494,31 +3027,31 @@ export function FormulationsView() {
                       value={effectiveQualityTier}
                       onValueChange={handleQualityTierSwitch}
                       disabled={scalingBusy}
-                      menuMinWidth={260}
+                      menuMinWidth={270}
                       options={detQualityTierOptions}
-                      className="bravo-input h-11 w-full rounded-xl px-3 text-xs sm:text-[13px] font-extrabold"
+                      className="bravo-input min-h-[46px] h-auto w-full rounded-xl px-3.5 py-2 text-[13px] font-extrabold"
                     />
                   </div>
 
                   {/* 2. Live Quantity Input (zero Apply button — updates instantly per keystroke) */}
-                  <div className="md:col-span-4 space-y-1.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <label htmlFor="bravo-autoscale-qty" className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                  <div className="md:col-span-4 space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <label htmlFor="bravo-autoscale-qty" className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
                         {isAr ? 'الكمية المطلوبة' : 'Target Quantity'}
                       </label>
-                      <span className="font-num text-[10.5px] font-bold truncate" style={{ color: 'var(--text-muted)' }}>
+                      <span className="font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
                         {activeScaleUnitObj?.code !== 'kg'
-                          ? `= ${fmtNum(detScaled.targetWeightKg, Number(detScaled.targetWeightKg) < 1 ? 3 : 2)} ${isAr ? 'كجم' : 'kg'}`
+                          ? `= ${fmtNum(detScaled.targetWeightKg, Number(detScaled.targetWeightKg) < 1 ? 3 : 2)} ${unitKg}`
                           : detScaled.targetVolumeLiters
-                            ? `= ${fmtNum(detScaled.targetVolumeLiters, Number(detScaled.targetVolumeLiters) < 1 ? 3 : 2)} ${isAr ? 'لتر' : 'L'}`
-                            : `${fmtNum(detScaled.targetWeightGrams, 0)} ${isAr ? 'جم' : 'g'}`}
+                            ? `= ${fmtNum(detScaled.targetVolumeLiters, Number(detScaled.targetVolumeLiters) < 1 ? 3 : 2)} ${unitL}`
+                            : `${fmtNum(detScaled.targetWeightGrams, 0)} ${unitG}`}
                       </span>
                     </div>
                     <div
-                      className="flex items-center rounded-xl border h-11 overflow-hidden transition-colors"
+                      className="flex items-stretch rounded-xl border min-h-[46px] overflow-hidden transition-colors"
                       style={{
                         background: 'var(--bg-surface)',
-                        borderColor: `color-mix(in srgb, ${activeAccent} 38%, var(--border-subtle))`,
+                        borderColor: detPalette.softBorder,
                       }}
                     >
                       <input
@@ -2530,129 +3063,131 @@ export function FormulationsView() {
                         value={scaleInput}
                         onChange={(e) => handleScaleInputChange(e.target.value)}
                         aria-label={isAr ? 'الكمية المطلوبة للتشغيلة' : 'Target batch quantity'}
-                        className="font-num bg-transparent flex-1 min-w-0 h-full px-3 text-base font-black outline-none text-center"
+                        className="font-num bg-transparent flex-1 min-w-0 px-3.5 py-2 text-base font-black outline-none text-center"
                         style={{ color: 'var(--text-primary)' }}
                       />
                       <span
-                        className="px-3 h-full flex items-center text-[11px] font-extrabold border-s shrink-0"
+                        className="px-3.5 flex items-center text-xs font-extrabold border-s shrink-0"
                         style={{
-                          background: `color-mix(in srgb, ${activeAccent} 10%, var(--bg-elevated))`,
-                          borderColor: 'var(--border-subtle)',
-                          color: activeAccentBright,
+                          background: detPalette.softBg,
+                          borderColor: detPalette.softBorder,
+                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
                         }}
                       >
-                        {isAr ? (activeScaleUnitObj?.shortAr || 'كجم') : (activeScaleUnitObj?.shortEn || 'kg')}
+                        {fmtUnit(activeScaleUnitObj?.code || 'kg')}
                       </span>
                     </div>
                   </div>
 
-                  {/* 3. Full Measurement Units Dropdown (all weight, volume, container & custom units) */}
-                  <div className="md:col-span-4 space-y-1.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                  {/* 3. Full Measurement Units Dropdown (single clean unit name via global Settings!) */}
+                  <div className="md:col-span-4 space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <label className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
                         {isAr ? 'وحدة القياس' : 'Measurement Unit'}
                       </label>
-                      <span className="font-num text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {isAr ? `${allScalableUnits.length} وحدة` : `${allScalableUnits.length} units`}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openSettingsTab('units')}
+                        className="text-[10.5px] font-bold hover:underline cursor-pointer"
+                        style={{ color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark }}
+                      >
+                        {isAr ? `${allScalableUnits.length} وحدة · ضبط العرض` : `${allScalableUnits.length} units · settings`}
+                      </button>
                     </div>
                     <BravoSelect
                       searchable
                       value={activeScaleUnitObj?.code || 'kg'}
                       onValueChange={handleScaleUnitChange}
-                      searchPlaceholder={isAr ? 'ابحث: كيلو، جرام، لتر، مل، طن، جالون، أونصة...' : 'Search: kg, g, L, ml, ton, gal, oz...'}
-                      menuMinWidth={270}
+                      searchPlaceholder={isAr ? 'ابحث في كل وحدات القياس...' : 'Search all measurement units...'}
+                      menuMinWidth={260}
                       options={allScalableUnitOptions}
-                      className="bravo-input h-11 w-full rounded-xl px-3 text-xs sm:text-[13px] font-extrabold"
+                      className="bravo-input min-h-[46px] h-auto w-full rounded-xl px-3.5 py-2 text-[13px] font-extrabold"
                     />
                   </div>
                 </div>
 
-                {/* Quick Presets Row — dynamically matches selected unit */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-extrabold me-1" style={{ color: 'var(--text-muted)' }}>
-                    {isAr ? 'مقاسات سريعة:' : 'Quick sizes:'}
-                  </span>
-                  {activeScalePresets.map((sz) => {
-                    const currentNum = Number(scaleInput);
-                    const active = Number.isFinite(currentNum) && Math.abs(currentNum - sz) < Math.max(0.0005, sz * 0.0005);
-                    return (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => handleScaleInputChange(String(sz))}
-                        className="bravo-btn inline-flex items-center gap-1 rounded-xl border h-9 px-3 text-xs font-extrabold transition-all cursor-pointer"
-                        style={
-                          active
-                            ? {
-                                background: detWorld?.gradient || 'var(--accent)',
-                                color: detWorld?.contrast || 'var(--accent-contrast)',
-                                borderColor: 'transparent',
-                                boxShadow: detWorld ? `0 6px 16px -8px ${detWorld.glow}` : undefined,
-                              }
-                            : {
-                                background: 'var(--bg-elevated)',
-                                borderColor: 'var(--border-subtle)',
-                                color: 'var(--text-primary)',
-                              }
-                        }
-                      >
-                        <span className="font-num">{fmtNum(sz, sz < 1 ? 2 : 0)}</span>
-                        <span className="text-[10.5px] opacity-85">
-                          {isAr ? (activeScaleUnitObj?.shortAr || 'كجم') : (activeScaleUnitObj?.shortEn || 'kg')}
-                        </span>
-                      </button>
-                    );
-                  })}
+                {/* Quick Presets Row — dynamically matches selected unit with clean single unit label */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold me-1" style={{ color: 'var(--text-muted)' }}>
+                      {isAr ? 'مقاسات سريعة:' : 'Quick sizes:'}
+                    </span>
+                    {activeScalePresets.map((sz) => {
+                      const currentNum = Number(scaleInput);
+                      const active = Number.isFinite(currentNum) && Math.abs(currentNum - sz) < Math.max(0.0005, sz * 0.0005);
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => handleScaleInputChange(String(sz))}
+                          className="bravo-btn inline-flex items-center gap-1 rounded-xl border min-h-[36px] px-3.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer"
+                          style={
+                            active
+                              ? {
+                                  background: detWorld?.gradient || 'var(--accent)',
+                                  color: detWorld?.contrast || 'var(--accent-contrast)',
+                                  borderColor: 'transparent',
+                                  boxShadow: detWorld ? `0 8px 18px -10px ${detWorld.glow}` : undefined,
+                                }
+                              : {
+                                  background: 'var(--bg-elevated)',
+                                  borderColor: 'var(--border-subtle)',
+                                  color: 'var(--text-primary)',
+                                }
+                          }
+                        >
+                          <span className="font-num">{fmtNum(sz, sz < 1 ? 2 : 0)}</span>
+                          <span className="text-[11px] opacity-90">{fmtUnit(activeScaleUnitObj?.code || 'kg')}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDetailTab('tiers')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
+                    style={{
+                      background: detPalette.softBg,
+                      borderColor: detPalette.softBorder,
+                      color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                    }}
+                  >
+                    <Icon3D name="sparkles" size="xs" glow={false} />
+                    <span>{isAr ? 'مقارنة الـ 3 جودات جنبًا إلى جنب' : 'Compare all 3 quality tiers'}</span>
+                  </button>
                 </div>
               </div>
 
-              {/* 3. Four Solid Full-Color Executive Batch Summary KPI Cards with Studio Glow */}
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 [&>div]:min-w-0 [&>div]:p-3 sm:[&>div]:p-5">
+              {/* 3. Four Department-Harmonized Executive Batch Summary KPI Cards */}
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0">
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background:
-                      detWorld?.id === 'detergents'
-                        ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #075985 100%)'
-                        : detWorld?.id === 'perfumes'
-                          ? 'linear-gradient(135deg, #c2831a 0%, #925d0b 52%, #6b3f06 100%)'
-                          : 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #4c1d95 100%)',
-                    borderColor:
-                      detWorld?.id === 'detergents'
-                        ? '#7dd3fc'
-                        : detWorld?.id === 'perfumes'
-                          ? '#fde68a'
-                          : '#c4b5fd',
-                    boxShadow:
-                      detWorld?.id === 'detergents'
-                        ? '0 18px 36px -16px rgba(14, 165, 233, 0.58), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
-                        : detWorld?.id === 'perfumes'
-                          ? '0 18px 36px -16px rgba(217, 155, 38, 0.55), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
-                          : '0 18px 36px -16px rgba(139, 92, 246, 0.58), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+                    background: detPalette.kpi[0].bg,
+                    borderColor: detPalette.kpi[0].border,
+                    boxShadow: detPalette.kpi[0].shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
                       {isAr ? 'الوزن المستهدف' : 'Target Weight'}
                     </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
                       <Icon3D name="scale" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white">
+                  <div className="flex flex-wrap items-baseline gap-1 min-w-0">
+                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
                       {fmtNum(detScaled.targetWeightKg, 2)}
                     </span>
-                    <span className="text-xs font-bold text-white/90">
-                      {isAr ? 'كجم' : 'kg'}
-                    </span>
+                    <span className="bravo-unit-tag text-xs font-bold text-white/95">{unitKg}</span>
                   </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
-                    <span>{isAr ? 'بالجرام' : 'In grams'}</span>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
+                    <span>{isAr ? 'المكافئ' : 'Equivalent'}</span>
                     <span className="font-bold text-white">
-                      <span className="font-num">{fmtNum(detScaled.targetWeightGrams, 0)}</span> {isAr ? 'جم' : 'g'}
+                      <span className="font-num">{fmtNum(detScaled.targetWeightGrams, 0)}</span>
+                      <span className="bravo-unit-tag">{unitG}</span>
                     </span>
                   </div>
                 </div>
@@ -2660,34 +3195,37 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 52%, #115e59 100%)',
-                    borderColor: '#5eead4',
-                    boxShadow: '0 18px 36px -16px rgba(20, 184, 166, 0.56), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+                    background: detPalette.kpi[1].bg,
+                    borderColor: detPalette.kpi[1].border,
+                    boxShadow: detPalette.kpi[1].shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
                       {isAr ? 'الحجم المحسوب' : 'Calculated Volume'}
                     </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
                       <Icon3D name="inventory" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white">
+                  <div className="flex flex-wrap items-baseline gap-1 min-w-0">
+                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
                       {detScaled.targetVolumeLiters ? fmtNum(detScaled.targetVolumeLiters, 2) : '—'}
                     </span>
                     {detScaled.targetVolumeLiters && (
-                      <span className="text-xs font-bold text-white/90">
-                        {isAr ? 'لتر' : 'L'}
-                      </span>
+                      <span className="bravo-unit-tag text-xs font-bold text-white/95">{unitL}</span>
                     )}
                   </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
                     <span>{isAr ? 'كثافة التركيبة' : 'Formula density'}</span>
-                    <span className="font-num font-bold text-white" dir="ltr">
-                      {detScaled.formulaDensityGPerMl ? `${Number(detScaled.formulaDensityGPerMl).toFixed(3)} g/ml` : isAr ? 'غير محددة' : 'N/A'}
+                    <span className="font-num font-bold text-white">
+                      {detScaled.formulaDensityGPerMl ? (
+                        <>
+                          {Number(detScaled.formulaDensityGPerMl).toFixed(3)}
+                          <span className="bravo-unit-tag">{densityUnit}</span>
+                        </>
+                      ) : isAr ? 'غير محددة' : 'N/A'}
                     </span>
                   </div>
                 </div>
@@ -2695,32 +3233,26 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background:
-                      detWorld?.id === 'perfumes'
-                        ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 52%, #1e3a8a 100%)'
-                        : 'linear-gradient(135deg, #d97706 0%, #b45309 52%, #78350f 100%)',
-                    borderColor: detWorld?.id === 'perfumes' ? '#93c5fd' : '#fcd34d',
-                    boxShadow:
-                      detWorld?.id === 'perfumes'
-                        ? '0 18px 36px -16px rgba(59, 130, 246, 0.56), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
-                        : '0 18px 36px -16px rgba(245, 158, 11, 0.54), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+                    background: detPalette.kpi[2].bg,
+                    borderColor: detPalette.kpi[2].border,
+                    boxShadow: detPalette.kpi[2].shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
                       {isAr ? 'إجمالي تكلفة الدفعة' : 'Total Batch Cost'}
                     </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
                       <Icon3D name="costing" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words sm:truncate">
+                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
                     {fmtMoney(detScaled.totalIngredientCost)}
                   </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
                     <span>{isAr ? 'مجموع النسب' : 'Total ratio'}</span>
-                    <span className="font-num font-extrabold text-white bg-black/20 border border-white/20 rounded-full px-2 py-0.5 text-[10.5px]">
+                    <span className="font-num font-extrabold text-white bg-black/20 border border-white/25 rounded-full px-2 py-0.5 text-[10.5px]">
                       {fmtNum(detScaled.totalPercentage, 2)}%
                     </span>
                   </div>
@@ -2729,25 +3261,25 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background: 'linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%)',
-                    borderColor: '#6ee7b7',
-                    boxShadow: '0 18px 36px -16px rgba(16, 185, 129, 0.58), 0 4px 12px -4px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
+                    background: detPalette.kpi[3].bg,
+                    borderColor: detPalette.kpi[3].border,
+                    boxShadow: detPalette.kpi[3].shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95">
-                      {isAr ? 'تكلفة الكيلو' : 'Cost per kg'}
+                    <span className="text-xs font-bold text-white/95 leading-snug">
+                      {isAr ? `تكلفة ${unitKg}` : `Cost / ${unitKg}`}
                     </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
                       <Icon3D name="profit" className="h-5 w-5" glow={false} />
                     </span>
                   </div>
-                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words sm:truncate">
+                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
                     {fmtMoney(detScaled.costPerKg)}
                   </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex items-center justify-between text-white/90">
-                    <span>{isAr ? 'تكلفة اللتر' : 'Cost per liter'}</span>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
+                    <span>{isAr ? `تكلفة ${unitL}` : `Cost / ${unitL}`}</span>
                     <span className="font-num font-bold text-white">
                       {detScaled.costPerLiter ? fmtMoney(detScaled.costPerLiter) : '—'}
                     </span>
@@ -2787,16 +3319,16 @@ export function FormulationsView() {
                             مرتّب حسب تسلسل الإضافة والطور لتشغيلة وزنها{' '}
                             <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
                               {fmtNum(detScaled.targetWeightKg, 2)}
-                            </span>{' '}
-                            كجم
+                            </span>
+                            <span className="bravo-unit-tag">{unitKg}</span>
                           </>
                         ) : (
                           <>
                             Ordered by addition sequence &amp; phase for a{' '}
                             <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
                               {fmtNum(detScaled.targetWeightKg, 2)}
-                            </span>{' '}
-                            kg batch
+                            </span>
+                            <span className="bravo-unit-tag">{unitKg}</span> batch
                           </>
                         )}
                       </p>
@@ -2804,7 +3336,7 @@ export function FormulationsView() {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {uniquePhases.map((ph) => {
-                        const ps = getPhaseStyle(ph);
+                        const ps = getPhaseStyle(ph, detWorld?.id);
                         const phaseSum = detScaled.ingredients
                           .filter((x) => (x.phase || 'A').trim().toUpperCase().charAt(0) === ph)
                           .reduce((acc, x) => acc + Number(x.percentage), 0);
@@ -2822,10 +3354,14 @@ export function FormulationsView() {
                         );
                       })}
                       <span
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs"
-                        style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-extrabold shadow-xs"
+                        style={{
+                          background: detPalette.softBg,
+                          borderColor: detPalette.softBorder,
+                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                        }}
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: activeAccent }} />
                         <span className="font-num">{fmtNum(detScaled.totalPercentage, 2)}%</span>
                         <span>{isAr ? 'متوازنة' : 'Balanced'}</span>
                       </span>
@@ -2838,12 +3374,12 @@ export function FormulationsView() {
                     style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                   >
                     {detScaled.ingredients.map((ing) => {
-                      const ps = getPhaseStyle(ing.phase);
+                      const ps = getPhaseStyle(ing.phase, detWorld?.id);
                       const pct = Math.max(0.6, Number(ing.percentage));
                       return (
                         <div
                           key={ing.itemId}
-                          title={`${ing.itemName} (${ing.phase}) — ${fmtNum(ing.percentage, 2)}% · ${fmtNum(ing.qtyKg, 3)} kg`}
+                          title={`${ing.itemName} (${ing.phase}) — ${fmtNum(ing.percentage, 2)}% · ${fmtNum(ing.qtyKg, 3)} ${unitKg}`}
                           className="h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${pct}%`,
@@ -2859,7 +3395,7 @@ export function FormulationsView() {
                 {/* Mobile Touch Cards (<768px) */}
                 <div className="p-3.5 space-y-2.5 md:hidden print:hidden">
                   {detScaled.ingredients.map((ing) => {
-                    const ps = getPhaseStyle(ing.phase);
+                    const ps = getPhaseStyle(ing.phase, detWorld?.id);
                     const pctVal = Number(ing.percentage);
                     const costShareExact = (Number(ing.lineCost) / totalIngCostNum) * 100;
                     const costShareLabel =
@@ -2921,20 +3457,20 @@ export function FormulationsView() {
                             }}
                           >
                             <div className="text-[10px] font-bold text-white/90">
-                              {isAr ? 'بالكيلو' : 'Kilograms'}
+                              {unitKg}
                             </div>
                             <div className="mt-0.5 font-black text-white">
                               <span className="font-num">{fmtNum(ing.qtyKg, 3)}</span>
-                              <span className="text-[10px] font-bold text-white/90 ms-1">{isAr ? 'كجم' : 'kg'}</span>
+                              <span className="bravo-unit-tag text-white/95">{unitKg}</span>
                             </div>
                           </div>
                           <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
                             <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                              {isAr ? 'بالجرام' : 'Grams'}
+                              {unitG}
                             </div>
                             <div className="mt-0.5 font-bold" style={{ color: 'var(--text-secondary)' }}>
                               <span className="font-num">{fmtNum(ing.qtyGrams, 1)}</span>
-                              <span className="bravo-unit-tag">{isAr ? 'جم' : 'g'}</span>
+                              <span className="bravo-unit-tag">{unitG}</span>
                             </div>
                           </div>
                           <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
@@ -2945,9 +3481,10 @@ export function FormulationsView() {
                               {ing.qtyMl ? (
                                 <>
                                   <span className="font-num">{fmtNum(ing.qtyLiters, 2)}</span>
-                                  <span className="bravo-unit-tag">{isAr ? 'لتر' : 'L'}</span>
+                                  <span className="bravo-unit-tag">{unitL}</span>
                                   <div className="text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
-                                    <span className="font-num">{fmtNum(ing.qtyMl, 1)}</span> {isAr ? 'مل' : 'ml'}
+                                    <span className="font-num">{fmtNum(ing.qtyMl, 1)}</span>
+                                    <span className="bravo-unit-tag">{unitMl}</span>
                                   </div>
                                 </>
                               ) : (
@@ -2957,7 +3494,7 @@ export function FormulationsView() {
                           </div>
                           <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
                             <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                              {isAr ? 'الكثافة (g/ml)' : 'Density'}
+                              {isAr ? 'الكثافة' : 'Density'} · {densityUnit}
                             </div>
                             <div className="mt-0.5 font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
                               {ing.densityGPerMl ? Number(ing.densityGPerMl).toFixed(3) : '—'}
@@ -2970,8 +3507,8 @@ export function FormulationsView() {
                           style={{ borderColor: 'var(--border-subtle)' }}
                         >
                           <span
-                            className={`text-[11px] font-semibold ${isMajorCost ? 'text-amber-400' : ''}`}
-                            style={isMajorCost ? undefined : { color: 'var(--text-muted)' }}
+                            className="text-[11px] font-semibold"
+                            style={{ color: isMajorCost ? activeAccentBright : 'var(--text-muted)' }}
                           >
                             <span className="font-num font-bold">{costShareLabel}</span> {isAr ? 'من التكلفة' : 'of cost'}
                           </span>
@@ -2981,11 +3518,11 @@ export function FormulationsView() {
                     );
                   })}
 
-                  {/* Mobile Grand Total Card — Solid Full-Color Gradient */}
+                  {/* Mobile Grand Total Card — Harmonized Department Gradient with Crisp High-Contrast Text */}
                   <div
-                    className="rounded-2xl border border-white/20 p-4 space-y-2.5 text-white shadow-md"
+                    className="rounded-2xl border border-white/25 p-4 space-y-2.5 text-white shadow-md"
                     style={{
-                      background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 62%, #020617) 100%)`,
+                      background: detPalette.kpi[0].bg,
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -2997,25 +3534,25 @@ export function FormulationsView() {
                           {isAr ? 'أطوار' : 'phases'}
                         </div>
                       </div>
-                      <span className="font-num text-xs font-black text-white rounded-full bg-black/25 border border-white/25 px-2.5 py-0.5">
+                      <span className="font-num text-xs font-black text-white rounded-full bg-black/25 border border-white/30 px-2.5 py-0.5">
                         {fmtNum(detScaled.totalPercentage, 2)}%
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-white/25">
                       <div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{isAr ? 'الوزن' : 'Weight'}</div>
-                        <div className="font-extrabold">
+                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الوزن' : 'Weight'}</div>
+                        <div className="font-extrabold text-white">
                           <span className="font-num">{fmtNum(detScaled.targetWeightKg, 3)}</span>
-                          <span className="bravo-unit-tag">{isAr ? 'كجم' : 'kg'}</span>
+                          <span className="bravo-unit-tag">{unitKg}</span>
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{isAr ? 'الحجم' : 'Volume'}</div>
-                        <div className="font-extrabold">
+                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الحجم' : 'Volume'}</div>
+                        <div className="font-extrabold text-white">
                           {detScaled.targetVolumeLiters ? (
                             <>
                               <span className="font-num">{fmtNum(detScaled.targetVolumeLiters, 2)}</span>
-                              <span className="bravo-unit-tag">{isAr ? 'لتر' : 'L'}</span>
+                              <span className="bravo-unit-tag">{unitL}</span>
                             </>
                           ) : (
                             '—'
@@ -3023,8 +3560,8 @@ export function FormulationsView() {
                         </div>
                       </div>
                       <div className="text-end">
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{isAr ? 'التكلفة' : 'Cost'}</div>
-                        <div className="font-num font-extrabold text-amber-300">{fmtMoney(detScaled.totalIngredientCost)}</div>
+                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'التكلفة' : 'Cost'}</div>
+                        <div className="font-num font-extrabold text-white">{fmtMoney(detScaled.totalIngredientCost)}</div>
                       </div>
                     </div>
                   </div>
@@ -3043,20 +3580,20 @@ export function FormulationsView() {
                           <span className="bravo-th-sub">{isAr ? 'الوزنية' : 'w/w %'}</span>
                         </th>
                         <th className="text-end">
-                          {isAr ? 'بالجرام' : 'Grams'}
-                          <span className="bravo-th-sub">{isAr ? 'جم (g)' : 'g'}</span>
+                          {isAr ? 'الوزن' : 'Weight'}
+                          <span className="bravo-th-sub">{unitG}</span>
                         </th>
                         <th className="text-end bravo-col-emphasis">
-                          {isAr ? 'بالكيلو' : 'Kilograms'}
-                          <span className="bravo-th-sub">{isAr ? 'كجم (kg)' : 'kg'}</span>
+                          {isAr ? 'الوزن الأساسي' : 'Primary Weight'}
+                          <span className="bravo-th-sub">{unitKg}</span>
                         </th>
                         <th className="text-end">
                           {isAr ? 'الحجم' : 'Volume'}
-                          <span className="bravo-th-sub">{isAr ? 'لتر / مل' : 'L / ml'}</span>
+                          <span className="bravo-th-sub">{unitL} / {unitMl}</span>
                         </th>
                         <th className="text-center w-24">
                           {isAr ? 'الكثافة' : 'Density'}
-                          <span className="bravo-th-sub font-num">g/ml</span>
+                          <span className="bravo-th-sub">{densityUnit}</span>
                         </th>
                         <th className="text-end min-w-[148px]">
                           {isAr ? 'التكلفة' : 'Cost'}
@@ -3066,7 +3603,7 @@ export function FormulationsView() {
                     </thead>
                     <tbody>
                       {detScaled.ingredients.map((ing, idx) => {
-                        const ps = getPhaseStyle(ing.phase);
+                        const ps = getPhaseStyle(ing.phase, detWorld?.id);
                         const prevPhase = idx > 0 ? detScaled.ingredients[idx - 1].phase : ing.phase;
                         const isNewPhase = idx > 0 && prevPhase !== ing.phase;
                         const pctVal = Number(ing.percentage);
@@ -3117,15 +3654,15 @@ export function FormulationsView() {
                               </span>
                             </td>
 
-                            {/* Raw Material Name + Code Chip */}
-                            <td>
-                              <div className="font-bold text-[13.5px] leading-snug" style={{ color: 'var(--text-primary)' }}>
+                            {/* Raw Material Name + Code Chip (Full Untruncated Text, Clean Start Alignment) */}
+                            <td className="text-start">
+                              <div className="font-bold text-[13.5px] leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
                                 {ing.itemName}
                               </div>
-                              <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                              <div className="mt-1 flex flex-wrap items-center justify-start gap-1.5">
                                 <span className="bravo-code-chip" dir="ltr">{ing.itemCode}</span>
                                 {ing.notes ? (
-                                  <span className="text-[11px] truncate max-w-[240px]" style={{ color: 'var(--text-muted)' }}>
+                                  <span className="text-[11px] whitespace-normal break-words leading-snug" style={{ color: 'var(--text-muted)' }}>
                                     {ing.notes}
                                   </span>
                                 ) : null}
@@ -3156,7 +3693,7 @@ export function FormulationsView() {
                               <span className="font-num font-semibold text-[13px]" style={{ color: 'var(--text-secondary)' }}>
                                 {fmtNum(ing.qtyGrams, 1)}
                               </span>
-                              <span className="bravo-unit-tag">{isAr ? 'جم' : 'g'}</span>
+                              <span className="bravo-unit-tag">{unitG}</span>
                             </td>
 
                             {/* Kilograms (Primary Emphasized Weighing Column) */}
@@ -3167,10 +3704,10 @@ export function FormulationsView() {
                               <span
                                 className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white ms-1.5 shadow-xs"
                                 style={{
-                                  background: `linear-gradient(135deg, ${activeAccent} 0%, color-mix(in srgb, ${activeAccent} 68%, #020617) 100%)`,
+                                  background: detWorld?.gradient || activeAccent,
                                 }}
                               >
-                                {isAr ? 'كجم' : 'kg'}
+                                {unitKg}
                               </span>
                             </td>
 
@@ -3182,11 +3719,11 @@ export function FormulationsView() {
                                     <span className="font-num font-bold text-[13px]" style={{ color: 'var(--text-primary)' }}>
                                       {fmtNum(ing.qtyLiters, 2)}
                                     </span>
-                                    <span className="bravo-unit-tag">{isAr ? 'لتر' : 'L'}</span>
+                                    <span className="bravo-unit-tag">{unitL}</span>
                                   </div>
                                   <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
                                     <span className="font-num">{fmtNum(ing.qtyMl, 1)}</span>
-                                    <span className="ms-1">{isAr ? 'مل' : 'ml'}</span>
+                                    <span className="bravo-unit-tag">{unitMl}</span>
                                   </div>
                                 </div>
                               ) : (
@@ -3212,30 +3749,30 @@ export function FormulationsView() {
                               )}
                             </td>
 
-                            {/* Line Cost + Share Bar */}
+                            {/* Line Cost + Share Bar (Department-Harmonized) */}
                             <td className="text-center whitespace-nowrap">
                               <div className="font-num text-[13.5px] font-extrabold" style={{ color: 'var(--text-primary)' }}>
                                 {fmtMoney(ing.lineCost)}
                               </div>
                               <div className="mt-1 flex items-center justify-center gap-1.5 text-[10.5px]">
                                 <span
-                                  className={isMajorCost ? 'text-amber-400 font-semibold' : undefined}
-                                  style={isMajorCost ? undefined : { color: 'var(--text-muted)' }}
+                                  className={isMajorCost ? 'font-bold' : undefined}
+                                  style={{ color: isMajorCost ? activeAccentBright : 'var(--text-muted)' }}
                                 >
                                   <span className="font-num font-bold">{costShareLabel}</span>{' '}
                                   <span>{isAr ? 'من التكلفة' : 'of cost'}</span>
                                 </span>
                               </div>
                               <div
-                                className="mx-auto mt-1 h-1 w-20 rounded-full overflow-hidden"
+                                className="mx-auto mt-1 h-1.5 w-20 rounded-full overflow-hidden"
                                 style={{ background: 'var(--surface-pill)' }}
                               >
                                 <div
                                   className="h-full rounded-full"
                                   style={{
-                                    width: `${Math.min(100, Math.max(2, costShareExact))}%`,
-                                    background: isMajorCost ? '#f59e0b' : activeAccent,
-                                    opacity: isMajorCost ? 0.95 : 0.6,
+                                    width: `${Math.min(100, Math.max(3, costShareExact))}%`,
+                                    background: isMajorCost ? activeAccent : ps.color,
+                                    opacity: isMajorCost ? 1 : 0.65,
                                   }}
                                 />
                               </div>
@@ -3268,7 +3805,7 @@ export function FormulationsView() {
                           </div>
                         </td>
                         <td className="text-end whitespace-nowrap">
-                          <span className="font-num text-[13.5px] font-black text-emerald-400">
+                          <span className="font-num text-[13.5px] font-black" style={{ color: activeAccentBright }}>
                             {fmtNum(detScaled.totalPercentage, 2)}%
                           </span>
                         </td>
@@ -3276,14 +3813,14 @@ export function FormulationsView() {
                           <span className="font-num text-[13px] font-extrabold">
                             {fmtNum(detScaled.targetWeightGrams, 1)}
                           </span>
-                          <span className="bravo-unit-tag">{isAr ? 'جم' : 'g'}</span>
+                          <span className="bravo-unit-tag">{unitG}</span>
                         </td>
                         <td className="text-end whitespace-nowrap bravo-col-emphasis">
                           <span className="font-num text-[14px] font-black" style={{ color: activeAccentBright }}>
                             {fmtNum(detScaled.targetWeightKg, 3)}
                           </span>
                           <span className="bravo-unit-tag" style={{ color: activeAccentBright }}>
-                            {isAr ? 'كجم' : 'kg'}
+                            {unitKg}
                           </span>
                         </td>
                         <td className="text-end whitespace-nowrap">
@@ -3293,13 +3830,13 @@ export function FormulationsView() {
                                 <span className="font-num text-[13px] font-extrabold">
                                   {fmtNum(detScaled.targetVolumeLiters, 2)}
                                 </span>
-                                <span className="bravo-unit-tag">{isAr ? 'لتر' : 'L'}</span>
+                                <span className="bravo-unit-tag">{unitL}</span>
                               </div>
                               <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                                 <span className="font-num">
                                   {fmtNum(Number(detScaled.targetVolumeLiters) * 1000, 1)}
-                                </span>{' '}
-                                {isAr ? 'مل' : 'ml'}
+                                </span>
+                                <span className="bravo-unit-tag">{unitMl}</span>
                               </div>
                             </div>
                           ) : (
@@ -3323,7 +3860,7 @@ export function FormulationsView() {
                           )}
                         </td>
                         <td className="text-end whitespace-nowrap">
-                          <div className="font-num text-[14.5px] font-black text-amber-300">
+                          <div className="font-num text-[14.5px] font-black" style={{ color: activeAccentBright }}>
                             {fmtMoney(detScaled.totalIngredientCost)}
                           </div>
                           <div className="text-[10px] font-semibold mt-0.5" style={{ color: 'var(--text-muted)' }}>
@@ -3335,6 +3872,235 @@ export function FormulationsView() {
                   </table>
                 </div>
               </div>
+              </div>
+
+              {/* TAB 2 (Read-Only): Side-by-Side 3 Quality Tiers Comparison (VIP / Medium / Economy) */}
+              <div className={detailTab === 'tiers' ? 'space-y-5' : 'hidden print:block space-y-5'}>
+                <div
+                  className="bravo-card p-5 space-y-4"
+                  style={{
+                    borderColor: detPalette.softBorder,
+                    boxShadow: `inset 0 3px 0 ${activeAccent}`,
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <h3 className="text-sm sm:text-base font-black" style={{ color: 'var(--text-primary)' }}>
+                        {isAr ? 'مقارنة الـ 3 جودات المختلفة للتركيبة' : '3 Quality Tiers Side-by-Side Comparison'}
+                      </h3>
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                        {isAr
+                          ? `جميع الأوزان والتكاليف محسوبة تلقائيًا لنفس حجم التشغيلة الحالي (${fmtNum(detScaled.targetWeightKg, 2)} ${unitKg}) — اختر أي جودة للتبديل الفوري`
+                          : `All weights and costs scaled to your current batch size (${fmtNum(detScaled.targetWeightKg, 2)} ${unitKg})`}
+                      </p>
+                    </div>
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold"
+                      style={{
+                        background: detPalette.softBg,
+                        borderColor: detPalette.softBorder,
+                        color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                      }}
+                    >
+                      <span>{isAr ? '3 درجات جودة كاملة' : '3 complete tiers'}</span>
+                    </span>
+                  </div>
+
+                  {/* 3 Harmonized Quality Summary Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    {threeTierComparison.map((col, idx) => {
+                      const isSel = col.tier === effectiveQualityTier;
+                      return (
+                        <div
+                          key={col.tier}
+                          className="rounded-2xl border p-4 space-y-3 transition-all flex flex-col justify-between"
+                          style={{
+                            background: isSel ? detPalette.softBg : 'var(--bg-elevated)',
+                            borderColor: isSel ? activeAccent : 'var(--border-subtle)',
+                            boxShadow: isSel ? `0 8px 22px -14px ${detWorld?.glow || 'rgba(0,0,0,0.35)'}` : undefined,
+                          }}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <QualityTierBadge tier={col.tier} size="sm" />
+                              <span
+                                className="rounded-full border px-2 py-0.5 text-[10px] font-extrabold"
+                                style={{
+                                  background: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-subtle)',
+                                  color: col.isReal
+                                    ? (isLightTheme ? detPalette.softTextLight : detPalette.softTextDark)
+                                    : 'var(--text-muted)',
+                                }}
+                              >
+                                {col.isReal
+                                  ? isAr ? `معتمدة · ${col.code}` : `Saved · ${col.code}`
+                                  : isAr ? 'محسوبة تلقائيًا' : 'Auto-computed'}
+                              </span>
+                            </div>
+                            <div className="text-[13px] font-extrabold leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
+                              {isAr ? col.nameAr : col.nameEn}
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+                              <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                                <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                  {isAr ? 'تكلفة الدفعة' : 'Batch Cost'}
+                                </div>
+                                <div className="font-num font-black text-sm mt-0.5" style={{ color: activeAccentBright }}>
+                                  {fmtMoney(col.scaled.totalIngredientCost)}
+                                </div>
+                              </div>
+                              <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                                <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                  {isAr ? `سعر ${unitKg}` : `Per ${unitKg}`}
+                                </div>
+                                <div className="font-num font-black text-sm mt-0.5" style={{ color: 'var(--text-primary)' }}>
+                                  {fmtMoney(col.scaled.costPerKg)}
+                                </div>
+                              </div>
+                              <div className="rounded-xl border px-2.5 py-1.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                                <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                                  {isAr ? 'الكثافة' : 'Density'}
+                                </div>
+                                <div className="font-num font-bold text-xs">
+                                  {col.scaled.formulaDensityGPerMl ? Number(col.scaled.formulaDensityGPerMl).toFixed(3) : '—'}
+                                  <span className="bravo-unit-tag">{densityUnit}</span>
+                                </div>
+                              </div>
+                              <div className="rounded-xl border px-2.5 py-1.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+                                <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                                  {isAr ? 'الهامش المستهدف' : 'Target Margin'}
+                                </div>
+                                <div className="font-num font-bold text-xs" dir="ltr" style={{ color: activeAccentBright }}>
+                                  {col.meta.targetMarginHint}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isSel || scalingBusy}
+                            onClick={() => {
+                              handleQualityTierSwitch(col.tier);
+                              setDetailTab('ingredients');
+                            }}
+                            className="no-print bravo-btn w-full rounded-xl py-2 px-3 text-xs font-extrabold cursor-pointer transition-all disabled:cursor-default"
+                            style={
+                              isSel
+                                ? {
+                                    background: detPalette.kpi[idx % 4].bg,
+                                    color: '#ffffff',
+                                    borderColor: 'transparent',
+                                  }
+                                : {
+                                    background: 'var(--bg-surface)',
+                                    borderColor: detPalette.softBorder,
+                                    color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
+                                  }
+                            }
+                          >
+                            {isSel
+                              ? isAr ? 'الجودة المعروضة حاليًا' : 'Currently active'
+                              : isAr ? `التبديل إلى ${col.meta.labelAr}` : `Switch to ${col.meta.labelEn}`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Ingredient-by-Ingredient 3-Tier Comparison Matrix */}
+                <div
+                  className="bravo-table-shell"
+                  style={{ '--table-accent': activeAccent } as React.CSSProperties}
+                >
+                  <div className="bravo-table-scroll">
+                    <table className="bravo-table">
+                      <thead>
+                        <tr>
+                          <th className="w-16 text-center">{isAr ? 'الطور' : 'Phase'}</th>
+                          <th className="text-start min-w-[210px]">{isAr ? 'المادة الخام' : 'Raw Material'}</th>
+                          {threeTierComparison.map((col) => (
+                            <th
+                              key={col.tier}
+                              className={`text-center min-w-[140px] ${col.tier === effectiveQualityTier ? 'bravo-col-emphasis' : ''}`}
+                            >
+                              {isAr ? col.meta.labelAr : col.meta.labelEn}
+                              <span className="bravo-th-sub font-num">{col.code}</span>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {comparisonIngredientKeys.map((row) => {
+                          const ps = getPhaseStyle(row.phase, detWorld?.id);
+                          return (
+                            <tr key={row.key}>
+                              <td className="text-center whitespace-nowrap">
+                                <span
+                                  className="font-num inline-flex h-6 min-w-[1.8rem] items-center justify-center rounded-md text-[11px] font-black text-white"
+                                  style={{ background: ps.bg }}
+                                >
+                                  {row.phase}
+                                </span>
+                              </td>
+                              <td className="text-start">
+                                <div className="font-bold text-[13px] leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
+                                  {row.itemName}
+                                </div>
+                                <span className="bravo-code-chip mt-0.5 inline-block" dir="ltr">{row.itemCode}</span>
+                              </td>
+                              {threeTierComparison.map((col) => {
+                                const match = col.scaled.ingredients.find((x) => (x.itemCode || x.itemId) === row.key);
+                                return (
+                                  <td
+                                    key={col.tier}
+                                    className={`text-center whitespace-nowrap ${col.tier === effectiveQualityTier ? 'bravo-col-emphasis' : ''}`}
+                                  >
+                                    {match ? (
+                                      <div className="space-y-0.5">
+                                        <div className="font-num text-[13px] font-black" style={{ color: activeAccentBright }}>
+                                          {fmtNum(match.percentage, 2)}%
+                                        </div>
+                                        <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                                          <span className="font-num">{fmtNum(match.qtyKg, 3)}</span>
+                                          <span className="bravo-unit-tag">{unitKg}</span>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <span style={{ color: 'var(--text-muted)' }}>—</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td colSpan={2} className="text-start font-extrabold text-[13px]" style={{ color: 'var(--text-primary)' }}>
+                            {isAr ? 'الإجمالي الكلي للتشغيلة' : 'Total Batch Sum'}
+                          </td>
+                          {threeTierComparison.map((col) => (
+                            <td
+                              key={col.tier}
+                              className={`text-center whitespace-nowrap ${col.tier === effectiveQualityTier ? 'bravo-col-emphasis' : ''}`}
+                            >
+                              <div className="font-num text-xs font-black" style={{ color: activeAccentBright }}>
+                                {fmtNum(col.scaled.totalPercentage, 2)}%
+                              </div>
+                              <div className="font-num text-[13px] font-black mt-0.5" style={{ color: 'var(--text-primary)' }}>
+                                {fmtMoney(col.scaled.totalIngredientCost)}
+                              </div>
+                            </td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
               </div>
 
               {/* TAB 2: Preparation Steps Timeline (SOP) */}
@@ -3387,12 +4153,13 @@ export function FormulationsView() {
                         <div
                           className="rounded-xl border border-sky-400/60 px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
                           style={{
-                            background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 55%, #075985 100%)',
+                            background: detPalette.sop[0].bg,
+                            borderColor: detPalette.sop[0].border,
                           }}
                         >
                           <Icon3D name="clock" size="sm" glow={false} />
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold truncate text-white/90">
+                            <div className="text-[10px] font-semibold text-white/90 leading-snug">
                               {isAr ? 'إجمالي الزمن' : 'Total Time'}
                             </div>
                             <div className="text-xs sm:text-[13px] font-black text-white">
@@ -3403,14 +4170,15 @@ export function FormulationsView() {
                         </div>
 
                         <div
-                          className="rounded-xl border border-violet-400/60 px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
+                          className="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
                           style={{
-                            background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #4c1d95 100%)',
+                            background: detPalette.sop[1].bg,
+                            borderColor: detPalette.sop[1].border,
                           }}
                         >
                           <Icon3D name="gauge" size="sm" glow={false} />
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold truncate text-white/90">
+                            <div className="text-[10px] font-semibold text-white/90 leading-snug">
                               {isAr ? 'أقصى سرعة' : 'Peak Speed'}
                             </div>
                             <div className="text-xs sm:text-[13px] font-black text-white">
@@ -3421,14 +4189,15 @@ export function FormulationsView() {
                         </div>
 
                         <div
-                          className="rounded-xl border border-amber-400/60 px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
+                          className="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 text-white shadow-sm"
                           style={{
-                            background: 'linear-gradient(135deg, #d97706 0%, #b45309 55%, #78350f 100%)',
+                            background: detPalette.sop[2].bg,
+                            borderColor: detPalette.sop[2].border,
                           }}
                         >
                           <Icon3D name="thermometer" size="sm" glow={false} />
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold truncate text-white/90">
+                            <div className="text-[10px] font-semibold text-white/90 leading-snug">
                               {isAr ? 'نطاق الحرارة' : 'Temp Range'}
                             </div>
                             <div className="text-xs sm:text-[13px] font-black text-white font-num" dir="ltr">
@@ -3585,7 +4354,7 @@ export function FormulationsView() {
                                       <span>{isAr ? 'الأداة / الجهاز' : 'Equipment'}</span>
                                     </div>
                                     <div
-                                      className="text-[12px] font-extrabold leading-snug truncate text-white"
+                                      className="text-[12px] font-extrabold leading-snug whitespace-normal break-words text-white"
                                       title={st.equipment || '—'}
                                     >
                                       {st.equipment || '—'}
@@ -4247,7 +5016,7 @@ export function FormulationsView() {
                         }}
                       >
                         <span className="h-2 w-2 rounded-full shrink-0" style={{ background: modalAccent }} />
-                        <span className="truncate">{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
+                        <span className="whitespace-normal break-words">{isAr ? DEPT_BADGE_META[activeWorld].ar : DEPT_BADGE_META[activeWorld].en}</span>
                       </div>
                     ) : (
                       <BravoSelect
@@ -4405,7 +5174,7 @@ export function FormulationsView() {
                   )}
                 </div>
                 {newFImageFile ? (
-                  <div className="text-[10px] truncate px-1 font-medium" style={{ color: 'var(--text-muted)' }} dir="ltr">
+                  <div className="text-[10px] break-all px-1 font-medium" style={{ color: 'var(--text-muted)' }} dir="ltr">
                     {newFImageFile.fileName}
                   </div>
                 ) : (
@@ -4952,6 +5721,63 @@ export function FormulationsView() {
             </div>
           )}
 
+          {/* Auto 3-Quality Tier Control (Create: auto-create VIP + Medium + Economy | Edit: generate missing tiers) */}
+          {!editingFormulaId ? (
+            <label
+              className="flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer transition-colors"
+              style={{
+                background: 'var(--bg-elevated)',
+                borderColor: autoCreateAllThreeTiers ? 'var(--accent)' : 'var(--border-subtle)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={autoCreateAllThreeTiers}
+                onChange={(e) => setAutoCreateAllThreeTiers(e.target.checked)}
+                className="mt-1 h-4 w-4 rounded accent-[var(--accent)] cursor-pointer shrink-0"
+              />
+              <div className="space-y-0.5 text-xs">
+                <div className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  {isAr
+                    ? 'إنشاء 3 جودات مختلفة تلقائيًا لهذه التركيبة (عالية VIP + متوسطة قياسية + شعبية اقتصادية)'
+                    : 'Automatically create all 3 quality tiers (VIP + Medium + Economy)'}
+                </div>
+                <div className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  {isAr
+                    ? 'يحفظ التركيبة الأصلية ويولّد معها تلقائيًا الجودتين الأخريين بنسب متوازنة (100.00%) قابلة للتعديل المستقل والتبديل من القائمة المنسدلة.'
+                    : 'Saves your primary recipe plus the other two balanced (100.00%) linked sibling formulations ready to edit or switch anytime.'}
+                </div>
+              </div>
+            </label>
+          ) : detFormula && detFormula.id === editingFormulaId && missingSiblingTiers.length > 0 ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs"
+              style={{ background: 'var(--bg-elevated)', borderColor: detPalette.softBorder }}
+            >
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <div className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
+                  {isAr
+                    ? `استكمال الجودات الثلاث للتركيبة (متبقي: ${missingSiblingTiers.map((t) => FORMULATION_QUALITY_TIERS[t].labelAr).join(' · ')})`
+                    : `Complete 3 quality tiers (${missingSiblingTiers.length} missing)`}
+                </div>
+                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {isAr
+                    ? 'إنشاء تركيبات شقيقة معتمدة ومتوازنة (100.00%) مرتبطة مباشرة بهذه التركيبة.'
+                    : 'Generates balanced (100.00%) linked sibling formulations in the database.'}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={generatingTiers}
+                onClick={() => void handleGenerateMissingTiers()}
+                className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
+              >
+                {generatingTiers ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon3D name="sparkles" size="xs" glow={false} />}
+                <span>{isAr ? 'توليد الجودات الناقصة' : 'Generate Missing Tiers'}</span>
+              </button>
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center gap-2.5">
               {editingFormulaId && (
@@ -5220,7 +6046,7 @@ export function FormulationsView() {
                     style={{ background: 'var(--bg-surface)', borderColor: editingCatId === c.id ? modalAccent : 'var(--border-subtle)' }}
                   >
                     <div className="min-w-0">
-                      <div className="font-bold truncate">{isAr ? c.name_ar : c.name_en}</div>
+                      <div className="font-bold whitespace-normal break-words leading-snug">{isAr ? c.name_ar : c.name_en}</div>
                       <div className="font-num text-[10px]" dir="ltr" style={{ color: 'var(--text-muted)' }}>{c.code}</div>
                     </div>
                     <RowActionButtons

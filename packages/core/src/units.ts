@@ -40,18 +40,18 @@ export const BUILTIN_UNITS: UnitDefinition[] = [
   { code: 'g', nameAr: 'جرام', nameEn: 'Gram', nameFr: 'Gramme', dimension: 'mass', category: 'measure', factorToBase: '1' },
   { code: 'kg', nameAr: 'كيلوجرام', nameEn: 'Kilogram', nameFr: 'Kilogramme', dimension: 'mass', category: 'measure', factorToBase: '1000' },
   { code: 'ton', nameAr: 'طن', nameEn: 'Metric Ton', nameFr: 'Tonne', dimension: 'mass', category: 'measure', factorToBase: '1000000' },
-  { code: 'oz', nameAr: 'أونصة (وزن)', nameEn: 'Ounce (oz)', nameFr: 'Once (oz)', dimension: 'mass', category: 'measure', factorToBase: '28.3495' },
-  { code: 'lb', nameAr: 'رطل (باوند)', nameEn: 'Pound (lb)', nameFr: 'Livre (lb)', dimension: 'mass', category: 'measure', factorToBase: '453.592' },
+  { code: 'oz', nameAr: 'أونصة', nameEn: 'Ounce', nameFr: 'Once', dimension: 'mass', category: 'measure', factorToBase: '28.3495' },
+  { code: 'lb', nameAr: 'رطل', nameEn: 'Pound', nameFr: 'Livre', dimension: 'mass', category: 'measure', factorToBase: '453.592' },
   // Volume (base: ml; note 1 cm3 === 1 ml)
   { code: 'ml', nameAr: 'ملليلتر', nameEn: 'Milliliter', nameFr: 'Millilitre', dimension: 'volume', category: 'measure', factorToBase: '1' },
   { code: 'cm3', nameAr: 'سم مكعب', nameEn: 'Cubic cm', nameFr: 'Centimètre cube', dimension: 'volume', category: 'measure', factorToBase: '1' },
   { code: 'l', nameAr: 'لتر', nameEn: 'Liter', nameFr: 'Litre', dimension: 'volume', category: 'measure', factorToBase: '1000' },
-  { code: 'fl_oz', nameAr: 'أونصة سائلة', nameEn: 'Fluid Ounce (fl oz)', nameFr: 'Once liquide', dimension: 'volume', category: 'measure', factorToBase: '29.5735' },
-  { code: 'gal', nameAr: 'جالون', nameEn: 'Gallon (US)', nameFr: 'Gallon', dimension: 'volume', category: 'measure', factorToBase: '3785.41' },
+  { code: 'fl_oz', nameAr: 'أونصة سائلة', nameEn: 'Fluid Ounce', nameFr: 'Once liquide', dimension: 'volume', category: 'measure', factorToBase: '29.5735' },
+  { code: 'gal', nameAr: 'جالون', nameEn: 'Gallon', nameFr: 'Gallon', dimension: 'volume', category: 'measure', factorToBase: '3785.41' },
   { code: 'm3', nameAr: 'متر مكعب', nameEn: 'Cubic Meter', nameFr: 'Mètre cube', dimension: 'volume', category: 'measure', factorToBase: '1000000' },
   // Count / containers / packaging (base: pcs)
   { code: 'pcs', nameAr: 'قطعة', nameEn: 'Piece', nameFr: 'Pièce', dimension: 'count', category: 'measure', factorToBase: '1' },
-  { code: 'pack', nameAr: 'عبوة', nameEn: 'Pack / Unit', nameFr: 'Flacon / Unité', dimension: 'count', category: 'container', factorToBase: '1', unitsPerPack: 1 },
+  { code: 'pack', nameAr: 'عبوة', nameEn: 'Pack', nameFr: 'Flacon', dimension: 'count', category: 'container', factorToBase: '1', unitsPerPack: 1 },
   { code: 'bottle', nameAr: 'زجاجة', nameEn: 'Bottle', nameFr: 'Bouteille', dimension: 'count', category: 'container', factorToBase: '1', unitsPerPack: 1 },
   { code: 'jar', nameAr: 'برطمان', nameEn: 'Jar', nameFr: 'Pot', dimension: 'count', category: 'container', factorToBase: '1', unitsPerPack: 1 },
   { code: 'tube', nameAr: 'أنبوبة (تيوب)', nameEn: 'Tube', nameFr: 'Tube', dimension: 'count', category: 'container', factorToBase: '1', unitsPerPack: 1 },
@@ -130,7 +130,12 @@ const COMPACT_AR_MAP: Record<string, string> = {
   pallet: 'باليتة',
 };
 
-/** Format any unit code into a clean localized label according to the global display setting. */
+/** Strip redundant trailing parenthetical aliases from unit names so a single clean name is displayed. */
+function cleanSingleUnitName(name: string): string {
+  return name.replace(/\s*\((?:وزن|باوند|oz|lb|fl oz|US|kg|g|ml|l|L)\)\s*$/i, '').trim();
+}
+
+/** Format any unit code into a clean single localized label according to the global display setting. */
 export function formatUnitLabel(
   code: string | null | undefined,
   units: UnitDefinition[] = [],
@@ -141,24 +146,33 @@ export function formatUnitLabel(
   const low = raw.toLowerCase();
   const display = options.display ?? 'auto';
   const loc = options.locale ?? 'ar';
-  if (display === 'code') return raw;
+  const displayCode = low === 'l' ? 'L' : raw;
+  if (display === 'code') return displayCode;
 
   const found = findUnit(low, units);
-  if (!found) return raw;
+  if (!found) return displayCode;
+
+  const arFull = cleanSingleUnitName(found.nameAr || displayCode);
+  const enFull = cleanSingleUnitName(found.nameEn || arFull);
+  const frFull = cleanSingleUnitName(found.nameFr || enFull);
+  const arShort = COMPACT_AR_MAP[low] || arFull;
+
+  if (display === 'short_ar') return arShort;
+  if (display === 'name_ar') return arFull;
+  if (display === 'name_en') return enFull;
 
   const localizedName =
-    display === 'name_ar'
-      ? found.nameAr
-      : loc === 'ar'
-        ? options.compact && COMPACT_AR_MAP[low]
-          ? COMPACT_AR_MAP[low]
-          : found.nameAr
-        : loc === 'fr'
-          ? found.nameFr || found.nameEn || raw
-          : found.nameEn || raw;
+    loc === 'ar'
+      ? options.compact
+        ? arShort
+        : arFull
+      : loc === 'fr'
+        ? frFull
+        : enFull;
 
   if (display === 'both') {
-    return `${localizedName} (${found.code})`;
+    const codeTag = found.code.toLowerCase() === 'l' ? 'L' : found.code;
+    return `${localizedName} (${codeTag})`;
   }
   return localizedName;
 }

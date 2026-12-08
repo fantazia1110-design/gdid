@@ -1815,7 +1815,7 @@ export function BravoSelect({
         <span className="inline-flex items-center gap-2 min-w-0 flex-1">
           {prefixIcon && <span className="shrink-0 inline-flex items-center">{prefixIcon}</span>}
           <span
-            className="truncate leading-snug"
+            className="whitespace-normal break-words leading-snug text-start"
             style={
               isPlaceholder && selectedOpt?.value === ''
                 ? { color: 'var(--text-secondary)', fontWeight: 600 }
@@ -1932,7 +1932,7 @@ export function BravoSelect({
                             opt.disabled ? 'opacity-40 cursor-not-allowed' : ''
                           }`}
                         >
-                          <span className="truncate flex-1 leading-snug">{opt.label}</span>
+                          <span className="whitespace-normal break-words flex-1 leading-snug text-start">{opt.label}</span>
                           {opt.hint && (
                             <span
                               className="text-[11px] font-num font-bold shrink-0"

@@ -15,6 +15,7 @@ import {
   type SettingItemSpec,
   type SettingsEngineId,
   type ThousandsSepMode,
+  type UnitBadgeShape,
   type UnitLabelDisplay,
 } from '@bravo/core/client';
 import { useApp, type NavSectionId, type SettingsTabId } from '../AppContext';
@@ -312,8 +313,9 @@ const SPEC_HOME_SECTION: Record<string, CanonicalSettingsSection> = {
   'currency_units.currencyGleamSpeed': 'fx',
   'currency_units.currencyGleamIntensity': 'fx',
   'currency_units.currencyBadgeLanguage': 'fx',
-  // Units & Packaging (2)
+  // Units & Packaging (3)
   'currency_units.unitLabelDisplay': 'units',
+  'currency_units.unitBadgeShape': 'units',
   'currency_units.requireDensityForConversion': 'units',
   // Workflow & Media (7)
   'permissions_workflow.accountingMode': 'workflow',
@@ -441,6 +443,9 @@ export function SettingsView() {
     setUnitsFromServer,
     unitLabelDisplay,
     setUnitLabelDisplay,
+    unitBadgeShape,
+    setUnitBadgeShape,
+    fmtUnit,
     uiFont,
     setUiFont,
     numFont,
@@ -658,6 +663,9 @@ export function SettingsView() {
     }
     if (fullKey === 'currency_units.unitLabelDisplay') {
       setUnitLabelDisplay((enabled ? String(value) : 'auto') as UnitLabelDisplay, { skipServer: true });
+    }
+    if (fullKey === 'currency_units.unitBadgeShape') {
+      setUnitBadgeShape((enabled ? String(value) : 'plain') as UnitBadgeShape, { skipServer: true });
     }
     if (fullKey === 'theme.uiFont' && enabled) setUiFont(String(value) as typeof uiFont, { skipServer: true });
     if (fullKey === 'theme.numFont' && enabled) setNumFont(String(value) as typeof numFont, { skipServer: true });
@@ -3094,39 +3102,100 @@ export function SettingsView() {
              ================================================================ */}
           {section === 'units' && (
             <div className="space-y-4">
-              {/* Unit Display & Density Policy Bar (moved cleanly from currency_units!) */}
-              <div className="bravo-card p-4 space-y-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="font-extrabold">{L('طريقة عرض وحدات القياس والعبوات', 'Unit Label Display Style')}</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(
-                        [
-                          { id: 'auto', ar: 'تلقائي حسب اللغة', en: 'Auto' },
-                          { id: 'name_ar', ar: 'الاسم العربي دائمًا', en: 'Arabic Name' },
-                          { id: 'code', ar: 'الكود المختصر (kg / ml)', en: 'Short Code' },
-                          { id: 'both', ar: 'الاسم + الكود', en: 'Name + Code' },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            void saveSetting('currency_units', 'unitLabelDisplay', opt.id, { silent: true });
-                            toast(L(`تم تحديث عرض الوحدات: ${opt.ar}`, `Unit display: ${opt.en}`), 'success');
-                          }}
-                          className={`rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer ${
-                            unitLabelDisplay === opt.id ? 'bravo-btn-primary border-transparent' : ''
-                          }`}
-                          style={
-                            unitLabelDisplay === opt.id
-                              ? undefined
-                              : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
-                          }
-                        >
-                          {locale === 'ar' ? opt.ar : opt.en}
-                        </button>
-                      ))}
+              {/* Global Unit Name & Badge Shape Policy Bar (applies live across ALL screens & pages) */}
+              <div className="bravo-card p-4 sm:p-5 space-y-4 text-xs">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-3 flex-1 min-w-[260px]">
+                    <div className="space-y-1.5">
+                      <div className="font-extrabold text-[13px]">{L('اسم ظهور وحدات القياس في كل الشاشات والصفحات', 'Unit Name Format Across All Screens')}</div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        {L('تظهر كل وحدة باسم واحد موحّد في القوائم المنسدلة والجداول والتركيبات والفواتير والطباعة', 'Every unit displays with a single consistent name in dropdowns, tables, formulas, invoices & printouts')}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(
+                          [
+                            { id: 'auto', ar: 'تلقائي حسب اللغة (كجم)', en: 'Auto by language' },
+                            { id: 'short_ar', ar: 'عربي مختصر (كجم / جم / مل)', en: 'Short Arabic' },
+                            { id: 'name_ar', ar: 'عربي كامل (كيلوجرام / جرام)', en: 'Full Arabic' },
+                            { id: 'name_en', ar: 'إنجليزي كامل (Kilogram)', en: 'Full English' },
+                            { id: 'code', ar: 'رمز مختصر (kg / g / L)', en: 'Short Code (kg / L)' },
+                            { id: 'both', ar: 'الاسم مع الرمز', en: 'Name + Code' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setUnitLabelDisplay(opt.id, { skipServer: true });
+                              void saveSetting('currency_units', 'unitLabelDisplay', opt.id, { silent: true });
+                              toast(L(`تم تحديث اسم عرض الوحدات: ${opt.ar}`, `Unit label format: ${opt.en}`), 'success');
+                            }}
+                            className={`rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-all ${
+                              unitLabelDisplay === opt.id ? 'bravo-btn-primary border-transparent' : ''
+                            }`}
+                            style={
+                              unitLabelDisplay === opt.id
+                                ? undefined
+                                : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                            }
+                          >
+                            {locale === 'ar' ? opt.ar : opt.en}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <div className="font-extrabold text-[12px]">{L('شكل ظهور شارة الوحدة في كل الصفحات والجداول', 'Unit Tag Visual Shape Across Screens')}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: 'plain', ar: 'نص نظيف بسيط', en: 'Clean plain text' },
+                            { id: 'soft', ar: 'شارة ناعمة بلون القسم', en: 'Soft tinted tag' },
+                            { id: 'pill', ar: 'كبسولة دائرية', en: 'Rounded pill' },
+                            { id: 'outline', ar: 'إطار محدد أنيق', en: 'Outlined tag' },
+                          ] as const
+                        ).map((sh) => (
+                          <button
+                            key={sh.id}
+                            type="button"
+                            onClick={() => {
+                              setUnitBadgeShape(sh.id, { skipServer: true });
+                              void saveSetting('currency_units', 'unitBadgeShape', sh.id, { silent: true });
+                              toast(L(`تم تحديث شكل الوحدات: ${sh.ar}`, `Unit shape: ${sh.en}`), 'success');
+                            }}
+                            className={`rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-all ${
+                              unitBadgeShape === sh.id ? 'bravo-btn-primary border-transparent' : ''
+                            }`}
+                            style={
+                              unitBadgeShape === sh.id
+                                ? undefined
+                                : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                            }
+                          >
+                            {locale === 'ar' ? sh.ar : sh.en}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Live Preview Strip */}
+                    <div
+                      className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center gap-3 text-[11.5px]"
+                      style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                    >
+                      <span className="font-extrabold" style={{ color: 'var(--text-muted)' }}>
+                        {L('معاينة حيّة:', 'Live preview:')}
+                      </span>
+                      <span className="font-num font-extrabold">100<span className="bravo-unit-tag">{fmtUnit('kg')}</span></span>
+                      <span className="opacity-30">|</span>
+                      <span className="font-num font-extrabold">500<span className="bravo-unit-tag">{fmtUnit('g')}</span></span>
+                      <span className="opacity-30">|</span>
+                      <span className="font-num font-extrabold">20<span className="bravo-unit-tag">{fmtUnit('l')}</span></span>
+                      <span className="opacity-30">|</span>
+                      <span className="font-num font-extrabold">250<span className="bravo-unit-tag">{fmtUnit('ml')}</span></span>
+                      <span className="opacity-30">|</span>
+                      <span className="font-num font-extrabold">1.035<span className="bravo-unit-tag">{fmtUnit('g')}/{fmtUnit('ml')}</span></span>
                     </div>
                   </div>
 

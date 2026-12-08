@@ -114,6 +114,8 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
     setUnitsFromServer,
     unitLabelDisplay,
     setUnitLabelDisplay,
+    unitBadgeShape,
+    setUnitBadgeShape,
     fmtNum,
     fmtMoney,
     fmtUnit,
@@ -578,40 +580,75 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
 
         {/* Global Display Format Switcher */}
         <div
-          className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t"
+          className="space-y-2.5 pt-3 border-t"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <div className="flex items-center gap-1.5">
-            <Icon3D name="ruler" size="sm" glow={false} />
-            <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
-              طريقة عرض أسماء الوحدات في كل الجداول والفواتير:
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Icon3D name="ruler" size="sm" glow={false} />
+              <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                اسم عرض الوحدات في كل الشاشات:
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'auto', label: 'تلقائي حسب اللغة' },
+                  { id: 'short_ar', label: 'عربي مختصر (كجم)' },
+                  { id: 'name_ar', label: 'عربي كامل (كيلوجرام)' },
+                  { id: 'name_en', label: 'إنجليزي (Kilogram)' },
+                  { id: 'code', label: 'رمز (kg / L)' },
+                  { id: 'both', label: 'الاسم + الرمز' },
+                ] as { id: UnitLabelDisplay; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setUnitLabelDisplay(m.id)}
+                  className={`bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border ${
+                    unitLabelDisplay === m.id ? 'bravo-btn-primary border-transparent' : ''
+                  }`}
+                  style={
+                    unitLabelDisplay === m.id
+                      ? undefined
+                      : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                  }
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'auto', label: 'تلقائي حسب اللغة (كجم / لتر)' },
-                { id: 'name_ar', label: 'الاسم العربي دائمًا' },
-                { id: 'code', label: 'الكود المختصر (kg / ml)' },
-                { id: 'both', label: 'الاسم + الكود' },
-              ] as { id: UnitLabelDisplay; label: string }[]
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setUnitLabelDisplay(m.id)}
-                className={`bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border ${
-                  unitLabelDisplay === m.id ? 'bravo-btn-primary border-transparent' : ''
-                }`}
-                style={
-                  unitLabelDisplay === m.id
-                    ? undefined
-                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
-                }
-              >
-                {m.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+              شكل شارة الوحدة في كل الصفحات:
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'plain', label: 'نص بسيط' },
+                  { id: 'soft', label: 'شارة ناعمة' },
+                  { id: 'pill', label: 'كبسولة' },
+                  { id: 'outline', label: 'إطار محدد' },
+                ] as const
+              ).map((sh) => (
+                <button
+                  key={sh.id}
+                  type="button"
+                  onClick={() => setUnitBadgeShape(sh.id)}
+                  className={`bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border ${
+                    unitBadgeShape === sh.id ? 'bravo-btn-primary border-transparent' : ''
+                  }`}
+                  style={
+                    unitBadgeShape === sh.id
+                      ? undefined
+                      : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
+                  }
+                >
+                  {sh.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -967,7 +1004,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
             >
               {activeUnits.map((u) => (
                 <option key={u.code} value={u.code}>
-                  {u.name_ar} ({u.code})
+                  {fmtUnit(u.code)}
                 </option>
               ))}
             </BravoSelect>
@@ -996,7 +1033,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
             >
               {activeUnits.map((u) => (
                 <option key={u.code} value={u.code}>
-                  {u.name_ar} ({u.code})
+                  {fmtUnit(u.code)}
                 </option>
               ))}
             </BravoSelect>
@@ -1219,7 +1256,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                     .filter((u) => u.code !== form.code)
                     .map((u) => (
                       <option key={u.code} value={u.code}>
-                        {u.name_ar} ({u.code})
+                        {fmtUnit(u.code)}
                       </option>
                     ))}
                 </BravoSelect>

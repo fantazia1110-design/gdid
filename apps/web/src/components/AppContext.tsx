@@ -18,6 +18,7 @@ import {
   isValidArabicPercentSign,
   isValidNumeralStyle,
   isValidThousandsSep,
+  isValidUnitBadgeShape,
   isValidUnitLabelDisplay,
   parseLocalizedNumber,
   resolveNumeralStyle,
@@ -28,6 +29,7 @@ import {
   type NumeralStyle,
   type ResolvedNumeralStyle,
   type ThemePresetId,
+  type UnitBadgeShape,
   type UnitCategory,
   type UnitDefinition,
   type UnitDimension,
@@ -398,6 +400,8 @@ interface AppContextValue {
   cartonUnits: TenantUnitRecord[];
   unitLabelDisplay: UnitLabelDisplay;
   setUnitLabelDisplay: (mode: UnitLabelDisplay, opts?: { skipServer?: boolean }) => void;
+  unitBadgeShape: UnitBadgeShape;
+  setUnitBadgeShape: (shape: UnitBadgeShape, opts?: { skipServer?: boolean }) => void;
   setUnitsFromServer: (rows: Record<string, unknown>[]) => void;
   refreshUnits: () => Promise<void>;
   fmtUnit: (code: string | null | undefined, opts?: { compact?: boolean }) => string;
@@ -531,6 +535,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const numeralEngineRef = useRef<AutoNumeralController | null>(null);
   const [units, setUnitsState] = useState<TenantUnitRecord[]>(DEFAULT_TENANT_UNITS);
   const [unitLabelDisplay, setUnitLabelDisplayState] = useState<UnitLabelDisplay>('auto');
+  const [unitBadgeShape, setUnitBadgeShapeState] = useState<UnitBadgeShape>('plain');
   const [uiFont, setUiFontState] = useState<UiFontId>(DEFAULT_UI_FONT);
   const [numFont, setNumFontState] = useState<NumFontId>(DEFAULT_NUM_FONT);
   const [fontScale, setFontScaleState] = useState<number>(DEFAULT_FONT_SCALE);
@@ -825,6 +830,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setNumeralPolicyState(loadedPol);
     const savedUnitDisplay = readSafeStorage('local', 'bravo_unit_label_display_v1');
     if (isValidUnitLabelDisplay(savedUnitDisplay)) setUnitLabelDisplayState(savedUnitDisplay);
+    const savedUnitShape = readSafeStorage('local', 'bravo_unit_badge_shape_v1');
+    if (isValidUnitBadgeShape(savedUnitShape)) {
+      setUnitBadgeShapeState(savedUnitShape);
+      if (typeof document !== 'undefined') document.documentElement.dataset.unitShape = savedUnitShape;
+    } else if (typeof document !== 'undefined') {
+      document.documentElement.dataset.unitShape = 'plain';
+    }
     const savedUnitsRaw = readSafeStorage('local', 'bravo_units_cache_v1');
     if (savedUnitsRaw) {
       try {
@@ -1068,6 +1080,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
       if (!opts?.skipServer) {
         persistSingleSetting('currency_units', 'unitLabelDisplay', safe);
+      }
+    },
+    [logCentralUiChange, persistSingleSetting]
+  );
+
+  const setUnitBadgeShape = useCallback(
+    (shape: UnitBadgeShape, opts?: { skipServer?: boolean }) => {
+      const safe: UnitBadgeShape = isValidUnitBadgeShape(shape) ? shape : 'plain';
+      setUnitBadgeShapeState(safe);
+      writeSafeStorage('local', 'bravo_unit_badge_shape_v1', safe);
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.unitShape = safe;
+      }
+      logCentralUiChange(
+        `تغيير شكل عرض شارات وحدات القياس إلى (${safe})`,
+        'currency_units.unitBadgeShape',
+        { unitBadgeShape: safe }
+      );
+      if (!opts?.skipServer) {
+        persistSingleSetting('currency_units', 'unitBadgeShape', safe);
       }
     },
     [logCentralUiChange, persistSingleSetting]
@@ -1467,6 +1499,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const nextUd: UnitLabelDisplay = values['currency_units.unitLabelDisplay'].enabled ? ud : 'auto';
         setUnitLabelDisplayState(nextUd);
         writeSafeStorage('local', 'bravo_unit_label_display_v1', nextUd);
+      }
+    }
+    if (values['currency_units.unitBadgeShape']) {
+      const us = String(values['currency_units.unitBadgeShape'].value);
+      if (isValidUnitBadgeShape(us)) {
+        const nextUs: UnitBadgeShape = values['currency_units.unitBadgeShape'].enabled ? us : 'plain';
+        setUnitBadgeShapeState(nextUs);
+        writeSafeStorage('local', 'bravo_unit_badge_shape_v1', nextUs);
+        if (typeof document !== 'undefined') document.documentElement.dataset.unitShape = nextUs;
       }
     }
     if (values['theme.uiFont']) {
@@ -2340,6 +2381,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cartonUnits,
       unitLabelDisplay,
       setUnitLabelDisplay,
+      unitBadgeShape,
+      setUnitBadgeShape,
       setUnitsFromServer,
       refreshUnits,
       fmtUnit,
@@ -2436,6 +2479,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       containerUnits,
       cartonUnits,
       unitLabelDisplay,
+      unitBadgeShape,
+      setUnitBadgeShape,
       activeCurrency,
       currencyPolicy,
       currencyDisplayLocale,
