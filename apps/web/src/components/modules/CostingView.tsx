@@ -66,12 +66,13 @@ import {
   RowActionButtons,
   SectionHeader,
 } from '../ui';
+import { buildAllMeasurementUnits, toBravoUnitOptions, unitToKg } from '@/lib/unit-options';
 
 // ==================== TYPES ====================
 type TabId = 'formula' | 'ingredients' | 'operating' | 'pricing' | 'summary' | 'analytics' | 'scenarios';
 type OrderUnit = string;
 type CustomOpMode = 'per_order' | 'per_unit' | 'per_carton' | 'per_kg' | 'per_liter' | 'pct_raw';
-type SalePriceUnit = 'unit' | 'carton' | 'dozen' | 'kg' | 'l' | 'ton' | 'g100' | 'ml100';
+type SalePriceUnit = string;
 
 interface CatalogUnit {
   code: string;
@@ -1130,17 +1131,25 @@ export function CostingView() {
   const costPerKgFull = totalOrderKg > 0 ? opCalc.grandTotalCost / totalOrderKg : ingCalc.rawCostPerKg;
   const costPerOrderUnitFull = safeOrderSize > 0 ? opCalc.grandTotalCost / safeOrderSize : ingCalc.rawCostPerOrderUnit;
 
-  // Sale price display factor (allows entering price per piece, carton, dozen, kg, liter, ton, 100g, 100ml)
+  const allSalePriceMeasureUnits = useMemo(
+    () => buildAllMeasurementUnits(activeUnits, { scalableOnly: true }),
+    [activeUnits]
+  );
+
+  // Sale price display factor (allows entering price per piece, carton, dozen, 100g, 100ml, or ANY mass/volume/container unit)
   const salePriceFactor = useMemo(() => {
+    if (salePriceUnit === 'unit') return 1;
     if (salePriceUnit === 'carton') return unitsPerCarton;
     if (salePriceUnit === 'dozen') return 12;
-    if (salePriceUnit === 'kg') return unitWeightGramsEquiv > 0 ? 1000 / unitWeightGramsEquiv : 1;
-    if (salePriceUnit === 'l') return unitWeightGramsEquiv > 0 ? (1000 * safeDensity) / unitWeightGramsEquiv : 1;
-    if (salePriceUnit === 'ton') return unitWeightGramsEquiv > 0 ? 1_000_000 / unitWeightGramsEquiv : 1;
     if (salePriceUnit === 'g100') return unitWeightGramsEquiv > 0 ? 100 / unitWeightGramsEquiv : 1;
     if (salePriceUnit === 'ml100') return unitWeightGramsEquiv > 0 ? (100 * safeDensity) / unitWeightGramsEquiv : 1;
+    const matched = allSalePriceMeasureUnits.find((u) => u.code === salePriceUnit.toLowerCase());
+    if (matched && unitWeightGramsEquiv > 0) {
+      const gramsOfOneUnit = unitToKg(1, matched, safeDensity) * 1000;
+      return gramsOfOneUnit > 0 ? gramsOfOneUnit / unitWeightGramsEquiv : 1;
+    }
     return 1;
-  }, [salePriceUnit, unitsPerCarton, unitWeightGramsEquiv, safeDensity]);
+  }, [salePriceUnit, unitsPerCarton, unitWeightGramsEquiv, safeDensity, allSalePriceMeasureUnits]);
 
   const safeSellingPrice = Math.max(0, Number(sellingPrice) || 0);
   const displayedSellingPrice = safeSellingPrice > 0 ? Number((safeSellingPrice * salePriceFactor).toFixed(2)) : 0;
@@ -3426,20 +3435,23 @@ export function CostingView() {
                     className="bravo-input font-num flex-1 min-w-0 px-3 py-2 text-base font-black"
                   />
                   <BravoSelect
+                    searchable
                     value={salePriceUnit}
                     onValueChange={(v) => setSalePriceUnit(v as SalePriceUnit)}
-                    className="bravo-input w-32 shrink-0 px-2 py-2 text-[11px] font-extrabold"
+                    searchPlaceholder="ابحث في كل الوحدات..."
+                    className="bravo-input w-36 shrink-0 px-2 py-2 text-[11px] font-extrabold"
                     options={[
-                      { value: 'unit', label: `لكل ${productUnitLabel}` },
-                      { value: 'carton', label: `لكل ${packUnitLabel} (${unitsPerCarton})` },
-                      { value: 'dozen', label: 'لكل دستة (12)' },
-                      { value: 'kg', label: 'لكل كيلوجرام' },
-                      { value: 'l', label: 'لكل لتر' },
-                      { value: 'ton', label: 'لكل طن' },
-                      { value: 'g100', label: 'لكل 100 جم' },
-                      { value: 'ml100', label: 'لكل 100 مل' },
+                      { value: 'unit', label: `لكل ${productUnitLabel}`, hint: 'عبوة' },
+                      { value: 'carton', label: `لكل ${packUnitLabel} (${unitsPerCarton})`, hint: 'كرتونة' },
+                      { value: 'dozen', label: 'لكل دستة (12)', hint: 'عدد' },
+                      { value: 'g100', label: 'لكل 100 جم', hint: 'وزن' },
+                      { value: 'ml100', label: 'لكل 100 مل', hint: 'حجم' },
+                      ...toBravoUnitOptions(allSalePriceMeasureUnits, 'ar').map((o) => ({
+                        ...o,
+                        label: `لكل ${o.label}`,
+                      })),
                     ]}
-                    menuMinWidth={195}
+                    menuMinWidth={255}
                   />
                 </div>
                 <p className="text-[10.5px] flex flex-wrap items-center justify-between gap-1" style={{ color: 'var(--text-muted)' }}>

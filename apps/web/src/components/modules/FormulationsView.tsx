@@ -6,7 +6,6 @@ import { Icon3D } from '../Icons3D';
 import {
   FORMULATION_QUALITY_TIERS,
   INDUSTRIAL_DEPARTMENTS,
-  PRESET_SCALE_SIZES_KG,
   normalizeQualityTier,
   type FormulationQualityTier,
   type IndustrialDepartmentCode,
@@ -15,6 +14,14 @@ import { useApp } from '../AppContext';
 import { buildFormulationBatchBundle, deptLabel } from '@/lib/document-templates';
 import { downloadXlsxFile } from '@/lib/print-engine';
 import { assetUrl } from '@/lib/static-preview';
+import {
+  buildAllMeasurementUnits,
+  formatCleanQtyInput,
+  getPresetsForUnit,
+  kgToUnit,
+  toBravoUnitOptions,
+  unitToKg,
+} from '@/lib/unit-options';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
 
 const FORMULA_IMG_VERSION = '2';
@@ -736,8 +743,186 @@ interface ItemOption {
   item_type: string;
 }
 
+interface ScaledIngredientRow {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  additionOrder: number;
+  phase: string;
+  percentage: string;
+  qtyGrams: string;
+  qtyKg: string;
+  qtyMl: string | null;
+  qtyLiters: string | null;
+  densityGPerMl: string | null;
+  unitCostPerKg: string;
+  lineCost: string;
+  notes?: string;
+}
+
+interface ScaledFormulaData {
+  targetWeightKg: string;
+  targetWeightGrams: string;
+  targetVolumeLiters: string | null;
+  formulaDensityGPerMl: string | null;
+  totalPercentage: string;
+  totalIngredientCost: string;
+  costPerKg: string;
+  costPerLiter: string | null;
+  ingredients: ScaledIngredientRow[];
+}
+
+const TIER_CONCENTRATION_FACTOR: Record<FormulationQualityTier, number> = {
+  vip: 1.0,
+  medium: 0.68,
+  economy: 0.42,
+};
+
+function findSiblingForTier(
+  formula: Record<string, string> | undefined,
+  pool: FormulaRow[],
+  targetTier: FormulationQualityTier
+): FormulaRow | null {
+  if (!formula) return null;
+  const dept = formula.department;
+  const currentId = formula.id;
+  const candidates = pool.filter(
+    (r) => r.department === dept && normalizeQualityTier(r.quality_tier) === targetTier && r.id !== currentId
+  );
+  if (candidates.length === 0) return null;
+
+  const code = (formula.code || '').trim().toUpperCase();
+  const codePrefixMatch = code.match(/^(.+?)(\d{2,})$/);
+  if (codePrefixMatch) {
+    const familyPrefix = codePrefixMatch[1] + codePrefixMatch[2].slice(0, -1);
+    const byCode = candidates.find((c) => {
+      const m = (c.code || '').trim().toUpperCase().match(/^(.+?)(\d{2,})$/);
+      return m && m[1] + m[2].slice(0, -1) === familyPrefix;
+    });
+    if (byCode) return byCode;
+  }
+
+  const subcat = (formula.subcategory || '').trim();
+  if (subcat) {
+    const bySub = candidates.find((c) => (c.subcategory || '').trim() === subcat);
+    if (bySub) return bySub;
+  }
+
+  const rootWords = (formula.name_ar || '').trim().split(/\s+/).slice(0, 2).join(' ');
+  if (rootWords.length >= 4) {
+    const byName = candidates.find((c) => (c.name_ar || '').trim().startsWith(rootWords));
+    if (byName) return byName;
+  }
+
+  return null;
+}
+
+function computeLiveScaledFormula(
+  raw: ScaledFormulaData,
+  nativeTier: FormulationQualityTier,
+  activeTier: FormulationQualityTier,
+  targetKgInput: number
+): ScaledFormulaData {
+  const targetKg = Number.isFinite(targetKgInput) && targetKgInput > 0 ? targetKgInput : Math.max(0.001, Number(raw.targetWeightKg) || 1);
+  const formulaDens = raw.formulaDensityGPerMl ? Number(raw.formulaDensityGPerMl) : null;
+  const validFormulaDens = formulaDens && Number.isFinite(formulaDens) && formulaDens > 0 ? formulaDens : null;
+
+  const basePcts = raw.ingredients.map((i) => Math.max(0, Number(i.percentage) || 0));
+  let pcts = [...basePcts];
+
+  if (activeTier !== nativeTier && raw.ingredients.length >= 2) {
+    const ratio = TIER_CONCENTRATION_FACTOR[activeTier] / TIER_CONCENTRATION_FACTOR[nativeTier];
+    const carrierRx = /ماء|water|aqua|إيثانول|ethanol|كحول|alcohol|مذيب|solvent|قاعدة|base|زيت ناقل|carrier/i;
+    const fixedRx = /حافظ|preserv|فينوكسي|phenoxy|بنزوات|benzoate|سوربات|sorbate|ايديتا|edta|ستريك|citric|صودا|naoh|هيدروكسيد|لون|dye|color|pigment|ملون/i;
+
+    let carrierIdx = -1;
+    let bestCarrierPct = -1;
+    raw.ingredients.forEach((ing, idx) => {
+      if (carrierRx.test(ing.itemName) && basePcts[idx] > bestCarrierPct) {
+        bestCarrierPct = basePcts[idx];
+        carrierIdx = idx;
+      }
+    });
+    if (carrierIdx < 0) {
+      carrierIdx = basePcts.reduce((best, p, idx) => (p > basePcts[best] ? idx : best), 0);
+    }
+
+    const fixedIdx = new Set<number>();
+    raw.ingredients.forEach((ing, idx) => {
+      if (idx !== carrierIdx && fixedRx.test(ing.itemName)) fixedIdx.add(idx);
+    });
+
+    const fixedSum = Array.from(fixedIdx).reduce((s, idx) => s + basePcts[idx], 0);
+    const activeIndices = raw.ingredients.map((_, idx) => idx).filter((idx) => idx !== carrierIdx && !fixedIdx.has(idx));
+
+    const next = [...basePcts];
+    let rawActiveSum = 0;
+    for (const idx of activeIndices) {
+      const scaledVal = Math.max(0.05, basePcts[idx] * ratio);
+      next[idx] = scaledVal;
+      rawActiveSum += scaledVal;
+    }
+
+    const maxActiveBudget = Math.max(1, 95 - fixedSum);
+    if (rawActiveSum > maxActiveBudget && rawActiveSum > 0) {
+      const clampScale = maxActiveBudget / rawActiveSum;
+      for (const idx of activeIndices) next[idx] = next[idx] * clampScale;
+    }
+
+    let roundedNonCarrier = 0;
+    for (let idx = 0; idx < next.length; idx++) {
+      if (idx === carrierIdx) continue;
+      next[idx] = Number(next[idx].toFixed(2));
+      roundedNonCarrier += next[idx];
+    }
+    next[carrierIdx] = Number(Math.max(0, 100 - roundedNonCarrier).toFixed(2));
+    pcts = next;
+  }
+
+  let totalCost = 0;
+  let totalPct = 0;
+  const ingredients: ScaledIngredientRow[] = raw.ingredients.map((ing, idx) => {
+    const pct = pcts[idx];
+    totalPct += pct;
+    const qtyKg = targetKg * (pct / 100);
+    const qtyGrams = qtyKg * 1000;
+    const ingDens = ing.densityGPerMl ? Number(ing.densityGPerMl) : null;
+    const validIngDens = ingDens && Number.isFinite(ingDens) && ingDens > 0 ? ingDens : null;
+    const qtyLiters = validIngDens ? qtyKg / validIngDens : null;
+    const qtyMl = qtyLiters !== null ? qtyLiters * 1000 : null;
+    const unitCost = Number(ing.unitCostPerKg) || 0;
+    const lineCost = qtyKg * unitCost;
+    totalCost += lineCost;
+    return {
+      ...ing,
+      percentage: pct.toFixed(2),
+      qtyKg: qtyKg.toFixed(4),
+      qtyGrams: qtyGrams.toFixed(2),
+      qtyLiters: qtyLiters !== null ? qtyLiters.toFixed(4) : null,
+      qtyMl: qtyMl !== null ? qtyMl.toFixed(2) : null,
+      lineCost: lineCost.toFixed(2),
+    };
+  });
+
+  const costPerKg = targetKg > 0 ? totalCost / targetKg : 0;
+  const targetVolumeLiters = validFormulaDens ? targetKg / validFormulaDens : null;
+  const costPerLiter = validFormulaDens ? costPerKg * validFormulaDens : null;
+
+  return {
+    targetWeightKg: targetKg.toFixed(4),
+    targetWeightGrams: (targetKg * 1000).toFixed(2),
+    targetVolumeLiters: targetVolumeLiters !== null ? targetVolumeLiters.toFixed(4) : null,
+    formulaDensityGPerMl: raw.formulaDensityGPerMl,
+    totalPercentage: totalPct.toFixed(2),
+    totalIngredientCost: totalCost.toFixed(2),
+    costPerKg: costPerKg.toFixed(2),
+    costPerLiter: costPerLiter !== null ? costPerLiter.toFixed(2) : null,
+    ingredients,
+  };
+}
+
 export function FormulationsView() {
-  const { apiFetch, openPrintPreview, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
+  const { apiFetch, openPrintPreview, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, units, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
   const isLightTheme = visual.theme === 'light_professional';
   const isAr = locale === 'ar';
   const [deptFilter, setDeptFilter] = useState<string>(activeWorld || focusDepartment || 'all');
@@ -774,21 +959,41 @@ export function FormulationsView() {
     };
   }, [exportMenuOpen]);
   const [rows, setRows] = useState<FormulaRow[]>([]);
+  const [allDeptRows, setAllDeptRows] = useState<FormulaRow[]>([]);
   const [subcatFilter, setSubcatFilter] = useState<string>('all');
   const [categories, setCategories] = useState<{ id: string; code: string; department: string; name_ar: string; name_en: string }[]>([]);
   const [rawItems, setRawItems] = useState<ItemOption[]>([]);
   const [loading, setLoading] = useState(true);
   const loadSeqRef = useRef(0);
 
-  // Full-Page Detail & Auto-Scaling state
+  // Full-Page Detail & Instant Live Auto-Scaling state (zero Apply button needed)
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [scalingBusy, setScalingBusy] = useState(false);
   const [scaleInput, setScaleInput] = useState<string>('100');
-  const [scaleUnit, setScaleUnit] = useState<'kg' | 'L'>('kg');
+  const [scaleUnit, setScaleUnit] = useState<string>('kg');
   const [scaleKg, setScaleKg] = useState<number>(100);
+  const [previewTierOverride, setPreviewTierOverride] = useState<FormulationQualityTier | null>(null);
+  const [modalBatchUnit, setModalBatchUnit] = useState<string>('kg');
   const [diffResult, setDiffResult] = useState<Record<string, unknown> | null>(null);
+
+  const allScalableUnits = useMemo(
+    () => buildAllMeasurementUnits(units, { scalableOnly: true }),
+    [units]
+  );
+  const allScalableUnitOptions = useMemo(
+    () => toBravoUnitOptions(allScalableUnits, locale),
+    [allScalableUnits, locale]
+  );
+  const activeScaleUnitObj = useMemo(
+    () => allScalableUnits.find((u) => u.code === scaleUnit.toLowerCase()) || allScalableUnits.find((u) => u.code === 'kg') || allScalableUnits[0],
+    [allScalableUnits, scaleUnit]
+  );
+  const activeModalBatchUnitObj = useMemo(
+    () => allScalableUnits.find((u) => u.code === modalBatchUnit.toLowerCase()) || allScalableUnits.find((u) => u.code === 'kg') || allScalableUnits[0],
+    [allScalableUnits, modalBatchUnit]
+  );
 
   // Create / Full Edit Formula Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -834,6 +1039,7 @@ export function FormulationsView() {
   const openCreateModal = () => {
     setEditingFormulaId(null);
     setNewFImageFile(null);
+    setModalBatchUnit('kg');
     const dept = (activeWorld || 'detergents') as 'detergents' | 'cosmetics' | 'perfumes';
     const matchingSub = categories.find((c) => c.department === dept)?.code;
     setNewF(buildEmptyFormula(dept, matchingSub, rawItems[0]?.id));
@@ -893,6 +1099,7 @@ export function FormulationsView() {
         steps: sts.length > 0 ? sts : [{ ...DEFAULT_PREP_STEP }],
       });
       setNewFImageFile(null);
+      setModalBatchUnit('kg');
       setEditingFormulaId(formulaId);
       setCreateOpen(true);
     } catch (err) {
@@ -977,8 +1184,9 @@ export function FormulationsView() {
     const expectedWorld = activeWorld;
     const effectiveDept = expectedWorld || deptFilter;
     setLoading(true);
+    const isFilteredCatalog = qualityFilter !== 'all' || Boolean((search || globalSearch).trim());
     try {
-      const [fRes, invRes] = await Promise.all([
+      const [fRes, invRes, poolRes] = await Promise.all([
         apiFetch<{
           formulations: FormulaRow[];
           tierCounts?: { all: number; vip: number; medium: number; economy: number };
@@ -987,12 +1195,23 @@ export function FormulationsView() {
           `/api/v1/formulations?department=${effectiveDept}&qualityTier=${qualityFilter}&search=${encodeURIComponent(search || globalSearch)}`
         ),
         apiFetch<{ items: ItemOption[] }>('/api/v1/inventory'),
+        isFilteredCatalog
+          ? apiFetch<{ formulations: FormulaRow[] }>(`/api/v1/formulations?department=${effectiveDept}&qualityTier=all`)
+          : Promise.resolve(null),
       ]);
       if (seq !== loadSeqRef.current) return;
       const scopedFormulas = fRes.formulations.filter((r) => !expectedWorld || r.department === expectedWorld);
       const scopedCats = fRes.categories.filter((c) => !expectedWorld || c.department === expectedWorld);
       const normalized = scopedFormulas.map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
       setRows(normalized);
+      if (poolRes) {
+        const scopedPool = poolRes.formulations
+          .filter((r) => !expectedWorld || r.department === expectedWorld)
+          .map((r) => ({ ...r, quality_tier: normalizeQualityTier(r.quality_tier) }));
+        setAllDeptRows(scopedPool);
+      } else {
+        setAllDeptRows(normalized);
+      }
       if (fRes.tierCounts && scopedFormulas.length === fRes.formulations.length) {
         setTierCounts(fRes.tierCounts);
       } else {
@@ -1025,8 +1244,10 @@ export function FormulationsView() {
     setDetail(null);
     setDiffResult(null);
     setScaleUnit('kg');
+    setPreviewTierOverride(null);
     setSubcatFilter('all');
     setRows([]);
+    setAllDeptRows([]);
     setCategories([]);
     setRawItems([]);
     if (activeWorld) {
@@ -1079,13 +1300,21 @@ export function FormulationsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorld, deptFilter, qualityFilter, tenantSwitchCounter, globalSearch]);
 
-  const openDetail = async (id: string, customScale?: number, unitOverride?: 'kg' | 'L') => {
+  const openDetail = async (
+    id: string,
+    customScale?: number,
+    unitOverride?: string,
+    opts?: { preserveScale?: boolean }
+  ) => {
     const isRescale = selectedId === id && detail !== null;
-    const effectiveUnit = unitOverride ?? (isRescale ? scaleUnit : 'kg');
-    if (!isRescale && !unitOverride) setScaleUnit('kg');
+    const preserveScale = Boolean(opts?.preserveScale);
+    const effectiveUnit = (unitOverride ?? (isRescale || preserveScale ? scaleUnit : 'kg')).toLowerCase();
+    if (!isRescale && !preserveScale && !unitOverride) setScaleUnit('kg');
+    if (unitOverride) setScaleUnit(effectiveUnit);
+    setPreviewTierOverride(null);
     setSelectedId(id);
     setDiffResult(null);
-    if (isRescale) setScalingBusy(true);
+    if (isRescale || preserveScale) setScalingBusy(true);
     else setDetailLoading(true);
     try {
       const url = customScale && customScale > 0
@@ -1093,15 +1322,26 @@ export function FormulationsView() {
         : `/api/v1/formulations/${id}`;
       const res = await apiFetch<Record<string, unknown>>(url);
       setDetail(res);
-      const scaled = res.scaled as { targetWeightKg: string; targetVolumeLiters: string | null };
-      const nextKg = Number(scaled.targetWeightKg);
-      setScaleKg(nextKg);
-      if (effectiveUnit === 'L' && scaled.targetVolumeLiters) {
-        setScaleInput(Number(scaled.targetVolumeLiters).toFixed(2).replace(/\.00$/, ''));
+      const scaled = res.scaled as ScaledFormulaData;
+      const nextDens = Number(scaled.formulaDensityGPerMl) || 1;
+      const unitObj =
+        allScalableUnits.find((u) => u.code === effectiveUnit) ||
+        allScalableUnits.find((u) => u.code === 'kg');
+      if (preserveScale) {
+        const parsed = Number(scaleInput);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          setScaleKg(unitToKg(parsed, unitObj, nextDens));
+        } else {
+          const fallbackKg = Number(scaled.targetWeightKg) || 100;
+          setScaleKg(fallbackKg);
+          setScaleInput(formatCleanQtyInput(kgToUnit(fallbackKg, unitObj, nextDens)));
+        }
       } else {
-        setScaleInput(Number(nextKg.toFixed(3)).toString());
+        const nextKg = Number(scaled.targetWeightKg) || 100;
+        setScaleKg(nextKg);
+        setScaleInput(formatCleanQtyInput(kgToUnit(nextKg, unitObj, nextDens)));
       }
-      if (!isRescale && typeof window !== 'undefined') {
+      if (!isRescale && !preserveScale && typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch (e) {
@@ -1118,32 +1358,66 @@ export function FormulationsView() {
     setDetail(null);
     setDiffResult(null);
     setScaleUnit('kg');
+    setPreviewTierOverride(null);
   };
 
-  const applyCustomScale = () => {
+  const handleScaleInputChange = (val: string) => {
+    setScaleInput(val);
+    const parsed = Number(val);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const dens = Number(rawDetScaled?.formulaDensityGPerMl) || 1;
+      setScaleKg(unitToKg(parsed, activeScaleUnitObj, dens));
+    }
+  };
+
+  const handleScaleUnitChange = (nextCode: string) => {
+    const code = nextCode.toLowerCase();
+    const nextUnitObj =
+      allScalableUnits.find((u) => u.code === code) ||
+      allScalableUnits.find((u) => u.code === 'kg');
+    const dens = Number(rawDetScaled?.formulaDensityGPerMl) || 1;
+    const currentParsed = Number(scaleInput);
+    const currentKg =
+      Number.isFinite(currentParsed) && currentParsed > 0
+        ? unitToKg(currentParsed, activeScaleUnitObj, dens)
+        : scaleKg;
+    setScaleUnit(code);
+    setScaleKg(currentKg);
+    setScaleInput(formatCleanQtyInput(kgToUnit(currentKg, nextUnitObj, dens)));
+  };
+
+  const handleQualityTierSwitch = (nextTierRaw: string) => {
     if (!detFormula) return;
-    const raw = Number(scaleInput);
-    if (!Number.isFinite(raw) || raw <= 0) {
-      toast(isAr ? 'أدخل كمية صحيحة أكبر من صفر' : 'Enter a valid positive quantity', 'error');
+    const nextTier = normalizeQualityTier(nextTierRaw);
+    const nativeTier = normalizeQualityTier(detFormula.quality_tier);
+    if (nextTier === nativeTier) {
+      setPreviewTierOverride(null);
       return;
     }
-    const dens = detScaled?.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl) : null;
-    const targetKg = scaleUnit === 'L' && dens && dens > 0 ? Number((raw * dens).toFixed(4)) : raw;
-    void openDetail(detFormula.id, targetKg);
+    const siblingPool = allDeptRows.length > 0 ? allDeptRows : rows;
+    const sibling = findSiblingForTier(detFormula, siblingPool, nextTier);
+    if (sibling) {
+      setPreviewTierOverride(null);
+      void openDetail(sibling.id, undefined, scaleUnit, { preserveScale: true });
+      return;
+    }
+    // Standalone formulation with no sibling record -> instant read-only concentration preview
+    setPreviewTierOverride(nextTier);
   };
 
   const makeBatchBundle = () => {
     if (!detFormula || !detScaled) return null;
-    const tierMeta = detFormula.quality_tier
-      ? FORMULATION_QUALITY_TIERS[normalizeQualityTier(detFormula.quality_tier)]
-      : null;
+    const activeTierCode = previewTierOverride ?? normalizeQualityTier(detFormula.quality_tier);
+    const tierMeta = FORMULATION_QUALITY_TIERS[activeTierCode];
     const detWorldCfg = detFormula.department
       ? WORLD_MAP[detFormula.department as IndustrialWorld]
       : undefined;
     return buildFormulationBatchBundle(
       {
-        formula: detFormula,
-        qualityTierLabel: tierMeta?.labelAr,
+        formula: { ...detFormula, quality_tier: activeTierCode },
+        qualityTierLabel: previewTierOverride
+          ? `${tierMeta.labelAr} (${isAr ? 'معاينة' : 'Preview'})`
+          : tierMeta.labelAr,
         accentHex: detWorldCfg?.hex,
         scaled: detScaled,
         steps: detSteps,
@@ -1239,8 +1513,11 @@ export function FormulationsView() {
     resolveFormulaImage({ code: newF.code, department: modalDept, image_url: newF.imageUrl }) ||
     modalWorld?.img ||
     assetUrl('/images/hero-lab.png');
-  const modalBatchKg = Math.max(0, Number(newF.baseBatchSizeKg) || 0);
   const modalDensity = Number(newF.densityGPerMl) || 0;
+  const modalBatchKg = Math.max(
+    0,
+    unitToKg(Number(newF.baseBatchSizeKg) || 0, activeModalBatchUnitObj, modalDensity > 0 ? modalDensity : 1)
+  );
   const modalVolumeL = modalBatchKg > 0 && modalDensity > 0 ? modalBatchKg / modalDensity : null;
   const modalEstCostPerKg = newF.ingredients.reduce((acc, ing) => {
     const raw = rawItems.find((r) => r.id === ing.itemId);
@@ -1292,7 +1569,7 @@ export function FormulationsView() {
         status: newF.status || 'approved',
         imageUrl: newFImageFile ? (editingFormulaId ? undefined : '') : newF.imageUrl.trim(),
         changeSummary: newF.changeSummary.trim() || (isAr ? 'الإصدار المعتمد' : 'Approved formulation'),
-        baseBatchSizeKg: newF.baseBatchSizeKg,
+        baseBatchSizeKg: String(Number(modalBatchKg.toFixed(6))),
         densityGPerMl: newF.densityGPerMl,
         description: newF.description,
         safetyPrecautions: newF.safetyPrecautions,
@@ -1415,21 +1692,46 @@ export function FormulationsView() {
   };
 
   const detFormula = detail?.formula as Record<string, string> | undefined;
-  const detScaled = detail?.scaled as {
-    targetWeightKg: string;
-    targetWeightGrams: string;
-    targetVolumeLiters: string | null;
-    formulaDensityGPerMl: string | null;
-    totalPercentage: string;
-    totalIngredientCost: string;
-    costPerKg: string;
-    costPerLiter: string | null;
-    ingredients: {
-      itemId: string; itemCode: string; itemName: string; additionOrder: number; phase: string;
-      percentage: string; qtyGrams: string; qtyKg: string; qtyMl: string | null; qtyLiters: string | null;
-      densityGPerMl: string | null; unitCostPerKg: string; lineCost: string; notes?: string;
-    }[];
-  } | undefined;
+  const rawDetScaled = detail?.scaled as ScaledFormulaData | undefined;
+  const nativeQualityTier: FormulationQualityTier = normalizeQualityTier(detFormula?.quality_tier);
+  const effectiveQualityTier: FormulationQualityTier = previewTierOverride ?? nativeQualityTier;
+  const detScaled = useMemo<ScaledFormulaData | undefined>(() => {
+    if (!rawDetScaled) return undefined;
+    return computeLiveScaledFormula(rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg);
+  }, [rawDetScaled, nativeQualityTier, effectiveQualityTier, scaleKg]);
+
+  const siblingTierMap = useMemo(() => {
+    const pool = allDeptRows.length > 0 ? allDeptRows : rows;
+    return {
+      vip: findSiblingForTier(detFormula, pool, 'vip'),
+      medium: findSiblingForTier(detFormula, pool, 'medium'),
+      economy: findSiblingForTier(detFormula, pool, 'economy'),
+    };
+  }, [detFormula, allDeptRows, rows]);
+
+  const activeScalePresets = useMemo(
+    () => getPresetsForUnit(activeScaleUnitObj),
+    [activeScaleUnitObj]
+  );
+
+  const detQualityTierOptions = useMemo(() => {
+    const order: FormulationQualityTier[] = ['vip', 'medium', 'economy'];
+    return order.map((tier) => {
+      const meta = FORMULATION_QUALITY_TIERS[tier];
+      const isNative = tier === nativeQualityTier;
+      const sib = siblingTierMap[tier];
+      const hint = isNative
+        ? `${detFormula?.code || ''} · ${isAr ? 'التركيبة الحالية' : 'Current'}`
+        : sib
+          ? `${sib.code} · ${isAr ? 'تركيبة معتمدة' : 'Linked formula'}`
+          : `${meta.targetMarginHint} · ${isAr ? 'معاينة نسب فورية' : 'Live preview'}`;
+      return {
+        value: tier,
+        label: isAr ? meta.labelAr : meta.labelEn,
+        hint: hint.replace(/^\s*·\s*/, ''),
+      };
+    });
+  }, [nativeQualityTier, siblingTierMap, detFormula?.code, isAr]);
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
 
@@ -1990,7 +2292,7 @@ export function FormulationsView() {
                         >
                           v{detFormula.current_version}
                         </span>
-                        <QualityTierBadge tier={detFormula.quality_tier} size="sm" />
+                        <QualityTierBadge tier={effectiveQualityTier} size="sm" />
                         <StatusBadge status={detFormula.status} />
                         <span
                           className="no-print inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
@@ -2071,9 +2373,9 @@ export function FormulationsView() {
                         <div
                           className="font-num text-base sm:text-lg font-black leading-tight"
                           dir="ltr"
-                          style={{ color: FORMULATION_QUALITY_TIERS[normalizeQualityTier(detFormula.quality_tier)].badgeHex }}
+                          style={{ color: FORMULATION_QUALITY_TIERS[effectiveQualityTier].badgeHex }}
                         >
-                          {FORMULATION_QUALITY_TIERS[normalizeQualityTier(detFormula.quality_tier)].targetMarginHint}
+                          {FORMULATION_QUALITY_TIERS[effectiveQualityTier].targetMarginHint}
                         </div>
                         <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
                           {isAr ? 'الهامش المستهدف' : 'Target Margin'}
@@ -2099,15 +2401,19 @@ export function FormulationsView() {
                 />
               </div>
 
-              {/* TAB 1: Auto-Scaling + KPI Summary + Scaled Ingredients Table */}
+              {/* TAB 1: Live Quality & Auto-Scaling Studio + KPI Summary + Scaled Ingredients Table */}
               <div className={detailTab === 'ingredients' ? 'space-y-5' : 'hidden print:block space-y-5'}>
-              {/* 2. Full-Width Interactive Auto-Scaling Engine */}
+              {/* 2. Redesigned Instant Live Auto-Scaling & Quality Tier Studio (Read-Only, No Apply Button) */}
               <div
-                className="bravo-card p-5 space-y-4 no-print"
-                style={{ borderColor: 'var(--border-medium)' }}
+                className="bravo-card relative overflow-hidden p-4 sm:p-5 space-y-4 no-print"
+                style={{
+                  borderColor: `color-mix(in srgb, ${activeAccent} 24%, var(--border-subtle))`,
+                  background: `linear-gradient(180deg, color-mix(in srgb, ${activeAccent} 4.5%, var(--bg-surface)) 0%, var(--bg-surface) 100%)`,
+                }}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                {/* Header Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 shadow-sm"
                       style={{
@@ -2116,128 +2422,188 @@ export function FormulationsView() {
                     >
                       <Icon3D name="scale" className="h-5 w-5" glow={false} />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <h2 className="text-sm sm:text-[15px] font-extrabold tracking-tight flex items-center gap-2">
-                        <span>{isAr ? 'تغيير حجم التركيبة تلقائيًا' : 'Auto-Scale Batch Engine'}</span>
+                        <span>{isAr ? 'تغيير حجم التركيبة تلقائيًا' : 'Live Batch & Quality Auto-Scaler'}</span>
                         {scalingBusy && <Loader2 className="h-3.5 w-3.5 animate-spin opacity-75" />}
                       </h2>
-                      <p className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      <p className="text-[11.5px] mt-0.5 leading-snug" style={{ color: 'var(--text-muted)' }}>
                         {isAr
-                          ? 'اختر وزنًا جاهزًا أو أدخل الكمية المطلوبة لإعادة حساب الأوزان والأحجام والتكاليف بدقة النسب'
-                          : 'Pick a preset or enter a custom target to recalculate weights, volumes, and costs exactly'}
+                          ? 'تتحدث المكونات والنسب والأوزان والتكاليف لحظيًا عند تغيير الجودة أو الكمية أو وحدة القياس'
+                          : 'Ingredients, percentages, weights, and costs recalculate automatically as you adjust quality, quantity, or unit'}
                       </p>
                     </div>
                   </div>
 
-                  {/* Quick kg / L unit selector when formula density exists */}
-                  {detScaled.formulaDensityGPerMl && (
-                    <div
-                      className="inline-flex items-center rounded-xl border p-1 text-xs font-bold self-start sm:self-auto"
-                      style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}
-                    >
-                      {(['kg', 'L'] as const).map((u) => {
-                        const active = scaleUnit === u;
-                        return (
-                          <button
-                            key={u}
-                            type="button"
-                            onClick={() => {
-                              setScaleUnit(u);
-                              if (u === 'L' && detScaled.targetVolumeLiters) {
-                                setScaleInput(Number(detScaled.targetVolumeLiters).toFixed(2).replace(/\.00$/, ''));
-                              } else {
-                                setScaleInput(Number(Number(detScaled.targetWeightKg).toFixed(3)).toString());
-                              }
-                            }}
-                            className="rounded-lg border px-3 py-1 transition-colors cursor-pointer font-extrabold"
-                            style={{
-                              background: active ? activeAccent : 'var(--bg-surface)',
-                              borderColor: active ? activeAccent : 'var(--border-subtle)',
-                              color: active ? (detWorld?.contrast || '#ffffff') : 'var(--text-primary)',
-                            }}
-                          >
-                            {u === 'kg' ? (isAr ? 'بالكيلو (كجم)' : 'By Weight (kg)') : isAr ? 'باللتر (L)' : 'By Volume (L)'}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {previewTierOverride ? (
+                      <div
+                        className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold"
+                        style={{
+                          background: 'rgba(245, 158, 11, 0.12)',
+                          borderColor: 'rgba(245, 158, 11, 0.35)',
+                          color: isLightTheme ? '#92400e' : '#fcd34d',
+                        }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                        <span>{isAr ? 'معاينة نسب محسوبة تلقائيًا — بدون تعديل الأصل' : 'Simulated preview — original unchanged'}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewTierOverride(null)}
+                          className="underline font-extrabold cursor-pointer hover:opacity-80"
+                        >
+                          {isAr ? 'الأصل' : 'Reset'}
+                        </button>
+                      </div>
+                    ) : (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold"
+                        style={{
+                          background: 'rgba(16, 185, 129, 0.10)',
+                          borderColor: 'rgba(16, 185, 129, 0.28)',
+                          color: isLightTheme ? '#047857' : '#6ee7b7',
+                        }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                        <span>{isAr ? 'حساب تلقائي فوري' : 'Instant live sync'}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-                  {/* Preset Batch Weight Pills */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {PRESET_SCALE_SIZES_KG.map((sz) => {
-                      const active = Math.abs(Number(scaleKg) - sz) < 0.001;
-                      return (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => {
-                            setScaleUnit('kg');
-                            setScaleInput(String(sz));
-                            void openDetail(detFormula.id, sz, 'kg');
-                          }}
-                          className="bravo-btn inline-flex items-center gap-1 rounded-xl border h-10 px-3.5 text-xs font-extrabold transition-all"
-                          style={
-                            active
-                              ? {
-                                  background: detWorld?.gradient || 'var(--accent)',
-                                  color: detWorld?.contrast || 'var(--accent-contrast)',
-                                  borderColor: 'transparent',
-                                  boxShadow: detWorld ? `0 8px 20px -10px ${detWorld.glow}` : undefined,
-                                }
-                              : {
-                                  background: 'var(--bg-elevated)',
-                                  borderColor: 'var(--border-medium)',
-                                  color: 'var(--text-primary)',
-                                }
-                          }
-                        >
-                          <span className="font-num">{fmtNum(sz, 0)}</span>
-                          <span className="text-[11px] opacity-85">{isAr ? 'كجم' : 'kg'}</span>
-                        </button>
-                      );
-                    })}
+                {/* Main 3-Column Control Strip: Quality Tier Dropdown | Live Quantity | All Units Dropdown */}
+                <div
+                  className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-2xl border p-3 sm:p-3.5"
+                  style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+                >
+                  {/* 1. Quality Tier Dropdown (switches sibling formula OR simulates concentrations read-only) */}
+                  <div className="md:col-span-4 space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ background: FORMULATION_QUALITY_TIERS[effectiveQualityTier].badgeHex }}
+                        />
+                        <span>{isAr ? 'درجة الجودة' : 'Quality Tier'}</span>
+                      </label>
+                      <span className="font-num text-[10px] font-bold" dir="ltr" style={{ color: FORMULATION_QUALITY_TIERS[effectiveQualityTier].badgeHex }}>
+                        {FORMULATION_QUALITY_TIERS[effectiveQualityTier].targetMarginHint}
+                      </span>
+                    </div>
+                    <BravoSelect
+                      value={effectiveQualityTier}
+                      onValueChange={handleQualityTierSwitch}
+                      disabled={scalingBusy}
+                      menuMinWidth={260}
+                      options={detQualityTierOptions}
+                      className="bravo-input h-11 w-full rounded-xl px-3 text-xs sm:text-[13px] font-extrabold"
+                    />
                   </div>
 
-                  {/* Custom Target Input + Apply */}
-                  <div className="flex items-center gap-2">
+                  {/* 2. Live Quantity Input (zero Apply button — updates instantly per keystroke) */}
+                  <div className="md:col-span-4 space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="bravo-autoscale-qty" className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                        {isAr ? 'الكمية المطلوبة' : 'Target Quantity'}
+                      </label>
+                      <span className="font-num text-[10.5px] font-bold truncate" style={{ color: 'var(--text-muted)' }}>
+                        {activeScaleUnitObj?.code !== 'kg'
+                          ? `= ${fmtNum(detScaled.targetWeightKg, Number(detScaled.targetWeightKg) < 1 ? 3 : 2)} ${isAr ? 'كجم' : 'kg'}`
+                          : detScaled.targetVolumeLiters
+                            ? `= ${fmtNum(detScaled.targetVolumeLiters, Number(detScaled.targetVolumeLiters) < 1 ? 3 : 2)} ${isAr ? 'لتر' : 'L'}`
+                            : `${fmtNum(detScaled.targetWeightGrams, 0)} ${isAr ? 'جم' : 'g'}`}
+                      </span>
+                    </div>
                     <div
-                      className="flex items-center rounded-xl border h-10 overflow-hidden"
-                      style={{ background: 'var(--bg-surface)', borderColor: `color-mix(in srgb, ${activeAccent} 36%, var(--border-subtle))` }}
+                      className="flex items-center rounded-xl border h-11 overflow-hidden transition-colors"
+                      style={{
+                        background: 'var(--bg-surface)',
+                        borderColor: `color-mix(in srgb, ${activeAccent} 38%, var(--border-subtle))`,
+                      }}
                     >
                       <input
+                        id="bravo-autoscale-qty"
                         type="number"
-                        min={0.1}
+                        min={0.0001}
                         step="any"
+                        inputMode="decimal"
                         value={scaleInput}
-                        onChange={(e) => setScaleInput(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && applyCustomScale()}
-                        aria-label="Custom batch target"
-                        className="font-num bg-transparent w-28 px-3 text-sm font-extrabold outline-none text-center"
+                        onChange={(e) => handleScaleInputChange(e.target.value)}
+                        aria-label={isAr ? 'الكمية المطلوبة للتشغيلة' : 'Target batch quantity'}
+                        className="font-num bg-transparent flex-1 min-w-0 h-full px-3 text-base font-black outline-none text-center"
                         style={{ color: 'var(--text-primary)' }}
                       />
                       <span
-                        className="px-3 h-full flex items-center text-[11px] font-bold border-s"
+                        className="px-3 h-full flex items-center text-[11px] font-extrabold border-s shrink-0"
                         style={{
-                          background: 'var(--surface-pill)',
+                          background: `color-mix(in srgb, ${activeAccent} 10%, var(--bg-elevated))`,
                           borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-secondary)',
+                          color: activeAccentBright,
                         }}
                       >
-                        {scaleUnit === 'kg' ? (isAr ? 'كجم' : 'kg') : isAr ? 'لتر' : 'L'}
+                        {isAr ? (activeScaleUnitObj?.shortAr || 'كجم') : (activeScaleUnitObj?.shortEn || 'kg')}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={applyCustomScale}
-                      disabled={scalingBusy}
-                      className="bravo-btn bravo-btn-primary rounded-xl h-10 px-5 text-xs font-extrabold shrink-0"
-                    >
-                      {isAr ? 'تطبيق' : 'Apply'}
-                    </button>
                   </div>
+
+                  {/* 3. Full Measurement Units Dropdown (all weight, volume, container & custom units) */}
+                  <div className="md:col-span-4 space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-extrabold" style={{ color: 'var(--text-secondary)' }}>
+                        {isAr ? 'وحدة القياس' : 'Measurement Unit'}
+                      </label>
+                      <span className="font-num text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                        {isAr ? `${allScalableUnits.length} وحدة` : `${allScalableUnits.length} units`}
+                      </span>
+                    </div>
+                    <BravoSelect
+                      searchable
+                      value={activeScaleUnitObj?.code || 'kg'}
+                      onValueChange={handleScaleUnitChange}
+                      searchPlaceholder={isAr ? 'ابحث: كيلو، جرام، لتر، مل، طن، جالون، أونصة...' : 'Search: kg, g, L, ml, ton, gal, oz...'}
+                      menuMinWidth={270}
+                      options={allScalableUnitOptions}
+                      className="bravo-input h-11 w-full rounded-xl px-3 text-xs sm:text-[13px] font-extrabold"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Presets Row — dynamically matches selected unit */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-extrabold me-1" style={{ color: 'var(--text-muted)' }}>
+                    {isAr ? 'مقاسات سريعة:' : 'Quick sizes:'}
+                  </span>
+                  {activeScalePresets.map((sz) => {
+                    const currentNum = Number(scaleInput);
+                    const active = Number.isFinite(currentNum) && Math.abs(currentNum - sz) < Math.max(0.0005, sz * 0.0005);
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => handleScaleInputChange(String(sz))}
+                        className="bravo-btn inline-flex items-center gap-1 rounded-xl border h-9 px-3 text-xs font-extrabold transition-all cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                background: detWorld?.gradient || 'var(--accent)',
+                                color: detWorld?.contrast || 'var(--accent-contrast)',
+                                borderColor: 'transparent',
+                                boxShadow: detWorld ? `0 6px 16px -8px ${detWorld.glow}` : undefined,
+                              }
+                            : {
+                                background: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-primary)',
+                              }
+                        }
+                      >
+                        <span className="font-num">{fmtNum(sz, sz < 1 ? 2 : 0)}</span>
+                        <span className="text-[10.5px] opacity-85">
+                          {isAr ? (activeScaleUnitObj?.shortAr || 'كجم') : (activeScaleUnitObj?.shortEn || 'kg')}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -4103,12 +4469,35 @@ export function FormulationsView() {
                 {isAr ? 'أبعاد التشغيلة القياسية والتكلفة التقديرية' : 'Standard Batch Dimensions & Live Cost'}
               </span>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+            <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
               <div>
                 <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  {isAr ? 'وزن التشغيلة (كجم) *' : 'Batch Weight (kg) *'}
+                  {isAr ? 'حجم التشغيلة *' : 'Batch Size *'}
                 </label>
-                <input type="number" step="0.1" min="0.01" required value={newF.baseBatchSizeKg} onChange={(e) => setNewF({ ...newF, baseBatchSizeKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+                <input type="number" step="any" min="0.0001" required value={newF.baseBatchSizeKg} onChange={(e) => setNewF({ ...newF, baseBatchSizeKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
+              </div>
+              <div>
+                <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  {isAr ? 'وحدة القياس' : 'Unit'}
+                </label>
+                <BravoSelect
+                  searchable
+                  value={activeModalBatchUnitObj?.code || 'kg'}
+                  onValueChange={(nextCode) => {
+                    const code = nextCode.toLowerCase();
+                    const nextU = allScalableUnits.find((u) => u.code === code) || allScalableUnits.find((u) => u.code === 'kg');
+                    const dens = modalDensity > 0 ? modalDensity : 1;
+                    const curKg = unitToKg(Number(newF.baseBatchSizeKg) || 0, activeModalBatchUnitObj, dens);
+                    setModalBatchUnit(code);
+                    if (curKg > 0) {
+                      setNewF((prev) => ({ ...prev, baseBatchSizeKg: formatCleanQtyInput(kgToUnit(curKg, nextU, dens)) }));
+                    }
+                  }}
+                  searchPlaceholder={isAr ? 'ابحث في كل الوحدات...' : 'Search all units...'}
+                  menuMinWidth={240}
+                  options={allScalableUnitOptions}
+                  className="bravo-input w-full px-2.5 py-2 text-xs font-bold"
+                />
               </div>
               <div>
                 <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
@@ -4483,8 +4872,9 @@ export function FormulationsView() {
                 <button
                   type="button"
                   onClick={() => {
+                    const sourceIngs = (rawDetScaled || detScaled).ingredients;
                     setVerIngs(
-                      detScaled.ingredients.map((i) => ({
+                      sourceIngs.map((i) => ({
                         itemId: i.itemId,
                         additionOrder: i.additionOrder,
                         phase: i.phase,
