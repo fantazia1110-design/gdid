@@ -529,7 +529,7 @@ export function CostingView() {
   const chartAxisMutedFill = isLightTheme ? '#334155' : '#94a3b8';
   const currSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
-  const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg?v=3';
+  const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg?v=4';
   const defaultUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
   const defaultSmallUnit: string = activeWorld === 'perfumes' ? 'ml' : 'g';
   const defaultSectionLabel = '';
@@ -855,7 +855,7 @@ export function CostingView() {
     }
     if (prevWorldRef.current !== activeWorld) {
       prevWorldRef.current = activeWorld;
-      const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg?v=3';
+      const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg?v=4';
       const nextUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
       const nextSmall = activeWorld === 'perfumes' ? 'ml' : 'g';
       setFormulas([]);

@@ -398,7 +398,7 @@ export function PosView() {
                 >
                   <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                     <FullFrameImage
-                      src={p.image_url || `/images/dept-${p.department || 'perfumes'}.jpg`}
+                      src={p.image_url || `/images/dept-${p.department || 'perfumes'}.jpg?v=4`}
                       alt={p.name_ar}
                       className="absolute inset-0 h-full w-full"
                     />

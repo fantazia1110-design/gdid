@@ -369,7 +369,7 @@ export function InventoryView() {
               <div key={it.id} className="group bravo-card bravo-card-interactive overflow-hidden flex flex-col">
                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                   <FullFrameImage
-                    src={it.image_url || `/images/dept-${it.department || 'detergents'}.jpg`}
+                    src={it.image_url || `/images/dept-${it.department || 'detergents'}.jpg?v=4`}
                     alt={it.name_ar}
                     zoomable
                     className="absolute inset-0 h-full w-full"
@@ -426,7 +426,7 @@ export function InventoryView() {
             searchable={false}
             enablePrint
             columns={[
-              { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url || `/images/dept-${r.department || 'detergents'}.jpg`} alt={r.name_ar} /> },
+              { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url || `/images/dept-${r.department || 'detergents'}.jpg?v=4`} alt={r.name_ar} /> },
               { key: 'code', header: 'الكود / باركود', sortValue: (r) => r.code, render: (r) => <div><div className="font-num font-bold">{r.code}</div><div className="font-num text-[10px] opacity-60">{r.barcode}</div></div> },
               { key: 'name', header: 'الصنف', sortValue: (r) => r.name_ar, render: (r) => <div><div className="font-bold">{locale === 'ar' ? r.name_ar : r.name_en}</div><div className="text-[10px] opacity-60">{r.item_type} · رف: {r.rack_location || '—'}</div></div> },
               ...(!activeWorld
