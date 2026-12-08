@@ -13,9 +13,6 @@ interface WorldStat {
   formulaCount: number;
   itemCount: number;
   moCount: number;
-  activeMoCount: number;
-  lowStockCount: number;
-  pendingQcCount: number;
   invoiceCount: number;
 }
 
@@ -230,17 +227,6 @@ export function WorldSelectorScreen() {
             const title = isAr ? w.worldTitleAr : locale === 'fr' ? w.worldTitleFr : w.worldTitleEn;
             const subtitle = isAr ? WORLD_SUBTITLE_AR[w.id] : WORLD_SUBTITLE_EN[w.id];
             const desc = isAr ? w.descAr : w.descEn;
-            const alertText = st
-              ? st.lowStockCount > 0
-                ? isAr
-                  ? `${fmtNum(st.lowStockCount, 0)} نقص مخزون`
-                  : `${fmtNum(st.lowStockCount, 0)} low stock`
-                : st.pendingQcCount > 0
-                  ? isAr
-                    ? `${fmtNum(st.pendingQcCount, 0)} فحص جودة`
-                    : `${fmtNum(st.pendingQcCount, 0)} pending QC`
-                  : null
-              : null;
 
             const counters = [
               { key: 'items', label: isAr ? 'الأصناف' : 'Items', value: st ? fmtNum(st.itemCount, 0) : null },
@@ -293,7 +279,7 @@ export function WorldSelectorScreen() {
                   style={{ background: `linear-gradient(90deg, transparent, ${w.hexBright}, transparent)` }}
                 />
 
-                {/* Full-Bleed Responsive Studio Photo Stage */}
+                {/* Full-Bleed Responsive Studio Photo Stage (100% unobstructed) */}
                 <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10">
                   <FullFrameImage
                     src={w.img}
@@ -309,35 +295,6 @@ export function WorldSelectorScreen() {
                     className="absolute inset-0 h-full w-full"
                     imgClassName="pointer-events-none"
                   />
-                  {/* Whisper-light top edge scrim only — keeps 100% of bottles/caps/base unobstructed */}
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
-                    style={{
-                      background: 'linear-gradient(180deg, rgba(6,8,13,0.48) 0%, rgba(6,8,13,0) 100%)',
-                    }}
-                  />
-
-                  {/* Minimal Top Photo Row — Solid Full-Color Pills */}
-                  <div className="absolute inset-x-3.5 top-3 z-20 flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3 py-1 text-[11px] font-extrabold text-white shadow-md"
-                      style={{ background: w.gradient }}
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                      <span>{isAr ? 'شاشة' : 'Screen'}</span>
-                      <span className="font-num font-black">{w.num}</span>
-                    </span>
-
-                    {alertText && (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-md"
-                        style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                        <span>{alertText}</span>
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 {/* Calm, Balanced Card Body with World 3D Icon & Title below full photo */}
