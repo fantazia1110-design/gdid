@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { matchesDigitAgnostic } from '@/lib/numeral-engine';
-import { FONT_SCALE_PRESETS } from '@/lib/typography';
 import { Icon3D } from '../Icons3D';
 import { useApp } from '../AppContext';
 import {
@@ -341,9 +340,7 @@ export function ControlPlaneView() {
     usdRates,
     fxMeta,
     visual,
-    updateVisualPolicy,
     sectionTheming,
-    setSectionTheming,
   } = useApp();
 
   const [data, setData] = useState<ControlPlaneData | null>(null);
@@ -556,20 +553,6 @@ export function ControlPlaneView() {
     );
     setTicketOpen(false);
     setTicketForm((p) => ({ ...p, subject: '', notes: '' }));
-  };
-
-  const toggleMotionPolicy = (
-    key: 'hoverEffects' | 'glowEffects' | 'pageTransitions' | 'pressRipple' | 'zoomPreview' | 'glassmorphism' | 'elevationShadows',
-    labelAr: string
-  ) => {
-    const nextVal = !visual[key];
-    updateVisualPolicy(
-      { [key]: nextVal },
-      `${nextVal ? 'تفعيل' : 'إيقاف'} ${labelAr} في جميع الصفحات`,
-      `سياسة الحركة المركزية · ${key} = ${nextVal ? 'ON' : 'OFF'}`
-    );
-    toast(`تم ${nextVal ? 'تفعيل' : 'إيقاف'} ${labelAr} وتوثيق التعديل في النظام المركزي`, 'success');
-    window.setTimeout(() => void load(true), 220);
   };
 
   const auditLogs = useMemo(() => data?.auditLogs || [], [data?.auditLogs]);
@@ -1601,19 +1584,35 @@ export function ControlPlaneView() {
                     {/* Appearance, Language, Fonts & Numerals summary */}
                     <div className="rounded-2xl border p-3.5 flex flex-col justify-between gap-3" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold">اللغة والأرقام والخطوط</span>
+                        <span className="font-extrabold">اللغة والخط والأرقام</span>
                         <span className="bravo-code-chip uppercase">{locale} · {fontScale}%</span>
                       </div>
                       <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                         الأرقام: <strong style={{ color: 'var(--text-primary)' }}>{effectiveNumeralStyle === 'arabic_indic' ? 'عربية (١٢٣)' : 'إنجليزية (123)'}</strong> · الوضوح: <strong style={{ color: 'var(--text-primary)' }}>{textClarity === 'high' ? 'عالٍ' : 'قياسي'}</strong>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => openSettingsTab('engines')}
-                        className="bravo-btn bravo-btn-ghost w-full rounded-xl py-1.5 text-[11px] font-extrabold justify-center"
-                      >
-                        فتح محركات الإعدادات ←
-                      </button>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openSettingsTab('language')}
+                          className="bravo-btn bravo-btn-ghost rounded-xl py-1.5 text-[10.5px] font-extrabold justify-center"
+                        >
+                          اللغة
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openSettingsTab('typography')}
+                          className="bravo-btn bravo-btn-ghost rounded-xl py-1.5 text-[10.5px] font-extrabold justify-center"
+                        >
+                          الخط
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openSettingsTab('numerals')}
+                          className="bravo-btn bravo-btn-ghost rounded-xl py-1.5 text-[10.5px] font-extrabold justify-center"
+                        >
+                          الأرقام
+                        </button>
+                      </div>
                     </div>
 
                     {/* Units, Containers & Cartons summary */}
@@ -1636,6 +1635,7 @@ export function ControlPlaneView() {
                   </div>
                 </SpotlightCard>
 
+                {/* Read-only Appearance, Layout & Motion summary — Single source of truth lives in Settings */}
                 <SpotlightCard spotColor="var(--accent)" className="p-5 sm:p-6 xl:col-span-6 space-y-4">
                   <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
                     <div className="flex items-center gap-2.5">
@@ -1646,106 +1646,65 @@ export function ControlPlaneView() {
                         <Icon3D name="sparkles" size="md" glow={false} />
                       </span>
                       <div>
-                        <h3 className="text-sm font-extrabold">سياسة تأثيرات المرور والأنيميشن المركزية</h3>
+                        <h3 className="text-sm font-extrabold">ملخص الشكل والتصميم والحركات</h3>
                         <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          تُطبَّق فوريًا على الـ 17 صفحة وتُسجَّل تلقائيًا في سجل التعديلات المركزي
+                          تم توحيد كل مفاتيح التحكم بدون تكرار داخل قسم الإعدادات المستقل
                         </p>
                       </div>
                     </div>
+                    <span className="bravo-code-chip font-num">{visual.durationMs}ms</span>
                   </div>
 
-                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {(
-                      [
-                        { key: 'hoverEffects', label: 'تأثيرات المرور ورفع البطاقات', desc: 'رفع سلس + شريط تمييز صفوف الجداول + لمعان الأزرار' },
-                        { key: 'glowEffects', label: 'إضاءة Spotlight والتوهج 60fps', desc: 'بقعة ضوء تتبع المؤشر على كل البطاقات والـ KPIs' },
-                        { key: 'pageTransitions', label: 'الانتقالات والظهور المتتابع', desc: 'حركة دخول متدرجة للأقسام وصفوف الجداول' },
-                        { key: 'pressRipple', label: 'تأثير الضغط اللمسي للأزرار', desc: 'ارتداد ناعم عند النقر على الأزرار والبطاقات' },
-                        { key: 'zoomPreview', label: 'تكبير الصور عند المرور', desc: 'Zoom ناعم داخل بطاقات التركيبات والأقسام' },
-                        { key: 'glassmorphism', label: 'الزجاجية المصقولة (Glass)', desc: 'ضبابية خلفية فاخرة على الحاويات والجداول' },
-                      ] as const
-                    ).map((item) => {
-                      const on = visual[item.key];
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          onClick={() => toggleMotionPolicy(item.key, item.label)}
-                          className="bravo-tile-interactive rounded-2xl border p-3.5 ps-4 text-start cursor-pointer flex items-start justify-between gap-2.5"
-                          style={{
-                            background: 'var(--bg-elevated)',
-                            borderColor: on ? 'color-mix(in srgb, var(--accent-bright) 52%, transparent)' : 'var(--border-subtle)',
-                            '--tile-accent': on ? '#10b981' : '#64748b',
-                          } as React.CSSProperties}
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="font-extrabold text-[11.5px]">{item.label}</div>
-                            <div className="text-[10px] leading-snug" style={{ color: 'var(--text-muted)' }}>
-                              {item.desc}
-                            </div>
-                          </div>
-                          <span
-                            className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                              on ? 'bg-emerald-600 justify-end' : 'bg-slate-600 justify-start'
-                            }`}
-                          >
-                            <span className="h-4 w-4 rounded-full bg-white shadow" />
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>الثيمات والألوان</div>
+                      <div className="font-extrabold">
+                        {visual.theme === 'light_professional' ? 'الوضع النهاري' : 'الوضع الليلي'}
+                      </div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--text-secondary)' }}>
+                        ألوان الـ 17 قسمًا: <strong>{sectionTheming ? 'مفعّلة' : 'موحد'}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openSettingsTab('appearance')}
+                        className="bravo-btn bravo-btn-ghost w-full rounded-xl py-1.5 text-[10.5px] font-extrabold justify-center"
+                      >
+                        الثيمات والألوان ←
+                      </button>
+                    </div>
 
-                  {/* 17-Section Theming + Animation Speed */}
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSectionTheming(!sectionTheming);
-                        toast(
-                          !sectionTheming ? 'تم تفعيل ألوان الـ 17 قسمًا وتوثيق التعديل' : 'تم إيقاف ألوان الأقسام المخصصة وتوثيق التعديل',
-                          'success'
-                        );
-                        window.setTimeout(() => void load(true), 220);
-                      }}
-                      className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-2 text-[11px] font-extrabold inline-flex items-center gap-2"
-                    >
-                      <span className={`h-2 w-2 rounded-full ${sectionTheming ? 'bg-emerald-400' : 'bg-slate-400'}`} />
-                      <span>ألوان وخلفيات الـ 17 قسمًا: {sectionTheming ? 'مفعّلة' : 'موقوفة'}</span>
-                    </button>
+                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>التخطيط والسطوح</div>
+                      <div className="font-extrabold">
+                        الزجاجية: {visual.glassmorphism ? 'مفعّلة' : 'موقوفة'}
+                      </div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--text-secondary)' }}>
+                        الزوايا: <strong className="font-num">{visual.borderRadiusPx}px</strong> · الكثافة: <strong>{visual.density === 'compact' ? 'مكثفة' : visual.density === 'spacious' ? 'واسعة' : 'مريحة'}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openSettingsTab('layout')}
+                        className="bravo-btn bravo-btn-ghost w-full rounded-xl py-1.5 text-[10.5px] font-extrabold justify-center"
+                      >
+                        التخطيط والجداول ←
+                      </button>
+                    </div>
 
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        سرعة الحركة:
-                      </span>
-                      {[
-                        { ms: 160, label: 'سريع' },
-                        { ms: 260, label: 'متوازن' },
-                        { ms: 380, label: 'سينمائي' },
-                      ].map((spd) => {
-                        const active = visual.durationMs === spd.ms;
-                        return (
-                          <button
-                            key={spd.ms}
-                            type="button"
-                            onClick={() => {
-                              updateVisualPolicy(
-                                { durationMs: spd.ms },
-                                `تغيير سرعة الأنيميشن إلى (${spd.label} · ${spd.ms}ms)`,
-                                `durationMs = ${spd.ms}ms`
-                              );
-                              toast(`تم ضبط سرعة الحركة على ${spd.label} (${spd.ms}ms)`, 'success');
-                              window.setTimeout(() => void load(true), 220);
-                            }}
-                            className={`bravo-btn rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold border ${
-                              active ? 'bravo-btn-primary border-transparent' : ''
-                            }`}
-                            style={active ? undefined : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
-                          >
-                            {spd.label}
-                          </button>
-                        );
-                      })}
+                    <div className="rounded-2xl border p-3.5 space-y-2" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
+                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>الحركات والتأثيرات</div>
+                      <div className="font-extrabold font-num">
+                        {[visual.pageTransitions, visual.hoverEffects, visual.glowEffects, visual.pressRipple, visual.zoomPreview, visual.skeletonShimmer].filter(Boolean).length} / 6 مفعّلة
+                      </div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--text-secondary)' }}>
+                        السرعة: <strong>{visual.durationMs <= 170 ? 'سريع' : visual.durationMs >= 340 ? 'سينمائي' : 'متوازن'}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openSettingsTab('motion')}
+                        className="bravo-btn bravo-btn-primary w-full rounded-xl py-1.5 text-[10.5px] font-extrabold justify-center"
+                      >
+                        إدارة الحركات ←
+                      </button>
                     </div>
                   </div>
                 </SpotlightCard>

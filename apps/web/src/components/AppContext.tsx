@@ -225,7 +225,21 @@ export interface FxMetaState {
   refreshHours: number;
 }
 
-export type SettingsTabId = 'engines' | 'network' | 'users' | 'backups' | 'fx' | 'units' | 'audit';
+export type SettingsTabId =
+  | 'appearance'
+  | 'layout'
+  | 'motion'
+  | 'language'
+  | 'typography'
+  | 'numerals'
+  | 'fx'
+  | 'units'
+  | 'workflow'
+  | 'users'
+  | 'network'
+  | 'backups'
+  | 'audit'
+  | 'engines';
 
 export interface RealtimeClientEvent {
   id: number;
