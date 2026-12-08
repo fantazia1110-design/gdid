@@ -1605,7 +1605,7 @@ export function FormulationsView() {
 
       {/* Grid View vs Table View */}
       {loading ? (
-        <SkeletonGrid count={3} />
+        <SkeletonGrid count={4} />
       ) : visibleRows.length === 0 ? (
         <div
           className="bravo-card p-10 text-center space-y-2"
@@ -1633,7 +1633,7 @@ export function FormulationsView() {
           )}
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
           {visibleRows.map((f) => {
             const title = locale === 'ar' ? f.name_ar : f.name_en;
             const wCfg = WORLD_MAP[f.department as IndustrialWorld];
@@ -1651,7 +1651,7 @@ export function FormulationsView() {
                   }
                 }}
                 aria-label={title}
-                className="group bravo-card bravo-card-interactive relative overflow-hidden flex flex-col cursor-pointer outline-none focus-visible:ring-2"
+                className="group bravo-card bravo-card-interactive relative overflow-hidden flex flex-col cursor-pointer outline-none focus-visible:ring-2 min-w-0"
               >
                 <span
                   aria-hidden="true"
@@ -1670,23 +1670,23 @@ export function FormulationsView() {
                 </div>
 
                 {/* Simplified Card Footer — Product Name Only */}
-                <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 flex-1">
+                <div className="px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2 flex-1 min-w-0">
                   <h3
-                    className="text-[15px] sm:text-base font-extrabold leading-snug line-clamp-2 min-w-0 flex-1"
+                    className="text-[12.5px] sm:text-[13.5px] lg:text-[14px] font-extrabold leading-snug line-clamp-2 min-w-0 flex-1"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {title}
                   </h3>
                   <span
                     aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105"
+                    className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg border transition-transform duration-200 group-hover:scale-105"
                     style={{
                       background: `color-mix(in srgb, ${cardAccent} 14%, var(--bg-elevated))`,
                       borderColor: `color-mix(in srgb, ${cardAccent} 36%, var(--border-subtle))`,
                       color: cardAccent,
                     }}
                   >
-                    {rtl ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+                    {rtl ? <ArrowLeft className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5" />}
                   </span>
                 </div>
               </article>
