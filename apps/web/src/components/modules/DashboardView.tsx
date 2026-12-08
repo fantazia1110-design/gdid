@@ -151,31 +151,12 @@ export function DashboardView() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [pulsePanel, setPulsePanel] = useState<'all' | 'orders' | 'alerts' | 'invoices'>('all');
-  const [viewMode, setViewMode] = useState<'detailed' | 'simple'>('detailed');
   const [chartView, setChartView] = useState<'rev_profit' | 'rev_cogs'>('rev_profit');
   const [mixMetric, setMixMetric] = useState<'revenue' | 'profit'>('revenue');
   const [hoveredDept, setHoveredDept] = useState<string | null>(null);
 
   const isAr = locale === 'ar';
   const isFr = locale === 'fr';
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('bravo_dashboard_mode');
-      if (saved === 'simple' || saved === 'detailed') setViewMode(saved);
-    } catch {
-      /* ignore storage errors */
-    }
-  }, []);
-
-  const handleViewModeChange = (next: 'detailed' | 'simple') => {
-    setViewMode(next);
-    try {
-      window.localStorage.setItem('bravo_dashboard_mode', next);
-    } catch {
-      /* ignore storage errors */
-    }
-  };
 
   const load = async () => {
     setLoading(true);
@@ -395,12 +376,12 @@ export function DashboardView() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Compact Executive Dashboard Banner — Harmonized Day (Porcelain) & Night (Obsidian Atelier) Palette */}
+      {/* Executive Dashboard Banner — Harmonized Day (Porcelain) & Night (Obsidian Atelier) Palette */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className={`relative overflow-hidden rounded-[22px] border p-3.5 sm:p-4 lg:p-5 ${isLight ? '' : 'bravo-dark-surface'}`}
+        className={`relative overflow-hidden rounded-[22px] border p-4 sm:p-6 ${isLight ? '' : 'bravo-dark-surface'}`}
         style={
           isLight
             ? {
@@ -450,204 +431,205 @@ export function DashboardView() {
           }}
         />
 
-        {/* Responsive Compact 2-Column Editorial Hero: Identity + Quick Actions on Start + Slim Studio Photo Window on End */}
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch gap-3.5 lg:gap-5">
-          <div className="lg:col-span-8 xl:col-span-8 flex flex-col justify-between gap-3 min-w-0">
-            {/* Top Row: Section Identity + Simple/Detailed Mode Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <span
-                  className="bravo-icon-tile-3d h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl border-white/30"
-                  style={{
-                    background: worldCfg
-                      ? worldCfg.gradient
-                      : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
-                    borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
-                    boxShadow: isLight
-                      ? `0 6px 14px -8px ${worldCfg ? worldCfg.hex : 'var(--accent)'}`
-                      : worldCfg
-                        ? `0 6px 20px -8px ${worldCfg.glow}`
-                        : undefined,
-                  }}
-                >
-                  <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} size="lg" />
-                </span>
-                <div className="leading-tight min-w-0">
-                  <div
-                    className="text-[10.5px] font-extrabold truncate"
-                    style={{
-                      color: isLight
-                        ? (worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)')
-                        : (worldCfg ? worldCfg.hexBright : '#fde68a'),
-                    }}
-                  >
-                    {worldCfg
-                      ? isAr
-                        ? worldCfg.nameAr
-                        : worldCfg.nameEn
-                      : isAr
-                        ? 'لوحة القيادة التنفيذية'
-                        : isFr
-                          ? 'Tableau de bord'
-                          : 'Executive Dashboard'}
-                  </div>
-                  <h1
-                    className="text-base sm:text-xl lg:text-[22px] font-black leading-snug truncate"
-                    style={{
-                      color: isLight ? '#020617' : '#ffffff',
-                      textShadow: isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.35)',
-                    }}
-                  >
-                    {isAr ? `أهلاً، ${displayName}` : isFr ? `Bonjour, ${displayName}` : `Welcome, ${displayName}`}
-                  </h1>
-                </div>
-              </div>
-
-              {/* Simple / Detailed Dashboard Mode Toggle (default: detailed) */}
-              <SegmentedTabs
-                layoutId="dash-view-mode"
-                size="sm"
-                value={viewMode}
-                onChange={(v) => handleViewModeChange(v as 'detailed' | 'simple')}
-                options={[
-                  {
-                    id: 'detailed',
-                    label: isAr ? 'مفصّل' : isFr ? 'Détaillé' : 'Detailed',
-                    icon: <Icon3D name="grid" className="h-3.5 w-3.5" glow={false} />,
-                  },
-                  {
-                    id: 'simple',
-                    label: isAr ? 'مبسّط' : isFr ? 'Simple' : 'Simple',
-                    icon: <Icon3D name="sparkles" className="h-3.5 w-3.5" glow={false} />,
-                  },
-                ]}
-              />
-            </div>
-
-            {/* Middle: Inline Company & Role Badge Strip */}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
+        {/* Responsive 2-Column Editorial Hero: Identity on Start + Full-Size Studio Photo Window on End */}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4 lg:gap-6">
+          <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center gap-3.5 min-w-0">
+            {/* Top: Clear Section & World Identity */}
+            <div className="flex items-center gap-3.5 max-w-xl">
               <span
-                className="inline-flex items-center gap-1.5 font-bold min-w-0"
-                style={{ color: isLight ? '#334155' : '#e2e8f0' }}
+                className="bravo-icon-tile-3d h-12 w-12 rounded-2xl border-white/30"
+                style={{
+                  background: worldCfg
+                    ? worldCfg.gradient
+                    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                  borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
+                  boxShadow: isLight
+                    ? `0 8px 18px -10px ${worldCfg ? worldCfg.hex : 'var(--accent)'}`
+                    : worldCfg
+                      ? `0 8px 24px -10px ${worldCfg.glow}`
+                      : undefined,
+                }}
               >
-                <Icon3D name="building" size="xs" />
-                <span className="truncate">{user?.companyName}</span>
+                <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} size="xl" />
               </span>
-              <span className="h-3 w-px opacity-30 hidden sm:inline-block" style={{ background: isLight ? '#0f172a' : '#ffffff' }} />
-              <span
-                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-xs"
-                style={
-                  isLight
-                    ? {
-                        background: worldCfg
-                          ? worldCfg.gradient
-                          : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
-                        borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
-                        color: '#ffffff',
-                      }
-                    : {
-                        background: 'var(--bg-elevated)',
-                        borderColor: worldCfg
-                          ? `color-mix(in srgb, ${worldCfg.hexBright} 44%, var(--border-medium))`
-                          : 'var(--border-medium)',
-                        color: '#ffffff',
-                      }
-                }
-              >
-                <Icon3D name="user_role" size="xs" glow={false} />
-                <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
-                <span className="hidden sm:inline h-2.5 w-px bg-white/35" />
-                <span
-                  className="hidden sm:inline font-bold"
+              <div className="leading-tight min-w-0">
+                <div
+                  className="text-[11.5px] font-extrabold"
                   style={{
                     color: isLight
-                      ? 'rgba(255, 255, 255, 0.96)'
+                      ? (worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)')
                       : (worldCfg ? worldCfg.hexBright : '#fde68a'),
                   }}
                 >
-                  {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
-                </span>
-              </span>
+                  {worldCfg
+                    ? isAr
+                      ? worldCfg.nameAr
+                      : worldCfg.nameEn
+                    : isAr
+                      ? 'القسم الحالي'
+                      : isFr
+                        ? 'Section actuelle'
+                        : 'Current Section'}
+                </div>
+                <div
+                  className="text-base sm:text-xl font-extrabold truncate"
+                  style={{ color: isLight ? '#060b16' : '#ffffff' }}
+                >
+                  {worldCfg
+                    ? isAr
+                      ? `لوحة قيادة ${worldCfg.shortAr}`
+                      : `${worldCfg.shortEn} Dashboard`
+                    : isAr
+                      ? 'لوحة القيادة التنفيذية'
+                      : isFr
+                        ? 'Tableau de bord exécutif'
+                        : 'Executive Dashboard'}
+                </div>
+              </div>
             </div>
 
-            {/* Bottom: 4 High-Frequency Quick Action Shortcuts (2x2 on phones, inline row on desktop) */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
-              {(
-                [
-                  {
-                    id: 'pos' as const,
-                    label: isAr ? 'نقطة البيع' : isFr ? 'Caisse POS' : 'Open POS',
-                    icon: 'pos' as Icon3DName,
-                    grad: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                    border: 'rgba(16, 185, 129, 0.55)',
-                  },
-                  {
-                    id: 'sales' as const,
-                    label: isAr ? 'فاتورة مبيعات' : isFr ? 'Vente' : 'Sales Invoice',
-                    icon: 'sales' as Icon3DName,
-                    grad: worldCfg
-                      ? `linear-gradient(135deg, color-mix(in srgb, ${worldCfg.hex} 72%, #020617) 0%, ${worldCfg.hexDeep} 100%)`
-                      : 'linear-gradient(135deg, #d97706 0%, #92400e 100%)',
-                    border: worldCfg
-                      ? `color-mix(in srgb, ${worldCfg.hexBright} 50%, transparent)`
-                      : 'rgba(251, 191, 36, 0.55)',
-                  },
-                  {
-                    id: 'manufacturing' as const,
-                    label: isAr ? 'أمر تصنيع' : isFr ? 'Production' : 'Work Order',
-                    icon: 'manufacturing' as Icon3DName,
-                    grad: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                    border: 'rgba(56, 189, 248, 0.5)',
-                  },
-                  {
-                    id: 'formulations' as const,
-                    label: isAr ? 'التركيبات' : isFr ? 'Formules' : 'Formulations',
-                    icon: 'formulations' as Icon3DName,
-                    grad: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
-                    border: 'rgba(167, 139, 250, 0.5)',
-                  },
-                ]
-              ).map((act) => (
-                <button
-                  key={act.id}
-                  type="button"
-                  onClick={() => setActiveSection(act.id)}
-                  className="inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-xl border px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-[11.5px] font-extrabold text-white shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] cursor-pointer min-w-0"
+            {/* Bottom: Clean User, Role/Permission & Company Strip */}
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="space-y-1">
+                <h1
+                  className="text-xl sm:text-[27px] font-black leading-snug"
                   style={{
-                    background: act.grad,
-                    borderColor: act.border,
+                    color: isLight ? '#020617' : '#ffffff',
+                    textShadow: isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.35)',
                   }}
                 >
-                  <Icon3D name={act.icon} className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" glow={false} />
-                  <span className="truncate">{act.label}</span>
-                </button>
-              ))}
+                  {isAr ? `أهلاً، ${displayName}` : isFr ? `Bonjour, ${displayName}` : `Welcome, ${displayName}`}
+                </h1>
+                <p
+                  className="text-xs sm:text-[13.5px] flex items-center gap-1.5 font-bold"
+                  style={{ color: isLight ? '#334155' : '#e2e8f0' }}
+                >
+                  <Icon3D name="building" size="sm" />
+                  <span className="truncate">{user?.companyName}</span>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
+                <span
+                  className="inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 font-extrabold text-white shadow-sm"
+                  style={
+                    isLight
+                      ? {
+                          background: worldCfg
+                            ? worldCfg.gradient
+                            : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                          borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
+                          color: '#ffffff',
+                        }
+                      : {
+                          background: 'var(--bg-elevated)',
+                          borderColor: worldCfg
+                            ? `color-mix(in srgb, ${worldCfg.hexBright} 44%, var(--border-medium))`
+                            : 'var(--border-medium)',
+                          color: '#ffffff',
+                        }
+                  }
+                >
+                  <Icon3D name="user_role" size="sm" glow={false} />
+                  <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
+                  <span className="h-3 w-px bg-white/35" />
+                  <span
+                    className="font-bold"
+                    style={{
+                      color: isLight
+                        ? 'rgba(255, 255, 255, 0.96)'
+                        : (worldCfg ? worldCfg.hexBright : '#fde68a'),
+                    }}
+                  >
+                    {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Slim Responsive Studio Photo Window — compact height so KPIs appear immediately */}
-          <div className="lg:col-span-4 xl:col-span-4 w-full flex">
+          {/* Full-Bleed Responsive Studio Photo Window — original generous size */}
+          <div className="lg:col-span-5 xl:col-span-5 w-full flex">
             <div
-              className="relative w-full h-[112px] sm:h-[136px] lg:h-full lg:min-h-[146px] lg:max-h-[186px] rounded-2xl overflow-hidden border-2"
+              className="relative w-full aspect-[16/9] lg:aspect-auto lg:min-h-[225px] xl:min-h-[250px] lg:h-full rounded-2xl overflow-hidden border-2"
               style={{
                 borderColor: isLight
                   ? (worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, #cbd5e1)` : '#cbd5e1')
                   : (worldCfg ? `color-mix(in srgb, ${worldCfg.hexBright} 48%, rgba(255,255,255,0.2))` : 'rgba(252,211,77,0.35)'),
                 boxShadow: isLight
-                  ? '0 10px 22px -14px rgba(15, 23, 42, 0.25)'
-                  : '0 14px 32px -16px rgba(0, 0, 0, 0.8)',
+                  ? '0 14px 28px -14px rgba(15, 23, 42, 0.28)'
+                  : '0 18px 40px -16px rgba(0, 0, 0, 0.85)',
               }}
             >
               <FullFrameImage
                 src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
                 alt={worldCfg ? (isAr ? worldCfg.nameAr : worldCfg.worldTitleEn) : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
-                objectPosition="center 55%"
+                objectPosition="center 58%"
                 loading="eager"
                 zoomable
                 className="absolute inset-0 h-full w-full"
               />
             </div>
           </div>
+        </div>
+
+        {/* 4 Quick Action Shortcuts positioned directly below the section photo */}
+        <div
+          className="relative z-10 mt-3.5 sm:mt-4 pt-3.5 sm:pt-4 border-t grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5"
+          style={{
+            borderColor: isLight ? 'rgba(15, 23, 42, 0.1)' : 'rgba(255, 255, 255, 0.12)',
+          }}
+        >
+          {(
+            [
+              {
+                id: 'pos' as const,
+                label: isAr ? 'نقطة البيع' : isFr ? 'Caisse POS' : 'Open POS',
+                icon: 'pos' as Icon3DName,
+                grad: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                border: 'rgba(16, 185, 129, 0.55)',
+              },
+              {
+                id: 'sales' as const,
+                label: isAr ? 'فاتورة مبيعات' : isFr ? 'Vente' : 'Sales Invoice',
+                icon: 'sales' as Icon3DName,
+                grad: worldCfg
+                  ? `linear-gradient(135deg, color-mix(in srgb, ${worldCfg.hex} 72%, #020617) 0%, ${worldCfg.hexDeep} 100%)`
+                  : 'linear-gradient(135deg, #d97706 0%, #92400e 100%)',
+                border: worldCfg
+                  ? `color-mix(in srgb, ${worldCfg.hexBright} 50%, transparent)`
+                  : 'rgba(251, 191, 36, 0.55)',
+              },
+              {
+                id: 'manufacturing' as const,
+                label: isAr ? 'أمر تصنيع' : isFr ? 'Production' : 'Work Order',
+                icon: 'manufacturing' as Icon3DName,
+                grad: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                border: 'rgba(56, 189, 248, 0.5)',
+              },
+              {
+                id: 'formulations' as const,
+                label: isAr ? 'التركيبات' : isFr ? 'Formules' : 'Formulations',
+                icon: 'formulations' as Icon3DName,
+                grad: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
+                border: 'rgba(167, 139, 250, 0.5)',
+              },
+            ]
+          ).map((act) => (
+            <button
+              key={act.id}
+              type="button"
+              onClick={() => setActiveSection(act.id)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] cursor-pointer min-w-0"
+              style={{
+                background: act.grad,
+                borderColor: act.border,
+              }}
+            >
+              <Icon3D name={act.icon} className="h-4 w-4 shrink-0" glow={false} />
+              <span className="truncate">{act.label}</span>
+            </button>
+          ))}
         </div>
       </motion.section>
 
@@ -737,7 +719,7 @@ export function DashboardView() {
           </div>
 
           {/* 3 Compact Division Quick-Entry Cards (unfiltered view, no duplicate sales/profit figures) */}
-          {!activeWorld && viewMode === 'detailed' && (
+          {!activeWorld && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h2 className="text-xs sm:text-sm font-extrabold tracking-tight">
@@ -811,8 +793,7 @@ export function DashboardView() {
           </div>
           )}
 
-          {/* Analytics Bento Row (shown in Detailed mode — Donut card kept intact) */}
-          {viewMode === 'detailed' && (
+          {/* Analytics Bento Row: Interactive Area Chart + Interactive Division Mix (Donut) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             <SpotlightCard className="p-5 sm:p-6 xl:col-span-7 flex flex-col">
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
@@ -1409,26 +1390,6 @@ export function DashboardView() {
               </div>
             </SpotlightCard>
           </div>
-          )}
-
-          {viewMode === 'simple' && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => handleViewModeChange('detailed')}
-                className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-1.5 text-[11.5px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Icon3D name="pie" className="h-3.5 w-3.5" glow={false} />
-                <span>
-                  {isAr
-                    ? 'إظهار الرسوم البيانية والتحليلات (الوضع المفصّل)'
-                    : isFr
-                      ? 'Afficher les graphiques et analyses (mode détaillé)'
-                      : 'Show charts & analytics (Detailed view)'}
-                </span>
-              </button>
-            </div>
-          )}
 
           {/* Clean Operational Pulse Tabs (replaces bulky search bar on the Dashboard) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 px-0.5">
