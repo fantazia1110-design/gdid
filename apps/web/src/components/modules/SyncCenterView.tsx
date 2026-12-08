@@ -205,7 +205,11 @@ export function SyncCenterView() {
             </div>
             <div className="font-num font-extrabold text-sm">{license.licenseKey}</div>
             <div style={{ color: 'var(--text-muted)' }}>
-              النوع: {license.saleType} · المقاعد: {license.usedSeats}/{license.seatLimit}
+              النوع: {license.saleType === 'lifetime' ? 'دائم' : license.saleType === 'annual' ? 'سنوي' : 'شهري'} ·{' '}
+              {license.saleType === 'lifetime' || license.verification.daysUntilSubscriptionExpiry == null
+                ? 'صلاحية دائمة'
+                : `متبقي ${license.verification.daysUntilSubscriptionExpiry} يوم اشتراك`}{' '}
+              · المقاعد: {license.usedSeats}/{license.seatLimit}
             </div>
           </div>
           <div className="space-y-1">

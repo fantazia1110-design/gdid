@@ -130,7 +130,6 @@ export function DashboardView() {
   const {
     apiFetch,
     user,
-    license,
     locale,
     rtl,
     fmtMoney,
@@ -145,7 +144,6 @@ export function DashboardView() {
     worldSwitchCounter,
     tenantSwitchCounter,
     visual,
-    tr,
   } = useApp();
   const isLight = visual.theme === 'light_professional';
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
@@ -155,17 +153,6 @@ export function DashboardView() {
   const [chartView, setChartView] = useState<'rev_profit' | 'rev_cogs'>('rev_profit');
   const [mixMetric, setMixMetric] = useState<'revenue' | 'profit'>('revenue');
   const [hoveredDept, setHoveredDept] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState(false);
-
-  const copyLicenseKey = (key: string) => {
-    try {
-      void navigator.clipboard?.writeText(key);
-    } catch {
-      // ignore in restricted iframe
-    }
-    setCopiedKey(true);
-    window.setTimeout(() => setCopiedKey(false), 1800);
-  };
 
   const isAr = locale === 'ar';
 
@@ -1391,93 +1378,6 @@ export function DashboardView() {
                   })}
                 </div>
               </div>
-
-              {/* Compact Single-Strip Verified License Footer — Solid Emerald Gradient */}
-              {license && (() => {
-                const subDays = license.verification.daysUntilSubscriptionExpiry;
-                const isLifetime = license.saleType === 'lifetime' || subDays === null || subDays === undefined;
-                const expiryIso = (license as { token?: { payload?: { expiresAt?: string | null } } }).token?.payload?.expiresAt;
-                const expiryDate = expiryIso ? String(expiryIso).slice(0, 10) : null;
-                const subLabel = isLifetime
-                  ? (isAr ? 'ترخيص دائم' : 'Lifetime')
-                  : (isAr ? `${subDays} يوم اشتراك` : `${subDays}d plan`);
-                const graceLabel = isAr
-                  ? `${license.verification.daysUntilGraceExpiry} يوم أوفلاين`
-                  : `${license.verification.daysUntilGraceExpiry}d offline`;
-                const seatsLabel = `${license.usedSeats}/${license.seatLimit} ${isAr ? 'مقعد' : 'seats'}`;
-                return (
-                  <div
-                    className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-emerald-400/50 px-3.5 py-2.5 text-white shadow-xs"
-                    style={{
-                      background: 'linear-gradient(135deg, #059669 0%, #047857 55%, #065f46 100%)',
-                      color: '#ffffff',
-                    }}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Icon3D name="shield" className="h-4 w-4 shrink-0" glow={false} />
-                      <button
-                        type="button"
-                        onClick={() => copyLicenseKey(license.licenseKey)}
-                        className="inline-flex items-center gap-1.5 text-[11px] font-bold truncate hover:opacity-90 cursor-pointer text-white"
-                        style={{ color: '#ffffff' }}
-                        title={isAr ? `نسخ مفتاح الترخيص · باقة ${tr(license.saleType)}` : `Copy license key · ${tr(license.saleType)}`}
-                      >
-                        <span className="font-extrabold text-white shrink-0" style={{ color: '#ffffff' }}>
-                          {isAr ? 'مرخّص' : 'Verified'}
-                        </span>
-                        <span style={{ color: 'rgba(255,255,255,0.65)' }}>·</span>
-                        <span className="font-num truncate" style={{ color: '#ffffff' }}>
-                          {license.licenseKey}
-                        </span>
-                        {copiedKey ? (
-                          <Icon3D name="check" size="xs" glow={false} />
-                        ) : (
-                          <Icon3D name="copy" size="xs" glow={false} />
-                        )}
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-extrabold shrink-0" style={{ color: '#ffffff' }}>
-                      <span
-                        className="font-num inline-flex items-center rounded-lg px-2 py-0.5 border"
-                        style={{
-                          background: 'rgba(255,255,255,0.16)',
-                          borderColor: 'rgba(255,255,255,0.28)',
-                          color: '#ffffff',
-                        }}
-                        title={
-                          expiryDate
-                            ? (isAr ? `المتبقي من الاشتراك حتى ${expiryDate}` : `Subscription remaining until ${expiryDate}`)
-                            : (isAr ? 'مدة الاشتراك المتبقية' : 'Subscription status')
-                        }
-                      >
-                        {subLabel}
-                      </span>
-                      <span
-                        className="font-num inline-flex items-center rounded-lg px-2 py-0.5 border"
-                        style={{
-                          background: 'rgba(255,255,255,0.12)',
-                          borderColor: 'rgba(255,255,255,0.22)',
-                          color: '#ecfdf5',
-                        }}
-                        title={isAr ? 'مهلة العمل دون إنترنت قبل الحاجة للتحقق السحابي' : 'Offline grace period before next online verification'}
-                      >
-                        {graceLabel}
-                      </span>
-                      <span
-                        className="font-num inline-flex items-center rounded-lg px-2 py-0.5 border"
-                        style={{
-                          background: 'rgba(255,255,255,0.12)',
-                          borderColor: 'rgba(255,255,255,0.22)',
-                          color: '#ffffff',
-                        }}
-                        title={isAr ? `المقاعد المستخدمة: ${license.usedSeats} من ${license.seatLimit}` : `Seats used: ${license.usedSeats} of ${license.seatLimit}`}
-                      >
-                        {seatsLabel}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()}
             </SpotlightCard>
           </div>
 
