@@ -1984,45 +1984,51 @@ export function FormulationsView() {
                 }}
               >
 
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 min-w-0">
-                    <div className="flex flex-col items-center gap-1.5 w-36 sm:w-40 md:w-44 mx-auto sm:mx-0 shrink-0">
-                      <div
-                        className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden border shadow-md bg-white p-1.5"
-                        style={{ borderColor: `color-mix(in srgb, ${activeAccent} 45%, var(--border-subtle))` }}
-                      >
-                        <FullFrameImage
-                          src={resolveFormulaImage(detFormula)}
-                          alt={isAr ? detFormula.name_ar : detFormula.name_en}
-                          fit="contain"
-                          loading="eager"
-                          zoomable
-                          className="absolute inset-0 h-full w-full !bg-white"
-                          imgClassName="p-1.5"
-                        />
-                      </div>
-                      <label
-                        className="no-print cursor-pointer inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold transition-colors hover:bg-white/5"
-                        style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)', background: 'var(--bg-surface)' }}
-                      >
-                        <Icon3D name="upload" size="xs" glow={false} />
-                        <span>{uploadingImg ? (isAr ? 'جاري الرفع...' : 'Uploading...') : (isAr ? 'تغيير الصورة' : 'Change photo')}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          disabled={uploadingImg}
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) handleFormulaImageUpload(detFormula.id, f);
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
+                <div className="flex flex-col sm:flex-row items-stretch gap-5 sm:gap-6">
+                  {/* Start Column: Portrait White-Studio Packshot + Upload */}
+                  <div className="flex flex-col items-center gap-2 w-36 sm:w-40 md:w-44 mx-auto sm:mx-0 shrink-0">
+                    <div
+                      className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden border shadow-sm bg-white p-1.5"
+                      style={{
+                        borderColor: isLightTheme
+                          ? '#ebe2d8'
+                          : `color-mix(in srgb, ${activeAccent} 45%, var(--border-subtle))`,
+                      }}
+                    >
+                      <FullFrameImage
+                        src={resolveFormulaImage(detFormula)}
+                        alt={isAr ? detFormula.name_ar : detFormula.name_en}
+                        fit="contain"
+                        loading="eager"
+                        zoomable
+                        className="absolute inset-0 h-full w-full !bg-white"
+                        imgClassName="p-1.5"
+                      />
                     </div>
+                    <label
+                      className="no-print cursor-pointer inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition-colors hover:brightness-95"
+                      style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)', background: 'var(--bg-surface)' }}
+                    >
+                      <Icon3D name="upload" size="xs" glow={false} />
+                      <span>{uploadingImg ? (isAr ? 'جاري الرفع...' : 'Uploading...') : (isAr ? 'تغيير الصورة' : 'Change photo')}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingImg}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleFormulaImageUpload(detFormula.id, f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
 
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                  {/* End Column: Full-Width Identity Stack + Baseline Meta Strip */}
+                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-4 text-center sm:text-start">
+                    <div className="space-y-2.5 min-w-0">
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                         {!activeWorld && <DeptBadge department={detFormula.department} />}
                         <span
                           className="font-num inline-flex items-center rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
@@ -2044,61 +2050,64 @@ export function FormulationsView() {
                         <StatusBadge status={detFormula.status} />
                       </div>
 
-                      <div>
-                        <h1 className="text-xl sm:text-2xl lg:text-[27px] font-extrabold tracking-tight leading-snug">
+                      <div className="space-y-1">
+                        <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold tracking-tight leading-snug break-words">
                           {isAr ? detFormula.name_ar : detFormula.name_en}
                         </h1>
                         {isAr && detFormula.name_en && (
-                          <p dir="ltr" className="text-xs font-medium mt-0.5 text-end sm:text-start" style={{ color: 'var(--text-muted)' }}>
-                            {detFormula.name_en}
+                          <p
+                            className="text-xs sm:text-[13px] italic font-serif font-medium break-words"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            <bdi dir="ltr">{detFormula.name_en}</bdi>
                           </p>
                         )}
                       </div>
 
                       {detFormula.description && (
-                        <p className="text-xs sm:text-[13px] leading-relaxed max-w-3xl" style={{ color: 'var(--text-secondary)' }}>
+                        <p className="text-xs sm:text-[13.5px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                           {detFormula.description}
                         </p>
                       )}
                     </div>
-                  </div>
 
-                  {/* Quick Baseline Meta Strip — Solid Opaque Slate-Surface */}
-                  <div
-                    className="grid grid-cols-3 rounded-2xl border overflow-hidden shrink-0 lg:min-w-[290px]"
-                    style={{
-                      background: 'var(--bg-surface)',
-                      borderColor: 'var(--border-medium)',
-                    }}
-                  >
-                    <div className="px-3.5 py-3 text-center space-y-0.5">
-                      <div className="font-num text-base font-black" style={{ color: 'var(--text-primary)' }}>
-                        {fmtNum(detFormula.base_batch_size_kg, 0)}
-                      </div>
-                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {isAr ? 'الدفعة الأساسية (كجم)' : 'Base (kg)'}
-                      </div>
-                    </div>
+                    {/* Quick Baseline Meta Strip — Balanced along the bottom of the portrait photo */}
                     <div
-                      className="px-3.5 py-3 text-center space-y-0.5"
-                      style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
+                      className="grid grid-cols-3 rounded-2xl border overflow-hidden w-full max-w-xl mx-auto sm:mx-0"
+                      style={{
+                        background: 'var(--bg-surface)',
+                        borderColor: 'var(--border-medium)',
+                      }}
                     >
-                      <div className="font-num text-base font-black" style={{ color: 'var(--text-primary)' }}>
-                        {detScaled.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl).toFixed(3) : '—'}
+                      <div className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-center space-y-0.5">
+                        <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
+                          {fmtNum(detFormula.base_batch_size_kg, 0)}
+                        </div>
+                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'الدفعة الأساسية (كجم)' : 'Base (kg)'}
+                        </div>
                       </div>
-                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {isAr ? 'الكثافة (جم/مل)' : 'Density'}
+                      <div
+                        className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-center space-y-0.5"
+                        style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
+                      >
+                        <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
+                          {detScaled.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl).toFixed(3) : '—'}
+                        </div>
+                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'الكثافة (جم/مل)' : 'Density'}
+                        </div>
                       </div>
-                    </div>
-                    <div
-                      className="px-3.5 py-3 text-center space-y-0.5"
-                      style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
-                    >
-                      <div className="font-num text-base font-black" style={{ color: 'var(--text-primary)' }}>
-                        {fmtNum(detScaled.ingredients.length, 0)}
-                      </div>
-                      <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {isAr ? 'عدد المكونات' : 'Materials'}
+                      <div
+                        className="px-2.5 sm:px-4 py-2.5 sm:py-3 text-center space-y-0.5"
+                        style={{ borderInlineStart: '1px solid var(--border-subtle)' }}
+                      >
+                        <div className="font-num text-base sm:text-lg font-black leading-tight" style={{ color: 'var(--text-primary)' }}>
+                          {fmtNum(detScaled.ingredients.length, 0)}
+                        </div>
+                        <div className="text-[10px] sm:text-[11px] font-bold leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {isAr ? 'عدد المكونات' : 'Materials'}
+                        </div>
                       </div>
                     </div>
                   </div>
