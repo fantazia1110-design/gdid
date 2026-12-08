@@ -12,7 +12,7 @@ import {
   Tooltip,
 } from 'recharts';
 import { useApp } from '../AppContext';
-import { DeptBadge, FullFrameImage, KpiCard, SectionFilterBar, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge, matchesAnyField } from '../ui';
+import { DeptBadge, FullFrameImage, KpiCard, SegmentedTabs, SkeletonGrid, SpotlightCard, StatusBadge, CurrencyBadge } from '../ui';
 import { Icon3D, type Icon3DName } from '../Icons3D';
 import { WORLD_MAP, getWorldTitle } from '@/lib/worlds';
 import { assetUrl } from '@/lib/static-preview';
@@ -150,13 +150,32 @@ export function DashboardView() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
-  const [pulseQuery, setPulseQuery] = useState('');
   const [pulsePanel, setPulsePanel] = useState<'all' | 'orders' | 'alerts' | 'invoices'>('all');
+  const [viewMode, setViewMode] = useState<'detailed' | 'simple'>('detailed');
   const [chartView, setChartView] = useState<'rev_profit' | 'rev_cogs'>('rev_profit');
   const [mixMetric, setMixMetric] = useState<'revenue' | 'profit'>('revenue');
   const [hoveredDept, setHoveredDept] = useState<string | null>(null);
 
   const isAr = locale === 'ar';
+  const isFr = locale === 'fr';
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('bravo_dashboard_mode');
+      if (saved === 'simple' || saved === 'detailed') setViewMode(saved);
+    } catch {
+      /* ignore storage errors */
+    }
+  }, []);
+
+  const handleViewModeChange = (next: 'detailed' | 'simple') => {
+    setViewMode(next);
+    try {
+      window.localStorage.setItem('bravo_dashboard_mode', next);
+    } catch {
+      /* ignore storage errors */
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -375,13 +394,13 @@ export function DashboardView() {
   const displayName = (user?.fullName || '').split('—')[0].trim();
 
   return (
-    <div className="space-y-6">
-      {/* Executive Dashboard Banner — Harmonized Day (Porcelain) & Night (Obsidian Atelier) Palette */}
+    <div className="space-y-4 sm:space-y-5">
+      {/* Compact Executive Dashboard Banner — Harmonized Day (Porcelain) & Night (Obsidian Atelier) Palette */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className={`relative overflow-hidden rounded-[22px] border p-4 sm:p-6 ${isLight ? '' : 'bravo-dark-surface'}`}
+        className={`relative overflow-hidden rounded-[22px] border p-3.5 sm:p-4 lg:p-5 ${isLight ? '' : 'bravo-dark-surface'}`}
         style={
           isLight
             ? {
@@ -431,136 +450,198 @@ export function DashboardView() {
           }}
         />
 
-        {/* Responsive 2-Column Editorial Hero: Identity on Start + Full-Bleed Responsive Studio Photo Window on End */}
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch gap-4 lg:gap-6">
-          <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center gap-3.5 min-w-0">
-            {/* Top: Clear Section & World Identity */}
-            <div className="flex items-center gap-3.5 max-w-xl">
-              <span
-                className="bravo-icon-tile-3d h-12 w-12 rounded-2xl border-white/30"
-                style={{
-                  background: worldCfg
-                    ? worldCfg.gradient
-                    : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
-                  borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
-                  boxShadow: isLight
-                    ? `0 8px 18px -10px ${worldCfg ? worldCfg.hex : 'var(--accent)'}`
-                    : worldCfg
-                      ? `0 8px 24px -10px ${worldCfg.glow}`
-                      : undefined,
-                }}
-              >
-                <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} size="xl" />
-              </span>
-              <div className="leading-tight min-w-0">
-                <div
-                  className="text-[11.5px] font-extrabold"
-                  style={{
-                    color: isLight
-                      ? (worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)')
-                      : (worldCfg ? worldCfg.hexBright : '#fde68a'),
-                  }}
-                >
-                  {worldCfg
-                    ? isAr
-                      ? worldCfg.nameAr
-                      : worldCfg.nameEn
-                    : isAr
-                      ? 'القسم الحالي'
-                      : 'Current Section'}
-                </div>
-                <div
-                  className="text-base sm:text-xl font-extrabold truncate"
-                  style={{ color: isLight ? '#060b16' : '#ffffff' }}
-                >
-                  {worldCfg
-                    ? isAr
-                      ? `لوحة قيادة ${worldCfg.shortAr}`
-                      : `${worldCfg.shortEn} Dashboard`
-                    : isAr
-                      ? 'لوحة القيادة التنفيذية'
-                      : 'Executive Dashboard'}
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom: Clean User, Role/Permission & Company Strip */}
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="space-y-1">
-                <h1
-                  className="text-xl sm:text-[27px] font-black leading-snug"
-                  style={{
-                    color: isLight ? '#020617' : '#ffffff',
-                    textShadow: isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.35)',
-                  }}
-                >
-                  {isAr ? `أهلاً، ${displayName}` : `Welcome, ${displayName}`}
-                </h1>
-                <p
-                  className="text-xs sm:text-[13.5px] flex items-center gap-1.5 font-bold"
-                  style={{ color: isLight ? '#334155' : '#e2e8f0' }}
-                >
-                  <Icon3D name="building" size="sm" />
-                  <span className="truncate">{user?.companyName}</span>
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px]">
+        {/* Responsive Compact 2-Column Editorial Hero: Identity + Quick Actions on Start + Slim Studio Photo Window on End */}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch gap-3.5 lg:gap-5">
+          <div className="lg:col-span-8 xl:col-span-8 flex flex-col justify-between gap-3 min-w-0">
+            {/* Top Row: Section Identity + Simple/Detailed Mode Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <span
-                  className="inline-flex items-center gap-2 rounded-xl border px-3.5 py-1.5 font-extrabold text-white shadow-sm"
-                  style={
-                    isLight
-                      ? {
-                          background: worldCfg
-                            ? worldCfg.gradient
-                            : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
-                          borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
-                          color: '#ffffff',
-                        }
-                      : {
-                          background: 'var(--bg-elevated)',
-                          borderColor: worldCfg
-                            ? `color-mix(in srgb, ${worldCfg.hexBright} 44%, var(--border-medium))`
-                            : 'var(--border-medium)',
-                          color: '#ffffff',
-                        }
-                  }
+                  className="bravo-icon-tile-3d h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl border-white/30"
+                  style={{
+                    background: worldCfg
+                      ? worldCfg.gradient
+                      : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                    borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
+                    boxShadow: isLight
+                      ? `0 6px 14px -8px ${worldCfg ? worldCfg.hex : 'var(--accent)'}`
+                      : worldCfg
+                        ? `0 6px 20px -8px ${worldCfg.glow}`
+                        : undefined,
+                  }}
                 >
-                  <Icon3D name="user_role" size="sm" glow={false} />
-                  <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
-                  <span className="h-3 w-px bg-white/35" />
-                  <span
-                    className="font-bold"
+                  <Icon3D name={worldCfg ? worldCfg.icon : 'dashboard'} size="lg" />
+                </span>
+                <div className="leading-tight min-w-0">
+                  <div
+                    className="text-[10.5px] font-extrabold truncate"
                     style={{
                       color: isLight
-                        ? 'rgba(255, 255, 255, 0.96)'
+                        ? (worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)')
                         : (worldCfg ? worldCfg.hexBright : '#fde68a'),
                     }}
                   >
-                    {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
-                  </span>
-                </span>
+                    {worldCfg
+                      ? isAr
+                        ? worldCfg.nameAr
+                        : worldCfg.nameEn
+                      : isAr
+                        ? 'لوحة القيادة التنفيذية'
+                        : isFr
+                          ? 'Tableau de bord'
+                          : 'Executive Dashboard'}
+                  </div>
+                  <h1
+                    className="text-base sm:text-xl lg:text-[22px] font-black leading-snug truncate"
+                    style={{
+                      color: isLight ? '#020617' : '#ffffff',
+                      textShadow: isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.35)',
+                    }}
+                  >
+                    {isAr ? `أهلاً، ${displayName}` : isFr ? `Bonjour, ${displayName}` : `Welcome, ${displayName}`}
+                  </h1>
+                </div>
               </div>
+
+              {/* Simple / Detailed Dashboard Mode Toggle (default: detailed) */}
+              <SegmentedTabs
+                layoutId="dash-view-mode"
+                size="sm"
+                value={viewMode}
+                onChange={(v) => handleViewModeChange(v as 'detailed' | 'simple')}
+                options={[
+                  {
+                    id: 'detailed',
+                    label: isAr ? 'مفصّل' : isFr ? 'Détaillé' : 'Detailed',
+                    icon: <Icon3D name="grid" className="h-3.5 w-3.5" glow={false} />,
+                  },
+                  {
+                    id: 'simple',
+                    label: isAr ? 'مبسّط' : isFr ? 'Simple' : 'Simple',
+                    icon: <Icon3D name="sparkles" className="h-3.5 w-3.5" glow={false} />,
+                  },
+                ]}
+              />
+            </div>
+
+            {/* Middle: Inline Company & Role Badge Strip */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
+              <span
+                className="inline-flex items-center gap-1.5 font-bold min-w-0"
+                style={{ color: isLight ? '#334155' : '#e2e8f0' }}
+              >
+                <Icon3D name="building" size="xs" />
+                <span className="truncate">{user?.companyName}</span>
+              </span>
+              <span className="h-3 w-px opacity-30 hidden sm:inline-block" style={{ background: isLight ? '#0f172a' : '#ffffff' }} />
+              <span
+                className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white shadow-xs"
+                style={
+                  isLight
+                    ? {
+                        background: worldCfg
+                          ? worldCfg.gradient
+                          : 'linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%)',
+                        borderColor: worldCfg ? worldCfg.hexDeep : 'var(--accent-deep)',
+                        color: '#ffffff',
+                      }
+                    : {
+                        background: 'var(--bg-elevated)',
+                        borderColor: worldCfg
+                          ? `color-mix(in srgb, ${worldCfg.hexBright} 44%, var(--border-medium))`
+                          : 'var(--border-medium)',
+                        color: '#ffffff',
+                      }
+                }
+              >
+                <Icon3D name="user_role" size="xs" glow={false} />
+                <span>{isAr ? roleInfo.ar : roleInfo.en}</span>
+                <span className="hidden sm:inline h-2.5 w-px bg-white/35" />
+                <span
+                  className="hidden sm:inline font-bold"
+                  style={{
+                    color: isLight
+                      ? 'rgba(255, 255, 255, 0.96)'
+                      : (worldCfg ? worldCfg.hexBright : '#fde68a'),
+                  }}
+                >
+                  {isAr ? roleInfo.scopeAr : roleInfo.scopeEn}
+                </span>
+              </span>
+            </div>
+
+            {/* Bottom: 4 High-Frequency Quick Action Shortcuts (2x2 on phones, inline row on desktop) */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
+              {(
+                [
+                  {
+                    id: 'pos' as const,
+                    label: isAr ? 'نقطة البيع' : isFr ? 'Caisse POS' : 'Open POS',
+                    icon: 'pos' as Icon3DName,
+                    grad: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                    border: 'rgba(16, 185, 129, 0.55)',
+                  },
+                  {
+                    id: 'sales' as const,
+                    label: isAr ? 'فاتورة مبيعات' : isFr ? 'Vente' : 'Sales Invoice',
+                    icon: 'sales' as Icon3DName,
+                    grad: worldCfg
+                      ? `linear-gradient(135deg, color-mix(in srgb, ${worldCfg.hex} 72%, #020617) 0%, ${worldCfg.hexDeep} 100%)`
+                      : 'linear-gradient(135deg, #d97706 0%, #92400e 100%)',
+                    border: worldCfg
+                      ? `color-mix(in srgb, ${worldCfg.hexBright} 50%, transparent)`
+                      : 'rgba(251, 191, 36, 0.55)',
+                  },
+                  {
+                    id: 'manufacturing' as const,
+                    label: isAr ? 'أمر تصنيع' : isFr ? 'Production' : 'Work Order',
+                    icon: 'manufacturing' as Icon3DName,
+                    grad: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                    border: 'rgba(56, 189, 248, 0.5)',
+                  },
+                  {
+                    id: 'formulations' as const,
+                    label: isAr ? 'التركيبات' : isFr ? 'Formules' : 'Formulations',
+                    icon: 'formulations' as Icon3DName,
+                    grad: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
+                    border: 'rgba(167, 139, 250, 0.5)',
+                  },
+                ]
+              ).map((act) => (
+                <button
+                  key={act.id}
+                  type="button"
+                  onClick={() => setActiveSection(act.id)}
+                  className="inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-xl border px-2.5 sm:px-3 py-2 sm:py-1.5 text-[11px] sm:text-[11.5px] font-extrabold text-white shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] cursor-pointer min-w-0"
+                  style={{
+                    background: act.grad,
+                    borderColor: act.border,
+                  }}
+                >
+                  <Icon3D name={act.icon} className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" glow={false} />
+                  <span className="truncate">{act.label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Full-Bleed Responsive Studio Photo Window — fills entire column width & height across all viewports */}
-          <div className="lg:col-span-5 xl:col-span-5 w-full flex">
+          {/* Slim Responsive Studio Photo Window — compact height so KPIs appear immediately */}
+          <div className="lg:col-span-4 xl:col-span-4 w-full flex">
             <div
-              className="relative w-full aspect-[16/9] lg:aspect-auto lg:min-h-[225px] xl:min-h-[250px] lg:h-full rounded-2xl overflow-hidden border-2"
+              className="relative w-full h-[112px] sm:h-[136px] lg:h-full lg:min-h-[146px] lg:max-h-[186px] rounded-2xl overflow-hidden border-2"
               style={{
                 borderColor: isLight
                   ? (worldCfg ? `color-mix(in srgb, ${worldCfg.hex} 58%, #cbd5e1)` : '#cbd5e1')
                   : (worldCfg ? `color-mix(in srgb, ${worldCfg.hexBright} 48%, rgba(255,255,255,0.2))` : 'rgba(252,211,77,0.35)'),
                 boxShadow: isLight
-                  ? '0 14px 28px -14px rgba(15, 23, 42, 0.28)'
-                  : '0 18px 40px -16px rgba(0, 0, 0, 0.85)',
+                  ? '0 10px 22px -14px rgba(15, 23, 42, 0.25)'
+                  : '0 14px 32px -16px rgba(0, 0, 0, 0.8)',
               }}
             >
               <FullFrameImage
                 src={worldCfg ? worldCfg.img : '/images/hero-lab.png'}
                 alt={worldCfg ? (isAr ? worldCfg.nameAr : worldCfg.worldTitleEn) : 'BRAVO Industrial Chemistry & Perfumery Laboratory'}
-                objectPosition="center 58%"
+                objectPosition="center 55%"
                 loading="eager"
                 zoomable
                 className="absolute inset-0 h-full w-full"
@@ -655,138 +736,83 @@ export function DashboardView() {
             />
           </div>
 
-          {/* 3 Tall Luminous Studio Division Gallery Cards (shown only in unfiltered view) */}
-          {!activeWorld && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between px-0.5">
-              <div>
-                <h2 className="text-sm font-extrabold tracking-tight">
-                  {isAr ? 'الأقسام الصناعية الرئيسية' : 'Industrial Atelier Divisions'}
-                </h2>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {isAr
-                    ? 'اختر أي قسم للانتقال مباشرة إلى تركيباته المعتمدة ومحرّك التكبير'
-                    : 'Click any division to jump directly to its filtered formulations'}
-                </p>
-              </div>
+          {/* 3 Compact Division Quick-Entry Cards (unfiltered view, no duplicate sales/profit figures) */}
+          {!activeWorld && viewMode === 'detailed' && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h2 className="text-xs sm:text-sm font-extrabold tracking-tight">
+                {isAr ? 'دخول سريع لتركيبات الأقسام' : isFr ? 'Accès rapide aux divisions' : 'Quick Division Access'}
+              </h2>
               <button
                 type="button"
                 onClick={() => openDivision('all')}
-                className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                className="bravo-btn bravo-btn-ghost rounded-xl px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
               >
-                <span>{isAr ? 'كل التركيبات' : 'All formulas'}</span>
+                <span>{isAr ? 'كل التركيبات' : isFr ? 'Toutes' : 'All formulas'}</span>
                 <Icon3D name="arrow_go" size="xs" glow={false} />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {DEPT_META.map((d, i) => {
-                const stat = data.salesByDept.find((s) => s.department === d.code);
-                const rev = stat?.revenue ?? 0;
-                const prof = stat?.profit ?? 0;
-                const mgn = rev > 0 ? Math.round((prof / rev) * 100) : 0;
-                return (
-                  <motion.button
-                    key={d.code}
-                    type="button"
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 + i * 0.07, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                    onClick={() => openDivision(d.code)}
-                    className={`group relative flex flex-col rounded-[20px] overflow-hidden text-start border transition-all duration-300 hover:-translate-y-1 cursor-pointer ${isLight ? '' : 'bravo-dark-surface'}`}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+              {DEPT_META.map((d, i) => (
+                <motion.button
+                  key={d.code}
+                  type="button"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.05 + i * 0.04, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={() => openDivision(d.code)}
+                  className={`group relative flex items-center gap-3 rounded-2xl border p-2.5 text-start transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${isLight ? '' : 'bravo-dark-surface'}`}
+                  style={{
+                    background: isLight ? '#ffffff' : 'var(--bg-surface)',
+                    borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
+                    boxShadow: isLight
+                      ? '0 4px 14px -8px rgba(15, 23, 42, 0.14)'
+                      : '0 10px 26px -16px rgba(0, 0, 0, 0.65)',
+                  }}
+                >
+                  <span
+                    className="absolute inset-y-2.5 start-0 w-[3px] rounded-e-full transition-opacity opacity-80 group-hover:opacity-100"
+                    style={{ background: isLight ? d.hexLight : d.hex }}
+                  />
+                  <div
+                    className="relative h-12 w-[74px] sm:h-14 sm:w-[84px] shrink-0 rounded-xl overflow-hidden border ms-1"
+                    style={{ borderColor: isLight ? `color-mix(in srgb, ${d.hexLight} 38%, #cbd5e1)` : `color-mix(in srgb, ${d.hex} 42%, transparent)` }}
+                  >
+                    <FullFrameImage
+                      src={d.img}
+                      alt={isAr ? d.titleAr : d.titleEn}
+                      className="absolute inset-0 h-full w-full"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} size="xs" glow={false} />
+                      <span className="text-xs sm:text-[13px] font-extrabold truncate" style={{ color: isLight ? '#020617' : '#ffffff' }}>
+                        {isAr ? d.titleAr : d.titleEn}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] font-semibold truncate" style={{ color: isLight ? d.hexLight : d.hex }}>
+                      {isAr ? d.tagAr : d.tagEn}
+                    </p>
+                  </div>
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-transform duration-200 group-hover:scale-110"
                     style={{
-                      background: isLight ? '#ffffff' : 'var(--bg-surface)',
+                      background: isLight ? '#f1f5f9' : 'var(--bg-elevated)',
                       borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
-                      boxShadow: isLight
-                        ? '0 10px 26px -14px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06)'
-                        : '0 20px 44px -22px rgba(0, 0, 0, 0.75)',
                     }}
                   >
-                    {/* Hover Accent Glow Rim */}
-                    <div
-                      className="pointer-events-none absolute inset-0 z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-[20px]"
-                      style={{ boxShadow: `inset 0 0 0 2px ${isLight ? d.hexLight : d.hex}` }}
-                    />
-
-                    {/* Full-Bleed Responsive Studio Photo Stage */}
-                    <div className="relative aspect-[16/9] w-full overflow-hidden border-b" style={{ borderColor: isLight ? '#cbd5e1' : 'var(--border-subtle)' }}>
-                      <FullFrameImage
-                        src={d.img}
-                        alt={isAr ? d.titleAr : d.titleEn}
-                        className="absolute inset-0 h-full w-full"
-                      />
-                      <div
-                        className="pointer-events-none absolute inset-x-0 top-0 h-14 z-10"
-                        style={{
-                          background: 'linear-gradient(180deg, rgba(5,7,12,0.52) 0%, rgba(5,7,12,0) 100%)',
-                        }}
-                      />
-                      {/* Top Bar */}
-                      <div className="absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2">
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-white border border-white/25 shadow-md"
-                          style={{ background: `linear-gradient(135deg, ${d.hexLight} 0%, color-mix(in srgb, ${d.hexLight} 65%, #020617) 100%)` }}
-                        >
-                          <Icon3D name={d.code as 'perfumes' | 'cosmetics' | 'detergents'} size="sm" glow={false} />
-                          {isAr ? d.titleAr : d.titleEn}
-                        </span>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 border border-white/30 text-white transition-transform duration-300 group-hover:scale-110 shadow-md">
-                          <Icon3D name="arrow_go" size="sm" glow={false} />
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Clean Bottom Dock BELOW the full uncropped photo — Harmonized Day & Night */}
-                    <div
-                      className="relative z-10 p-4 space-y-2.5 flex-1 flex flex-col justify-between"
-                      style={{
-                        background: isLight
-                          ? 'linear-gradient(180deg, #ffffff 0%, #f5f8fc 100%)'
-                          : 'linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-base) 100%)',
-                      }}
-                    >
-                      <div>
-                        <div className="text-[10.5px] font-extrabold" style={{ color: isLight ? d.hexLight : d.hex }}>
-                          {isAr ? d.tagAr : d.tagEn}
-                        </div>
-                        <p
-                          className="text-xs font-semibold line-clamp-1 mt-0.5"
-                          style={{ color: isLight ? '#1e293b' : '#e2e8f0' }}
-                        >
-                          {isAr ? d.descAr : d.descEn}
-                        </p>
-                      </div>
-                      <div
-                        className="grid grid-cols-3 gap-2 rounded-xl border px-3 py-2 text-[10.5px]"
-                        style={{
-                          background: isLight ? '#edf2f7' : 'var(--bg-elevated)',
-                          borderColor: isLight ? '#cbd5e1' : 'var(--border-medium)',
-                        }}
-                      >
-                        <div>
-                          <div className="text-[9.5px] font-bold" style={{ color: isLight ? '#475569' : '#cbd5e1' }}>{isAr ? 'المبيعات' : 'Sales'}</div>
-                          <div className="font-num font-extrabold truncate" style={{ color: isLight ? '#020617' : '#ffffff' }}>{fmtMoney(rev)}</div>
-                        </div>
-                        <div>
-                          <div className="text-[9.5px] font-bold" style={{ color: isLight ? '#475569' : '#cbd5e1' }}>{isAr ? 'الربح' : 'Profit'}</div>
-                          <div className="font-num font-extrabold truncate" style={{ color: isLight ? '#047857' : '#6ee7b7' }}>{fmtMoney(prof)}</div>
-                        </div>
-                        <div className="text-end">
-                          <div className="text-[9.5px] font-bold" style={{ color: isLight ? '#475569' : '#cbd5e1' }}>{isAr ? 'الهامش' : 'Margin'}</div>
-                          <div className="font-num font-extrabold" style={{ color: isLight ? d.hexLight : d.hex }}>
-                            {mgn}%
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.button>
-                );
-              })}
+                    <Icon3D name="arrow_go" size="xs" glow={false} />
+                  </span>
+                </motion.button>
+              ))}
             </div>
           </div>
           )}
 
-          {/* Analytics Bento Row: Interactive Area Chart + Luxury Division Mix & License */}
+          {/* Analytics Bento Row (shown in Detailed mode — Donut card kept intact) */}
+          {viewMode === 'detailed' && (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             <SpotlightCard className="p-5 sm:p-6 xl:col-span-7 flex flex-col">
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
@@ -1383,50 +1409,79 @@ export function DashboardView() {
               </div>
             </SpotlightCard>
           </div>
+          )}
 
-          {/* Operational Pulse Search & Filter Bar */}
-          <SectionFilterBar
-            query={pulseQuery}
-            onQueryChange={setPulseQuery}
-            placeholder={
-              isAr
-                ? 'فلتر سريع في لوحة القيادة: ابحث في أوامر التصنيع، تنبيهات النواقص والصلاحية، أو آخر الفواتير...'
-                : 'Quick dashboard filter: search manufacturing orders, stock/expiry alerts, or recent invoices...'
-            }
-            totalCount={
-              data.activeOrders.length +
-              data.lowStockItems.length +
-              data.expiryAlerts.length +
-              data.recentInvoices.length
-            }
-            filteredCount={
-              (pulsePanel === 'all' || pulsePanel === 'orders'
-                ? data.activeOrders.filter((mo) => matchesAnyField([mo.order_no, mo.formula_name_ar, mo.department, mo.status], pulseQuery)).length
-                : 0) +
-              (pulsePanel === 'all' || pulsePanel === 'alerts'
-                ? data.lowStockItems.filter((it) => matchesAnyField([it.code, it.name_ar, it.department, it.uom_code], pulseQuery)).length +
-                  data.expiryAlerts.filter((ex) => matchesAnyField([ex.lot_number, ex.name_ar, ex.code, ex.expiry_date], pulseQuery)).length
-                : 0) +
-              (pulsePanel === 'all' || pulsePanel === 'invoices'
-                ? data.recentInvoices.filter((inv) => matchesAnyField([inv.invoice_no, inv.partner_name, inv.status, inv.total], pulseQuery)).length
-                : 0)
-            }
-            countLabel={isAr ? 'عنصر' : 'items'}
-            filters={[
-              {
-                id: 'dash-pulse-panel',
-                label: isAr ? 'اللوحة' : 'Panel',
-                value: pulsePanel,
-                onChange: (v) => setPulsePanel(v as typeof pulsePanel),
-                options: [
-                  { value: 'all', label: isAr ? 'كل اللوحات (3)' : 'All panels (3)' },
-                  { value: 'orders', label: isAr ? 'خط التصنيع والأوامر' : 'Manufacturing' },
-                  { value: 'alerts', label: isAr ? 'النواقص والصلاحية' : 'Stock & Expiry' },
-                  { value: 'invoices', label: isAr ? 'أحدث الفواتير' : 'Recent Invoices' },
-                ],
-              },
-            ]}
-          />
+          {viewMode === 'simple' && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => handleViewModeChange('detailed')}
+                className="bravo-btn bravo-btn-ghost rounded-xl px-3.5 py-1.5 text-[11.5px] font-extrabold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Icon3D name="pie" className="h-3.5 w-3.5" glow={false} />
+                <span>
+                  {isAr
+                    ? 'إظهار الرسوم البيانية والتحليلات (الوضع المفصّل)'
+                    : isFr
+                      ? 'Afficher les graphiques et analyses (mode détaillé)'
+                      : 'Show charts & analytics (Detailed view)'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Clean Operational Pulse Tabs (replaces bulky search bar on the Dashboard) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 px-0.5">
+            <div>
+              <h2 className="text-xs sm:text-sm font-extrabold tracking-tight">
+                {isAr ? 'آخر العمليات والتنبيهات' : isFr ? 'Activité récente et alertes' : 'Recent Activity & Alerts'}
+              </h2>
+              <p className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                {isAr
+                  ? 'اختر تبويبًا للتركيز أو اضغط «عرض الكل» لفتح القسم الكامل'
+                  : isFr
+                    ? 'Choisissez un onglet ou cliquez sur « Voir tout » pour ouvrir le module'
+                    : 'Pick a tab to focus, or click View all to open the full module'}
+              </p>
+            </div>
+            <SegmentedTabs
+              layoutId="dash-pulse-tabs"
+              size="sm"
+              value={pulsePanel}
+              onChange={(v) => setPulsePanel(v as typeof pulsePanel)}
+              options={[
+                {
+                  id: 'all',
+                  label: isAr ? 'الكل' : isFr ? 'Tout' : 'All',
+                  count:
+                    data.activeOrders.length +
+                    data.lowStockItems.length +
+                    data.expiryAlerts.length +
+                    data.recentInvoices.length,
+                },
+                {
+                  id: 'orders',
+                  label: isAr ? 'التصنيع' : isFr ? 'Production' : 'Orders',
+                  icon: <Icon3D name="manufacturing" className="h-3.5 w-3.5" glow={false} />,
+                  count: data.activeOrders.length,
+                  color: '#0284c7',
+                },
+                {
+                  id: 'alerts',
+                  label: isAr ? 'التنبيهات' : isFr ? 'Alertes' : 'Alerts',
+                  icon: <Icon3D name="alert" className="h-3.5 w-3.5" glow={false} />,
+                  count: data.lowStockItems.length + data.expiryAlerts.length,
+                  color: '#d97706',
+                },
+                {
+                  id: 'invoices',
+                  label: isAr ? 'الفواتير' : isFr ? 'Factures' : 'Invoices',
+                  icon: <Icon3D name="sales" className="h-3.5 w-3.5" glow={false} />,
+                  count: data.recentInvoices.length,
+                },
+              ]}
+            />
+          </div>
 
           {/* Operational Pulse Feed (3 Harmonized Executive Columns) */}
           <div className={`grid grid-cols-1 gap-5 items-stretch ${pulsePanel === 'all' ? 'xl:grid-cols-3' : 'xl:grid-cols-1'}`}>
@@ -1449,12 +1504,14 @@ export function DashboardView() {
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold tracking-tight leading-snug truncate">
-                      {isAr ? 'خط التصنيع والأوامر' : 'Manufacturing Pipeline'}
+                      {isAr ? 'خط التصنيع والأوامر' : isFr ? 'Pipeline de production' : 'Manufacturing Pipeline'}
                     </h3>
-                    <p className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-[11px] mt-0.5 truncate font-num" style={{ color: 'var(--text-muted)' }}>
                       {isAr
-                        ? `${fmtNum(moStats.total, 0)} أوامر · ${fmtNum(moStats.totalKg, 0)} كجم`
-                        : `${fmtNum(moStats.total, 0)} orders · ${fmtNum(moStats.totalKg, 0)} kg`}
+                        ? `إجمالي الوزن: ${fmtNum(moStats.totalKg, 0)} ${fmtUnit('kg')}`
+                        : isFr
+                          ? `Poids total : ${fmtNum(moStats.totalKg, 0)} ${fmtUnit('kg')}`
+                          : `Total weight: ${fmtNum(moStats.totalKg, 0)} ${fmtUnit('kg')}`}
                     </p>
                   </div>
                 </div>
@@ -1512,8 +1569,7 @@ export function DashboardView() {
                     </p>
                   </div>
                 ) : (
-                  data.activeOrders
-                    .filter((mo) => matchesAnyField([mo.order_no, mo.formula_name_ar, mo.department, mo.status], pulseQuery))
+                  (pulsePanel === 'all' ? data.activeOrders.slice(0, 4) : data.activeOrders)
                     .map((mo, idx) => {
                     const isDone = mo.status === 'completed';
                     const pct = isDone
@@ -1574,7 +1630,13 @@ export function DashboardView() {
                           className="flex flex-wrap items-center justify-between gap-2 pt-2.5 ps-2 border-t"
                           style={{ borderColor: solidCardBorder }}
                         >
-                          {!worldCfg ? <DeptBadge department={mo.department} /> : <span className="text-[10px] font-bold" style={{ color: 'var(--text-secondary)' }}>أمر إنتاج</span>}
+                          {!worldCfg ? (
+                            <DeptBadge department={mo.department} />
+                          ) : (
+                            <span className="text-[10px] font-bold" style={{ color: 'var(--text-secondary)' }}>
+                              {isAr ? 'أمر إنتاج' : isFr ? 'Ordre prod.' : 'Production Order'}
+                            </span>
+                          )}
                           <div className="inline-flex items-center gap-1.5 font-num text-[10.5px] font-extrabold">
                             <span
                               className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5"
@@ -1585,7 +1647,7 @@ export function DashboardView() {
                               }}
                             >
                               <Icon3D name="scale" size="xs" glow={false} />
-                              <span>{fmtNum(mo.planned_weight_kg, 0)} kg</span>
+                              <span>{fmtNum(mo.planned_weight_kg, 0)} {fmtUnit('kg')}</span>
                             </span>
                             {mo.planned_units > 0 && (
                               <span
@@ -1631,6 +1693,24 @@ export function DashboardView() {
                     );
                   })
                 )}
+                {pulsePanel === 'all' && data.activeOrders.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setPulsePanel('orders')}
+                    className="w-full rounded-xl border border-dashed py-2 text-[11px] font-extrabold transition-colors hover:brightness-110 cursor-pointer"
+                    style={{
+                      borderColor: 'var(--border-medium)',
+                      color: 'var(--text-secondary)',
+                      background: 'var(--bg-elevated)',
+                    }}
+                  >
+                    {isAr
+                      ? `عرض ${fmtNum(data.activeOrders.length - 4, 0)} أوامر إضافية`
+                      : isFr
+                        ? `Voir ${fmtNum(data.activeOrders.length - 4, 0)} ordres de plus`
+                        : `Show ${fmtNum(data.activeOrders.length - 4, 0)} more orders`}
+                  </button>
+                )}
               </div>
             </SpotlightCard>
             )}
@@ -1654,12 +1734,14 @@ export function DashboardView() {
                   </span>
                   <div className="min-w-0">
                     <h3 className="text-sm font-extrabold tracking-tight leading-snug truncate">
-                      {isAr ? 'رادار النواقص والصلاحية' : 'Stock & Expiry Radar'}
+                      {isAr ? 'رادار النواقص والصلاحية' : isFr ? 'Alertes stock & péremption' : 'Stock & Expiry Radar'}
                     </h3>
-                    <p className="text-[11px] font-num mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                    <p className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
                       {isAr
-                        ? `${data.lowStockItems.length} نقص خامات · ${data.expiryAlerts.length} قرب صلاحية`
-                        : `${data.lowStockItems.length} low stock · ${data.expiryAlerts.length} expiring`}
+                        ? 'متابعة الحد الأدنى وتواريخ الصلاحية'
+                        : isFr
+                          ? 'Seuils minimums et lots FEFO'
+                          : 'Min-stock & expiry monitoring (FEFO)'}
                     </p>
                   </div>
                 </div>
@@ -1703,21 +1785,19 @@ export function DashboardView() {
               </div>
 
               {/* Separated Alert Zones */}
-              <div className="relative z-10 flex-1 space-y-3.5 max-h-[380px] overflow-y-auto pe-0.5">
+              <div className="relative z-10 flex-1 space-y-3.5">
                 {data.lowStockItems.length > 0 && (
                   <div className="space-y-2">
                     <div
-                      className="flex items-center justify-between text-[10px] font-extrabold px-1"
+                      className="flex items-center text-[10px] font-extrabold px-1"
                       style={{ color: isLight ? '#b45309' : '#fcd34d' }}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-1.5 w-1.5 rounded-full bg-amber-500 bravo-pulse-dot" />
-                        {isAr ? 'خامات دون الحد الأدنى' : 'Below minimum stock'}
+                        {isAr ? 'خامات دون الحد الأدنى' : isFr ? 'Sous le seuil minimum' : 'Below minimum stock'}
                       </span>
-                      <span className="font-num">{data.lowStockItems.length}</span>
                     </div>
-                    {data.lowStockItems
-                      .filter((it) => matchesAnyField([it.code, it.name_ar, it.department, it.uom_code], pulseQuery))
+                    {(pulsePanel === 'all' ? data.lowStockItems.slice(0, 3) : data.lowStockItems)
                       .map((it) => {
                       const avail = Number(it.available) || 0;
                       const min = Math.max(0.01, Number(it.min_stock) || 0);
@@ -1799,17 +1879,15 @@ export function DashboardView() {
                 {data.expiryAlerts.length > 0 && (
                   <div className="space-y-2">
                     <div
-                      className="flex items-center justify-between text-[10px] font-extrabold px-1"
+                      className="flex items-center text-[10px] font-extrabold px-1"
                       style={{ color: isLight ? '#be123c' : '#fda4af' }}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-500 bravo-pulse-dot" />
-                        {isAr ? 'تشغيلات تقترب من الانتهاء' : 'Expiring batches (FEFO)'}
+                        {isAr ? 'تشغيلات تقترب من الانتهاء' : isFr ? 'Lots proches de péremption' : 'Expiring batches (FEFO)'}
                       </span>
-                      <span className="font-num">{data.expiryAlerts.length}</span>
                     </div>
-                    {data.expiryAlerts
-                      .filter((ex) => matchesAnyField([ex.lot_number, ex.name_ar, ex.code, ex.expiry_date], pulseQuery))
+                    {(pulsePanel === 'all' ? data.expiryAlerts.slice(0, 3) : data.expiryAlerts)
                       .map((ex) => {
                       const dLeft = daysUntilExpiry(ex.expiry_date);
                       const dLabel =
@@ -1878,6 +1956,25 @@ export function DashboardView() {
                       );
                     })}
                   </div>
+                )}
+
+                {pulsePanel === 'all' && (data.lowStockItems.length > 3 || data.expiryAlerts.length > 3) && (
+                  <button
+                    type="button"
+                    onClick={() => setPulsePanel('alerts')}
+                    className="w-full rounded-xl border border-dashed py-2 text-[11px] font-extrabold transition-colors hover:brightness-110 cursor-pointer"
+                    style={{
+                      borderColor: 'var(--border-medium)',
+                      color: 'var(--text-secondary)',
+                      background: 'var(--bg-elevated)',
+                    }}
+                  >
+                    {isAr
+                      ? `عرض كل التنبيهات (${fmtNum(data.lowStockItems.length + data.expiryAlerts.length, 0)})`
+                      : isFr
+                        ? `Voir toutes les alertes (${fmtNum(data.lowStockItems.length + data.expiryAlerts.length, 0)})`
+                        : `Show all alerts (${fmtNum(data.lowStockItems.length + data.expiryAlerts.length, 0)})`}
+                  </button>
                 )}
 
                 {data.lowStockItems.length === 0 && data.expiryAlerts.length === 0 && (
@@ -1963,8 +2060,7 @@ export function DashboardView() {
                     </p>
                   </div>
                 ) : (
-                  data.recentInvoices
-                    .filter((inv) => matchesAnyField([inv.invoice_no, inv.partner_name, inv.status, inv.total], pulseQuery))
+                  (pulsePanel === 'all' ? data.recentInvoices.slice(0, 4) : data.recentInvoices)
                     .map((inv, idx) => {
                     const st = (inv.status || '').toLowerCase();
                     const isPaid = st === 'paid';
@@ -2041,6 +2137,24 @@ export function DashboardView() {
                       </motion.button>
                     );
                   })
+                )}
+                {pulsePanel === 'all' && data.recentInvoices.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setPulsePanel('invoices')}
+                    className="w-full rounded-xl border border-dashed py-2 text-[11px] font-extrabold transition-colors hover:brightness-110 cursor-pointer"
+                    style={{
+                      borderColor: 'var(--border-medium)',
+                      color: 'var(--text-secondary)',
+                      background: 'var(--bg-elevated)',
+                    }}
+                  >
+                    {isAr
+                      ? `عرض ${fmtNum(data.recentInvoices.length - 4, 0)} فواتير إضافية`
+                      : isFr
+                        ? `Voir ${fmtNum(data.recentInvoices.length - 4, 0)} factures de plus`
+                        : `Show ${fmtNum(data.recentInvoices.length - 4, 0)} more invoices`}
+                  </button>
                 )}
               </div>
             </SpotlightCard>
