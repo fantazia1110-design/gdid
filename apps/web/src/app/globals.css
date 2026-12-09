@@ -4952,3 +4952,33 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   .formula-comparison-card .formula-comparison-metrics > div { background: #fff !important; border-color: #64748b !important; box-shadow: none; }
   .formula-comparison-card .formula-comparison-metrics > div :is(div, span) { color: #111827 !important; }
 }
+
+/* Full-colour quality cards: each tier uses its own dashboard KPI gradient. */
+.formula-detail-sheet .formula-comparison-card[data-tier="vip"] {
+  background: var(--kpi-c2831a) !important;
+  border-color: #713f12 !important;
+  box-shadow: inset 0 1px 0 #ffffff80, 0 8px 20px #713f1240 !important;
+}
+.formula-detail-sheet .formula-comparison-card[data-tier="medium"] {
+  background: var(--kpi-0284c7) !important;
+  border-color: #075985 !important;
+  box-shadow: inset 0 1px 0 #ffffff80, 0 8px 20px #07598540 !important;
+}
+.formula-detail-sheet .formula-comparison-card[data-tier="economy"] {
+  background: var(--kpi-059669) !important;
+  border-color: #065f46 !important;
+  box-shadow: inset 0 1px 0 #ffffff80, 0 8px 20px #065f4640 !important;
+}
+.formula-detail-sheet .formula-comparison-card :is(.formula-comparison-name, .formula-comparison-notes) {
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px #00000070;
+}
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics { border-color: #ffffff80 !important; }
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div {
+  border-color: #ffffff80 !important;
+}
+.formula-detail-sheet .formula-comparison-card[data-selected="true"] { outline-color: #ffffff; box-shadow: 0 0 0 3px var(--tier-edge), inset 0 1px 0 #ffffff80 !important; }
+@media print {
+  .formula-detail-sheet .formula-comparison-card[data-tier] { background: #fff !important; box-shadow: none !important; }
+  .formula-detail-sheet .formula-comparison-card :is(.formula-comparison-name, .formula-comparison-notes) { color: #111827 !important; text-shadow: none; }
+}
