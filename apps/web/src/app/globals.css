@@ -4360,3 +4360,50 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 @media print {
   .formula-detail-sheet .formula-detail-materials { box-shadow: none !important; }
 }
+
+/* Formulations: solid surfaces and restrained dimensional accents, scoped to this section. */
+.formulations-section .formula-catalog-toolbar {
+  background: var(--bg-elevated) !important;
+  border-color: color-mix(in srgb, #7c3aed 30%, var(--border-medium)) !important;
+  box-shadow: 0 4px 16px color-mix(in srgb, #43216e 12%, transparent);
+}
+.formulations-section .formula-catalog-card {
+  border-color: color-mix(in srgb, #7c3aed 25%, var(--border-medium)) !important;
+  box-shadow: 0 5px 16px color-mix(in srgb, #43216e 12%, transparent) !important;
+}
+.formulations-section .formula-catalog-card:hover,
+.formulations-section .formula-catalog-card:focus-visible {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 10px 24px color-mix(in srgb, #5b21b6 22%, transparent) !important;
+}
+.formula-editor > div.rounded-2xl.border {
+  background: var(--formula-editor-surface) !important;
+  border-color: var(--formula-editor-border) !important;
+  box-shadow: 0 3px 12px color-mix(in srgb, #43216e 10%, transparent);
+}
+.formula-tier-icon,
+.bravo-select-option-icon:has(svg.bravo-icon-3d) {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 1px solid #e4d5f5;
+  border-radius: 9px;
+  background: #ffffff;
+}
+.formula-tier-icon svg.bravo-icon-3d,
+.bravo-select-option-icon svg.bravo-icon-3d { width: 22px; height: 22px; }
+.formula-detail-sheet .formula-detail-toolbar .bravo-btn-ghost:hover,
+.formula-detail-sheet .formula-detail-toolbar .bravo-btn-ghost:focus-visible {
+  border-color: #7c3aed !important;
+  box-shadow: 0 0 0 2px #ddd6fe;
+}
+.formula-detail-sheet .formula-detail-materials .bravo-table tbody tr:hover td {
+  background: color-mix(in srgb, #7c3aed 8%, var(--formula-surface));
+}
+@media (prefers-reduced-motion: reduce) {
+  .formulations-section .formula-catalog-card,
+  .formulations-section .formula-catalog-card img { transition: none; }
+}

@@ -1476,6 +1476,7 @@ export interface BravoSelectOption {
   disabled?: boolean;
   hint?: string;
   solidColor?: string;
+  icon?: React.ReactNode;
 }
 
 function flattenText(node: React.ReactNode): string {
@@ -1815,7 +1816,7 @@ export function BravoSelect({
         style={style}
       >
         <span className="inline-flex items-center gap-2 min-w-0 flex-1">
-          {prefixIcon && <span className="shrink-0 inline-flex items-center">{prefixIcon}</span>}
+          {(prefixIcon || selectedOpt?.icon) && <span className="bravo-select-option-icon shrink-0 inline-flex items-center justify-center">{prefixIcon || selectedOpt?.icon}</span>}
           <span
             className="whitespace-normal break-words leading-snug text-start"
             style={
@@ -1935,6 +1936,7 @@ export function BravoSelect({
                             opt.disabled ? 'opacity-40 cursor-not-allowed' : ''
                           }`}
                         >
+                          {opt.icon && <span className="bravo-select-option-icon shrink-0 inline-flex items-center justify-center">{opt.icon}</span>}
                           <span className="flex-1 min-w-0 flex flex-col gap-1 text-start">
                             <span className="whitespace-normal break-words leading-snug">{opt.label}</span>
                             {opt.hint && (

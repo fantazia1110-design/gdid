@@ -27,6 +27,8 @@ import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
 import { SECTION_THEMES } from '@/lib/section-themes';
 
 const FORMULA_IMG_VERSION = '2';
+const FORMULA_TIER_COLORS: Record<FormulationQualityTier, string> = { vip: '#92550b', medium: '#075d98', economy: '#08744f' };
+const FORMULA_TIER_ICONS = { vip: 'award', medium: 'star', economy: 'layers' } as const;
 
 const SEEDED_FORMULA_IMAGES: Record<string, string> = {
   'FM-DET-101': `/images/fm-det-101.jpg?v=${FORMULA_IMG_VERSION}`,
@@ -69,24 +71,24 @@ const BOUTIQUE_TIER_PILL: Record<
     en: 'VIP',
     lightBg: '#fdf2dc',
     lightText: '#7c4a03',
-    darkBg: 'rgba(245, 196, 81, 0.16)',
-    darkText: '#fde68a',
+    darkBg: '#92550b',
+    darkText: '#ffffff',
   },
   medium: {
     ar: 'قياسي',
     en: 'Standard',
     lightBg: '#e4eefc',
     lightText: '#1e3a8a',
-    darkBg: 'rgba(56, 189, 248, 0.15)',
-    darkText: '#bae6fd',
+    darkBg: '#075d98',
+    darkText: '#ffffff',
   },
   economy: {
     ar: 'تجاري',
     en: 'Economy',
-    lightBg: '#f3ebe2',
-    lightText: '#6b4423',
-    darkBg: 'rgba(251, 191, 36, 0.13)',
-    darkText: '#fed7aa',
+    lightBg: '#def5e9',
+    lightText: '#075e40',
+    darkBg: '#08744f',
+    darkText: '#ffffff',
   },
 };
 import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
@@ -2245,11 +2247,11 @@ export function FormulationsView() {
     [activeScaleUnitObj]
   );
 
-  const tierColors: Record<FormulationQualityTier, string> = { vip: '#a84b06', medium: '#075b96', economy: '#08734d' };
   const detQualityTierOptions = TIER_ORDER.map((tier) => ({
     value: tier,
     label: isAr ? FORMULATION_QUALITY_TIERS[tier].labelAr : FORMULATION_QUALITY_TIERS[tier].labelEn,
-    solidColor: tierColors[tier],
+    solidColor: FORMULA_TIER_COLORS[tier],
+    icon: <Icon3D name={FORMULA_TIER_ICONS[tier]} size="sm" glow={false} />,
   }));
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
@@ -2320,7 +2322,7 @@ export function FormulationsView() {
   const isDetailPage = Boolean(selectedId);
 
   return (
-    <div className="space-y-6">
+    <div className="formulations-section space-y-6">
       {!isDetailPage ? (
         <>
           <SectionHeader
@@ -2352,7 +2354,7 @@ export function FormulationsView() {
 
       {/* Unified Single Toolbar: Quality Tier Pills + (optional Dept Filter) + Search */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border p-2.5 sm:px-3"
+        className="formula-catalog-toolbar flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border p-2.5 sm:px-3"
         style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
       >
         <div className="flex flex-wrap items-center gap-1.5">
@@ -2468,7 +2470,7 @@ export function FormulationsView() {
                   }
                 }}
                 aria-label={primaryName}
-                className="group relative flex flex-col overflow-hidden rounded-[20px] sm:rounded-[22px] border cursor-pointer outline-none focus-visible:ring-2 min-w-0 transition-all duration-300 ease-out hover:-translate-y-1.5"
+                className="formula-catalog-card group relative flex flex-col overflow-hidden rounded-[20px] sm:rounded-[22px] border cursor-pointer outline-none focus-visible:ring-2 min-w-0 transition-all duration-300 ease-out hover:-translate-y-1.5"
                 style={
                   isLightTheme
                     ? {
@@ -3033,7 +3035,7 @@ export function FormulationsView() {
                       menuMinWidth={270}
                       options={detQualityTierOptions}
                       aria-label={isAr ? 'درجة الجودة' : 'Quality tier'}
-                      style={{ '--tier-color': tierColors[effectiveQualityTier] } as React.CSSProperties}
+                      style={{ '--tier-color': FORMULA_TIER_COLORS[effectiveQualityTier] } as React.CSSProperties}
                       className="formula-quality-select bravo-input min-h-[46px] h-auto w-full rounded-xl px-3.5 py-2 text-[13px] font-extrabold"
                     />
                   </div>
@@ -3423,7 +3425,7 @@ export function FormulationsView() {
                             <div className="text-[13px] font-extrabold leading-snug">{ing.itemName}</div>
                           </div>
                           <div className="text-end shrink-0">
-                            <div className="font-num text-sm font-black" style={{ color: ps.color }}>
+                            <div className="font-num text-sm font-black" style={{ color: isLightTheme ? ps.color : '#f1eaff' }}>
                               {fmtNum(ing.percentage, 2)}%
                             </div>
                             <div className="mt-1 h-1 w-14 ms-auto rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
@@ -3657,7 +3659,7 @@ export function FormulationsView() {
 
                             {/* Percentage + Proportional Bar */}
                             <td className="text-center whitespace-nowrap">
-                              <div className="font-num text-[13px] font-extrabold" style={{ color: ps.color }}>
+                              <div className="font-num text-[13px] font-extrabold" style={{ color: isLightTheme ? ps.color : '#f1eaff' }}>
                                 {fmtNum(ing.percentage, 2)}%
                               </div>
                               <div
@@ -5086,7 +5088,7 @@ export function FormulationsView() {
         icon={<Icon3D name="formulations" className="h-5 w-5" glow={false} />}
         maxWidth="max-w-5xl"
       >
-        <form onSubmit={handleCreateFormula} className="space-y-4 text-xs">
+        <form onSubmit={handleCreateFormula} className="formula-editor space-y-4 text-xs" style={{ '--formula-editor-surface': isLightTheme ? '#ffffff' : '#182437', '--formula-editor-border': isLightTheme ? '#cdbde2' : '#675682' } as React.CSSProperties}>
           {/* Section 01: Core Identity + Formulation Photo */}
           <div
             className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
@@ -5559,24 +5561,20 @@ export function FormulationsView() {
                           type="button"
                           onClick={() => setModalIngTierTab(t)}
                           className="rounded-xl border px-3 py-2 text-start transition-all cursor-pointer flex items-center justify-between gap-2"
-                          style={
-                            isActive
-                              ? {
-                                  background: `color-mix(in srgb, ${modalAccent} 13%, var(--bg-surface))`,
-                                  borderColor: modalAccent,
-                                  boxShadow: `0 4px 12px -8px ${modalAccent}`,
-                                }
-                              : {
-                                  background: 'var(--bg-surface)',
-                                  borderColor: !balanced ? '#fb7185' : 'var(--border-subtle)',
-                                }
-                          }
+                          aria-pressed={isActive}
+                          style={{
+                            background: FORMULA_TIER_COLORS[t],
+                            color: '#ffffff',
+                            borderColor: !balanced ? '#fb7185' : isActive ? '#ffffff' : FORMULA_TIER_COLORS[t],
+                            boxShadow: isActive ? `0 0 0 2px ${FORMULA_TIER_COLORS[t]}` : 'none',
+                          }}
                         >
-                          <div className="min-w-0">
-                            <div className="text-xs font-black leading-snug" style={{ color: 'var(--text-primary)' }}>
+                          <span className="formula-tier-icon"><Icon3D name={FORMULA_TIER_ICONS[t]} size="sm" glow={false} /></span>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black leading-snug" style={{ color: '#ffffff' }}>
                               {isAr ? tMeta.labelAr : tMeta.labelEn}
                             </div>
-                            <div className="text-[10px] font-bold mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-[10px] font-bold mt-0.5" style={{ color: '#ffffff' }}>
                               {isBase
                                 ? isAr ? `${newF.ingredients.length} خامات · الوصفة الرئيسية` : `${newF.ingredients.length} items · Base`
                                 : draft
@@ -5586,14 +5584,9 @@ export function FormulationsView() {
                           </div>
                           <span
                             className="shrink-0 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap"
-                            style={
-                              !balanced
-                                ? { background: 'rgba(225,29,72,0.12)', borderColor: '#fb7185', color: '#e11d48' }
-                                : isBase
-                                  ? { background: 'rgba(5,150,105,0.14)', borderColor: '#34d399', color: '#047857' }
-                                  : draft
-                                    ? { background: 'rgba(16,185,129,0.12)', borderColor: '#34d399', color: '#047857' }
-                                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
+                            style={!balanced
+                              ? { background: '#991b1b', borderColor: '#ffffff', color: '#ffffff' }
+                              : { background: '#ffffff', borderColor: '#ffffff', color: FORMULA_TIER_COLORS[t] }
                             }
                           >
                             {!balanced
