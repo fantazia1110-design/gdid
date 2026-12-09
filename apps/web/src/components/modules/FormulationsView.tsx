@@ -2821,17 +2821,16 @@ export function FormulationsView() {
                         </span>
                         <QualityTierBadge tier={effectiveQualityTier} size="sm" />
                         <StatusBadge status={detFormula.status} />
-                        <span
-                          className="no-print inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold"
-                          style={{
-                            background: 'var(--bg-surface)',
-                            borderColor: 'var(--border-subtle)',
-                            color: 'var(--text-muted)',
-                          }}
+                        <button
+                          type="button"
+                          className="formula-compare-hero no-print"
+                          aria-pressed={detailTab === 'tiers'}
+                          aria-controls="formula-tier-comparison"
+                          onClick={() => setDetailTab('tiers')}
                         >
-                          <Icon3D name="lock" size="xs" glow={false} />
-                          <span>{isAr ? 'وضع عرض فقط' : 'Read-only'}</span>
-                        </span>
+                          <Icon3D name="compare" size="xs" glow={false} />
+                          <span>{isAr ? 'مقارنة الـ 3 جودات' : 'Compare 3 quality tiers'}</span>
+                        </button>
                       </div>
 
                       <div className="space-y-1">
@@ -2919,7 +2918,7 @@ export function FormulationsView() {
                 </div>
               </div>
 
-              {/* Clean 5-Tab Detail Navigation (includes Read-Only 3-Quality Comparison) */}
+              {/* Detail navigation; comparison is available in the identity header */}
               <div className="formula-detail-navigation no-print">
                 <SegmentedTabs
                   layoutId="formula-detail-tabs"
@@ -2927,7 +2926,6 @@ export function FormulationsView() {
                   onChange={(v) => setDetailTab(v as 'ingredients' | 'tiers' | 'sop' | 'safety_qc' | 'versions')}
                   options={[
                     { id: 'ingredients', label: isAr ? 'الخامات والتحجيم' : 'Ingredients & Scale', icon: <Icon3D name="formulations" size="xs" glow={false} />, badge: detScaled.ingredients.length, color: activeAccent },
-                    { id: 'tiers', label: isAr ? 'مقارنة الـ 3 جودات' : '3 Quality Tiers', icon: <Icon3D name="compare" size="xs" glow={false} />, badge: 3, color: activeAccent },
                     { id: 'sop', label: isAr ? 'خطوات التحضير (SOP)' : 'SOP Steps', icon: <Icon3D name="file_text" size="xs" glow={false} />, badge: detSteps.length, color: activeAccent },
                     { id: 'safety_qc', label: isAr ? 'الجودة والسلامة' : 'Safety & QC', icon: <Icon3D name="shield" size="xs" glow={false} />, color: activeAccent },
                     { id: 'versions', label: isAr ? 'الإصدارات' : 'Versions', icon: <Icon3D name="history" size="xs" glow={false} />, badge: detVersions.length, color: activeAccent },
@@ -3910,7 +3908,7 @@ export function FormulationsView() {
               </div>
 
               {/* TAB 2 (Read-Only): Side-by-Side 3 Quality Tiers Comparison (VIP / Medium / Economy) */}
-              <div className={detailTab === 'tiers' ? 'space-y-5' : 'hidden print:block space-y-5'}>
+              <div id="formula-tier-comparison" className={detailTab === 'tiers' ? 'space-y-5' : 'hidden print:block space-y-5'}>
                 <div
                   className="bravo-card p-5 space-y-4"
                   style={{
