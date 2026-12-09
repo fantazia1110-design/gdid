@@ -15,6 +15,7 @@ import { buildFormulationBatchBundle, deptLabel } from '@/lib/document-templates
 import { downloadXlsxFile } from '@/lib/print-engine';
 import { assetUrl } from '@/lib/static-preview';
 import {
+  batchUnitMetrics,
   buildAllMeasurementUnits,
   formatCleanQtyInput,
   getPresetsForUnit,
@@ -2177,6 +2178,12 @@ export function FormulationsView() {
     return resolveTierFormula(rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg);
   }, [rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg]);
   const detScaled = activeTierResolved?.scaled;
+  const selectedUnitLabel = fmtUnit(activeScaleUnitObj?.code || 'kg');
+  const batchMetrics = detScaled ? batchUnitMetrics(Number(detScaled.targetWeightKg), Number(detScaled.totalIngredientCost), activeScaleUnitObj, Number(detScaled.formulaDensityGPerMl) || null) : null;
+  const selectedUnitQty = (weightKg: number | string) => batchMetrics && detScaled
+    ? batchMetrics.quantity * Number(weightKg) / Number(detScaled.targetWeightKg)
+    : null;
+  const unitQtyText = (qty: number | null) => qty === null ? '—' : fmtNum(qty, qty > 0 && qty < 0.01 ? 6 : qty < 1 ? 4 : 2);
   const activeTierSource: TierDataSource = activeTierResolved?.source ?? 'base';
   const activeTierNotes = activeTierResolved?.notes || '';
   const activeConcentrationPct = useMemo(
@@ -3308,135 +3315,6 @@ export function FormulationsView() {
                 )}
               </div>
 
-              {/* 3. Four Department-Harmonized Executive Batch Summary KPI Cards */}
-              <div className="formula-detail-kpis grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0">
-                <div
-                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
-                  style={{
-                    background: detPalette.kpi[0].bg,
-                    borderColor: detPalette.kpi[0].border,
-                    boxShadow: detPalette.kpi[0].shadow,
-                  }}
-                >
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95 leading-snug">
-                      {isAr ? 'الوزن المستهدف' : 'Target Weight'}
-                    </span>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
-                      <Icon3D name="scale" className="h-5 w-5" glow={false} />
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-1 min-w-0">
-                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
-                      {fmtNum(detScaled.targetWeightKg, 2)}
-                    </span>
-                    <span className="bravo-unit-tag text-xs font-bold text-white/95">{unitKg}</span>
-                  </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
-                    <span>{isAr ? 'المكافئ' : 'Equivalent'}</span>
-                    <span className="font-bold text-white">
-                      <span className="font-num">{fmtNum(detScaled.targetWeightGrams, 0)}</span>
-                      <span className="bravo-unit-tag">{unitG}</span>
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
-                  style={{
-                    background: detPalette.kpi[1].bg,
-                    borderColor: detPalette.kpi[1].border,
-                    boxShadow: detPalette.kpi[1].shadow,
-                  }}
-                >
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95 leading-snug">
-                      {isAr ? 'الحجم المحسوب' : 'Calculated Volume'}
-                    </span>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
-                      <Icon3D name="inventory" className="h-5 w-5" glow={false} />
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-1 min-w-0">
-                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
-                      {detScaled.targetVolumeLiters ? fmtNum(detScaled.targetVolumeLiters, 2) : '—'}
-                    </span>
-                    {detScaled.targetVolumeLiters && (
-                      <span className="bravo-unit-tag text-xs font-bold text-white/95">{unitL}</span>
-                    )}
-                  </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
-                    <span>{isAr ? 'كثافة التركيبة' : 'Formula density'}</span>
-                    <span className="font-num font-bold text-white">
-                      {detScaled.formulaDensityGPerMl ? (
-                        <>
-                          {Number(detScaled.formulaDensityGPerMl).toFixed(3)}
-                          <span className="bravo-unit-tag">{densityUnit}</span>
-                        </>
-                      ) : isAr ? 'غير محددة' : 'N/A'}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
-                  style={{
-                    background: detPalette.kpi[2].bg,
-                    borderColor: detPalette.kpi[2].border,
-                    boxShadow: detPalette.kpi[2].shadow,
-                  }}
-                >
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95 leading-snug">
-                      {isAr ? 'إجمالي تكلفة الدفعة' : 'Total Batch Cost'}
-                    </span>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
-                      <Icon3D name="costing" className="h-5 w-5" glow={false} />
-                    </span>
-                  </div>
-                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
-                    {fmtMoney(detScaled.totalIngredientCost)}
-                  </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
-                    <span>{isAr ? 'مجموع النسب' : 'Total ratio'}</span>
-                    <span className="font-num font-extrabold text-white bg-black/20 border border-white/25 rounded-full px-2 py-0.5 text-[10.5px]">
-                      {fmtNum(detScaled.totalPercentage, 2)}%
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
-                  style={{
-                    background: detPalette.kpi[3].bg,
-                    borderColor: detPalette.kpi[3].border,
-                    boxShadow: detPalette.kpi[3].shadow,
-                  }}
-                >
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white/95 leading-snug">
-                      {isAr ? `تكلفة ${unitKg}` : `Cost / ${unitKg}`}
-                    </span>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
-                      <Icon3D name="profit" className="h-5 w-5" glow={false} />
-                    </span>
-                  </div>
-                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
-                    {fmtMoney(detScaled.costPerKg)}
-                  </div>
-                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
-                    <span>{isAr ? `تكلفة ${unitL}` : `Cost / ${unitL}`}</span>
-                    <span className="font-num font-bold text-white">
-                      {detScaled.costPerLiter ? fmtMoney(detScaled.costPerLiter) : '—'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
               {/* 4. Full-Width Unified Scaled Ingredients Table + Visual Phase Bar */}
               <div
                 className="formula-detail-materials bravo-table-shell"
@@ -3466,19 +3344,19 @@ export function FormulationsView() {
                       <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
                         {isAr ? (
                           <>
-                            مرتّب حسب تسلسل الإضافة والطور لتشغيلة وزنها{' '}
+                            مرتّب حسب تسلسل الإضافة والطور لتشغيلة كميتها{' '}
                             <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
-                              {fmtNum(detScaled.targetWeightKg, 2)}
+                              {unitQtyText(batchMetrics?.quantity ?? null)}
                             </span>
-                            <span className="bravo-unit-tag">{unitKg}</span>
+                            <span className="bravo-unit-tag">{selectedUnitLabel}</span>
                           </>
                         ) : (
                           <>
                             Ordered by addition sequence &amp; phase for a{' '}
                             <span className="font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
-                              {fmtNum(detScaled.targetWeightKg, 2)}
+                              {unitQtyText(batchMetrics?.quantity ?? null)}
                             </span>
-                            <span className="bravo-unit-tag">{unitKg}</span> batch
+                            <span className="bravo-unit-tag">{selectedUnitLabel}</span> batch
                           </>
                         )}
                       </p>
@@ -3517,6 +3395,17 @@ export function FormulationsView() {
                       </span>
                     </div>
                   </div>
+
+                  {batchMetrics?.needsDensity && (
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                      {isAr ? 'حصة كمية الدفعة موزّعة حسب النسبة الوزنية وبكثافة المنتج النهائي؛ حجم كل خامة الفعلي موضح في عمود الحجم.' : 'Batch quantity shares are allocated by weight using finished-product density; each material’s actual volume is shown separately.'}
+                    </p>
+                  )}
+                  {!batchMetrics && (
+                    <p className="text-xs font-bold" role="status" style={{ color: isLightTheme ? '#9a3412' : '#fdba74' }}>
+                      {isAr ? 'كثافة التركيبة غير محددة؛ التحجيم الحالي يفترض كثافة 1 جم/مل، لذا الأوزان والتكلفة تقديرية. أدخل الكثافة في تعديل التركيبة للحساب بدقة.' : 'Formula density is missing. Scaling currently assumes 1 g/ml, so weights and costs are estimates. Set the density in Edit for accurate results.'}
+                    </p>
+                  )}
 
                   {/* Proportional Composition Visual Bar */}
                   <div
@@ -3607,11 +3496,11 @@ export function FormulationsView() {
                             }}
                           >
                             <div className="text-[10px] font-bold text-white/90">
-                              {unitKg}
+                              {isAr ? 'حصة كمية الدفعة' : 'Batch quantity share'}
                             </div>
                             <div className="mt-0.5 font-black text-white">
-                              <span className="font-num">{fmtNum(ing.qtyKg, 3)}</span>
-                              <span className="bravo-unit-tag text-white/95">{unitKg}</span>
+                              <span className="font-num">{unitQtyText(selectedUnitQty(ing.qtyKg))}</span>
+                              <span className="bravo-unit-tag text-white/95">{selectedUnitLabel}</span>
                             </div>
                           </div>
                           <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
@@ -3690,10 +3579,10 @@ export function FormulationsView() {
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-white/25">
                       <div>
-                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الوزن' : 'Weight'}</div>
+                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'كمية الدفعة' : 'Batch quantity'}</div>
                         <div className="font-extrabold text-white">
-                          <span className="font-num">{fmtNum(detScaled.targetWeightKg, 3)}</span>
-                          <span className="bravo-unit-tag">{unitKg}</span>
+                          <span className="font-num">{unitQtyText(batchMetrics?.quantity ?? null)}</span>
+                          <span className="bravo-unit-tag">{selectedUnitLabel}</span>
                         </div>
                       </div>
                       <div>
@@ -3734,8 +3623,8 @@ export function FormulationsView() {
                           <span className="bravo-th-sub">{unitG}</span>
                         </th>
                         <th className="text-end bravo-col-emphasis">
-                          {isAr ? 'الوزن الأساسي' : 'Primary Weight'}
-                          <span className="bravo-th-sub">{unitKg}</span>
+                          {isAr ? 'حصة من كمية الدفعة' : 'Batch quantity share'}
+                          <span className="bravo-th-sub">{selectedUnitLabel}</span>
                         </th>
                         <th className="text-end">
                           {isAr ? 'الحجم' : 'Volume'}
@@ -3849,7 +3738,7 @@ export function FormulationsView() {
                             {/* Kilograms (Primary Emphasized Weighing Column) */}
                             <td className="text-end whitespace-nowrap bravo-col-emphasis">
                               <span className="font-num font-black text-[13.5px]" style={{ color: 'var(--text-primary)' }}>
-                                {fmtNum(ing.qtyKg, 3)}
+                                {unitQtyText(selectedUnitQty(ing.qtyKg))}
                               </span>
                               <span
                                 className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white ms-1.5 shadow-xs"
@@ -3857,7 +3746,7 @@ export function FormulationsView() {
                                   background: formulaTheme.accent,
                                 }}
                               >
-                                {unitKg}
+                                {selectedUnitLabel}
                               </span>
                             </td>
 
@@ -3967,10 +3856,10 @@ export function FormulationsView() {
                         </td>
                         <td className="text-end whitespace-nowrap bravo-col-emphasis">
                           <span className="font-num text-[14px] font-black" style={{ color: activeAccentBright }}>
-                            {fmtNum(detScaled.targetWeightKg, 3)}
+                            {unitQtyText(batchMetrics?.quantity ?? null)}
                           </span>
                           <span className="bravo-unit-tag" style={{ color: activeAccentBright }}>
-                            {unitKg}
+                            {selectedUnitLabel}
                           </span>
                         </td>
                         <td className="text-end whitespace-nowrap">
@@ -4022,6 +3911,133 @@ export function FormulationsView() {
                   </table>
                 </div>
               </div>
+              {/* 3. Four Department-Harmonized Executive Batch Summary KPI Cards */}
+              <div className="formula-detail-kpis grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0">
+                <div
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
+                  style={{
+                    background: detPalette.kpi[0].bg,
+                    borderColor: detPalette.kpi[0].border,
+                    boxShadow: detPalette.kpi[0].shadow,
+                  }}
+                >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
+                      {isAr ? 'الكمية المطلوبة' : 'Target quantity'}
+                    </span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="scale" className="h-5 w-5" glow={false} />
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-1 min-w-0">
+                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
+                      {unitQtyText(batchMetrics?.quantity ?? null)}
+                    </span>
+                    <span className="bravo-unit-tag text-xs font-bold text-white/95">{selectedUnitLabel}</span>
+                  </div>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
+                    <span>{isAr ? 'المكافئ' : 'Equivalent'}</span>
+                    <span className="font-bold text-white">
+                      <span className="font-num">{fmtNum(detScaled.targetWeightKg, 3)}</span>
+                      <span className="bravo-unit-tag">{unitKg}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
+                  style={{
+                    background: detPalette.kpi[1].bg,
+                    borderColor: detPalette.kpi[1].border,
+                    boxShadow: detPalette.kpi[1].shadow,
+                  }}
+                >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
+                      {isAr ? 'الحجم المحسوب' : 'Calculated Volume'}
+                    </span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="inventory" className="h-5 w-5" glow={false} />
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-1 min-w-0">
+                    <span className="font-num text-lg sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
+                      {detScaled.targetVolumeLiters ? fmtNum(detScaled.targetVolumeLiters, 2) : '—'}
+                    </span>
+                    {detScaled.targetVolumeLiters && (
+                      <span className="bravo-unit-tag text-xs font-bold text-white/95">{unitL}</span>
+                    )}
+                  </div>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
+                    <span>{isAr ? 'كثافة التركيبة' : 'Formula density'}</span>
+                    <span className="font-num font-bold text-white">
+                      {detScaled.formulaDensityGPerMl ? (
+                        <>
+                          {Number(detScaled.formulaDensityGPerMl).toFixed(3)}
+                          <span className="bravo-unit-tag">{densityUnit}</span>
+                        </>
+                      ) : isAr ? 'غير محددة' : 'N/A'}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
+                  style={{
+                    background: detPalette.kpi[2].bg,
+                    borderColor: detPalette.kpi[2].border,
+                    boxShadow: detPalette.kpi[2].shadow,
+                  }}
+                >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
+                      {isAr ? 'إجمالي تكلفة الدفعة' : 'Total Batch Cost'}
+                    </span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="costing" className="h-5 w-5" glow={false} />
+                    </span>
+                  </div>
+                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
+                    {fmtMoney(detScaled.totalIngredientCost)}
+                  </div>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
+                    <span>{isAr ? 'مجموع النسب' : 'Total ratio'}</span>
+                    <span className="font-num font-extrabold text-white bg-black/20 border border-white/25 rounded-full px-2 py-0.5 text-[10.5px]">
+                      {fmtNum(detScaled.totalPercentage, 2)}%
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
+                  style={{
+                    background: detPalette.kpi[3].bg,
+                    borderColor: detPalette.kpi[3].border,
+                    boxShadow: detPalette.kpi[3].shadow,
+                  }}
+                >
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white/95 leading-snug">
+                      {isAr ? `تكلفة ${selectedUnitLabel}` : `Cost / ${selectedUnitLabel}`}
+                    </span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-black/20 border border-white/20">
+                      <Icon3D name="profit" className="h-5 w-5" glow={false} />
+                    </span>
+                  </div>
+                  <div className="font-num text-base sm:text-2xl lg:text-[26px] font-black tracking-tight text-white break-words">
+                    {batchMetrics ? fmtMoney(batchMetrics.costPerUnit, undefined, batchMetrics.costPerUnit > 0 && batchMetrics.costPerUnit < 0.01 ? 6 : 2) : '—'}
+                  </div>
+                  <div className="text-[11.5px] font-semibold pt-2 border-t border-white/25 flex flex-wrap items-center justify-between gap-1 text-white/90">
+                    <span>{isAr ? 'إجمالي تكلفة الدفعة ÷ الكمية' : 'Batch cost ÷ quantity'}</span>
+                  </div>
+                </div>
+              </div>
+
+
               </div>
 
               {/* TAB 2 (Read-Only): Side-by-Side 3 Quality Tiers Comparison (VIP / Medium / Economy) */}

@@ -243,3 +243,15 @@ export function toBravoUnitOptions(
     };
   });
 }
+
+/** Batch quantities in the selected unit, using the finished formula density for volume/volume-sized packs.
+ * Ingredient allocations are mass-proportional batch equivalents, not the raw ingredients' physical volumes.
+ */
+export function batchUnitMetrics(weightKg: number, totalCost: number, unit: UnifiedUnitOption | undefined, density: number | null | undefined) {
+  if (!unit || !Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(totalCost)) return null;
+  const needsDensity = unit.dimension === 'volume' || (unit.dimension !== 'mass' && !unit.netWeightG && !!unit.netVolumeMl);
+  if (needsDensity && (!density || !Number.isFinite(density) || density <= 0)) return null;
+  const quantity = kgToUnit(weightKg, unit, density || 1);
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+  return { quantity, costPerUnit: totalCost / quantity, needsDensity };
+}
