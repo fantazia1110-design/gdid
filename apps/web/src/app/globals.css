@@ -5204,3 +5204,16 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   .formula-detail-sheet .formula-detail-navigation .formula-tab-icon { width: 34px; height: 34px; border-radius: 10px; }
   .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button .formula-tab-icon svg.bravo-icon-3d { width: 27px; height: 27px; }
 }
+
+/* Icons sit directly on the coloured tab, without a white tile. */
+.formula-detail-sheet .formula-detail-navigation .formula-tab-icon {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button .formula-tab-icon svg.bravo-icon-3d {
+  filter: grayscale(1) sepia(1) saturate(6) hue-rotate(235deg) brightness(1.45) drop-shadow(0 1px 2px #ffffffb3);
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button:nth-child(2) .formula-tab-icon svg.bravo-icon-3d { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(170deg) brightness(1.45) drop-shadow(0 1px 2px #ffffffb3); }
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button:nth-child(3) .formula-tab-icon svg.bravo-icon-3d { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(130deg) brightness(1.45) drop-shadow(0 1px 2px #ffffffb3); }
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button:nth-child(4) .formula-tab-icon svg.bravo-icon-3d { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(0deg) brightness(1.45) drop-shadow(0 1px 2px #ffffffb3); }
