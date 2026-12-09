@@ -4242,16 +4242,26 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   outline-offset: 2px;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
-  gap: 0.5rem;
+  display: grid;
+  grid-template-rows: 36px minmax(2.7em, 1fr) 24px;
+  align-items: center;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  flex-wrap: wrap;
   white-space: normal;
   overflow-wrap: anywhere;
-  justify-content: center;
+  text-align: center;
+}
+/* Keep a blank count row on tabs that have no meaningful count. */
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative:not(:has(.font-num))::after {
+  content: '';
+  height: 24px;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex: none;
   padding: 3px;
   border: 1px solid #d8c5f5;
@@ -4259,7 +4269,12 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: #ffffff;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button span.font-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 24px;
+  height: 24px;
+  margin: 0;
   padding: 4px 6px;
   font-size: 11px;
   color: #ffffff !important;
@@ -4320,7 +4335,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
     line-height: 1.35;
   }
   .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
-    flex-direction: column;
+    grid-template-rows: 28px minmax(2.7em, 1fr) 24px;
     gap: 0.2rem;
   }
   .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d {

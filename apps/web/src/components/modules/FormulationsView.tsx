@@ -2932,8 +2932,8 @@ export function FormulationsView() {
                   onChange={(v) => setDetailTab(v as 'ingredients' | 'tiers' | 'sop' | 'safety_qc' | 'versions')}
                   options={[
                     { id: 'ingredients', label: isAr ? 'الخامات والتحجيم' : 'Ingredients & Scale', icon: <Icon3D name="formulations" size="xs" glow={false} />, badge: detScaled.ingredients.length, color: activeAccent },
-                    { id: 'tiers', label: isAr ? 'مقارنة الـ 3 جودات' : '3 Quality Tiers', icon: <Icon3D name="sparkles" size="xs" glow={false} />, badge: 3, color: activeAccent },
-                    { id: 'sop', label: isAr ? 'خطوات التحضير (SOP)' : 'SOP Steps', icon: <Icon3D name="layers" size="xs" glow={false} />, badge: detSteps.length, color: activeAccent },
+                    { id: 'tiers', label: isAr ? 'مقارنة الـ 3 جودات' : '3 Quality Tiers', icon: <Icon3D name="compare" size="xs" glow={false} />, badge: 3, color: activeAccent },
+                    { id: 'sop', label: isAr ? 'خطوات التحضير (SOP)' : 'SOP Steps', icon: <Icon3D name="file_text" size="xs" glow={false} />, badge: detSteps.length, color: activeAccent },
                     { id: 'safety_qc', label: isAr ? 'الجودة والسلامة' : 'Safety & QC', icon: <Icon3D name="shield" size="xs" glow={false} />, color: activeAccent },
                     { id: 'versions', label: isAr ? 'الإصدارات' : 'Versions', icon: <Icon3D name="history" size="xs" glow={false} />, badge: detVersions.length, color: activeAccent },
                   ]}
