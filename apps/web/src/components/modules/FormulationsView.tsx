@@ -3106,7 +3106,7 @@ export function FormulationsView() {
                       onClick={() => setShowTierGuide((v) => !v)}
                       aria-expanded={showTierGuide}
                       aria-controls="formula-tier-guide"
-                      className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
+                      className="formula-guide-toggle inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
                       style={{
                         background: 'var(--bg-elevated)',
                         borderColor: 'var(--border-subtle)',

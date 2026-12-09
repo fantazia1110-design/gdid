@@ -4590,3 +4590,91 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   }
   .formula-detail-sheet .formula-materials-table thead th .bravo-th-sub { color: #49346b !important; }
 }
+
+/* Modern, responsive interaction in Formulations; solid colours remain readable at rest. */
+.formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 42px;
+  border-radius: 13px;
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1), box-shadow 240ms ease,
+    border-color 240ms ease, background 240ms ease, color 240ms ease !important;
+}
+.formula-detail-sheet .formula-guide-toggle {
+  background: #4c1d95 !important;
+  border: 1px solid #6d28d9 !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 #b79be6, 0 3px 9px #b9a9ce;
+}
+.formula-detail-sheet .formula-guide-toggle[aria-expanded="true"] {
+  background: #0f766e !important;
+  border-color: #115e59 !important;
+  box-shadow: inset 0 1px 0 #80d5ca, 0 3px 10px #a0c9c5;
+}
+.formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle)::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -20% -30%;
+  background: linear-gradient(110deg, transparent 28%, #ffffff 48%, transparent 68%);
+  opacity: 0;
+  transform: translateX(-85%) skewX(-12deg);
+  pointer-events: none;
+  transition: transform 520ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease;
+}
+.formula-detail-sheet .formula-guide-toggle svg {
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1);
+}
+.formula-tier-guide { animation: formula-guide-enter 280ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes formula-guide-enter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .formula-detail-sheet .formula-quick-size:hover {
+    transform: translateY(-4px) scale(1.035) !important;
+    filter: none !important;
+    background: #d9c8f7 !important;
+    border-color: #7c3aed !important;
+    box-shadow: 0 8px 18px #c6afe6, inset 0 1px 0 #ffffff !important;
+  }
+  .formula-detail-sheet .formula-quick-size[aria-pressed="true"]:hover {
+    background: #6d28d9 !important;
+    box-shadow: 0 8px 18px #b095db, inset 0 1px 0 #dcc8ff !important;
+  }
+  .formula-detail-sheet .formula-guide-toggle:hover {
+    transform: translateY(-3px) !important;
+    filter: none !important;
+    background: #6d28d9 !important;
+    box-shadow: 0 8px 20px #b7a1dc, inset 0 1px 0 #ddcbff !important;
+  }
+  .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"]:hover { background: #0d9488 !important; }
+  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover::after {
+    opacity: .22;
+    transform: translateX(85%) skewX(-12deg);
+  }
+  .formula-detail-sheet .formula-guide-toggle:hover svg { transform: scale(1.12); }
+  .formula-detail-sheet .formula-detail-navigation button:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: inset 0 2px 0 #ffffff, 0 8px 16px #bba5d2 !important;
+  }
+  .formulations-section .formula-catalog-card:hover {
+    transform: translateY(-5px) scale(1.008) !important;
+  }
+  .formula-quality-menu .bravo-option:hover { transform: translateY(-2px) scale(.99); }
+}
+.formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):active {
+  transform: translateY(1px) scale(.97) !important;
+}
+.formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .formula-tier-guide { animation: none; }
+  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle),
+  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle)::after,
+  .formula-detail-sheet .formula-guide-toggle svg { transition: none !important; }
+  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):active { transform: none !important; }
+}
