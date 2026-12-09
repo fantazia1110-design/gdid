@@ -4300,27 +4300,6 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: #ffffff;
   color: var(--tier-color);
 }
-/* Each batch metric uses one of the dashboard's distinct KPI gradients. */
-.formula-detail-sheet .formula-detail-kpis > div {
-  background: linear-gradient(135deg, #7c3aed, #5b21b6) !important;
-  border-color: #5b21b6 !important;
-  box-shadow: 0 8px 20px -10px #5b21b6 !important;
-}
-.formula-detail-sheet .formula-detail-kpis > div:nth-child(2) {
-  background: linear-gradient(135deg, #0284c7, #0369a1) !important;
-  border-color: #0369a1 !important;
-  box-shadow: 0 8px 20px -10px #0369a1 !important;
-}
-.formula-detail-sheet .formula-detail-kpis > div:nth-child(3) {
-  background: linear-gradient(135deg, #b45309, #92400e) !important;
-  border-color: #92400e !important;
-  box-shadow: 0 8px 20px -10px #92400e !important;
-}
-.formula-detail-sheet .formula-detail-kpis > div:nth-child(4) {
-  background: linear-gradient(135deg, #059669, #047857) !important;
-  border-color: #047857 !important;
-  box-shadow: 0 8px 20px -10px #047857 !important;
-}
 .formula-detail-sheet .formula-detail-kpis > div > span[aria-hidden="true"] { display: none; }
 .formula-detail-sheet .formula-detail-materials .bravo-table-bar {
   background: var(--formula-subtle) !important;
@@ -4633,45 +4612,45 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 .formula-detail-sheet .formula-guide-toggle svg {
   transition: transform 240ms cubic-bezier(.2,.8,.2,1);
 }
-.formula-tier-guide { animation: formula-guide-enter 280ms cubic-bezier(.2,.8,.2,1) both; }
+[data-page-anim="on"] .formula-tier-guide { animation: formula-guide-enter 280ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes formula-guide-enter {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .formula-detail-sheet .formula-quick-size:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-quick-size:hover {
     transform: translateY(-4px) scale(1.035) !important;
     filter: none !important;
     background: #d9c8f7 !important;
     border-color: #7c3aed !important;
     box-shadow: 0 8px 18px #c6afe6, inset 0 1px 0 #ffffff !important;
   }
-  .formula-detail-sheet .formula-quick-size[aria-pressed="true"]:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-quick-size[aria-pressed="true"]:hover {
     background: #6d28d9 !important;
     box-shadow: 0 8px 18px #b095db, inset 0 1px 0 #dcc8ff !important;
   }
-  .formula-detail-sheet .formula-guide-toggle:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-guide-toggle:hover {
     transform: translateY(-3px) !important;
     filter: none !important;
     background: #6d28d9 !important;
     box-shadow: 0 8px 20px #b7a1dc, inset 0 1px 0 #ddcbff !important;
   }
-  .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"]:hover { background: #0d9488 !important; }
-  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover::after {
+  [data-hover="on"] .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"]:hover { background: #0d9488 !important; }
+  [data-hover="on"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover::after {
     opacity: .22;
     transform: translateX(85%) skewX(-12deg);
   }
-  .formula-detail-sheet .formula-guide-toggle:hover svg { transform: scale(1.12); }
-  .formula-detail-sheet .formula-detail-navigation button:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-guide-toggle:hover svg { transform: scale(1.12); }
+  [data-hover="on"] .formula-detail-sheet .formula-detail-navigation button:hover {
     transform: translateY(-3px) !important;
     box-shadow: inset 0 2px 0 #ffffff, 0 8px 16px #bba5d2 !important;
   }
-  .formulations-section .formula-catalog-card:hover {
+  [data-hover="on"] .formulations-section .formula-catalog-card:hover {
     transform: translateY(-5px) scale(1.008) !important;
   }
-  .formula-quality-menu .bravo-option:hover { transform: translateY(-2px) scale(.99); }
+  [data-hover="on"] .formula-quality-menu .bravo-option:hover { transform: translateY(-2px) scale(.99); }
 }
-.formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):active {
+[data-press="on"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):active {
   transform: translateY(1px) scale(.97) !important;
 }
 .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):focus-visible {
@@ -4679,11 +4658,11 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .formula-tier-guide { animation: none; }
+  [data-page-anim="on"] .formula-tier-guide { animation: none; }
   .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle),
   .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle)::after,
   .formula-detail-sheet .formula-guide-toggle svg { transition: none !important; }
-  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):active { transform: none !important; }
+  [data-press="on"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):active { transform: none !important; }
 }
 
 /* Make the sweep visible above the button surface (but below its text and icon). */
@@ -4697,13 +4676,13 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: linear-gradient(105deg, transparent 25%, #ffffff 50%, transparent 75%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .formula-detail-sheet .formula-quick-size[aria-pressed="true"] {
+  [data-glow="on"][data-page-anim="on"] .formula-detail-sheet .formula-quick-size[aria-pressed="true"] {
     animation: formula-selection-glow 2.4s ease-in-out infinite;
   }
-  .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"] {
+  [data-page-anim="on"] .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"] {
     animation: formula-guide-confirm 420ms cubic-bezier(.2,.8,.2,1);
   }
-  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):is(:hover, :focus-visible)::after {
+  [data-hover="on"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):is(:hover, :focus-visible)::after {
     opacity: .46;
     transform: translateX(85%) skewX(-12deg);
   }
@@ -4711,10 +4690,10 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
     transform: translateY(-3px);
     box-shadow: 0 0 0 3px #c4b5fd, 0 9px 20px #a68acb !important;
   }
-  .formulations-section :is(.formula-catalog-card, .formula-guide-card):hover {
+  [data-hover="on"] .formulations-section :is(.formula-catalog-card, .formula-guide-card):hover {
     filter: brightness(1.1);
   }
-  .formulations-section .formula-detail-navigation button:hover {
+  [data-hover="on"] .formulations-section .formula-detail-navigation button:hover {
     filter: brightness(1.17) saturate(1.12) !important;
   }
 }
@@ -4734,22 +4713,22 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 
 /* Sustained hover feedback: a coloured lift remains visible while the pointer rests. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .formula-detail-sheet .formula-quick-size:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-quick-size:hover {
     background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
     color: #ffffff !important;
     border-color: #4c1d95 !important;
     transform: translateY(-6px) scale(1.06) !important;
     box-shadow: 0 10px 22px #9d79ca, inset 0 1px 0 #e9d5ff !important;
   }
-  .formula-detail-sheet .formula-guide-toggle:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-guide-toggle:hover {
     background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
     transform: translateY(-5px) scale(1.025) !important;
     box-shadow: 0 10px 22px #9d79ca, inset 0 1px 0 #e9d5ff !important;
   }
-  .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"]:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"]:hover {
     background: linear-gradient(135deg, #14b8a6, #0f766e 55%, #115e59) !important;
   }
-  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover::after {
+  [data-hover="on"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover::after {
     animation: formula-hover-sweep 1.6s ease-in-out infinite !important;
   }
 }
@@ -4763,7 +4742,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle)::after { animation: none !important; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .formula-detail-sheet .formula-quick-size[aria-pressed="true"]:hover {
+  [data-hover="on"] .formula-detail-sheet .formula-quick-size[aria-pressed="true"]:hover {
     background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
   }
 }
@@ -4788,11 +4767,11 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   border-color: #d9c9f5;
 }
 /* The same four dashboard tones, with purpose-specific danger retained. */
-.bravo-btn-primary { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
-.bravo-btn-success { background: linear-gradient(135deg, #059669, #047857); }
-.bravo-btn-info { background: linear-gradient(135deg, #0284c7, #0369a1); }
-.bravo-btn-warning { background: linear-gradient(135deg, #b45309, #92400e); }
-.bravo-btn-violet { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.bravo-btn-primary { background: var(--kpi-7c3aed); }
+.bravo-btn-success { background: var(--kpi-059669); }
+.bravo-btn-info { background: var(--kpi-0284c7); }
+.bravo-btn-warning { background: var(--kpi-c2831a); }
+.bravo-btn-violet { background: var(--kpi-7c3aed); }
 [data-theme="light_professional"] .bravo-btn-secondary {
   background: linear-gradient(135deg, #e0f2fe, #f0f9ff 55%, #dbeafe);
   border-color: #93c5df;
@@ -4802,4 +4781,25 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: linear-gradient(135deg, #f5f3ff, #ffffff 55%, #ede9fe);
   border-color: #d1c4ef;
   color: #4c1d95;
+}
+
+/* Shared source of truth for dashboard and application KPI gradients. */
+:root {
+  --kpi-7c3aed: linear-gradient(135deg, #7c3aed 0%, #6d28d9 52%, #4c1d95 100%);
+  --kpi-0284c7: linear-gradient(135deg, #0284c7 0%, #0369a1 52%, #075985 100%);
+  --kpi-0ea5e9: linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #075985 100%);
+  --kpi-059669: linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%);
+  --kpi-0d9488: linear-gradient(135deg, #0d9488 0%, #0f766e 52%, #115e59 100%);
+  --kpi-c2831a: linear-gradient(135deg, #c2831a 0%, #a16207 52%, #713f12 100%);
+}
+[data-page-anim="off"] .formula-tier-guide { animation: none !important; }
+[data-page-anim="off"] .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"],
+[data-page-anim="off"] .formula-detail-sheet .formula-quick-size[aria-pressed="true"],
+[data-glow="off"] .formula-detail-sheet .formula-quick-size[aria-pressed="true"] { animation: none !important; }
+[data-hover="off"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle)::after { animation: none !important; opacity: 0; }
+[data-shadows="off"] .formula-detail-sheet .formula-detail-kpis > div { box-shadow: none !important; }
+/* Generic button lift must not leak into these controls when hover is disabled. */
+[data-hover="off"] .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover:not(:active):not(:focus-visible) {
+  transform: none !important;
+  filter: none !important;
 }

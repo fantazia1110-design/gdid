@@ -96,7 +96,7 @@ const BOUTIQUE_TIER_PILL: Record<
     darkText: '#ffffff',
   },
 };
-import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect } from '../ui';
+import { ConfirmDeleteModal, DataTable, DeptBadge, FullFrameImage, Modal, QualityTierBadge, QualityTierFilterDropdown, QualityTierSelector, RowActionButtons, SectionHeader, SegmentedTabs, SkeletonGrid, StatusBadge, ViewToggle, ZoomableThumb, BravoSelect, solidGradientFor } from '../ui';
 
 interface DraftPrepStep {
   stepNo: number;
@@ -3421,7 +3421,7 @@ export function FormulationsView() {
                   <div
                     className="rounded-2xl border border-white/25 p-4 space-y-2.5 text-white shadow-md"
                     style={{
-                      background: detPalette.kpi[0].bg,
+                      background: solidGradientFor('#7c3aed').bg,
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -3776,9 +3776,9 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background: detPalette.kpi[0].bg,
-                    borderColor: detPalette.kpi[0].border,
-                    boxShadow: detPalette.kpi[0].shadow,
+                    background: solidGradientFor('#7c3aed').bg,
+                    borderColor: solidGradientFor('#7c3aed').border,
+                    boxShadow: solidGradientFor('#7c3aed').shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
@@ -3808,9 +3808,9 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background: detPalette.kpi[1].bg,
-                    borderColor: detPalette.kpi[1].border,
-                    boxShadow: detPalette.kpi[1].shadow,
+                    background: solidGradientFor('#38bdf8').bg,
+                    borderColor: solidGradientFor('#38bdf8').border,
+                    boxShadow: solidGradientFor('#38bdf8').shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
@@ -3846,9 +3846,9 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background: detPalette.kpi[2].bg,
-                    borderColor: detPalette.kpi[2].border,
-                    boxShadow: detPalette.kpi[2].shadow,
+                    background: solidGradientFor('#e5b94c').bg,
+                    borderColor: solidGradientFor('#e5b94c').border,
+                    boxShadow: solidGradientFor('#e5b94c').shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
@@ -3874,9 +3874,9 @@ export function FormulationsView() {
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
-                    background: detPalette.kpi[3].bg,
-                    borderColor: detPalette.kpi[3].border,
-                    boxShadow: detPalette.kpi[3].shadow,
+                    background: solidGradientFor('#10b981').bg,
+                    borderColor: solidGradientFor('#10b981').border,
+                    boxShadow: solidGradientFor('#10b981').shadow,
                   }}
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />

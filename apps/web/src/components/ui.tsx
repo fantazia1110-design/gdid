@@ -393,7 +393,7 @@ export function SectionHeader({
   );
 }
 
-function solidGradientFor(accent?: string): { bg: string; border: string; badgeBg: string; shadow: string } {
+export function solidGradientFor(accent?: string): { bg: string; border: string; badgeBg: string; shadow: string } {
   const key = (accent || '').trim().toLowerCase();
   const map: Record<string, [string, string, string]> = {
     '#38bdf8': ['#0284c7', '#0369a1', '#075985'],
@@ -441,7 +441,7 @@ function solidGradientFor(accent?: string): { bg: string; border: string; badgeB
   const hit = map[key];
   if (hit) {
     return {
-      bg: `linear-gradient(135deg, ${hit[0]} 0%, ${hit[1]} 52%, ${hit[2]} 100%)`,
+      bg: `var(--kpi-${hit[0].slice(1)}, linear-gradient(135deg, ${hit[0]} 0%, ${hit[1]} 52%, ${hit[2]} 100%))`,
       border: `color-mix(in srgb, ${hit[0]} 78%, #ffffff)`,
       badgeBg: hit[2],
       shadow: `0 18px 36px -16px color-mix(in srgb, ${hit[0]} 68%, transparent), 0 4px 12px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)`,
