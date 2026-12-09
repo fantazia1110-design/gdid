@@ -2667,7 +2667,7 @@ export function FormulationsView() {
               borderColor: 'var(--border-medium)',
             }}
           >
-            {/* Start Group: Back + Clean Formula Switcher */}
+            {/* Back to the formulation catalog */}
             <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
               <button
                 type="button"
@@ -2678,22 +2678,7 @@ export function FormulationsView() {
                 <span className="hidden sm:inline">{isAr ? 'العودة إلى التركيبات' : 'Back to Formulations'}</span>
                 <span className="sm:hidden">{isAr ? 'العودة' : 'Back'}</span>
               </button>
-              {rows.length > 1 && detFormula && (
-                <BravoSelect
-                  searchable
-                  value={detFormula.id}
-                  onValueChange={(nextId) => void openDetail(nextId)}
-                  aria-label={isAr ? 'تبديل التركيبة' : 'Switch formulation'}
-                  searchPlaceholder={isAr ? 'ابحث في التركيبات...' : 'Search formulations...'}
-                  menuMinWidth={300}
-                  className="bravo-input h-9 px-3 text-xs font-bold flex-1 sm:flex-initial min-w-[160px] sm:w-[290px] lg:w-[340px]"
-                  options={rows.map((r) => ({
-                    value: r.id,
-                    label: isAr ? r.name_ar : r.name_en,
-                    hint: r.code,
-                  }))}
-                />
-              )}
+
             </div>
 
             {/* End Group: Compact Export Menu + Print + Single Gateway Edit Button */}
