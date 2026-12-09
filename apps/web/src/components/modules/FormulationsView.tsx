@@ -16,6 +16,7 @@ import { downloadXlsxFile } from '@/lib/print-engine';
 import { assetUrl } from '@/lib/static-preview';
 import {
   batchUnitMetrics,
+  targetWeightForBatchUnit,
   buildAllMeasurementUnits,
   formatCleanQtyInput,
   getPresetsForUnit,
@@ -2205,7 +2206,12 @@ export function FormulationsView() {
     return TIER_ORDER.map((tier) => {
       const meta = FORMULATION_QUALITY_TIERS[tier];
       const isNative = tier === nativeQualityTier;
-      const resolved = resolveTierFormula(rawDetScaled, detTierVariants, nativeQualityTier, tier, scaleKg);
+      const initial = resolveTierFormula(rawDetScaled, detTierVariants, nativeQualityTier, tier, scaleKg);
+      const density = Number(initial.scaled.formulaDensityGPerMl) || null;
+      const requestedQty = Number(scaleInput);
+      const tierKg = targetWeightForBatchUnit(requestedQty, activeScaleUnitObj, density) ?? scaleKg;
+      const resolved = resolveTierFormula(rawDetScaled, detTierVariants, nativeQualityTier, tier, tierKg);
+      const metrics = batchUnitMetrics(Number(resolved.scaled.targetWeightKg), Number(resolved.scaled.totalIngredientCost), activeScaleUnitObj, density);
       return {
         tier,
         meta,
@@ -2217,10 +2223,11 @@ export function FormulationsView() {
         nameAr: detFormula.name_ar,
         nameEn: detFormula.name_en,
         activePct: computeActiveConcentrationPct(resolved.scaled.ingredients),
+        metrics,
         scaled: resolved.scaled,
       };
     });
-  }, [detFormula, rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg]);
+  }, [detFormula, rawDetScaled, detTierVariants, nativeQualityTier, effectiveQualityTier, scaleKg, scaleInput, activeScaleUnitObj]);
 
   const savedTiersCount = useMemo(
     () => threeTierComparison.filter((c) => c.source === 'base' || c.source === 'saved').length,
@@ -3265,7 +3272,7 @@ export function FormulationsView() {
 
                   {batchMetrics?.needsDensity && (
                     <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                      {isAr ? 'حصة كمية الدفعة موزّعة حسب النسبة الوزنية وبكثافة المنتج النهائي؛ حجم كل خامة الفعلي موضح في عمود الحجم.' : 'Batch quantity shares are allocated by weight using finished-product density; each material’s actual volume is shown separately.'}
+                      {isAr ? 'حصة كل خامة كمية مكافئة موزّعة حسب النسبة الوزنية وكثافة المنتج النهائي، وليست الحجم الفعلي للخامة.' : 'Ingredient quantities are weight-proportional batch shares using finished-product density, not actual ingredient volumes.'}
                     </p>
                   )}
                   {!batchMetrics && (
@@ -3285,7 +3292,7 @@ export function FormulationsView() {
                       return (
                         <div
                           key={ing.itemId}
-                          title={`${ing.itemName} (${ing.phase}) — ${fmtNum(ing.percentage, 2)}% · ${fmtNum(ing.qtyKg, 3)} ${unitKg}`}
+                          title={`${ing.itemName} (${ing.phase}) — ${fmtNum(ing.percentage, 2)}% · ${unitQtyText(selectedUnitQty(ing.qtyKg))} ${selectedUnitLabel}`}
                           className="h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${pct}%`,
@@ -3371,34 +3378,6 @@ export function FormulationsView() {
                           </div>
                           <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
                             <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                              {unitG}
-                            </div>
-                            <div className="mt-0.5 font-bold" style={{ color: 'var(--text-secondary)' }}>
-                              <span className="font-num">{fmtNum(ing.qtyGrams, 1)}</span>
-                              <span className="bravo-unit-tag">{unitG}</span>
-                            </div>
-                          </div>
-                          <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
-                            <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                              {isAr ? 'الحجم' : 'Volume'}
-                            </div>
-                            <div className="mt-0.5 font-bold">
-                              {ing.qtyMl ? (
-                                <>
-                                  <span className="font-num">{fmtNum(ing.qtyLiters, 2)}</span>
-                                  <span className="bravo-unit-tag">{unitL}</span>
-                                  <div className="text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
-                                    <span className="font-num">{fmtNum(ing.qtyMl, 1)}</span>
-                                    <span className="bravo-unit-tag">{unitMl}</span>
-                                  </div>
-                                </>
-                              ) : (
-                                <span style={{ color: 'var(--text-muted)' }}>—</span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-subtle)' }}>
-                            <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                               {isAr ? 'الكثافة' : 'Density'} · {densityUnit}
                             </div>
                             <div className="mt-0.5 font-num font-bold" style={{ color: 'var(--text-secondary)' }}>
@@ -3452,24 +3431,6 @@ export function FormulationsView() {
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الوزن' : 'Weight'}</div>
-                        <div className="font-extrabold text-white"><span className="font-num">{fmtNum(detScaled.targetWeightGrams, 1)}</span><span className="bravo-unit-tag">{unitG}</span></div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الحجم' : 'Volume'}</div>
-                        <div className="font-extrabold text-white">
-                          {detScaled.targetVolumeLiters ? (
-                            <>
-                              <span className="font-num">{fmtNum(detScaled.targetVolumeLiters, 2)}</span>
-                              <span className="bravo-unit-tag">{unitL}</span>
-                              <div className="text-[10px] text-white/90"><span className="font-num">{fmtNum(Number(detScaled.targetVolumeLiters) * 1000, 1)}</span><span className="bravo-unit-tag">{unitMl}</span></div>
-                            </>
-                          ) : (
-                            '—'
-                          )}
-                        </div>
-                      </div>
-                      <div>
                         <div className="text-[10px] font-semibold text-white/80">{isAr ? 'كثافة التركيبة' : 'Formula density'} · {densityUnit}</div>
                         <div className="font-num font-extrabold text-white">{detScaled.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl).toFixed(3) : '—'}</div>
                       </div>
@@ -3494,17 +3455,9 @@ export function FormulationsView() {
                           {isAr ? 'النسبة %' : 'Ratio %'}
                           <span className="bravo-th-sub">{isAr ? 'الوزنية' : 'w/w %'}</span>
                         </th>
-                        <th scope="col" className="text-end">
-                          {isAr ? 'الوزن' : 'Weight'}
-                          <span className="bravo-th-sub">{unitG}</span>
-                        </th>
                         <th scope="col" className="text-end bravo-col-emphasis">
                           {isAr ? 'حصة من كمية الدفعة' : 'Batch quantity share'}
                           <span className="bravo-th-sub">{selectedUnitLabel}</span>
-                        </th>
-                        <th scope="col" className="text-end">
-                          {isAr ? 'الحجم' : 'Volume'}
-                          <span className="bravo-th-sub">{unitL} / {unitMl}</span>
                         </th>
                         <th scope="col" className="text-center w-24">
                           {isAr ? 'الكثافة' : 'Density'}
@@ -3603,14 +3556,6 @@ export function FormulationsView() {
                               </div>
                             </td>
 
-                            {/* Grams */}
-                            <td className="text-end whitespace-nowrap">
-                              <span className="font-num font-semibold text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-                                {fmtNum(ing.qtyGrams, 1)}
-                              </span>
-                              <span className="bravo-unit-tag">{unitG}</span>
-                            </td>
-
                             {/* Kilograms (Primary Emphasized Weighing Column) */}
                             <td className="text-end whitespace-nowrap bravo-col-emphasis">
                               <span className="font-num font-black text-[13.5px]" style={{ color: 'var(--text-primary)' }}>
@@ -3624,26 +3569,6 @@ export function FormulationsView() {
                               >
                                 {selectedUnitLabel}
                               </span>
-                            </td>
-
-                            {/* Volume (L / ml) */}
-                            <td className="text-end whitespace-nowrap">
-                              {ing.qtyMl ? (
-                                <div className="space-y-0.5">
-                                  <div>
-                                    <span className="font-num font-bold text-[13px]" style={{ color: 'var(--text-primary)' }}>
-                                      {fmtNum(ing.qtyLiters, 2)}
-                                    </span>
-                                    <span className="bravo-unit-tag">{unitL}</span>
-                                  </div>
-                                  <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                                    <span className="font-num">{fmtNum(ing.qtyMl, 1)}</span>
-                                    <span className="bravo-unit-tag">{unitMl}</span>
-                                  </div>
-                                </div>
-                              ) : (
-                                <span style={{ color: 'var(--text-muted)' }}>—</span>
-                              )}
                             </td>
 
                             {/* Density */}
@@ -3723,12 +3648,6 @@ export function FormulationsView() {
                             {fmtNum(detScaled.totalPercentage, 2)}%
                           </span>
                         </td>
-                        <td className="text-end whitespace-nowrap">
-                          <span className="font-num text-[13px] font-extrabold">
-                            {fmtNum(detScaled.targetWeightGrams, 1)}
-                          </span>
-                          <span className="bravo-unit-tag">{unitG}</span>
-                        </td>
                         <td className="text-end whitespace-nowrap bravo-col-emphasis">
                           <span className="font-num text-[14px] font-black" style={{ color: activeAccentBright }}>
                             {unitQtyText(batchMetrics?.quantity ?? null)}
@@ -3736,26 +3655,6 @@ export function FormulationsView() {
                           <span className="bravo-unit-tag" style={{ color: activeAccentBright }}>
                             {selectedUnitLabel}
                           </span>
-                        </td>
-                        <td className="text-end whitespace-nowrap">
-                          {detScaled.targetVolumeLiters ? (
-                            <div className="space-y-0.5">
-                              <div>
-                                <span className="font-num text-[13px] font-extrabold">
-                                  {fmtNum(detScaled.targetVolumeLiters, 2)}
-                                </span>
-                                <span className="bravo-unit-tag">{unitL}</span>
-                              </div>
-                              <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                                <span className="font-num">
-                                  {fmtNum(Number(detScaled.targetVolumeLiters) * 1000, 1)}
-                                </span>
-                                <span className="bravo-unit-tag">{unitMl}</span>
-                              </div>
-                            </div>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)' }}>—</span>
-                          )}
                         </td>
                         <td className="text-center whitespace-nowrap">
                           {detScaled.formulaDensityGPerMl ? (
@@ -3931,8 +3830,8 @@ export function FormulationsView() {
                       </h3>
                       <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                         {isAr
-                          ? `جميع الأوزان والتكاليف محسوبة تلقائيًا لنفس حجم التشغيلة الحالي (${fmtNum(detScaled.targetWeightKg, 2)} ${unitKg}) — اختر أي جودة للتبديل الفوري`
-                          : `All weights and costs scaled to your current batch size (${fmtNum(detScaled.targetWeightKg, 2)} ${unitKg})`}
+                          ? `المقارنة لنفس كمية الدفعة (${unitQtyText(batchMetrics?.quantity ?? null)} ${selectedUnitLabel})، وتُحسب الكميات المكافئة حسب كثافة كل جودة.`
+                          : `Comparison for the same batch quantity (${unitQtyText(batchMetrics?.quantity ?? null)} ${selectedUnitLabel}); volume conversion uses each tier's density.`}
                       </p>
                     </div>
                     <span
@@ -3965,6 +3864,9 @@ export function FormulationsView() {
                     </span>
                   </div>
 
+                  <p className="text-xs font-bold" role="status" style={{ color: 'var(--text-secondary)' }}>
+                    {isAr ? 'كميات الخامات حصص مكافئة حسب نسبة الوزن، وليست أحجام الخامات الفعلية. عند غياب كثافة التركيبة لا يمكن حساب وحدات الحجم أو تكلفتها بدقة وتظهر (—).' : 'Ingredient quantities are weight-proportional batch shares, not actual ingredient volumes. Volume quantities and unit costs require formula density; missing values show (—).'}
+                  </p>
                   {/* 3 Harmonized Quality Summary Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                     {threeTierComparison.map((col, idx) => {
@@ -4002,15 +3904,15 @@ export function FormulationsView() {
                                   {isAr ? 'تكلفة الدفعة' : 'Batch Cost'}
                                 </div>
                                 <div className="font-num font-black text-sm mt-0.5" style={{ color: activeAccentBright }}>
-                                  {fmtMoney(col.scaled.totalIngredientCost)}
+                                  {col.metrics ? fmtMoney(col.scaled.totalIngredientCost) : '—'}
                                 </div>
                               </div>
                               <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                                 <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                                  {isAr ? `تكلفة ${unitKg}` : `Cost / ${unitKg}`}
+                                  {isAr ? `تكلفة ${selectedUnitLabel}` : `Cost / ${selectedUnitLabel}`}
                                 </div>
                                 <div className="font-num font-black text-sm mt-0.5" style={{ color: 'var(--text-primary)' }}>
-                                  {fmtMoney(col.scaled.costPerKg)}
+                                  {col.metrics ? fmtMoney(col.metrics.costPerUnit, undefined, col.metrics.costPerUnit > 0 && col.metrics.costPerUnit < 0.01 ? 6 : 2) : '—'}
                                 </div>
                               </div>
                               <div className="rounded-xl border px-2.5 py-1.5" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
@@ -4089,7 +3991,7 @@ export function FormulationsView() {
                                     ? isAr ? 'معتمدة' : 'Approved'
                                     : isAr ? 'تقديرية' : 'Auto'}
                                 {' · '}
-                                {fmtMoney(col.scaled.costPerKg)}/{unitKg}
+                                {col.metrics ? fmtMoney(col.metrics.costPerUnit, undefined, col.metrics.costPerUnit > 0 && col.metrics.costPerUnit < 0.01 ? 6 : 2) : '—'}/{selectedUnitLabel}
                               </span>
                             </th>
                           ))}
@@ -4127,8 +4029,8 @@ export function FormulationsView() {
                                           {fmtNum(match.percentage, 2)}%
                                         </div>
                                         <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                                          <span className="font-num">{fmtNum(match.qtyKg, 3)}</span>
-                                          <span className="bravo-unit-tag">{unitKg}</span>
+                                          <span className="font-num">{unitQtyText(col.metrics ? col.metrics.quantity * Number(match.qtyKg) / Number(col.scaled.targetWeightKg) : null)}</span>
+                                          <span className="bravo-unit-tag">{selectedUnitLabel}</span>
                                         </div>
                                       </div>
                                     ) : (
@@ -4155,7 +4057,7 @@ export function FormulationsView() {
                                 {fmtNum(col.scaled.totalPercentage, 2)}%
                               </div>
                               <div className="font-num text-[13px] font-black mt-0.5" style={{ color: 'var(--text-primary)' }}>
-                                {fmtMoney(col.scaled.totalIngredientCost)}
+                                {col.metrics ? fmtMoney(col.scaled.totalIngredientCost) : '—'}
                               </div>
                             </td>
                           ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchUnitMetrics, buildAllMeasurementUnits, unitToKg } from '../apps/web/src/lib/unit-options';
+import { batchUnitMetrics, buildAllMeasurementUnits, unitToKg, targetWeightForBatchUnit } from '../apps/web/src/lib/unit-options';
 
 const units = buildAllMeasurementUnits([]);
 const unit = (code: string) => units.find((u) => u.code === code)!;
@@ -25,4 +25,15 @@ describe('formulation batch selected unit', () => {
     expect(batchUnitMetrics(100, 2534.15, unit('l'), null)).toBeNull();
     expect(batchUnitMetrics(100, 2534.15, unit('kg'), null)!.quantity).toBe(100);
   });
+  it('compares the same selected volume across tiers using each tier density', () => {
+    const vipKg = targetWeightForBatchUnit(20, unit('l'), 1.04)!;
+    const economyKg = targetWeightForBatchUnit(20, unit('l'), 1.004)!;
+    expect(vipKg).toBeCloseTo(20.8);
+    expect(economyKg).toBeCloseTo(20.08);
+    expect(batchUnitMetrics(vipKg, 200, unit('l'), 1.04)!.quantity).toBeCloseTo(20);
+    expect(batchUnitMetrics(economyKg, 100, unit('l'), 1.004)!.quantity).toBeCloseTo(20);
+    expect(targetWeightForBatchUnit(20, unit('l'), null)).toBeNull();
+    expect(targetWeightForBatchUnit(20, unit('kg'), null)).toBeCloseTo(20);
+  });
+
 });

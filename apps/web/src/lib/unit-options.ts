@@ -255,3 +255,10 @@ export function batchUnitMetrics(weightKg: number, totalCost: number, unit: Unif
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
   return { quantity, costPerUnit: totalCost / quantity, needsDensity };
 }
+
+/** Weight for a requested batch unit, or null when conversion is not reliable. */
+export function targetWeightForBatchUnit(quantity: number, unit: UnifiedUnitOption | undefined, density: number | null | undefined): number | null {
+  if (!Number.isFinite(quantity) || quantity <= 0 || !batchUnitMetrics(1, 1, unit, density)) return null;
+  const weight = unitToKg(quantity, unit, density || 1);
+  return Number.isFinite(weight) && weight > 0 ? weight : null;
+}

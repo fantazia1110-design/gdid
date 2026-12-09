@@ -5067,3 +5067,51 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
     box-shadow: none;
   }
 }
+
+/* Formula identity facts: solid KPI surfaces with matching hover accents. */
+.formula-detail-sheet .formula-detail-facts {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  overflow: visible;
+  background: var(--formula-surface) !important;
+}
+.formula-detail-sheet .formula-detail-facts > div {
+  --fact-bg: var(--kpi-7c3aed);
+  --fact-shadow: #5b21b6;
+  min-width: 0;
+  border: 1px solid #ffffff90 !important;
+  border-radius: 14px;
+  background: var(--fact-bg);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 5px 12px color-mix(in srgb, var(--fact-shadow) 28%, transparent);
+  transition: transform var(--anim-ms) ease, box-shadow var(--anim-ms) ease;
+}
+.formula-detail-sheet .formula-detail-facts > div:nth-child(2) { --fact-bg: var(--kpi-0284c7); --fact-shadow: #0369a1; }
+.formula-detail-sheet .formula-detail-facts > div:nth-child(3) { --fact-bg: var(--kpi-0d9488); --fact-shadow: #0f766e; }
+.formula-detail-sheet .formula-detail-facts > div:nth-child(4) { --fact-bg: var(--kpi-059669); --fact-shadow: #047857; }
+.formula-detail-sheet .formula-detail-facts > div :is(div, span) {
+  color: #fff !important;
+  overflow-wrap: anywhere;
+}
+.formula-detail-sheet .formula-detail-facts > div > div:last-child { line-height: 1.5; }
+.formula-detail-sheet .formula-materials-table { min-width: 850px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-hover="on"] .formula-detail-sheet .formula-detail-facts > div:hover {
+    transform: translateY(-3px);
+    box-shadow: inset 0 1px 0 #ffffffa0, 0 9px 18px color-mix(in srgb, var(--fact-shadow) 48%, transparent);
+  }
+  [data-hover="on"] .bravo-btn-primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #5b21b666; }
+  [data-hover="on"] .bravo-btn-info:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #0369a166; }
+  [data-hover="on"] .bravo-btn-success:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #04785766; }
+  [data-hover="on"] .bravo-btn-warning:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #a1620766; }
+  [data-hover="on"] .bravo-btn-violet:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #5b21b666; }
+  [data-hover="on"] .bravo-btn-danger:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #be123c66; }
+  [data-hover="on"] .formula-detail-sheet .formula-comparison-card[data-tier]:hover {
+    box-shadow: inset 0 1px 0 #ffffff80, 0 10px 22px color-mix(in srgb, var(--tier-stat-edge) 55%, transparent) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .formula-detail-sheet .formula-detail-facts > div { transition: none; } }
+@media print {
+  .formula-detail-sheet .formula-detail-facts > div { background: #fff !important; border-color: #64748b !important; box-shadow: none !important; }
+  .formula-detail-sheet .formula-detail-facts > div :is(div, span) { color: #111827 !important; }
+}
