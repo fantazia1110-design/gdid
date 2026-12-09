@@ -4291,6 +4291,15 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   color: var(--formula-ink) !important;
   border-color: var(--formula-border) !important;
 }
+.formula-detail-sheet .formula-detail-controls .formula-quality-select.bravo-select-trigger {
+  background: var(--tier-color) !important;
+  border-color: var(--tier-color) !important;
+  color: #ffffff !important;
+}
+.formula-detail-sheet .formula-detail-controls .formula-quality-select .bravo-select-chevron {
+  background: #ffffff;
+  color: var(--tier-color);
+}
 .formula-detail-sheet .formula-detail-kpis > div {
   background: color-mix(in srgb, var(--formula-accent) 60%, #28113f) !important;
   border-color: color-mix(in srgb, var(--formula-accent) 55%, #28113f) !important;

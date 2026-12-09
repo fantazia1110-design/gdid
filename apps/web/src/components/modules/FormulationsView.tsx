@@ -873,10 +873,10 @@ function getPhaseStyle(phase: string, worldId?: string | null) {
   return PHASE_STYLES[key] || PHASE_STYLES.A;
 }
 
-// Distinct, opaque purple shades keep phases legible without borrowing a department colour.
+// Clearly differentiated, opaque phase colours.
 function getFormulaPhaseStyle(phase: string) {
   const key = (phase || 'A').trim().toUpperCase().charAt(0);
-  const colors: Record<string, string> = { A: '#5b21b6', B: '#6d28d9', C: '#7e22ce', D: '#86198f', E: '#4c1d95' };
+  const colors: Record<string, string> = { A: '#075aa6', B: '#08734d', C: '#a44a09', D: '#7627a3', E: '#126a70' };
   const color = colors[key] || colors.A;
   return { color, bg: color, border: color, label: key };
 }
@@ -1253,7 +1253,7 @@ function computeLiveScaledFormula(
 }
 
 export function FormulationsView() {
-  const { apiFetch, openPrintPreview, openSettingsTab, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, units, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
+  const { apiFetch, openPrintPreview, user, activeCurrency, locale, rtl, fmtMoney, fmtMoneyText, fmtNum, fmtUnit, units, tr, toast, viewModes, tenantSwitchCounter, globalSearch, focusDepartment, setFocusDepartment, activeWorld, visual } = useApp();
   const unitKg = fmtUnit('kg');
   const unitG = fmtUnit('g');
   const unitL = fmtUnit('l');
@@ -2245,30 +2245,12 @@ export function FormulationsView() {
     [activeScaleUnitObj]
   );
 
-  // Replace confusing target profit margin (45%-70%) with technical status + real live cost/kg!
-  const detQualityTierOptions = useMemo(() => {
-    return TIER_ORDER.map((tier) => {
-      const meta = FORMULATION_QUALITY_TIERS[tier];
-      const col = threeTierComparison.find((c) => c.tier === tier);
-      const statusTxt =
-        col?.source === 'base'
-          ? isAr ? 'الأساسية · معتمدة' : 'Base · Approved'
-          : col?.source === 'saved'
-            ? isAr ? 'مخصّصة · معتمدة' : 'Custom · Approved'
-            : isAr ? 'تقديرية تلقائية' : 'Auto-estimated';
-      const unitMetrics = col
-        ? batchUnitMetrics(Number(col.scaled.targetWeightKg), Number(col.scaled.totalIngredientCost), activeScaleUnitObj, Number(col.scaled.formulaDensityGPerMl) || null)
-        : null;
-      const costTxt = unitMetrics
-        ? `${fmtMoneyText(unitMetrics.costPerUnit, undefined, unitMetrics.costPerUnit > 0 && unitMetrics.costPerUnit < 0.01 ? 6 : 2)} / ${selectedUnitLabel}`
-        : isAr ? 'تحتاج الكثافة لحساب تكلفة الوحدة' : 'Density required for unit cost';
-      return {
-        value: tier,
-        label: isAr ? meta.labelAr : meta.labelEn,
-        hint: `${statusTxt} · ${costTxt}`,
-      };
-    });
-  }, [threeTierComparison, isAr, fmtMoneyText, activeScaleUnitObj, selectedUnitLabel]);
+  const tierColors: Record<FormulationQualityTier, string> = { vip: '#a84b06', medium: '#075b96', economy: '#08734d' };
+  const detQualityTierOptions = TIER_ORDER.map((tier) => ({
+    value: tier,
+    label: isAr ? FORMULATION_QUALITY_TIERS[tier].labelAr : FORMULATION_QUALITY_TIERS[tier].labelEn,
+    solidColor: tierColors[tier],
+  }));
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
 
@@ -3042,20 +3024,7 @@ export function FormulationsView() {
                         />
                         <span>{isAr ? 'درجة الجودة' : 'Quality Tier'}</span>
                       </label>
-                      <span
-                        className="text-[10.5px] font-extrabold rounded-full px-2 py-0.5 border"
-                        style={{
-                          background: detPalette.softBg,
-                          borderColor: detPalette.softBorder,
-                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
-                        }}
-                      >
-                        {activeTierSource === 'base'
-                          ? isAr ? 'الأساسية · معتمدة' : 'Base'
-                          : activeTierSource === 'saved'
-                            ? isAr ? 'معتمدة' : 'Approved'
-                            : isAr ? 'تقديرية تلقائية' : 'Auto'}
-                      </span>
+
                     </div>
                     <BravoSelect
                       value={effectiveQualityTier}
@@ -3063,7 +3032,9 @@ export function FormulationsView() {
                       disabled={scalingBusy}
                       menuMinWidth={270}
                       options={detQualityTierOptions}
-                      className="bravo-input min-h-[46px] h-auto w-full rounded-xl px-3.5 py-2 text-[13px] font-extrabold"
+                      aria-label={isAr ? 'درجة الجودة' : 'Quality tier'}
+                      style={{ '--tier-color': tierColors[effectiveQualityTier] } as React.CSSProperties}
+                      className="formula-quality-select bravo-input min-h-[46px] h-auto w-full rounded-xl px-3.5 py-2 text-[13px] font-extrabold"
                     />
                   </div>
 
@@ -3073,13 +3044,7 @@ export function FormulationsView() {
                       <label htmlFor="bravo-autoscale-qty" className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
                         {isAr ? 'الكمية المطلوبة' : 'Target Quantity'}
                       </label>
-                      <span className="font-num text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                        {activeScaleUnitObj?.code !== 'kg'
-                          ? `= ${fmtNum(detScaled.targetWeightKg, Number(detScaled.targetWeightKg) < 1 ? 3 : 2)} ${unitKg}`
-                          : detScaled.targetVolumeLiters
-                            ? `= ${fmtNum(detScaled.targetVolumeLiters, Number(detScaled.targetVolumeLiters) < 1 ? 3 : 2)} ${unitL}`
-                            : `${fmtNum(detScaled.targetWeightGrams, 0)} ${unitG}`}
-                      </span>
+
                     </div>
                     <div
                       className="flex items-stretch rounded-xl border min-h-[46px] overflow-hidden transition-colors"
@@ -3119,16 +3084,9 @@ export function FormulationsView() {
                       <label className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
                         {isAr ? 'وحدة القياس' : 'Measurement Unit'}
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => openSettingsTab('units')}
-                        className="text-[10.5px] font-bold hover:underline cursor-pointer"
-                        style={{ color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark }}
-                      >
-                        {isAr ? `${allScalableUnits.length} وحدة · ضبط العرض` : `${allScalableUnits.length} units · settings`}
-                      </button>
                     </div>
                     <BravoSelect
+                      aria-label={isAr ? 'وحدة القياس' : 'Measurement unit'}
                       searchable
                       value={activeScaleUnitObj?.code || 'kg'}
                       onValueChange={handleScaleUnitChange}
@@ -3413,7 +3371,6 @@ export function FormulationsView() {
                           style={{
                             width: `${pct}%`,
                             background: ps.color,
-                            opacity: 0.9,
                           }}
                         />
                       );

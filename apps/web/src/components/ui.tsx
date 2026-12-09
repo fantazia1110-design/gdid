@@ -1475,6 +1475,7 @@ export interface BravoSelectOption {
   label: string;
   disabled?: boolean;
   hint?: string;
+  solidColor?: string;
 }
 
 function flattenText(node: React.ReactNode): string {
@@ -1926,6 +1927,7 @@ export function BravoSelect({
                           data-selected={isSel ? 'true' : 'false'}
                           data-highlighted={isHi ? 'true' : 'false'}
                           data-opt-idx={idx}
+                          style={opt.solidColor ? { background: opt.solidColor, borderColor: opt.solidColor, color: '#ffffff' } : undefined}
                           onMouseDown={(e) => e.preventDefault()}
                           onMouseEnter={() => setHiIdx(idx)}
                           onClick={() => handleSelect(opt)}
