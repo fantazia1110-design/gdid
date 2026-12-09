@@ -4905,9 +4905,27 @@ export function FormulationsView() {
         maxWidth="max-w-5xl"
       >
         <form onSubmit={handleCreateFormula} className="formula-editor space-y-4 text-xs" style={{ '--formula-editor-surface': isLightTheme ? '#ffffff' : '#182437', '--formula-editor-border': isLightTheme ? '#cdbde2' : '#675682' } as React.CSSProperties}>
+          <nav className="formula-editor-jump" aria-label={isAr ? 'أقسام تعديل التركيبة' : 'Formulation editor sections'}>
+            {[
+              ['identity', 'البيانات', 'Identity', 'formulations'],
+              ['quality', 'الجودة', 'Quality', 'award'],
+              ['batch', 'التشغيلة', 'Batch', 'scale'],
+              ['ingredients', 'المكونات', 'Ingredients', 'inventory'],
+              ['steps', 'التحضير', 'Steps', 'wrench'],
+              ['specs', 'المواصفات', 'Specs', 'shield'],
+            ].map(([id, ar, en, icon], index) => (
+              <button key={id} type="button" className="formula-editor-jump-button" onClick={(event) => {
+                const target = event.currentTarget.closest('form')?.querySelector(`[data-editor-section="${id}"]`);
+                target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+              }}>
+                <Icon3D name={icon as 'formulations' | 'award' | 'scale' | 'inventory' | 'wrench' | 'shield'} size="xs" glow={false} />
+                <span>{String(index + 1).padStart(2, '0')} · {isAr ? ar : en}</span>
+              </button>
+            ))}
+          </nav>
           {/* Section 01: Core Identity + Formulation Photo */}
-          <div
-            className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
+          <div data-editor-section="identity"
+            className="formula-editor-section rounded-2xl border p-3.5 sm:p-4 space-y-3"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -5157,8 +5175,8 @@ export function FormulationsView() {
           </div>
 
           {/* Section 02: Harmonized 3-Card Quality Tier Selector (Calm Subtle Tint — No Clashing Gradients) */}
-          <div
-            className="rounded-2xl border p-3.5 sm:p-4 space-y-2.5"
+          <div data-editor-section="quality"
+            className="formula-editor-section rounded-2xl border p-3.5 sm:p-4 space-y-2.5"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5190,8 +5208,8 @@ export function FormulationsView() {
           </div>
 
           {/* Section 03: Batch Size, Density & Live Cost/Volume Preview */}
-          <div
-            className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
+          <div data-editor-section="batch"
+            className="formula-editor-section rounded-2xl border p-3.5 sm:p-4 space-y-3"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-2">
@@ -5313,7 +5331,7 @@ export function FormulationsView() {
             };
 
             return (
-              <div className="bravo-table-shell space-y-0">
+              <div data-editor-section="ingredients" className="formula-editor-section formula-editor-ingredients bravo-table-shell space-y-0">
                 {/* Header & Guidance */}
                 <div
                   className="p-3.5 sm:p-4 border-b space-y-3"
@@ -5353,8 +5371,8 @@ export function FormulationsView() {
                         {isAr ? 'إرشادات: ' : 'How it works: '}
                       </span>
                       {isAr
-                        ? '① اضبط خامات ونسب الجودة الأساسية (مجموع 100%). ② انتقل لتبويب أي جودة أخرى واضغط «اقتراح تلقائي ذكي» لتعديل نسبها أو إضافة/استبدال أي خامة (مثل زيادة المغلّظ أو تغيير العطر في الشعبي) وحفظها كوصفة معتمدة. ③ أي جودة تتركها بدون تخصيص تُحسب تلقائيًا عند العرض كقيمة تقديرية.'
-                        : '1) Set base tier ingredients (100%). 2) Switch tabs to customize other tiers with their own ratios or swapped raw materials. 3) Uncustomized tiers auto-estimate safely at view time.'}
+                        ? '① اضبط مكونات الجودة الأساسية حتى يكون المجموع 100%. ② اختر جودة أخرى لتخصيص مكوناتها أو استخدام الاقتراح. ③ الجودة غير المخصّصة تظهر كتقدير تلقائي وتحتاج مراجعة قبل الاعتماد.'
+                        : '1) Set base tier ingredients (100%). 2) Switch tabs to customize other tiers with their own ratios or swapped raw materials. 3) Uncustomized tiers are estimates and need review before approval.'}
                     </div>
                   </div>
 
@@ -5431,8 +5449,8 @@ export function FormulationsView() {
                         </div>
                         <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                           {isAr
-                            ? 'بضغطة واحدة يمكنك تحويلها إلى وصفة مخصّصة معتمدة لتعديل النسب بأرقام نظيفة أو إضافة/تبديل/حذف أي خامة بحرية تامة (مع تثبيت المواد الحافظة وتوازن pH).'
-                            : 'Click once to convert into a custom approved recipe where you can enter exact percentages and add, remove, or swap raw materials.'}
+                            ? 'يمكنك إنشاء وصفة مخصّصة وتعديل المكونات والنسب. راجع سلامة التركيبة وقياس pH والحفظ قبل اعتمادها.'
+                            : 'Create a custom recipe and edit its ingredients and percentages. Review safety, pH, and preservation before approval.'}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -5644,6 +5662,7 @@ export function FormulationsView() {
                       </div>
                     </div>
 
+                    <p className="formula-editor-table-hint sm:hidden">{isAr ? 'اسحب الجدول جانبياً لرؤية كل الأعمدة.' : 'Swipe the table sideways to see all columns.'}</p>
                     <div className="bravo-table-scroll">
                       <table className="bravo-table bravo-table-compact">
                         <thead>
@@ -5668,6 +5687,7 @@ export function FormulationsView() {
                                 <td>
                                   <BravoSelect
                                     value={ing.itemId}
+                                    aria-label={isAr ? `المادة الخام للمكون ${idx + 1}` : `Raw material for ingredient ${idx + 1}`}
                                     onChange={(e) => {
                                       const arr = [...activeRows];
                                       arr[idx] = { ...arr[idx], itemId: e.target.value };
@@ -5683,6 +5703,7 @@ export function FormulationsView() {
                                 <td>
                                   <input
                                     value={ing.phase}
+                                    aria-label={isAr ? `طور المكون ${idx + 1}` : `Phase for ingredient ${idx + 1}`}
                                     onChange={(e) => {
                                       const arr = [...activeRows];
                                       arr[idx] = { ...arr[idx], phase: e.target.value };
@@ -5699,6 +5720,7 @@ export function FormulationsView() {
                                       step="0.01"
                                       required
                                       value={ing.percentage}
+                                      aria-label={isAr ? `نسبة المكون ${idx + 1}` : `Percentage for ingredient ${idx + 1}`}
                                       onChange={(e) => {
                                         const arr = [...activeRows];
                                         arr[idx] = { ...arr[idx], percentage: e.target.value };
@@ -5716,6 +5738,7 @@ export function FormulationsView() {
                                 <td>
                                   <input
                                     value={ing.notes}
+                                    aria-label={isAr ? `ملاحظة المكون ${idx + 1}` : `Note for ingredient ${idx + 1}`}
                                     onChange={(e) => {
                                       const arr = [...activeRows];
                                       arr[idx] = { ...arr[idx], notes: e.target.value };
@@ -5750,16 +5773,18 @@ export function FormulationsView() {
           })()}
 
           {/* Section 05: Preparation Steps Builder (SOP) */}
-          <PrepStepsEditor
-            steps={newF.steps}
-            onChange={(nextSteps) => setNewF({ ...newF, steps: nextSteps })}
-            isAr={isAr}
-            department={modalDept}
-          />
+          <div data-editor-section="steps" className="formula-editor-steps">
+            <PrepStepsEditor
+              steps={newF.steps}
+              onChange={(nextSteps) => setNewF({ ...newF, steps: nextSteps })}
+              isAr={isAr}
+              department={modalDept}
+            />
+          </div>
 
           {/* Section 06: Full Technical Details, QC, Packaging, Safety & Notes */}
-          <div
-            className="rounded-2xl border p-3.5 sm:p-4 space-y-3"
+          <div data-editor-section="specs"
+            className="formula-editor-section rounded-2xl border p-3.5 sm:p-4 space-y-3"
             style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -6041,7 +6066,7 @@ export function FormulationsView() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="formula-editor-actions flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center gap-2.5">
               {editingFormulaId && (
                 <button
