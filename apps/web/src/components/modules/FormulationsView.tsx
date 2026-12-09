@@ -23,6 +23,7 @@ import {
   unitToKg,
 } from '@/lib/unit-options';
 import { WORLD_MAP, type IndustrialWorld } from '@/lib/worlds';
+import { SECTION_THEMES } from '@/lib/section-themes';
 
 const FORMULA_IMG_VERSION = '2';
 
@@ -869,6 +870,14 @@ function getPhaseStyle(phase: string, worldId?: string | null) {
     return dp[key] || dp.A;
   }
   return PHASE_STYLES[key] || PHASE_STYLES.A;
+}
+
+// Distinct, opaque purple shades keep phases legible without borrowing a department colour.
+function getFormulaPhaseStyle(phase: string) {
+  const key = (phase || 'A').trim().toUpperCase().charAt(0);
+  const colors: Record<string, string> = { A: '#5b21b6', B: '#6d28d9', C: '#7e22ce', D: '#86198f', E: '#4c1d95' };
+  const color = colors[key] || colors.A;
+  return { color, bg: color, border: color, label: key };
 }
 
 function buildTierVariantPercentages(
@@ -2251,16 +2260,17 @@ export function FormulationsView() {
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
 
-  const detWorld = detFormula?.department && WORLD_MAP[detFormula.department as IndustrialWorld]
-    ? WORLD_MAP[detFormula.department as IndustrialWorld]
-    : activeWorld
-      ? WORLD_MAP[activeWorld]
-      : null;
-  const detPalette = getDeptPalette(detWorld?.id);
-  const activeAccent = detWorld?.hex || 'var(--accent)';
-  const activeAccentBright = isLightTheme
-    ? (detWorld?.hexDeep || 'var(--accent-bright)')
-    : (detWorld?.hexBright || 'var(--accent-bright)');
+  // The formulation sheet uses the section's purple identity, regardless of product department.
+  const formulaTheme = SECTION_THEMES.formulations;
+  const detPalette = {
+    ...getDeptPalette('cosmetics'),
+    kpi: getDeptPalette('cosmetics').kpi.map((card, i) => ({ ...card, bg: ['#5b21b6', '#6d28d9', '#7e22ce', '#4c1d95'][i] })),
+    sop: getDeptPalette('cosmetics').sop.map((card, i) => ({ ...card, bg: ['#5b21b6', '#6d28d9', '#7e22ce'][i] })),
+    softBg: isLightTheme ? '#f1eaff' : '#352654',
+    softBorder: isLightTheme ? '#c8b5ee' : '#8067ac',
+  };
+  const activeAccent = formulaTheme.accent;
+  const activeAccentBright = isLightTheme ? '#5b21b6' : '#ddd6fe';
   const uniquePhases = detScaled
     ? Array.from(new Set(detScaled.ingredients.map((i) => (i.phase || 'A').trim().toUpperCase().charAt(0))))
     : [];
@@ -2632,6 +2642,10 @@ export function FormulationsView() {
           className="formula-detail-sheet space-y-5"
           style={{
             '--formula-accent': activeAccent,
+            '--accent': formulaTheme.accent,
+            '--accent-bright': formulaTheme.bright,
+            '--accent-deep': formulaTheme.deep,
+            '--accent-contrast': '#ffffff',
             '--formula-surface': isLightTheme ? '#ffffff' : '#172438',
             '--formula-subtle': isLightTheme ? '#f3f6fa' : '#202f45',
             '--formula-border': isLightTheme ? '#c8d2df' : '#52657c',
@@ -2951,7 +2965,7 @@ export function FormulationsView() {
                     <span
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/25 shadow-sm"
                       style={{
-                        background: detWorld?.gradient || activeAccent,
+                        background: formulaTheme.accent,
                       }}
                     >
                       <Icon3D name="scale" className="h-5 w-5" glow={false} />
@@ -3147,10 +3161,10 @@ export function FormulationsView() {
                           style={
                             active
                               ? {
-                                  background: detWorld?.gradient || 'var(--accent)',
-                                  color: detWorld?.contrast || 'var(--accent-contrast)',
+                                  background: formulaTheme.accent,
+                                  color: '#ffffff',
                                   borderColor: 'transparent',
-                                  boxShadow: detWorld ? `0 8px 18px -10px ${detWorld.glow}` : undefined,
+                                  boxShadow: `0 8px 18px -10px ${formulaTheme.glow}`,
                                 }
                               : {
                                   background: 'var(--bg-elevated)',
@@ -3472,7 +3486,7 @@ export function FormulationsView() {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {uniquePhases.map((ph) => {
-                        const ps = getPhaseStyle(ph, detWorld?.id);
+                        const ps = getFormulaPhaseStyle(ph);
                         const phaseSum = detScaled.ingredients
                           .filter((x) => (x.phase || 'A').trim().toUpperCase().charAt(0) === ph)
                           .reduce((acc, x) => acc + Number(x.percentage), 0);
@@ -3510,7 +3524,7 @@ export function FormulationsView() {
                     style={{ background: 'var(--bg-base)', borderColor: 'var(--border-subtle)' }}
                   >
                     {detScaled.ingredients.map((ing) => {
-                      const ps = getPhaseStyle(ing.phase, detWorld?.id);
+                      const ps = getFormulaPhaseStyle(ing.phase);
                       const pct = Math.max(0.6, Number(ing.percentage));
                       return (
                         <div
@@ -3531,7 +3545,7 @@ export function FormulationsView() {
                 {/* Mobile Touch Cards (<768px) */}
                 <div className="p-3.5 space-y-2.5 md:hidden print:hidden">
                   {detScaled.ingredients.map((ing) => {
-                    const ps = getPhaseStyle(ing.phase, detWorld?.id);
+                    const ps = getFormulaPhaseStyle(ing.phase);
                     const pctVal = Number(ing.percentage);
                     const costShareExact = (Number(ing.lineCost) / totalIngCostNum) * 100;
                     const costShareLabel =
@@ -3739,7 +3753,7 @@ export function FormulationsView() {
                     </thead>
                     <tbody>
                       {detScaled.ingredients.map((ing, idx) => {
-                        const ps = getPhaseStyle(ing.phase, detWorld?.id);
+                        const ps = getFormulaPhaseStyle(ing.phase);
                         const prevPhase = idx > 0 ? detScaled.ingredients[idx - 1].phase : ing.phase;
                         const isNewPhase = idx > 0 && prevPhase !== ing.phase;
                         const pctVal = Number(ing.percentage);
@@ -3840,7 +3854,7 @@ export function FormulationsView() {
                               <span
                                 className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white ms-1.5 shadow-xs"
                                 style={{
-                                  background: detWorld?.gradient || activeAccent,
+                                  background: formulaTheme.accent,
                                 }}
                               >
                                 {unitKg}
@@ -4071,7 +4085,7 @@ export function FormulationsView() {
                           style={{
                             background: isSel ? detPalette.softBg : 'var(--bg-elevated)',
                             borderColor: isSel ? activeAccent : 'var(--border-subtle)',
-                            boxShadow: isSel ? `0 8px 22px -14px ${detWorld?.glow || 'rgba(0,0,0,0.35)'}` : undefined,
+                            boxShadow: isSel ? `0 8px 22px -14px ${formulaTheme.glow}` : undefined,
                           }}
                         >
                           <div className="space-y-2">
@@ -4204,7 +4218,7 @@ export function FormulationsView() {
                       </thead>
                       <tbody>
                         {comparisonIngredientKeys.map((row) => {
-                          const ps = getPhaseStyle(row.phase, detWorld?.id);
+                          const ps = getFormulaPhaseStyle(row.phase);
                           return (
                             <tr key={row.key}>
                               <td className="text-center whitespace-nowrap">

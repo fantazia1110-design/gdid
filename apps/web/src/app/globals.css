@@ -4202,7 +4202,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   min-height: 44px;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-pill-3d {
-  background: color-mix(in srgb, var(--formula-accent) 72%, #10243a) !important;
+  background: color-mix(in srgb, var(--formula-accent) 72%, #28113f) !important;
   box-shadow: none !important;
 }
 .formula-detail-sheet .formula-detail-controls .bravo-input,
@@ -4212,18 +4212,18 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   border-color: var(--formula-border) !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div {
-  background: color-mix(in srgb, var(--formula-accent) 60%, #10243a) !important;
-  border-color: color-mix(in srgb, var(--formula-accent) 55%, #10243a) !important;
+  background: color-mix(in srgb, var(--formula-accent) 60%, #28113f) !important;
+  border-color: color-mix(in srgb, var(--formula-accent) 55%, #28113f) !important;
   box-shadow: none !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div:nth-child(2) {
-  background: color-mix(in srgb, var(--formula-accent) 47%, #153553) !important;
+  background: color-mix(in srgb, var(--formula-accent) 47%, #351450) !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div:nth-child(3) {
-  background: color-mix(in srgb, var(--formula-accent) 40%, #172d46) !important;
+  background: color-mix(in srgb, var(--formula-accent) 40%, #291238) !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div:nth-child(4) {
-  background: color-mix(in srgb, var(--formula-accent) 52%, #17273c) !important;
+  background: color-mix(in srgb, var(--formula-accent) 52%, #32134b) !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div > span[aria-hidden="true"] { display: none; }
 .formula-detail-sheet .formula-detail-materials .bravo-table-bar {
