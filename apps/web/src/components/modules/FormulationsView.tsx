@@ -2628,10 +2628,19 @@ export function FormulationsView() {
         </>
       ) : (
         /* Dedicated Full-Page Read-Only Formulation Sheet & Auto-Scaling Studio */
-        <div className="space-y-5">
+        <div
+          className="formula-detail-sheet space-y-5"
+          style={{
+            '--formula-accent': activeAccent,
+            '--formula-surface': isLightTheme ? '#ffffff' : '#172438',
+            '--formula-subtle': isLightTheme ? '#f3f6fa' : '#202f45',
+            '--formula-border': isLightTheme ? '#c8d2df' : '#52657c',
+            '--formula-ink': isLightTheme ? '#17283e' : '#f4f7fb',
+          } as React.CSSProperties}
+        >
           {/* Unified Single-Row Top Toolbar — Read-Only View (all edits require clicking Edit Formula) */}
           <div
-            className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 sm:px-4 shadow-xs"
+            className="formula-detail-toolbar no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 sm:px-4 shadow-xs"
             style={{
               background: 'var(--bg-elevated)',
               borderColor: 'var(--border-medium)',
@@ -2758,7 +2767,7 @@ export function FormulationsView() {
             <div className="space-y-5">
               {/* 1. Formula Identity Hero Card — Strictly Read-Only Showcase */}
               <div
-                className="bravo-card relative overflow-hidden p-5 sm:p-6"
+                className="formula-detail-hero bravo-card relative overflow-hidden p-5 sm:p-6"
                 style={{
                   background: 'linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%)',
                   borderColor: 'var(--border-medium)',
@@ -2847,7 +2856,7 @@ export function FormulationsView() {
 
                     {/* Quick Read-Only 4-Cell Baseline Strip (includes Target Margin) */}
                     <div
-                      className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl border overflow-hidden w-full"
+                      className="formula-detail-facts grid grid-cols-2 sm:grid-cols-4 rounded-2xl border overflow-hidden w-full"
                       style={{
                         background: 'var(--bg-surface)',
                         borderColor: 'var(--border-medium)',
@@ -2910,7 +2919,7 @@ export function FormulationsView() {
               </div>
 
               {/* Clean 5-Tab Detail Navigation (includes Read-Only 3-Quality Comparison) */}
-              <div className="no-print overflow-x-auto">
+              <div className="formula-detail-navigation no-print overflow-x-auto">
                 <SegmentedTabs
                   layoutId="formula-detail-tabs"
                   value={detailTab}
@@ -2929,7 +2938,7 @@ export function FormulationsView() {
               <div className={detailTab === 'ingredients' ? 'space-y-5' : 'hidden print:block space-y-5'}>
               {/* 2. Redesigned Instant Live Auto-Scaling & Quality Tier Studio (Read-Only, Department-Harmonized, No Apply Button) */}
               <div
-                className="bravo-card relative overflow-hidden p-5 sm:p-6 space-y-5 no-print"
+                className="formula-detail-scaler bravo-card relative overflow-hidden p-5 sm:p-6 space-y-5 no-print"
                 style={{
                   borderColor: detPalette.softBorder,
                   background: `linear-gradient(180deg, ${detPalette.softBg} 0%, var(--bg-surface) 38%, var(--bg-surface) 100%)`,
@@ -3009,7 +3018,7 @@ export function FormulationsView() {
 
                 {/* Main 3-Column Control Strip: Quality Tier Dropdown | Live Quantity | All Units Dropdown */}
                 <div
-                  className="grid grid-cols-1 md:grid-cols-12 gap-4 rounded-2xl border p-4"
+                  className="formula-detail-controls grid grid-cols-1 md:grid-cols-12 gap-4 rounded-2xl border p-4"
                   style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
                 >
                   {/* 1. Quality Tier Dropdown (3 real tiers VIP / Medium / Economy — strictly read-only switching on same product) */}
@@ -3286,7 +3295,7 @@ export function FormulationsView() {
               </div>
 
               {/* 3. Four Department-Harmonized Executive Batch Summary KPI Cards */}
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0">
+              <div className="formula-detail-kpis grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0">
                 <div
                   className="group relative overflow-hidden rounded-2xl border p-4 sm:p-5 space-y-2.5 text-white transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.04]"
                   style={{
@@ -3416,7 +3425,7 @@ export function FormulationsView() {
 
               {/* 4. Full-Width Unified Scaled Ingredients Table + Visual Phase Bar */}
               <div
-                className="bravo-table-shell"
+                className="formula-detail-materials bravo-table-shell"
                 style={{ '--table-accent': activeAccent } as React.CSSProperties}
               >
                 <div className="bravo-table-bar p-5 pb-4 space-y-3.5">

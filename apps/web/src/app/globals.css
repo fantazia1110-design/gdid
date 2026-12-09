@@ -4158,3 +4158,98 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
     -webkit-print-color-adjust: exact !important;
   }
 }
+
+/* Formulation sheet: solid, high-contrast surfaces scoped to the read-only detail view. */
+.formula-detail-sheet .formula-detail-toolbar,
+.formula-detail-sheet .formula-detail-hero,
+.formula-detail-sheet .formula-detail-scaler,
+.formula-detail-sheet .formula-detail-materials {
+  background: var(--formula-surface) !important;
+  border: 1px solid var(--formula-border) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--formula-ink) 10%, transparent) !important;
+}
+.formula-detail-sheet .formula-detail-hero,
+.formula-detail-sheet .formula-detail-scaler {
+  border-top: 4px solid var(--formula-accent) !important;
+}
+.formula-detail-sheet .formula-detail-toolbar .bravo-btn-ghost {
+  background: var(--formula-subtle) !important;
+  border: 1px solid var(--formula-border) !important;
+  color: var(--formula-ink) !important;
+}
+.formula-detail-sheet .formula-detail-facts,
+.formula-detail-sheet .formula-detail-controls {
+  background: var(--formula-subtle) !important;
+  border-color: var(--formula-border) !important;
+}
+.formula-detail-sheet .formula-detail-facts > div {
+  border-color: var(--formula-border) !important;
+  padding-block: 0.9rem;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d {
+  display: flex;
+  width: 100%;
+  gap: 0.35rem;
+  padding: 0.4rem;
+  background: var(--formula-surface) !important;
+  border: 1px solid var(--formula-border) !important;
+  box-shadow: none !important;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-pill-3d {
+  background: color-mix(in srgb, var(--formula-accent) 72%, #10243a) !important;
+  box-shadow: none !important;
+}
+.formula-detail-sheet .formula-detail-controls .bravo-input,
+.formula-detail-sheet .formula-detail-controls input[type="number"] {
+  background: var(--formula-surface) !important;
+  color: var(--formula-ink) !important;
+  border-color: var(--formula-border) !important;
+}
+.formula-detail-sheet .formula-detail-kpis > div {
+  background: color-mix(in srgb, var(--formula-accent) 60%, #10243a) !important;
+  border-color: color-mix(in srgb, var(--formula-accent) 55%, #10243a) !important;
+  box-shadow: none !important;
+}
+.formula-detail-sheet .formula-detail-kpis > div:nth-child(2) {
+  background: color-mix(in srgb, var(--formula-accent) 47%, #153553) !important;
+}
+.formula-detail-sheet .formula-detail-kpis > div:nth-child(3) {
+  background: color-mix(in srgb, var(--formula-accent) 40%, #172d46) !important;
+}
+.formula-detail-sheet .formula-detail-kpis > div:nth-child(4) {
+  background: color-mix(in srgb, var(--formula-accent) 52%, #17273c) !important;
+}
+.formula-detail-sheet .formula-detail-kpis > div > span[aria-hidden="true"] { display: none; }
+.formula-detail-sheet .formula-detail-materials .bravo-table-bar {
+  background: var(--formula-subtle) !important;
+  border-color: var(--formula-border) !important;
+  padding: 1.25rem;
+}
+.formula-detail-sheet .formula-detail-materials .bravo-table,
+.formula-detail-sheet .formula-detail-materials .bravo-table tbody tr {
+  background: var(--formula-surface);
+}
+.formula-detail-sheet .formula-detail-materials .bravo-table thead th {
+  background: var(--formula-subtle) !important;
+  color: var(--formula-ink) !important;
+  border-color: var(--formula-border) !important;
+}
+.formula-detail-sheet .formula-detail-materials .bravo-table tbody td {
+  border-bottom: 1px solid var(--formula-border);
+  padding-block: 0.9rem;
+}
+@media (max-width: 639px) {
+  .formula-detail-sheet .formula-detail-toolbar > div:first-child { flex-wrap: wrap; }
+  .formula-detail-sheet .formula-detail-toolbar .bravo-select-trigger { min-width: 0; }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button { flex: 1 1 45%; }
+  .formula-detail-sheet .formula-detail-materials .bravo-table-bar { padding: 1rem; }
+}
+@media print {
+  .formula-detail-sheet .formula-detail-materials { box-shadow: none !important; }
+}
