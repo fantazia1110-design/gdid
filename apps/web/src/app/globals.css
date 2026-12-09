@@ -4189,10 +4189,10 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   padding-block: 0.9rem;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   width: 100%;
-  min-width: max-content;
+  min-width: 0;
   gap: 0.35rem;
   padding: 0.4rem;
   background: var(--formula-surface) !important;
@@ -4200,8 +4200,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   box-shadow: none !important;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button {
-  flex: 1 0 auto;
-  min-width: max-content;
+  min-width: 0;
   min-height: 56px;
   padding: 0.55rem 0.8rem;
   border: 1.5px solid var(--formula-border);
@@ -4220,8 +4219,10 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
   gap: 0.5rem;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  min-width: 0;
+  flex-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   justify-content: center;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d {
@@ -4280,6 +4281,25 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 .formula-detail-sheet .formula-detail-materials .bravo-table tbody td {
   border-bottom: 1px solid var(--formula-border);
   padding-block: 0.9rem;
+}
+@media (max-width: 767px) {
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d {
+    gap: 0.2rem;
+    padding: 0.25rem;
+  }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button {
+    padding: 0.4rem 0.15rem;
+    font-size: 0.65rem;
+    line-height: 1.35;
+  }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d {
+    width: 28px;
+    height: 28px;
+  }
 }
 @media (max-width: 639px) {
   .formula-detail-sheet .formula-detail-toolbar > div:first-child { flex-wrap: wrap; }

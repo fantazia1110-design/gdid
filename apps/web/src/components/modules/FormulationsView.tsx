@@ -2925,7 +2925,7 @@ export function FormulationsView() {
               </div>
 
               {/* Clean 5-Tab Detail Navigation (includes Read-Only 3-Quality Comparison) */}
-              <div className="formula-detail-navigation no-print overflow-x-auto">
+              <div className="formula-detail-navigation no-print">
                 <SegmentedTabs
                   layoutId="formula-detail-tabs"
                   value={detailTab}
