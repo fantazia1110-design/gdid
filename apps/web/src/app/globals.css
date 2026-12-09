@@ -4982,3 +4982,35 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   .formula-detail-sheet .formula-comparison-card[data-tier] { background: #fff !important; box-shadow: none !important; }
   .formula-detail-sheet .formula-comparison-card :is(.formula-comparison-name, .formula-comparison-notes) { color: #111827 !important; text-shadow: none; }
 }
+
+/* Prominent, legible comparison figures against every tier background. */
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics {
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+}
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div {
+  min-height: 68px;
+  padding: 0.6rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  border-width: 1.5px;
+}
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div:nth-child(2) {
+  background: var(--kpi-7c3aed) !important;
+  border-color: #ddd6fe !important;
+}
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div > div:first-child {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-weight: 800 !important;
+}
+.formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div > div:last-child {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 800 !important;
+}
+@media print {
+  .formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div:nth-child(2) { background: #fff !important; }
+}

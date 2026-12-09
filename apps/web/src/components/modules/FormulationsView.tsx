@@ -3984,23 +3984,11 @@ export function FormulationsView() {
                           <div className="formula-comparison-content">
                             <div className="formula-comparison-badges">
                               <QualityTierBadge tier={col.tier} size="sm" />
-                              <span
-                                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold"
-                                style={{
-                                  background: 'var(--bg-surface)',
-                                  borderColor: col.source !== 'auto' ? detPalette.softBorder : 'var(--border-subtle)',
-                                  color: col.source !== 'auto'
-                                    ? (isLightTheme ? detPalette.softTextLight : detPalette.softTextDark)
-                                    : 'var(--text-muted)',
-                                }}
-                              >
-                                {col.source !== 'auto' && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />}
-                                {col.source === 'base'
-                                  ? isAr ? 'الأساسية · معتمدة' : 'Base · Approved'
-                                  : col.source === 'saved'
-                                    ? isAr ? 'مخصّصة · معتمدة' : 'Custom · Approved'
-                                    : isAr ? 'تقديرية تلقائية' : 'Auto-estimated'}
-                              </span>
+                              {col.source === 'auto' && (
+                                <span className="rounded-lg border border-amber-800 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-950">
+                                  {isAr ? 'تقديرية تلقائية' : 'Auto-estimated'}
+                                </span>
+                              )}
                             </div>
                             <div className="formula-comparison-name text-[13px] font-extrabold leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
                               {isAr ? col.nameAr : col.nameEn}
