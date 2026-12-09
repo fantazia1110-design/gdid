@@ -4300,19 +4300,26 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: #ffffff;
   color: var(--tier-color);
 }
+/* Each batch metric uses one of the dashboard's distinct KPI gradients. */
 .formula-detail-sheet .formula-detail-kpis > div {
-  background: color-mix(in srgb, var(--formula-accent) 60%, #28113f) !important;
-  border-color: color-mix(in srgb, var(--formula-accent) 55%, #28113f) !important;
-  box-shadow: none !important;
+  background: linear-gradient(135deg, #7c3aed, #5b21b6) !important;
+  border-color: #5b21b6 !important;
+  box-shadow: 0 8px 20px -10px #5b21b6 !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div:nth-child(2) {
-  background: color-mix(in srgb, var(--formula-accent) 47%, #351450) !important;
+  background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+  border-color: #0369a1 !important;
+  box-shadow: 0 8px 20px -10px #0369a1 !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div:nth-child(3) {
-  background: color-mix(in srgb, var(--formula-accent) 40%, #291238) !important;
+  background: linear-gradient(135deg, #b45309, #92400e) !important;
+  border-color: #92400e !important;
+  box-shadow: 0 8px 20px -10px #92400e !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div:nth-child(4) {
-  background: color-mix(in srgb, var(--formula-accent) 52%, #32134b) !important;
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border-color: #047857 !important;
+  box-shadow: 0 8px 20px -10px #047857 !important;
 }
 .formula-detail-sheet .formula-detail-kpis > div > span[aria-hidden="true"] { display: none; }
 .formula-detail-sheet .formula-detail-materials .bravo-table-bar {
