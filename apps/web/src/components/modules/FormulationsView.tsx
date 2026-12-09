@@ -2964,51 +2964,7 @@ export function FormulationsView() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {previewTierOverride ? (
-                      <div
-                        className="inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-extrabold"
-                        style={{
-                          background: detPalette.softBg,
-                          borderColor: detPalette.softBorder,
-                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
-                        }}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full shrink-0"
-                          style={{ background: activeTierSource === 'saved' ? '#10b981' : activeAccent }}
-                        />
-                        <span>
-                          {activeTierSource === 'saved'
-                            ? isAr
-                              ? `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelAr} · معتمدة (مخصّصة)`
-                              : `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelEn} · Approved custom`
-                            : isAr
-                              ? `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelAr} · تقديرية تلقائية`
-                              : `${FORMULATION_QUALITY_TIERS[previewTierOverride].labelEn} · Auto-estimated`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleQualityTierSwitch(nativeQualityTier)}
-                          className="underline font-black cursor-pointer hover:opacity-80"
-                        >
-                          {isAr ? 'الرجوع للأساسية' : 'Reset to base'}
-                        </button>
-                      </div>
-                    ) : (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold"
-                        style={{
-                          background: detPalette.softBg,
-                          borderColor: detPalette.softBorder,
-                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
-                        }}
-                      >
-                        <span className="h-2 w-2 rounded-full animate-pulse shrink-0" style={{ background: '#10b981' }} />
-                        <span>{isAr ? 'الجودة الأساسية · معتمدة' : 'Base tier · Approved'}</span>
-                      </span>
-                    )}
-                  </div>
+
                 </div>
 
                 {/* Main 3-Column Control Strip: Quality Tier Dropdown | Live Quantity | All Units Dropdown */}
@@ -3114,7 +3070,8 @@ export function FormulationsView() {
                           key={sz}
                           type="button"
                           onClick={() => handleScaleInputChange(String(sz))}
-                          className="bravo-btn inline-flex items-center gap-1 rounded-xl border min-h-[36px] px-3.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer"
+                          aria-pressed={active}
+                          className="formula-quick-size bravo-btn inline-flex items-center gap-1 rounded-xl border min-h-[36px] px-3.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer"
                           style={
                             active
                               ? {
@@ -3131,7 +3088,7 @@ export function FormulationsView() {
                           }
                         >
                           <span className="font-num">{fmtNum(sz, sz < 1 ? 2 : 0)}</span>
-                          <span className="text-[11px] opacity-90">{fmtUnit(activeScaleUnitObj?.code || 'kg')}</span>
+                          <span className="text-[11px]">{fmtUnit(activeScaleUnitObj?.code || 'kg')}</span>
                         </button>
                       );
                     })}

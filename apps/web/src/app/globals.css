@@ -4407,3 +4407,21 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   .formulations-section .formula-catalog-card,
   .formulations-section .formula-catalog-card img { transition: none; }
 }
+
+/* Quick batch sizes use solid, high-contrast colours and a clear selected state. */
+.formula-detail-sheet .formula-quick-size {
+  background: #eee7fb !important;
+  color: #452080 !important;
+  border: 1.5px solid #ad92d8 !important;
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 4px #d9cfea !important;
+}
+.formula-detail-sheet .formula-quick-size[aria-pressed="true"] {
+  background: #5b21b6 !important;
+  color: #ffffff !important;
+  border-color: #4c1d95 !important;
+  box-shadow: inset 0 1px 0 #bda5ea, 0 3px 7px #bba6de !important;
+}
+.formula-detail-sheet .formula-quick-size:focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 2px;
+}
