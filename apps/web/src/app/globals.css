@@ -5115,3 +5115,66 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   .formula-detail-sheet .formula-detail-facts > div { background: #fff !important; border-color: #64748b !important; box-shadow: none !important; }
   .formula-detail-sheet .formula-detail-facts > div :is(div, span) { color: #111827 !important; }
 }
+
+/* Selected design 3: solid, jewel-coloured tiles with the app's own 3D icons. */
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d {
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border-radius: 20px;
+  background: var(--formula-surface) !important;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button {
+  --tab-gradient: var(--kpi-7c3aed);
+  --tab-edge: #4c1d95;
+  min-height: 116px;
+  padding: 0.75rem 0.45rem;
+  border: 1px solid #cbb5eb;
+  border-radius: 16px;
+  background: var(--tab-gradient) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 #ffffffa0, 0 5px 12px color-mix(in srgb, var(--tab-edge) 38%, transparent);
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(2) { --tab-gradient: var(--kpi-0284c7); --tab-edge: #075985; border-color: #a8d3ec; }
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(3) { --tab-gradient: var(--kpi-0d9488); --tab-edge: #115e59; border-color: #a5dcd4; }
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(4) { --tab-gradient: var(--kpi-c2831a); --tab-edge: #713f12; border-color: #efd6a6; }
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button[aria-pressed="true"] {
+  border-color: #fff;
+  outline: 3px solid var(--tab-edge);
+  outline-offset: 2px;
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px color-mix(in srgb, var(--tab-edge) 55%, transparent);
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
+  grid-template-rows: 40px minmax(2.7em, 1fr) 24px;
+  gap: 0.3rem;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  background: transparent;
+  border: 0;
+  filter: drop-shadow(0 2px 2px #0006);
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button span.font-num {
+  background: #fff !important;
+  color: var(--tab-edge) !important;
+  border: 1px solid #fff !important;
+  border-radius: 8px;
+  text-shadow: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-hover="on"] .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:hover {
+    transform: translateY(-3px) !important;
+    filter: brightness(1.08) !important;
+    box-shadow: inset 0 1px 0 #fff, 0 10px 20px color-mix(in srgb, var(--tab-edge) 50%, transparent) !important;
+  }
+}
+@media (max-width: 639px) {
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d { gap: 0.35rem; padding: 0.45rem; }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button { min-height: 110px; padding: 0.5rem 0.15rem; font-size: 0.65rem; }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative { grid-template-rows: 34px minmax(2.7em, 1fr) 24px; }
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button { transition: none !important; }
+}
