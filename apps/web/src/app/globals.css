@@ -5373,3 +5373,23 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   .formula-editor-actions > div:last-child > button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .formula-editor-jump-button { transition: none; } }
+
+.formula-recipe-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--formula-editor-border);
+  border-inline-start: 4px solid #0d9488;
+  border-radius: 13px;
+  background: var(--formula-editor-surface);
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+.formula-recipe-guide > svg { flex: none; }
+.formula-recipe-guide strong { color: var(--text-primary); }
+.formula-recipe-guide ol { list-style: decimal; padding-inline-start: 1.3rem; margin: 0.3rem 0; }
+.formula-recipe-guide p { color: var(--text-primary); font-weight: 800; }
+.formula-editor .formula-recipe-tier { min-height: 74px; }
+.formula-editor .formula-recipe-tier[aria-pressed="true"] { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+.formula-recipe-selection { color: var(--text-primary); font-weight: 800; font-size: 0.75rem; }

@@ -5241,29 +5241,26 @@ export function FormulationsView() {
                         03
                       </span>
                       <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
-                        {isAr ? 'مكونات ونسب الـ 3 جودات (داخل نفس المنتج)' : '3-Quality Tier Ingredients Studio (Same Product)'}
+                        {isAr ? 'وصفات الجودات الثلاث' : 'Recipes for the three quality tiers'}
                       </span>
                     </div>
                     <span className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
                       {isAr
-                        ? `معتمدة: ${1 + TIER_ORDER.filter((t) => t !== modalBaseTier && Boolean(tierVariantDrafts[t])).length} / 3`
-                        : `Saved: ${1 + TIER_ORDER.filter((t) => t !== modalBaseTier && Boolean(tierVariantDrafts[t])).length} / 3`}
+                        ? `وصفات محددة: ${1 + TIER_ORDER.filter((t) => t !== modalBaseTier && Boolean(tierVariantDrafts[t])).length} من 3`
+                        : `Recipes set: ${1 + TIER_ORDER.filter((t) => t !== modalBaseTier && Boolean(tierVariantDrafts[t])).length} of 3`}
                     </span>
                   </div>
 
-                  {/* Step-by-Step Guidance Strip for Chemists */}
-                  <div
-                    className="rounded-xl border px-3 py-2 text-[11px] leading-relaxed flex items-start gap-2"
-                    style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
-                  >
+                  <div className="formula-recipe-guide">
                     <Icon3D name="toast_info" size="xs" glow={false} />
                     <div>
-                      <span className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                        {isAr ? 'إرشادات: ' : 'How it works: '}
-                      </span>
-                      {isAr
-                        ? '① اضبط مكونات الجودة الأساسية حتى يكون المجموع 100%. ② اختر جودة أخرى لتخصيص مكوناتها أو استخدام الاقتراح. ③ الجودة غير المخصّصة تظهر كتقدير تلقائي وتحتاج مراجعة قبل الاعتماد.'
-                        : '1) Set base tier ingredients (100%). 2) Switch tabs to customize other tiers with their own ratios or swapped raw materials. 3) Uncustomized tiers are estimates and need review before approval.'}
+                      <strong>{isAr ? 'كيف تعدّل الوصفات؟' : 'How to edit recipes'}</strong>
+                      <ol>
+                        <li>{isAr ? 'اضبط مكونات الوصفة الأساسية ليكون مجموعها 100%.' : 'Set the base recipe ingredients to a total of 100%.'}</li>
+                        <li>{isAr ? 'اختر جودة أخرى: استخدم الاقتراح أو انسخ الأساسية ثم عدّلها.' : 'Choose another tier: use the suggestion or copy and edit the base.'}</li>
+                        <li>{isAr ? 'الجودة التلقائية تقدير وليست وصفة مخصّصة؛ راجع السلامة قبل اعتماد أي وصفة.' : 'An automatic tier is an estimate, not a custom recipe; review safety before approval.'}</li>
+                      </ol>
+                      <p>{isAr ? 'تُحفظ التغييرات عند الضغط على زر الحفظ أسفل النافذة.' : 'Changes are saved using the save button at the bottom of this window.'}</p>
                     </div>
                   </div>
 
@@ -5285,7 +5282,7 @@ export function FormulationsView() {
                           key={t}
                           type="button"
                           onClick={() => setModalIngTierTab(t)}
-                          className="rounded-xl border px-3 py-2 text-start transition-all cursor-pointer flex items-center justify-between gap-2"
+                          className="formula-recipe-tier rounded-xl border px-3 py-2 text-start transition-all cursor-pointer flex items-center justify-between gap-2"
                           aria-pressed={isActive}
                           style={{
                             background: FORMULA_TIER_GRADIENTS[t],
@@ -5301,10 +5298,10 @@ export function FormulationsView() {
                             </div>
                             <div className="text-[10px] font-bold mt-0.5" style={{ color: '#ffffff' }}>
                               {isBase
-                                ? isAr ? `${newF.ingredients.length} خامات · الوصفة الرئيسية` : `${newF.ingredients.length} items · Base`
+                                ? isAr ? `الوصفة الرئيسية · عدد المكونات: ${newF.ingredients.length}` : `Main recipe · Ingredients: ${newF.ingredients.length}`
                                 : draft
-                                  ? isAr ? `${draft.ingredients.length} خامات · مخصّصة محفوظة` : `${draft.ingredients.length} items · Custom`
-                                  : isAr ? 'حساب تلقائي احتياطي' : 'Auto-estimated'}
+                                  ? isAr ? `وصفة مخصّصة · عدد المكونات: ${draft.ingredients.length}` : `Custom recipe · Ingredients: ${draft.ingredients.length}`
+                                  : isAr ? 'تقدير من الوصفة الأساسية' : 'Estimated from the base recipe'}
                             </div>
                           </div>
                           <span
@@ -5319,13 +5316,16 @@ export function FormulationsView() {
                               : isBase
                                 ? isAr ? 'الأساسية' : 'Base'
                                 : draft
-                                  ? isAr ? 'معتمدة' : 'Saved'
-                                  : isAr ? 'تلقائية' : 'Auto'}
+                                  ? isAr ? 'مخصّصة' : 'Custom'
+                                  : isAr ? 'تقديرية' : 'Estimate'}
                           </span>
                         </button>
                       );
                     })}
                   </div>
+                  <p className="formula-recipe-selection" aria-live="polite">
+                    {isAr ? 'المعروض الآن: ' : 'Showing: '}{isAr ? FORMULATION_QUALITY_TIERS[activeTabTier].labelAr : FORMULATION_QUALITY_TIERS[activeTabTier].labelEn}
+                  </p>
                 </div>
 
                 {/* Secondary Tier NOT YET CUSTOMIZED: Clean Auto-Preview + 2 One-Click Customize Actions */}
@@ -5356,7 +5356,7 @@ export function FormulationsView() {
                           className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Icon3D name="sparkles" size="xs" glow={false} />
-                          <span>{isAr ? 'تخصيص بالاقتراح التلقائي الذكي' : 'Customize with Smart Suggestion'}</span>
+                          <span>{isAr ? 'ابدأ بالاقتراح' : 'Start with suggestion'}</span>
                         </button>
                         <button
                           type="button"
@@ -5373,7 +5373,7 @@ export function FormulationsView() {
                           className="bravo-btn bravo-btn-ghost rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer"
                           style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
                         >
-                          {isAr ? 'نسخ من الأساسية للتعديل' : 'Copy Base Recipe'}
+                          {isAr ? 'انسخ الأساسية وعدّلها' : 'Copy and edit base'}
                         </button>
                       </div>
                     </div>
@@ -5483,7 +5483,7 @@ export function FormulationsView() {
                       </div>
                     )}
 
-                    {/* Toolbar: Live 100% check, Cost/kg, Active %, Balance 100%, Add Material */}
+                    {/* Toolbar: Live 100% check, Active %, Balance 100%, Add Material */}
                     <div className="bravo-table-bar flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span className="font-extrabold" style={{ color: 'var(--text-primary)' }}>
@@ -5938,8 +5938,8 @@ export function FormulationsView() {
                   const customList = TIER_ORDER.filter((t) => t !== baseT && Boolean(tierVariantDrafts[t]));
                   if (customList.length === 2) {
                     return isAr
-                      ? 'سيتم حفظ جميع الجودات الثلاث (عالية VIP + متوسطة + شعبية) كوصفات مخصّصة معتمدة داخل نفس بطاقة المنتج.'
-                      : 'All 3 quality tiers (VIP + Medium + Economy) will be saved as approved custom recipes inside this product.';
+                      ? 'سيتم حفظ الوصفات الثلاث داخل نفس المنتج عند الضغط على زر الحفظ.'
+                      : 'All three recipes will be saved within this product when you press save.';
                   }
                   if (customList.length === 1) {
                     const autoT = TIER_ORDER.find((t) => t !== baseT && !tierVariantDrafts[t])!;
