@@ -3097,6 +3097,8 @@ export function FormulationsView() {
                     <button
                       type="button"
                       onClick={() => setShowTierGuide((v) => !v)}
+                      aria-expanded={showTierGuide}
+                      aria-controls="formula-tier-guide"
                       className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
                       style={{
                         background: 'var(--bg-elevated)',
@@ -3148,77 +3150,35 @@ export function FormulationsView() {
 
                 {/* Collapsible Clear Guidance & Instructions Panel */}
                 {showTierGuide && (
-                  <div
-                    className="rounded-2xl border p-4 space-y-3 text-xs leading-relaxed"
-                    style={{
-                      background: 'var(--bg-elevated)',
-                      borderColor: detPalette.softBorder,
-                    }}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                      <div className="font-black text-[13px] flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Icon3D name="sparkles" size="xs" glow={false} />
-                        <span>{isAr ? 'توضيح وإرشادات نظام الـ 3 جودات داخل نفس المنتج' : 'Guide: 3 Quality Tiers Inside One Product'}</span>
+                  <section id="formula-tier-guide" className="formula-tier-guide rounded-2xl border p-4 sm:p-5 space-y-4 text-xs leading-relaxed" aria-label={isAr ? 'إرشادات الجودات الثلاث' : 'Three quality tiers guide'}>
+                    <div className="formula-guide-header flex flex-wrap items-center justify-between gap-3 pb-3 border-b">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="formula-guide-icon"><Icon3D name="toast_info" size="sm" glow={false} /></span>
+                        <h3 className="font-black text-sm sm:text-base leading-snug">{isAr ? 'توضيح وإرشادات نظام الـ 3 جودات داخل نفس المنتج' : 'Guide: 3 Quality Tiers Inside One Product'}</h3>
                       </div>
-                      <span
-                        className="font-num rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold"
-                        style={{
-                          background: detPalette.softBg,
-                          borderColor: detPalette.softBorder,
-                          color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
-                        }}
-                      >
+                      <span className="formula-guide-count font-num rounded-full px-3 py-1 text-[11px] font-extrabold">
                         {isAr ? `${savedTiersCount} من 3 معتمدة ومحفوظة` : `${savedTiersCount}/3 saved & approved`}
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                      <div className="rounded-xl border p-3 space-y-1" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
-                        <div className="font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                          <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                          <span>{isAr ? '1. الأساسية · معتمدة' : '1. Base · Approved'}</span>
-                        </div>
-                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                          {isAr
-                            ? 'الوصفة الرئيسية المعتمدة للمنتج ومحفوظة بنسبها الدقيقة وخاماتها وسجل إصداراتها الكامل.'
-                            : 'Primary approved formulation stored with full version history.'}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border p-3 space-y-1" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
-                        <div className="font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                          <span className="h-2 w-2 rounded-full shrink-0" style={{ background: '#10b981' }} />
-                          <span>{isAr ? '2. مخصّصة · معتمدة' : '2. Custom · Approved'}</span>
-                        </div>
-                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                          {isAr
-                            ? 'نسب وخامات وكثافة حقيقية عدّلها وحفظها الكيميائي لهذه الجودة داخل نفس المنتج (بدون تكرار البطاقة).'
-                            : 'Real chemist-defined ingredients, ratios & density saved for this exact product.'}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border p-3 space-y-1" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
-                        <div className="font-extrabold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                          <span className="h-2 w-2 rounded-full shrink-0" style={{ background: activeAccent }} />
-                          <span>{isAr ? '3. تقديرية تلقائية' : '3. Auto-estimated'}</span>
-                        </div>
-                        <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                          {isAr
-                            ? 'عند عدم التخصيص، تُحسب فوريًا بمعامل التركيز (VIP 100% · متوسطة 68% · شعبية 42%) مع تثبيت المواد الحافظة وتعادل pH ومجموع 100%.'
-                            : 'When uncustomized, auto-balanced (VIP 100% · Medium 68% · Economy 42%) with locked preservatives & neutral pH.'}
-                        </p>
-                      </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <article className="formula-guide-card formula-guide-base">
+                        <div className="formula-guide-card-title"><span className="formula-guide-icon"><Icon3D name="file_text" size="sm" glow={false} /></span><h4>{isAr ? '1. الأساسية · معتمدة' : '1. Base · Approved'}</h4></div>
+                        <p>{isAr ? 'الوصفة الرئيسية للمنتج، محفوظة بخاماتها ونسبها وسجل إصداراتها.' : 'The product’s primary recipe, saved with its materials, proportions and version history.'}</p>
+                      </article>
+                      <article className="formula-guide-card formula-guide-custom">
+                        <div className="formula-guide-card-title"><span className="formula-guide-icon"><Icon3D name="edit" size="sm" glow={false} /></span><h4>{isAr ? '2. مخصّصة · معتمدة' : '2. Custom · Approved'}</h4></div>
+                        <p>{isAr ? 'وصفة محفوظة لهذه الجودة بخاماتها ونسبها وكثافتها داخل نفس المنتج.' : 'A saved recipe for this tier, with its materials, proportions and density in the same product.'}</p>
+                      </article>
+                      <article className="formula-guide-card formula-guide-auto">
+                        <div className="formula-guide-card-title"><span className="formula-guide-icon"><Icon3D name="sparkles" size="sm" glow={false} /></span><h4>{isAr ? '3. تقديرية تلقائية' : '3. Auto-estimated'}</h4></div>
+                        <p>{isAr ? 'عند عدم التخصيص، تُقترح النسب تلقائيًا وتُوازن إلى 100%. راجع التركيبة واختبر الحفظ ودرجة الحموضة قبل التصنيع.' : 'When not customized, proportions are estimated and balanced to 100%. Review the recipe and test preservation and pH before production.'}</p>
+                      </article>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      <span>
-                        {isAr
-                          ? 'إرشاد: لتعديل أو تخصيص نسب وخامات أي جودة، اضغط زر «تعديل» بأعلى الصفحة واختر تبويب الجودة داخل جدول المكونات.'
-                          : 'Tip: To customize ingredients/ratios for any tier, click Edit at the top and choose its tier tab.'}
-                      </span>
-                      <span>
-                        {isAr
-                          ? 'ملاحظة: هذه الشاشة للخامات والتكلفة الفنية فقط — لحساب هامش الربح وسعر البيع انتقل لقسم «التسعير والتكاليف».'
-                          : 'Note: Profit margin & selling price live in the Costing & Pricing module.'}
-                      </span>
+                    <div className="formula-guide-advice grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <p><strong>{isAr ? 'للتعديل:' : 'To edit:'}</strong> {isAr ? 'اضغط «تعديل التركيبة» بالأعلى، ثم اختر الجودة في جدول المكونات.' : 'Choose Edit Formula above, then select the tier in the ingredients table.'}</p>
+                      <p><strong>{isAr ? 'للتسعير:' : 'For pricing:'}</strong> {isAr ? 'انتقل إلى قسم «التسعير والتكاليف» لحساب سعر البيع وهامش الربح.' : 'Use Costing & Pricing for selling price and profit margin.'}</p>
                     </div>
-                  </div>
+                  </section>
                 )}
               </div>
 
