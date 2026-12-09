@@ -4292,7 +4292,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   border-color: var(--formula-border) !important;
 }
 .formula-detail-sheet .formula-detail-controls .formula-quality-select.bravo-select-trigger {
-  background: var(--tier-color) !important;
+  background: var(--tier-gradient) !important;
   border-color: var(--tier-color) !important;
   color: #ffffff !important;
 }
@@ -4483,7 +4483,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   .formulations-section :is(button, a, [role="button"], .formula-guide-card) { transition: none; }
 }
 .formula-editor :is(button, [role="button"], input, textarea) {
-  transition: border-color 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease, filter 200ms ease;
 }
 .formula-editor :is(button, [role="button"], input, textarea):focus-visible {
   outline: 3px solid #a78bfa;
@@ -4494,4 +4494,45 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 }
 @media (prefers-reduced-motion: reduce) {
   .formula-editor :is(button, [role="button"], input, textarea) { transition: none; }
+}
+
+/* Visible, restrained feedback for the section and its portalled quality menu. */
+.formula-quality-menu .bravo-option {
+  transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease, border-color 200ms ease;
+}
+.formula-quality-menu .bravo-option[data-selected="true"] {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+  box-shadow: 0 3px 9px #7c6e91;
+}
+.formula-quality-menu .bravo-option:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: -3px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .formulations-section :is(button:not(:disabled), a, [role="button"]):hover,
+  .formula-editor :is(button:not(:disabled), [role="button"]):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px color-mix(in srgb, #4c1d95 30%, transparent);
+  }
+  .formula-quality-menu .bravo-option:hover,
+  .formula-quality-menu .bravo-option[data-highlighted="true"] {
+    filter: brightness(1.16);
+    transform: translateY(-2px);
+    border-color: #ffffff !important;
+    box-shadow: 0 5px 12px #a99bb9;
+  }
+  .formulations-section .formula-detail-materials .bravo-table tbody tr td {
+    transition: background-color 200ms ease;
+  }
+}
+.formulations-section :is(button:not(:disabled), a, [role="button"]):active,
+.formula-editor :is(button:not(:disabled), [role="button"]):active,
+.formula-quality-menu .bravo-option:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  .formula-quality-menu .bravo-option,
+  .formulations-section .formula-detail-materials .bravo-table tbody tr td { transition: none; }
+  .formulations-section :is(button, a, [role="button"]):active,
+  .formula-editor :is(button, [role="button"]):active,
+  .formula-quality-menu .bravo-option:active { transform: none; }
 }

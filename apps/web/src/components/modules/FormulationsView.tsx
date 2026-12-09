@@ -28,6 +28,11 @@ import { SECTION_THEMES } from '@/lib/section-themes';
 
 const FORMULA_IMG_VERSION = '2';
 const FORMULA_TIER_COLORS: Record<FormulationQualityTier, string> = { vip: '#92550b', medium: '#075d98', economy: '#08744f' };
+const FORMULA_TIER_GRADIENTS: Record<FormulationQualityTier, string> = {
+  vip: 'linear-gradient(135deg, #c2831a 0%, #a16207 52%, #713f12 100%)',
+  medium: 'linear-gradient(135deg, #0284c7 0%, #0369a1 52%, #075985 100%)',
+  economy: 'linear-gradient(135deg, #059669 0%, #047857 52%, #065f46 100%)',
+};
 const FORMULA_TIER_ICONS = { vip: 'award', medium: 'star', economy: 'layers' } as const;
 
 const SEEDED_FORMULA_IMAGES: Record<string, string> = {
@@ -2251,6 +2256,7 @@ export function FormulationsView() {
     value: tier,
     label: isAr ? FORMULATION_QUALITY_TIERS[tier].labelAr : FORMULATION_QUALITY_TIERS[tier].labelEn,
     solidColor: FORMULA_TIER_COLORS[tier],
+    solidBackground: FORMULA_TIER_GRADIENTS[tier],
     icon: <Icon3D name={FORMULA_TIER_ICONS[tier]} size="sm" glow={false} />,
   }));
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
@@ -2989,9 +2995,10 @@ export function FormulationsView() {
                       onValueChange={handleQualityTierSwitch}
                       disabled={scalingBusy}
                       menuMinWidth={270}
+                      menuClassName="formula-quality-menu"
                       options={detQualityTierOptions}
                       aria-label={isAr ? 'درجة الجودة' : 'Quality tier'}
-                      style={{ '--tier-color': FORMULA_TIER_COLORS[effectiveQualityTier] } as React.CSSProperties}
+                      style={{ '--tier-color': FORMULA_TIER_COLORS[effectiveQualityTier], '--tier-gradient': FORMULA_TIER_GRADIENTS[effectiveQualityTier] } as React.CSSProperties}
                       className="formula-quality-select bravo-input min-h-[46px] h-auto w-full rounded-xl px-3.5 py-2 text-[13px] font-extrabold"
                     />
                   </div>
@@ -5480,7 +5487,7 @@ export function FormulationsView() {
                           className="rounded-xl border px-3 py-2 text-start transition-all cursor-pointer flex items-center justify-between gap-2"
                           aria-pressed={isActive}
                           style={{
-                            background: FORMULA_TIER_COLORS[t],
+                            background: FORMULA_TIER_GRADIENTS[t],
                             color: '#ffffff',
                             borderColor: !balanced ? '#fb7185' : isActive ? '#ffffff' : FORMULA_TIER_COLORS[t],
                             boxShadow: isActive ? `0 0 0 2px ${FORMULA_TIER_COLORS[t]}` : 'none',

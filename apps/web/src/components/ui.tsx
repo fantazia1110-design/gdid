@@ -1476,6 +1476,7 @@ export interface BravoSelectOption {
   disabled?: boolean;
   hint?: string;
   solidColor?: string;
+  solidBackground?: string;
   icon?: React.ReactNode;
 }
 
@@ -1529,6 +1530,7 @@ export function BravoSelect({
   prefixIcon,
   variant = 'input',
   menuMinWidth,
+  menuClassName = '',
   'aria-label': ariaLabel,
   id,
   name,
@@ -1550,6 +1552,7 @@ export function BravoSelect({
   prefixIcon?: React.ReactNode;
   variant?: 'input' | 'ghost';
   menuMinWidth?: number;
+  menuClassName?: string;
   'aria-label'?: string;
   id?: string;
   name?: string;
@@ -1847,7 +1850,7 @@ export function BravoSelect({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.openUp ? 4 : -4, scale: 0.97 }}
                 transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                className="bravo-popover fixed z-[160] p-2 no-print"
+                className={`bravo-popover fixed z-[160] p-2 no-print ${menuClassName}`}
                 style={{
                   position: 'fixed',
                   ...(pos.openUp ? { bottom: pos.bottom } : { top: pos.top }),
@@ -1928,7 +1931,7 @@ export function BravoSelect({
                           data-selected={isSel ? 'true' : 'false'}
                           data-highlighted={isHi ? 'true' : 'false'}
                           data-opt-idx={idx}
-                          style={opt.solidColor ? { background: opt.solidColor, borderColor: opt.solidColor, color: '#ffffff' } : undefined}
+                          style={opt.solidColor ? { background: opt.solidBackground || opt.solidColor, borderColor: opt.solidColor, color: '#ffffff' } : undefined}
                           onMouseDown={(e) => e.preventDefault()}
                           onMouseEnter={() => setHiIdx(idx)}
                           onClick={() => handleSelect(opt)}
