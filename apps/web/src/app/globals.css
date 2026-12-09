@@ -4760,3 +4760,39 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
     background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
   }
 }
+
+/* Dashboard KPI palette throughout the application. Large information surfaces
+   use pale versions so tables, inputs and status text retain their contrast;
+   semantic controls and bespoke photo/quality cards keep their own colours. */
+[data-theme="light_professional"] .bravo-card:not([style*="background"]):not(.formula-catalog-card):not(.formula-detail-sheet) {
+  background: linear-gradient(135deg, #f0f9ff 0%, #ffffff 55%, #edf5ff 100%);
+  border-color: #c5dff0;
+}
+[data-theme="light_professional"] .bravo-card:not([style*="background"]):not(.formula-catalog-card):not(.formula-detail-sheet):nth-child(4n + 2) {
+  background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 55%, #e9f8f1 100%);
+  border-color: #bee6d3;
+}
+[data-theme="light_professional"] .bravo-card:not([style*="background"]):not(.formula-catalog-card):not(.formula-detail-sheet):nth-child(4n + 3) {
+  background: linear-gradient(135deg, #fffbeb 0%, #ffffff 55%, #fff4df 100%);
+  border-color: #f0d9ad;
+}
+[data-theme="light_professional"] .bravo-card:not([style*="background"]):not(.formula-catalog-card):not(.formula-detail-sheet):nth-child(4n) {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 55%, #f0eaff 100%);
+  border-color: #d9c9f5;
+}
+/* The same four dashboard tones, with purpose-specific danger retained. */
+.bravo-btn-primary { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.bravo-btn-success { background: linear-gradient(135deg, #059669, #047857); }
+.bravo-btn-info { background: linear-gradient(135deg, #0284c7, #0369a1); }
+.bravo-btn-warning { background: linear-gradient(135deg, #b45309, #92400e); }
+.bravo-btn-violet { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+[data-theme="light_professional"] .bravo-btn-secondary {
+  background: linear-gradient(135deg, #e0f2fe, #f0f9ff 55%, #dbeafe);
+  border-color: #93c5df;
+  color: #164e63;
+}
+[data-theme="light_professional"] .bravo-btn-ghost {
+  background: linear-gradient(135deg, #f5f3ff, #ffffff 55%, #ede9fe);
+  border-color: #d1c4ef;
+  color: #4c1d95;
+}
