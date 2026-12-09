@@ -3918,7 +3918,7 @@ export function FormulationsView() {
               {/* TAB 2 (Read-Only): Side-by-Side 3 Quality Tiers Comparison (VIP / Medium / Economy) */}
               <div id="formula-tier-comparison" className={detailTab === 'tiers' ? 'space-y-5' : 'hidden print:block space-y-5'}>
                 <div
-                  className="bravo-card p-5 space-y-4"
+                  className="formula-comparison-panel bravo-card p-5 space-y-4"
                   style={{
                     borderColor: detPalette.softBorder,
                     boxShadow: `inset 0 3px 0 ${activeAccent}`,
@@ -3952,7 +3952,7 @@ export function FormulationsView() {
 
                   {/* Concise Guidance Note inside Comparison Tab */}
                   <div
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[11.5px] leading-relaxed"
+                    className="formula-comparison-guide flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[11.5px] leading-relaxed"
                     style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                   >
                     <span>
@@ -4008,7 +4008,7 @@ export function FormulationsView() {
                             <div className="formula-comparison-notes text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
                               {col.notes || '\u00a0'}
                             </div>
-                            <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+                            <div className="formula-comparison-metrics grid grid-cols-2 gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                               <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                                 <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                                   {isAr ? 'تكلفة الدفعة' : 'Batch Cost'}
