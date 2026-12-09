@@ -3117,19 +3117,6 @@ export function FormulationsView() {
                       <span>{isAr ? 'كيف تعمل الجودات؟ (إرشادات)' : 'How quality tiers work'}</span>
                       {showTierGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setDetailTab('tiers')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer transition-colors hover:brightness-105"
-                      style={{
-                        background: detPalette.softBg,
-                        borderColor: detPalette.softBorder,
-                        color: isLightTheme ? detPalette.softTextLight : detPalette.softTextDark,
-                      }}
-                    >
-                      <Icon3D name="sparkles" size="xs" glow={false} />
-                      <span>{isAr ? 'مقارنة الـ 3 جودات جنبًا إلى جنب' : 'Compare all 3 quality tiers'}</span>
-                    </button>
                   </div>
                 </div>
 
@@ -3194,11 +3181,11 @@ export function FormulationsView() {
                 className="formula-detail-materials bravo-table-shell"
                 style={{ '--table-accent': activeAccent } as React.CSSProperties}
               >
-                <div className="bravo-table-bar p-5 pb-4 space-y-3.5">
+                <div className="formula-materials-header bravo-table-bar p-5 pb-4 space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm sm:text-[15.5px] font-extrabold tracking-tight">
+                        <h3 className="formula-materials-title text-base sm:text-lg font-black tracking-tight leading-snug">
                           {isAr ? 'جدول المكونات والأوزان المُعدّلة' : 'Scaled Ingredients Bill of Materials'}
                         </h3>
                         <span
@@ -3318,7 +3305,7 @@ export function FormulationsView() {
                     return (
                       <div
                         key={ing.itemId}
-                        className="rounded-2xl border p-3.5 space-y-3 shadow-xs"
+                        className="formula-material-mobile-card rounded-2xl border p-3.5 space-y-3 shadow-xs"
                         style={{
                           background: 'var(--bg-elevated)',
                           borderColor: 'var(--border-medium)',
@@ -3481,33 +3468,34 @@ export function FormulationsView() {
 
                 {/* Desktop & Print Unified Full Table */}
                 <div className="hidden md:block print:block bravo-table-scroll">
-                  <table className="bravo-table">
+                  <table className="bravo-table formula-materials-table">
+                    <caption className="sr-only">{isAr ? 'جدول المكونات والأوزان المُعدّلة' : 'Scaled ingredients and weights'}</caption>
                     <thead>
                       <tr>
-                        <th className="w-14 text-center">#</th>
-                        <th className="w-20 text-center">{isAr ? 'الطور' : 'Phase'}</th>
-                        <th className="text-start min-w-[230px]">{isAr ? 'المادة الخام' : 'Raw Material'}</th>
-                        <th className="text-end w-28">
+                        <th scope="col" className="w-14 text-center">#</th>
+                        <th scope="col" className="w-20 text-center">{isAr ? 'الطور' : 'Phase'}</th>
+                        <th scope="col" className="text-start min-w-[230px]">{isAr ? 'المادة الخام' : 'Raw Material'}</th>
+                        <th scope="col" className="text-end w-28">
                           {isAr ? 'النسبة %' : 'Ratio %'}
                           <span className="bravo-th-sub">{isAr ? 'الوزنية' : 'w/w %'}</span>
                         </th>
-                        <th className="text-end">
+                        <th scope="col" className="text-end">
                           {isAr ? 'الوزن' : 'Weight'}
                           <span className="bravo-th-sub">{unitG}</span>
                         </th>
-                        <th className="text-end bravo-col-emphasis">
+                        <th scope="col" className="text-end bravo-col-emphasis">
                           {isAr ? 'حصة من كمية الدفعة' : 'Batch quantity share'}
                           <span className="bravo-th-sub">{selectedUnitLabel}</span>
                         </th>
-                        <th className="text-end">
+                        <th scope="col" className="text-end">
                           {isAr ? 'الحجم' : 'Volume'}
                           <span className="bravo-th-sub">{unitL} / {unitMl}</span>
                         </th>
-                        <th className="text-center w-24">
+                        <th scope="col" className="text-center w-24">
                           {isAr ? 'الكثافة' : 'Density'}
                           <span className="bravo-th-sub">{densityUnit}</span>
                         </th>
-                        <th className="text-end min-w-[148px]">
+                        <th scope="col" className="text-end min-w-[148px]">
                           {isAr ? 'التكلفة' : 'Cost'}
                           <span className="bravo-th-sub">{isAr ? 'وحصة التشغيلة' : '& share'}</span>
                         </th>
@@ -3684,7 +3672,6 @@ export function FormulationsView() {
                                   style={{
                                     width: `${Math.min(100, Math.max(3, costShareExact))}%`,
                                     background: isMajorCost ? activeAccent : ps.color,
-                                    opacity: isMajorCost ? 1 : 0.65,
                                   }}
                                 />
                               </div>

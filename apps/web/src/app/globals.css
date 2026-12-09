@@ -4536,3 +4536,57 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   .formula-editor :is(button, [role="button"]):active,
   .formula-quality-menu .bravo-option:active { transform: none; }
 }
+
+/* Materials bill: distinct heading band, legible columns and a clearly separated total. */
+.formula-detail-sheet .formula-detail-materials {
+  border-radius: 18px;
+}
+.formula-detail-sheet .formula-materials-header {
+  background: var(--formula-surface) !important;
+  border-bottom: 1px solid var(--formula-border) !important;
+}
+.formula-detail-sheet .formula-materials-title { color: var(--formula-ink); }
+.formula-detail-sheet .formula-materials-table { min-width: 1080px; }
+.formula-detail-sheet .formula-detail-materials .formula-materials-table thead th {
+  background: #4c1d95 !important;
+  color: #ffffff !important;
+  border-bottom: 2px solid #321064 !important;
+  border-inline-end: 1px solid #7044ad;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0.85rem 0.8rem;
+  text-shadow: none;
+}
+.formula-detail-sheet .formula-materials-table thead th .bravo-th-sub {
+  display: block;
+  margin-top: 0.15rem;
+  color: #e9d5ff !important;
+  font-size: 11px;
+}
+.formula-detail-sheet .formula-detail-materials .formula-materials-table tbody td {
+  border-color: var(--formula-border);
+  padding: 0.95rem 0.8rem;
+  line-height: 1.5;
+}
+.formula-detail-sheet .formula-materials-table tbody tr:nth-child(even) td {
+  background: var(--formula-subtle);
+}
+.formula-detail-sheet .formula-materials-table tfoot td {
+  background: var(--formula-subtle) !important;
+  border-color: var(--formula-border);
+  border-top: 2px solid #7c3aed;
+  padding: 1rem 0.8rem;
+  font-weight: 800;
+}
+.formula-detail-sheet .formula-material-mobile-card {
+  background: var(--formula-surface) !important;
+  border-color: var(--formula-border) !important;
+}
+@media print {
+  .formula-detail-sheet .formula-detail-materials .formula-materials-table thead th {
+    background: #ede9fe !important;
+    color: #24123d !important;
+    text-shadow: none;
+  }
+  .formula-detail-sheet .formula-materials-table thead th .bravo-th-sub { color: #49346b !important; }
+}
