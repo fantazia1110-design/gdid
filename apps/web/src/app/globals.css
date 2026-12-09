@@ -4724,3 +4724,39 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   .formula-detail-sheet .formula-quick-size[aria-pressed="true"],
   .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"] { animation: none !important; }
 }
+
+/* Sustained hover feedback: a coloured lift remains visible while the pointer rests. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .formula-detail-sheet .formula-quick-size:hover {
+    background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
+    color: #ffffff !important;
+    border-color: #4c1d95 !important;
+    transform: translateY(-6px) scale(1.06) !important;
+    box-shadow: 0 10px 22px #9d79ca, inset 0 1px 0 #e9d5ff !important;
+  }
+  .formula-detail-sheet .formula-guide-toggle:hover {
+    background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
+    transform: translateY(-5px) scale(1.025) !important;
+    box-shadow: 0 10px 22px #9d79ca, inset 0 1px 0 #e9d5ff !important;
+  }
+  .formula-detail-sheet .formula-guide-toggle[aria-expanded="true"]:hover {
+    background: linear-gradient(135deg, #14b8a6, #0f766e 55%, #115e59) !important;
+  }
+  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle):hover::after {
+    animation: formula-hover-sweep 1.6s ease-in-out infinite !important;
+  }
+}
+@keyframes formula-hover-sweep {
+  0% { opacity: 0; transform: translateX(-85%) skewX(-12deg); }
+  20% { opacity: .65; }
+  65% { opacity: .5; }
+  100% { opacity: 0; transform: translateX(85%) skewX(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .formula-detail-sheet :is(.formula-quick-size, .formula-guide-toggle)::after { animation: none !important; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .formula-detail-sheet .formula-quick-size[aria-pressed="true"]:hover {
+    background: linear-gradient(135deg, #a855f7, #6d28d9 55%, #4c1d95) !important;
+  }
+}
