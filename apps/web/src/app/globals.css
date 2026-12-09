@@ -5014,3 +5014,33 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 @media print {
   .formula-detail-sheet .formula-comparison-card .formula-comparison-metrics > div:nth-child(2) { background: #fff !important; }
 }
+
+/* Keep the coloured metrics readable when values or currency labels are long. */
+.formula-detail-sheet .formula-comparison-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.formula-detail-sheet .formula-comparison-metrics > div > div {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.formula-detail-sheet .formula-comparison-metrics .bravo-money-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  vertical-align: top;
+}
+.formula-detail-sheet .formula-comparison-metrics .bravo-money-num {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.formula-detail-sheet .formula-comparison-metrics .bravo-unit-tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
