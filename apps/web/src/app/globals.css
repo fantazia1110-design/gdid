@@ -5352,18 +5352,20 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   border-radius: 9px;
 }
 .formula-editor [data-editor-section="ingredients"] > div:first-child { background: var(--formula-editor-surface) !important; }
-.formula-editor [data-editor-section="batch"] > .grid > div:nth-child(n+4) {
+ .formula-batch-help { color: var(--text-secondary); line-height: 1.6; }
+.formula-editor .formula-batch-total, .formula-editor .formula-batch-metrics > div {
   min-width: 0;
-  min-height: 60px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: var(--kpi-0284c7) !important;
-  border-color: #075985 !important;
+  padding: 0.75rem;
+  background: var(--kpi-0d9488) !important;
+  border-color: #115e59 !important;
 }
-.formula-editor [data-editor-section="batch"] > .grid > div:nth-child(5) { background: var(--kpi-0d9488) !important; border-color: #115e59 !important; }
-.formula-editor [data-editor-section="batch"] > .grid > div:nth-child(6) { background: var(--kpi-c2831a) !important; border-color: #713f12 !important; }
-.formula-editor [data-editor-section="batch"] > .grid > div:nth-child(n+4) :is(div, span) { color: #fff !important; overflow-wrap: anywhere; }
+.formula-editor :is(.formula-batch-total, .formula-batch-metrics > div) :is(div, span) { color: #fff !important; overflow-wrap: anywhere; opacity: 1; }
+.formula-batch-details { border: 1px solid var(--formula-editor-border); border-radius: 12px; padding: 0.7rem; }
+.formula-batch-details summary { color: var(--text-primary); font-weight: 800; cursor: pointer; }
+.formula-batch-details summary:focus-visible { outline: 2px solid #7c3aed; outline-offset: 3px; }
+.formula-batch-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.7rem; }
+.formula-editor .formula-batch-metrics > div:first-child { background: var(--kpi-0284c7) !important; border-color: #075985 !important; }
+.formula-editor .formula-batch-metrics > div:last-child { background: var(--kpi-c2831a) !important; border-color: #713f12 !important; }
 .formula-editor :is(input.bravo-input, textarea.bravo-input, .bravo-select-trigger) { min-height: 40px; }
 .formula-editor :is(input.bravo-input, textarea.bravo-input):focus-visible { border-color: #7c3aed !important; outline: 2px solid #a78bfa; outline-offset: 1px; }
 .formula-editor .bravo-table thead th { background: #4c1d95 !important; color: #fff !important; }

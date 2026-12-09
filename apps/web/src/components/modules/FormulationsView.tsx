@@ -5224,13 +5224,14 @@ export function FormulationsView() {
                 03
               </span>
               <span className="font-extrabold text-xs" style={{ color: 'var(--text-primary)' }}>
-                {isAr ? 'أبعاد التشغيلة القياسية والتكلفة التقديرية' : 'Standard Batch Dimensions & Live Cost'}
+                {isAr ? 'كمية التركيبة وتكلفتها' : 'Formula quantity & cost'}
               </span>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+            <p className="formula-batch-help">{isAr ? 'حدد الكمية والوحدة، وستُحسب تكلفة الخامات تلقائيًا.' : 'Set a quantity and unit to estimate the raw material cost.'}</p>
+            <div className="formula-batch-fields grid grid-cols-2 lg:grid-cols-3 gap-2.5 items-end">
               <div>
                 <label className="font-bold block mb-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  {isAr ? 'حجم التشغيلة *' : 'Batch Size *'}
+                  {isAr ? 'الكمية *' : 'Quantity *'}
                 </label>
                 <input type="number" step="any" min="0.0001" required value={newF.baseBatchSizeKg} onChange={(e) => setNewF({ ...newF, baseBatchSizeKg: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
               </div>
@@ -5263,6 +5264,18 @@ export function FormulationsView() {
                 </label>
                 <input type="number" step="0.001" min="0.1" value={newF.densityGPerMl} onChange={(e) => setNewF({ ...newF, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" />
               </div>
+            </div>
+              <div className="formula-batch-total rounded-xl border px-3 py-2 text-center" style={{ background: `color-mix(in srgb, ${modalAccent} 8%, var(--bg-surface))`, borderColor: `color-mix(in srgb, ${modalAccent} 30%, var(--border-subtle))` }}>
+                <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                  {isAr ? 'تكلفة الخامات التقديرية' : 'Estimated raw material cost'}
+                </div>
+                <div className="font-num text-xs font-extrabold mt-0.5" style={{ color: modalAccent }}>
+                  {fmtMoney(modalEstBatchCost)}
+                </div>
+              </div>
+            <details className="formula-batch-details">
+              <summary>{isAr ? 'تفاصيل الحساب' : 'Calculation details'}</summary>
+              <div className="formula-batch-metrics">
               <div className="rounded-xl border px-3 py-2 text-center" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                 <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
                   {isAr ? 'الحجم المكافئ (لتر)' : 'Est. Volume (L)'}
@@ -5280,15 +5293,8 @@ export function FormulationsView() {
                   {modalEstCostPerL !== null ? <span className="opacity-60 text-[10px]"> / {fmtMoney(modalEstCostPerL)}</span> : null}
                 </div>
               </div>
-              <div className="col-span-2 lg:col-span-1 rounded-xl border px-3 py-2 text-center" style={{ background: `color-mix(in srgb, ${modalAccent} 8%, var(--bg-surface))`, borderColor: `color-mix(in srgb, ${modalAccent} 30%, var(--border-subtle))` }}>
-                <div className="text-[9.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                  {isAr ? 'إجمالي التشغيلة' : 'Est. Batch Cost'}
-                </div>
-                <div className="font-num text-xs font-extrabold mt-0.5" style={{ color: modalAccent }}>
-                  {fmtMoney(modalEstBatchCost)}
-                </div>
               </div>
-            </div>
+            </details>
           </div>
 
           {/* Section 04: True Hybrid 3-Tier Ingredients Studio (VIP / Medium / Economy inside the SAME product) */}
