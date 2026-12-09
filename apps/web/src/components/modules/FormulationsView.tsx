@@ -2256,14 +2256,19 @@ export function FormulationsView() {
           : col?.source === 'saved'
             ? isAr ? 'مخصّصة · معتمدة' : 'Custom · Approved'
             : isAr ? 'تقديرية تلقائية' : 'Auto-estimated';
-      const costTxt = col ? `${fmtMoney(col.scaled.costPerKg)} / ${unitKg}` : '';
+      const unitMetrics = col
+        ? batchUnitMetrics(Number(col.scaled.targetWeightKg), Number(col.scaled.totalIngredientCost), activeScaleUnitObj, Number(col.scaled.formulaDensityGPerMl) || null)
+        : null;
+      const costTxt = unitMetrics
+        ? `${fmtMoneyText(unitMetrics.costPerUnit, undefined, unitMetrics.costPerUnit > 0 && unitMetrics.costPerUnit < 0.01 ? 6 : 2)} / ${selectedUnitLabel}`
+        : isAr ? 'تحتاج الكثافة لحساب تكلفة الوحدة' : 'Density required for unit cost';
       return {
         value: tier,
         label: isAr ? meta.labelAr : meta.labelEn,
-        hint: costTxt ? `${statusTxt} · ${costTxt}` : statusTxt,
+        hint: `${statusTxt} · ${costTxt}`,
       };
     });
-  }, [threeTierComparison, isAr, fmtMoney, unitKg]);
+  }, [threeTierComparison, isAr, fmtMoneyText, activeScaleUnitObj, selectedUnitLabel]);
   const detVersions = (detail?.versions as { id: string; version_no: number; change_summary: string; status: string; cost_per_kg: string; approved_by: string; created_at: string }[]) || [];
   const detSteps = (detail?.steps as { id: string; step_no: number; title: string; instruction: string; stirring_minutes: number; stirring_rpm: number; temperature_c: string; equipment: string }[]) || [];
 

@@ -1933,15 +1933,17 @@ export function BravoSelect({
                             opt.disabled ? 'opacity-40 cursor-not-allowed' : ''
                           }`}
                         >
-                          <span className="whitespace-normal break-words flex-1 leading-snug text-start">{opt.label}</span>
-                          {opt.hint && (
-                            <span
-                              className="text-[11px] font-num font-bold shrink-0"
-                              style={{ color: isSel ? '#ffffff' : 'var(--text-secondary)' }}
-                            >
-                              {opt.hint}
-                            </span>
-                          )}
+                          <span className="flex-1 min-w-0 flex flex-col gap-1 text-start">
+                            <span className="whitespace-normal break-words leading-snug">{opt.label}</span>
+                            {opt.hint && (
+                              <span
+                                className="text-[11px] font-num font-bold whitespace-normal break-words leading-snug"
+                                style={{ color: isSel ? '#ffffff' : 'var(--text-secondary)' }}
+                              >
+                                {opt.hint}
+                              </span>
+                            )}
+                          </span>
                           {isSel && (
                             <span className="bravo-option-check">
                               <Check className="h-3 w-3 stroke-[3]" />
