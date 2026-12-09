@@ -261,6 +261,7 @@ export function SegmentedTabs<T extends string>({
           <button
             key={tab.id}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(tab.id)}
             className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-all duration-200 cursor-pointer ${
               active ? '' : 'hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] hover:-translate-y-[0.5px]'
