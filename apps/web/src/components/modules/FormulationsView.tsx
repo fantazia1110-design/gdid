@@ -3339,8 +3339,8 @@ export function FormulationsView() {
                             <div className="font-num text-sm font-black" style={{ color: isLightTheme ? ps.color : '#f1eaff' }}>
                               {fmtNum(ing.percentage, 2)}%
                             </div>
-                            <div className="mt-1 h-1 w-14 ms-auto rounded-full overflow-hidden" style={{ background: 'var(--surface-pill)' }}>
-                              <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(4, pctVal))}%`, background: ps.color }} />
+                            <div className="formula-ratio-track mt-1 w-14 ms-auto" role="progressbar" aria-label={isAr ? `نسبة ${ing.itemName}` : `${ing.itemName} ratio`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, pctVal))}>
+                              <div className="formula-ratio-fill" style={{ width: `${Math.min(100, Math.max(0, pctVal))}%`, background: ps.bg }} />
                             </div>
                           </div>
                         </div>
@@ -3419,9 +3419,9 @@ export function FormulationsView() {
 
                   {/* Mobile Grand Total Card — Harmonized Department Gradient with Crisp High-Contrast Text */}
                   <div
-                    className="rounded-2xl border border-white/25 p-4 space-y-2.5 text-white shadow-md"
+                    className="formula-material-total-mobile rounded-2xl border border-white/25 p-4 space-y-2.5 text-white shadow-md"
                     style={{
-                      background: solidGradientFor('#7c3aed').bg,
+                      background: solidGradientFor('#14b8a6').bg,
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -3437,7 +3437,7 @@ export function FormulationsView() {
                         {fmtNum(detScaled.totalPercentage, 2)}%
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-white/25">
+                    <div className="grid grid-cols-2 gap-3 text-xs pt-3 border-t border-white/25">
                       <div>
                         <div className="text-[10px] font-semibold text-white/80">{isAr ? 'كمية الدفعة' : 'Batch quantity'}</div>
                         <div className="font-extrabold text-white">
@@ -3446,19 +3446,28 @@ export function FormulationsView() {
                         </div>
                       </div>
                       <div>
+                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الوزن' : 'Weight'}</div>
+                        <div className="font-extrabold text-white"><span className="font-num">{fmtNum(detScaled.targetWeightGrams, 1)}</span><span className="bravo-unit-tag">{unitG}</span></div>
+                      </div>
+                      <div>
                         <div className="text-[10px] font-semibold text-white/80">{isAr ? 'الحجم' : 'Volume'}</div>
                         <div className="font-extrabold text-white">
                           {detScaled.targetVolumeLiters ? (
                             <>
                               <span className="font-num">{fmtNum(detScaled.targetVolumeLiters, 2)}</span>
                               <span className="bravo-unit-tag">{unitL}</span>
+                              <div className="text-[10px] text-white/90"><span className="font-num">{fmtNum(Number(detScaled.targetVolumeLiters) * 1000, 1)}</span><span className="bravo-unit-tag">{unitMl}</span></div>
                             </>
                           ) : (
                             '—'
                           )}
                         </div>
                       </div>
-                      <div className="text-end">
+                      <div>
+                        <div className="text-[10px] font-semibold text-white/80">{isAr ? 'كثافة التركيبة' : 'Formula density'} · {densityUnit}</div>
+                        <div className="font-num font-extrabold text-white">{detScaled.formulaDensityGPerMl ? Number(detScaled.formulaDensityGPerMl).toFixed(3) : '—'}</div>
+                      </div>
+                      <div>
                         <div className="text-[10px] font-semibold text-white/80">{isAr ? 'التكلفة' : 'Cost'}</div>
                         <div className="font-num font-extrabold text-white">{fmtMoney(detScaled.totalIngredientCost)}</div>
                       </div>
@@ -3575,14 +3584,14 @@ export function FormulationsView() {
                                 {fmtNum(ing.percentage, 2)}%
                               </div>
                               <div
-                                className="mx-auto mt-1.5 h-1.5 w-20 rounded-full overflow-hidden"
-                                style={{ background: 'var(--surface-pill)' }}
+                                className="formula-ratio-track mx-auto mt-1.5 w-20"
+                                role="progressbar" aria-label={isAr ? `نسبة ${ing.itemName}` : `${ing.itemName} ratio`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, pctVal))}
                               >
                                 <div
-                                  className="h-full rounded-full transition-all duration-300"
+                                  className="formula-ratio-fill"
                                   style={{
-                                    width: `${Math.min(100, Math.max(4, pctVal))}%`,
-                                    background: ps.color,
+                                    width: `${Math.min(100, Math.max(0, pctVal))}%`,
+                                    background: ps.bg,
                                   }}
                                 />
                               </div>
@@ -3664,14 +3673,14 @@ export function FormulationsView() {
                                 </span>
                               </div>
                               <div
-                                className="mx-auto mt-1 h-1.5 w-20 rounded-full overflow-hidden"
-                                style={{ background: 'var(--surface-pill)' }}
+                                className="formula-ratio-track mx-auto mt-1.5 w-20"
+                                role="progressbar" aria-label={isAr ? `حصة ${ing.itemName} من التكلفة` : `${ing.itemName} cost share`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, costShareExact))}
                               >
                                 <div
-                                  className="h-full rounded-full"
+                                  className="formula-ratio-fill"
                                   style={{
-                                    width: `${Math.min(100, Math.max(3, costShareExact))}%`,
-                                    background: isMajorCost ? activeAccent : ps.color,
+                                    width: `${Math.min(100, Math.max(0, costShareExact))}%`,
+                                    background: ps.bg,
                                   }}
                                 />
                               </div>
