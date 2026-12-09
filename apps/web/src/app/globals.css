@@ -4869,7 +4869,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   cursor: pointer;
   box-shadow: inset 0 1px 0 #ffffff70, 0 3px 8px #5b21b633;
 }
-.formula-detail-sheet .formula-compare-hero[aria-pressed="true"] {
+.formula-detail-sheet .formula-compare-hero[aria-expanded="true"] {
   outline: 2px solid #7c3aed;
   outline-offset: 2px;
 }
@@ -4877,3 +4877,41 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   [data-hover="on"] .formula-detail-sheet .formula-compare-hero:hover { filter: brightness(1.12); transform: translateY(-2px); }
 }
+
+/* A consistent identity badge family, retaining semantic quality and status colours. */
+.formula-detail-sheet .formula-identity-badges > span,
+.formula-detail-sheet .formula-identity-badges > .formula-compare-hero {
+  min-height: 36px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #ffffff80;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.3;
+  box-shadow: inset 0 1px 0 #ffffff70, 0 3px 8px #38205033;
+}
+.formula-detail-sheet .formula-identity-badges > span { display: inline-flex; align-items: center; }
+.formula-comparison-card {
+  --tier-edge: #b45309;
+  --tier-wash: #fff9eb;
+  min-width: 0;
+  gap: 1rem;
+  background: var(--tier-wash) !important;
+  border: 1.5px solid var(--tier-edge) !important;
+  box-shadow: inset 0 4px 0 var(--tier-edge), 0 5px 16px #30213a18 !important;
+}
+.formula-comparison-card[data-tier="medium"] { --tier-edge: #0369a1; --tier-wash: #eff8ff; }
+.formula-comparison-card[data-tier="economy"] { --tier-edge: #047857; --tier-wash: #edfbf4; }
+.formula-comparison-card[data-selected="true"] { outline: 2px solid var(--tier-edge); outline-offset: 2px; }
+.formula-comparison-content { display: grid; grid-template-rows: auto minmax(2.6em, auto) minmax(3.1em, 1fr) auto; gap: 0.65rem; flex: 1; }
+.formula-comparison-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.formula-comparison-badges > span { min-height: 30px; border-radius: 9px; display: inline-flex; align-items: center; }
+.formula-comparison-name { min-height: 2.6em; }
+.formula-comparison-notes { min-height: 3.1em; }
+.formula-comparison-action { margin-top: auto; min-height: 42px; }
+.formula-comparison-action:disabled { opacity: 1; filter: none; }
+[data-theme]:not([data-theme="light_professional"]) .formula-comparison-card { --tier-wash: var(--bg-elevated); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-hover="on"] .formula-comparison-card:hover { transform: translateY(-3px); box-shadow: inset 0 4px 0 var(--tier-edge), 0 10px 22px #30213a35 !important; }
+}
+@media (prefers-reduced-motion: reduce) { .formula-comparison-card { transition: none !important; } }

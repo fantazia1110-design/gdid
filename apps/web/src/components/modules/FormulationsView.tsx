@@ -1281,6 +1281,7 @@ export function FormulationsView() {
   const [qualityFilter, setQualityFilter] = useState<'all' | FormulationQualityTier>('all');
   const [tierCounts, setTierCounts] = useState({ all: 0, vip: 0, medium: 0, economy: 0 });
   const [detailTab, setDetailTab] = useState<'ingredients' | 'tiers' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
+  const previousDetailTab = useRef<'ingredients' | 'sop' | 'safety_qc' | 'versions'>('ingredients');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
@@ -2801,7 +2802,7 @@ export function FormulationsView() {
                   {/* End Column: Full-Width Read-Only Identity Stack + Baseline Meta Strip */}
                   <div className="flex-1 min-w-0 flex flex-col justify-between gap-4 text-center sm:text-start">
                     <div className="space-y-2.5 min-w-0">
-                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <div className="formula-identity-badges flex flex-wrap items-center justify-center sm:justify-start gap-2">
                         {!activeWorld && <DeptBadge department={detFormula.department} />}
                         <span
                           className="font-num inline-flex items-center rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs"
@@ -2824,9 +2825,16 @@ export function FormulationsView() {
                         <button
                           type="button"
                           className="formula-compare-hero no-print"
-                          aria-pressed={detailTab === 'tiers'}
+                          aria-expanded={detailTab === 'tiers'}
                           aria-controls="formula-tier-comparison"
-                          onClick={() => setDetailTab('tiers')}
+                          onClick={() => {
+                            if (detailTab === 'tiers') {
+                              setDetailTab(previousDetailTab.current);
+                            } else {
+                              previousDetailTab.current = detailTab;
+                              setDetailTab('tiers');
+                            }
+                          }}
                         >
                           <Icon3D name="compare" size="xs" glow={false} />
                           <span>{isAr ? 'مقارنة الـ 3 جودات' : 'Compare 3 quality tiers'}</span>
@@ -3964,15 +3972,17 @@ export function FormulationsView() {
                       return (
                         <div
                           key={col.tier}
-                          className="rounded-2xl border p-4 space-y-3 transition-all flex flex-col justify-between"
+                          className="formula-comparison-card rounded-2xl border p-4 transition-all flex flex-col"
+                          data-tier={col.tier}
+                          data-selected={isSel}
                           style={{
                             background: isSel ? detPalette.softBg : 'var(--bg-elevated)',
                             borderColor: isSel ? activeAccent : 'var(--border-subtle)',
                             boxShadow: isSel ? `0 8px 22px -14px ${formulaTheme.glow}` : undefined,
                           }}
                         >
-                          <div className="space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="formula-comparison-content">
+                            <div className="formula-comparison-badges">
                               <QualityTierBadge tier={col.tier} size="sm" />
                               <span
                                 className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold"
@@ -3992,14 +4002,12 @@ export function FormulationsView() {
                                     : isAr ? 'تقديرية تلقائية' : 'Auto-estimated'}
                               </span>
                             </div>
-                            <div className="text-[13px] font-extrabold leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
+                            <div className="formula-comparison-name text-[13px] font-extrabold leading-snug whitespace-normal break-words" style={{ color: 'var(--text-primary)' }}>
                               {isAr ? col.nameAr : col.nameEn}
                             </div>
-                            {col.notes && (
-                              <div className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
-                                {col.notes}
-                              </div>
-                            )}
+                            <div className="formula-comparison-notes text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                              {col.notes || '\u00a0'}
+                            </div>
                             <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
                               <div className="rounded-xl border px-2.5 py-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                                 <div className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
@@ -4044,7 +4052,7 @@ export function FormulationsView() {
                               handleQualityTierSwitch(col.tier);
                               setDetailTab('ingredients');
                             }}
-                            className="no-print bravo-btn w-full rounded-xl py-2 px-3 text-xs font-extrabold cursor-pointer transition-all disabled:cursor-default"
+                            className="formula-comparison-action no-print bravo-btn w-full rounded-xl py-2 px-3 text-xs font-extrabold cursor-pointer transition-all disabled:cursor-default"
                             style={
                               isSel
                                 ? {
