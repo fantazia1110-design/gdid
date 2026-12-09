@@ -4200,24 +4200,45 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   border: 1px solid var(--formula-border) !important;
   box-shadow: none !important;
 }
+/* Solid, individually identifiable actions with the same footprint in every state. */
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button {
+  --tab-top: #8b5cf6;
+  --tab-base: #5b21b6;
+  --tab-edge: #4c1d95;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 56px;
   padding: 0.55rem 0.8rem;
-  border: 1.5px solid var(--formula-border);
-  background: var(--formula-subtle);
-  color: var(--formula-ink) !important;
+  border: 2px solid var(--tab-edge);
+  background: linear-gradient(180deg, var(--tab-top), var(--tab-base)) !important;
+  color: #ffffff !important;
   font-size: 0.8125rem;
   line-height: 1.35;
+  text-shadow: 0 1px 1px #29133d;
+  box-shadow: inset 0 2px 0 #e9d5ff, inset 0 -2px 0 var(--tab-edge), 0 2px 4px #b4a8c7;
+}
+/* Ingredients, comparison, SOP, safety and versions, in their existing order. */
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(2) {
+  --tab-top: #a855f7; --tab-base: #6b21a8; --tab-edge: #581c87;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(3) {
+  --tab-top: #3b82f6; --tab-base: #1d4ed8; --tab-edge: #1e3a8a;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(4) {
+  --tab-top: #0d9488; --tab-base: #0f766e; --tab-edge: #115e59;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:nth-child(5) {
+  --tab-top: #d97706; --tab-base: #92400e; --tab-edge: #78350f;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button[aria-pressed="true"] {
-  color: #ffffff !important;
-  border-color: #4c1d95;
+  border-color: #ffffff;
+  outline: 2px solid var(--tab-edge);
+  outline-offset: -4px;
+  box-shadow: inset 0 2px 0 #ffffff, inset 0 -2px 0 var(--tab-edge), 0 0 0 2px var(--tab-edge);
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button:focus-visible {
-  outline: 3px solid #a78bfa;
+  outline: 3px solid #fbbf24;
   outline-offset: 2px;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
@@ -4233,7 +4254,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   height: 32px;
   flex: none;
   padding: 3px;
-  border: 1px solid #c4b5fd;
+  border: 1px solid #d8c5f5;
   border-radius: 9px;
   background: #ffffff;
 }
@@ -4241,10 +4262,13 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   min-width: 24px;
   padding: 4px 6px;
   font-size: 11px;
+  color: #ffffff !important;
+  background: var(--tab-edge) !important;
+  border-color: #ffffff !important;
 }
+/* The solid button background is shared across selected and unselected states. */
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-pill-3d {
-  background: color-mix(in srgb, var(--formula-accent) 72%, #28113f) !important;
-  box-shadow: none !important;
+  display: none;
 }
 .formula-detail-sheet .formula-detail-controls .bravo-input,
 .formula-detail-sheet .formula-detail-controls input[type="number"] {
