@@ -4190,7 +4190,9 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d {
   display: flex;
+  flex-wrap: nowrap;
   width: 100%;
+  min-width: max-content;
   gap: 0.35rem;
   padding: 0.4rem;
   background: var(--formula-surface) !important;
@@ -4198,8 +4200,8 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   box-shadow: none !important;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 0 auto;
+  min-width: max-content;
   min-height: 56px;
   padding: 0.55rem 0.8rem;
   border: 1.5px solid var(--formula-border);
@@ -4218,7 +4220,8 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button > span.relative {
   gap: 0.5rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   justify-content: center;
 }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button svg.bravo-icon-3d {
@@ -4281,7 +4284,6 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 @media (max-width: 639px) {
   .formula-detail-sheet .formula-detail-toolbar > div:first-child { flex-wrap: wrap; }
   .formula-detail-sheet .formula-detail-toolbar .bravo-select-trigger { min-width: 0; }
-  .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d > button { flex: 1 1 45%; }
   .formula-detail-sheet .formula-detail-materials .bravo-table-bar { padding: 1rem; }
 }
 @media print {
