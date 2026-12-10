@@ -17,6 +17,7 @@ import { assertSameDepartment, DomainError, makeDocNumber, openVerifiedTenant, r
 import { issueStockByPolicyInternal, receiveBatchInternal, selectBatchesByPolicy } from './inventory.service';
 import { postJournalEntryInternal } from './accounting.service';
 import { buildPaginationMeta, normalizePagination, toSafeLikePattern, type PaginationInput } from './pagination';
+import { inventoryCostPerKg, loadTenantUnitDefinitions } from './unit-costing';
 
 export async function listManufacturingOrdersPaged(
   ctx: AuthContext,
@@ -174,9 +175,10 @@ export async function createManufacturingOrder(
   requirePerm(ctx, 'manufacturing', 'create');
   const input = createMoSchema.parse(rawInput);
   const conn = await openVerifiedTenant(ctx, manager);
+  const units = await loadTenantUnitDefinitions(ctx, manager);
 
   const fRows = await conn.queryRaw<{
-    id: string; code: string; department: string; current_version: number; density_g_ml: string | null; finished_item_id: string | null;
+    id: string; code: string; department: string; current_version: number; finished_item_id: string | null;
   }>('SELECT * FROM public.formulations WHERE id = $1', [input.formulationId]);
   const formula = fRows[0];
   if (!formula) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
@@ -201,9 +203,9 @@ export async function createManufacturingOrder(
   if (!versionId) throw new DomainError('NO_VERSION', 'Formulation has no active version', 400);
 
   const ings = await conn.queryRaw<{
-    item_id: string; addition_order: number; phase: string; percentage: string; avg_cost: string; density_g_ml: string | null; item_code: string; name_ar: string;
+    item_id: string; addition_order: number; phase: string; percentage: string; avg_cost: string; uom_code: string; item_code: string; name_ar: string;
   }>(
-    `SELECT fi.item_id, fi.addition_order, fi.phase, fi.percentage::text, i.avg_cost::text, i.density_g_ml::text, i.code AS item_code, i.name_ar
+    `SELECT fi.item_id, fi.addition_order, fi.phase, fi.percentage::text, i.avg_cost::text, i.uom_code, i.code AS item_code, i.name_ar
      FROM public.formulation_ingredients fi
      JOIN public.items i ON i.id = fi.item_id
      WHERE fi.version_id = $1 ORDER BY fi.addition_order ASC`,
@@ -214,10 +216,9 @@ export async function createManufacturingOrder(
     ings.map((i) => ({
       itemId: i.item_id, itemCode: i.item_code, itemName: i.name_ar,
       additionOrder: i.addition_order, phase: i.phase, percentage: i.percentage,
-      unitCostPerKg: i.avg_cost, densityGPerMl: i.density_g_ml,
+      unitCostPerKg: inventoryCostPerKg({ itemId: i.item_id, itemCode: i.item_code, avgCost: i.avg_cost, uomCode: i.uom_code }, units),
     })),
-    input.plannedWeightKg,
-    formula.density_g_ml
+    input.plannedWeightKg
   );
 
   const plannedUnits = Math.max(1, Math.floor(div(mul(input.plannedWeightKg, 1000), input.unitWeightG).toNumber()));
@@ -577,7 +578,7 @@ export async function completeManufacturingOrder(
             generateUuid(), makeDocNumber('QC'), mo.department, moId, mo.finished_item_id, mo.formulation_id, mo.output_lot_number,
             JSON.stringify([
               { name: 'الأس الهيدروجيني pH', spec: 'ضمن المواصفة', actual: '', passed: false },
-              { name: 'اللزوجة والكثافة', spec: 'ضمن المواصفة', actual: '', passed: false },
+              { name: 'اللزوجة', spec: 'ضمن المواصفة', actual: '', passed: false },
               { name: 'اللون والرائحة والتجانس', spec: 'مطابق للعينة', actual: '', passed: false },
             ]),
             ctx.fullName,

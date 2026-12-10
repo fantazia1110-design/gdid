@@ -3,7 +3,7 @@
  * Identical structure applied to Central Control DB and every isolated Tenant DB.
  */
 
-export const CURRENT_TENANT_SCHEMA_VERSION = 1;
+export const CURRENT_TENANT_SCHEMA_VERSION = 4;
 
 export const CENTRAL_DDL_SQL = `
 SET search_path TO public;
@@ -366,7 +366,6 @@ CREATE TABLE IF NOT EXISTS public.items (
   department TEXT NOT NULL DEFAULT 'general',
   category_code TEXT NOT NULL DEFAULT 'general',
   uom_code TEXT NOT NULL DEFAULT 'kg',
-  density_g_ml NUMERIC(12,6),
   allocation_policy TEXT NOT NULL DEFAULT 'FEFO',
   purchase_price NUMERIC(18,4) NOT NULL DEFAULT 0.0000,
   avg_cost NUMERIC(18,4) NOT NULL DEFAULT 0.0000,
@@ -433,7 +432,6 @@ CREATE TABLE IF NOT EXISTS public.formulations (
   image_url TEXT NOT NULL DEFAULT '',
   images_json TEXT NOT NULL DEFAULT '[]',
   base_batch_size_kg NUMERIC(18,4) NOT NULL DEFAULT 100.0000,
-  density_g_ml NUMERIC(12,6),
   current_version INTEGER NOT NULL DEFAULT 1,
   status TEXT NOT NULL DEFAULT 'approved',
   safety_precautions TEXT NOT NULL DEFAULT '',
@@ -455,7 +453,6 @@ CREATE TABLE IF NOT EXISTS public.formulation_versions (
   status TEXT NOT NULL DEFAULT 'draft',
   total_pct NUMERIC(10,4) NOT NULL DEFAULT 100.0000,
   cost_per_kg NUMERIC(18,4) NOT NULL DEFAULT 0.0000,
-  cost_per_liter NUMERIC(18,4),
   approved_by TEXT,
   approved_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -470,7 +467,6 @@ CREATE TABLE IF NOT EXISTS public.formulation_ingredients (
   phase TEXT NOT NULL DEFAULT 'A',
   percentage NUMERIC(10,4) NOT NULL,
   qty_grams NUMERIC(18,4) NOT NULL,
-  density_g_ml NUMERIC(12,6),
   unit_cost_snapshot NUMERIC(18,4) NOT NULL DEFAULT 0.0000,
   notes TEXT NOT NULL DEFAULT ''
 );
@@ -491,7 +487,6 @@ CREATE TABLE IF NOT EXISTS public.formulation_tier_variants (
   id TEXT PRIMARY KEY,
   formulation_id TEXT NOT NULL REFERENCES public.formulations(id) ON DELETE CASCADE,
   quality_tier TEXT NOT NULL CHECK (quality_tier IN ('vip', 'medium', 'economy')),
-  density_g_ml NUMERIC(12,6),
   ingredients_json TEXT NOT NULL DEFAULT '[]',
   notes TEXT NOT NULL DEFAULT '',
   updated_by TEXT NOT NULL DEFAULT 'system',
@@ -1143,5 +1138,27 @@ export const TENANT_MIGRATIONS: TenantMigrationStep[] = [
     version: 3,
     name: '0003_scale_indexes_and_western_numerals',
     sql: SCALE_INDEXES_MIGRATION_V3_SQL,
+  },
+  {
+    version: 4,
+    name: '0004_remove_physical_density_fields',
+    sql: `
+      ALTER TABLE public.items DROP COLUMN IF EXISTS density_g_ml;
+      ALTER TABLE public.formulations DROP COLUMN IF EXISTS density_g_ml;
+      ALTER TABLE public.formulation_ingredients DROP COLUMN IF EXISTS density_g_ml;
+      ALTER TABLE public.formulation_tier_variants DROP COLUMN IF EXISTS density_g_ml;
+      ALTER TABLE public.formulation_versions DROP COLUMN IF EXISTS cost_per_liter;
+      -- Remove legacy 1 g/ml guesses from old volume templates and count packages,
+      -- whether bootstrapped or added from the old quick-template/editor defaults.
+      UPDATE public.units_of_measure
+      SET net_weight_g = NULL
+      WHERE (dimension = 'count' OR code IN ('ibc', 'amp_10ml', 'btl_30ml', 'btl_50ml', 'btl_100ml', 'btl_250ml', 'btl_500ml', 'btl_1l', 'jrc_4l', 'jrc_5l', 'jrc_10l', 'jrc_20l', 'ibc_1000l', 'ctn_4x4l'))
+        AND net_volume_ml IS NOT NULL
+        AND net_weight_g = net_volume_ml;
+      UPDATE public.units_of_measure SET net_weight_g = NULL WHERE is_custom = FALSE AND code = 'drum';
+      UPDATE public.units_of_measure SET net_volume_ml = NULL WHERE is_custom = FALSE AND code = 'ibc';
+      DELETE FROM public.settings WHERE engine = 'currency_units' AND key = 'requireDensityForConversion';
+      DELETE FROM public.settings_changelog WHERE engine = 'currency_units' AND key = 'requireDensityForConversion';
+    `,
   },
 ];

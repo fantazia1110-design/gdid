@@ -19,7 +19,7 @@
 3. **الدقة المالية والقياسية المطلقة:**
    - جميع الحسابات المالية والكميات والنسب تُنفّذ عبر `Decimal.js` في التطبيق و`NUMERIC(18, 4)` / `NUMERIC(12, 6)` في PostgreSQL.
    - يُمنع منعًا باتًا استخدام `float` أو `double` للأرصدة والأسعار والقيود المحاسبية.
-   - يُمنع التحويل بين وحدات الكتلة (g, kg, mg) والحجم (ml, L, cm³) دون توفير **كثافة معروفة وموجبة للمادة** (`density g/ml`).
+   - التحويل المباشر بين الكتلة (g, kg, mg) والحجم (ml, L, cm³) غير مدعوم. تحويل العبوات إلى كتلة أو حجم متاح فقط عند وجود وزن صافٍ أو حجم صافٍ محدد صراحةً؛ لا تُستخدم كثافة افتراضية.
 4. **العمل الفعلي Offline-First + مزامنة قائمة على سجل العمليات (Operation-Log Sync):**
    - قاعدة بيانات SQLite محلية مشفّرة (`AES-256-GCM`) على الجهاز.
    - لا يُعتمد أسلوب **Last Write Wins** على حركات المخزون أو القيود المحاسبية أو الفواتير.
@@ -51,7 +51,7 @@ flowchart TB
     end
 
     subgraph Domain["منطق الأعمال المستقل (packages/*)"]
-        CORE["@bravo/core\nDecimal.js, Units/Density, Crypto,\nEd25519 License, RBAC, i18n, 10 Settings Engines"]
+        CORE["@bravo/core\nDecimal.js, Dimension-Safe Units, Crypto,\nEd25519 License, RBAC, i18n, 10 Settings Engines"]
         SVC["@bravo/services\nControl Plane, Formulations, Inventory, Costing,\nManufacturing, QC, Purchasing, Sales/POS,\nAccounting, Reports, Courses, Sync, Updates, Backups"]
         DB["@bravo/db\nDrizzle ORM (pg-core & sqlite-core)\nTenantIsolationGuard & Dual Driver"]
     end

@@ -11,7 +11,7 @@ import {
   type UnitLabelDisplay,
 } from '@bravo/core/client';
 import { useApp, type TenantUnitRecord } from '../AppContext';
-import { BravoSelect, Modal, StatusBadge } from '../ui';
+import { BravoSelect, Modal, SegmentedTabs, StatusBadge } from '../ui';
 import { matchesDigitAgnostic } from '@/lib/numeral-engine';
 
 interface UnitFormState {
@@ -43,13 +43,13 @@ const EMPTY_FORM: UnitFormState = {
   nameEn: '',
   nameFr: '',
   category: 'container',
-  dimension: 'volume',
-  quickQty: '500',
-  quickBase: 'ml',
-  factorToBase: '500',
-  netWeightG: '500',
-  netVolumeMl: '500',
-  unitsPerPack: '',
+  dimension: 'count',
+  quickQty: '1',
+  quickBase: 'pcs',
+  factorToBase: '1',
+  netWeightG: '',
+  netVolumeMl: '',
+  unitsPerPack: '1',
   innerUnitCode: '',
   tareWeightG: '',
   dimensionsCm: '',
@@ -135,7 +135,6 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
   const [convAmt, setConvAmt] = useState('1');
   const [convFrom, setConvFrom] = useState('kg');
   const [convTo, setConvTo] = useState('g');
-  const [convDensity, setConvDensity] = useState('');
 
   const existingCodes = useMemo(() => new Set(units.map((u) => u.code.toLowerCase())), [units]);
 
@@ -278,7 +277,6 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
         next.netWeightG = String(factor);
       } else if (info.dim === 'volume' && factor > 0) {
         next.netVolumeMl = String(factor);
-        if (!prev.id && !prev.netWeightG) next.netWeightG = String(factor);
       } else if (info.dim === 'count' && q > 0) {
         next.unitsPerPack = String(q);
         if (inner) {
@@ -472,20 +470,16 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
     const val = parseNum(convAmt, Number.NaN);
     if (!Number.isFinite(val)) return { ok: false, message: 'أدخل رقمًا صالحًا' };
     try {
-      const r = convertUnit(val, convFrom, convTo, {
-        customUnits: unitDefs,
-        densityGPerMl: convDensity.trim() ? parseNum(convDensity, 0) : null,
-        decimals: 4,
-      });
-      return { ok: true, value: r.value.toNumber(), usedDensity: r.usedDensity };
+      const r = convertUnit(val, convFrom, convTo, { customUnits: unitDefs, decimals: 4 });
+      return { ok: true, value: r.value.toNumber() };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'تعذر التحويل';
-      if (msg.includes('density')) {
-        return { ok: false, message: 'أدخل الكثافة (g/ml) للتحويل بين الوزن والحجم' };
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'MASS_VOLUME_CONVERSION_UNSUPPORTED') {
+        return { ok: false, message: 'التحويل المباشر بين الكتلة والحجم غير مدعوم؛ استخدم وحدات من البُعد نفسه.' };
       }
-      return { ok: false, message: 'بُعدان مختلفان (أضف وزنًا/سعة صافية للعبوة أو الكرتونة للتحويل التلقائي)' };
+      return { ok: false, message: 'أبعاد مختلفة؛ يلزم تحديد صافي وزن أو حجم العبوة صراحةً للتحويل إلى/من عدد العبوات.' };
     }
-  }, [convAmt, convDensity, convFrom, convTo, parseNum, unitDefs]);
+  }, [convAmt, convFrom, convTo, parseNum, unitDefs]);
 
   const grossPreviewG = useMemo(() => {
     const net = form.netWeightG.trim() ? parseNum(form.netWeightG, 0) : 0;
@@ -538,8 +532,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
             <button
               type="button"
               onClick={() => openCreateModal('carton')}
-              className="bravo-btn rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 text-white border border-white/20"
-              style={{ background: 'linear-gradient(135deg, #059669, #047857)' }}
+              className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5"
             >
               <Icon3D name="box" size="sm" glow={false} />
               <span>+ كرتونة / باليتة</span>
@@ -556,12 +549,12 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
         </div>
 
         {/* Summary Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="bravo-kpi-stat grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {[
-            { label: 'إجمالي الوحدات', val: counts.total, color: '#0284c7' },
-            { label: 'وحدات قياس أساسية', val: counts.measure, color: '#0891b2' },
-            { label: 'عبوات وزجاجات وجراكن', val: counts.container, color: '#7c3aed' },
-            { label: 'كراتين وشرنك وباليتات', val: counts.carton, color: '#059669' },
+            { label: 'إجمالي الوحدات', val: counts.total },
+            { label: 'وحدات قياس أساسية', val: counts.measure },
+            { label: 'عبوات وزجاجات وجراكن', val: counts.container },
+            { label: 'كراتين وشرنك وباليتات', val: counts.carton },
           ].map((k) => (
             <div
               key={k.label}
@@ -571,7 +564,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
               <span className="text-[11px] font-bold" style={{ color: 'var(--text-secondary)' }}>
                 {k.label}
               </span>
-              <span className="font-num text-base font-black" style={{ color: k.color }}>
+              <span className="font-num text-base font-black" style={{ color: 'var(--accent)' }}>
                 {fmtNum(k.val, 0)}
               </span>
             </div>
@@ -692,8 +685,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                 type="button"
                 disabled={addingTpl !== null}
                 onClick={() => void addAllVisibleTemplates()}
-                className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white hover:brightness-110"
-                style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }}
+                className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold hover:brightness-110"
               >
                 {addingTpl === '__bulk__' ? 'جاري الإضافة...' : `+ إضافة الكل (${missingTplCount})`}
               </button>
@@ -756,34 +748,22 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
 
       {/* Live Search & Category Filters + Units Grid */}
       <div className="bravo-card p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: `الكل (${counts.total})` },
-                { id: 'measure', label: `قياس (${counts.measure})` },
-                { id: 'container', label: `عبوات (${counts.container})` },
-                { id: 'carton', label: `كراتين (${counts.carton})` },
-                { id: 'custom', label: `مخصصة (${counts.custom})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCatFilter(tab.id)}
-                className={`rounded-xl px-3 py-1.5 text-[11px] font-extrabold border cursor-pointer ${
-                  catFilter === tab.id ? 'bravo-btn-primary border-transparent' : ''
-                }`}
-                style={
-                  catFilter === tab.id
-                    ? undefined
-                    : { background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }
-                }
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        <div className="bravo-filter-bar flex flex-wrap items-center justify-between gap-3">
+          <SegmentedTabs
+            layoutId="units-packaging-category-tabs"
+            ariaLabel="تصفية الوحدات حسب الفئة"
+            size="sm"
+            noWrap
+            value={catFilter}
+            onChange={(v) => setCatFilter(v as typeof catFilter)}
+            options={[
+              { id: 'all', label: 'الكل', count: counts.total },
+              { id: 'measure', label: 'قياس', count: counts.measure },
+              { id: 'container', label: 'عبوات', count: counts.container },
+              { id: 'carton', label: 'كراتين', count: counts.carton },
+              { id: 'custom', label: 'مخصصة', count: counts.custom },
+            ]}
+          />
 
           <div className="relative min-w-[220px] flex-1 sm:flex-initial">
             <Icon3D name="search" size="sm" glow={false} className="absolute top-1/2 -translate-y-1/2 start-2.5 pointer-events-none" />
@@ -871,24 +851,24 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                   </span>
                   {netG !== null && netG > 0 && (
                     <span
-                      className="rounded-lg border border-sky-400/50 text-white px-2 py-0.5 font-extrabold shadow-xs"
-                      style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' }}
+                      className="rounded-lg border text-white px-2 py-0.5 font-extrabold shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)' }}
                     >
                       صافي: <strong className="font-num">{formatWeightCompact(netG, fmtNum)}</strong>
                     </span>
                   )}
                   {netMl !== null && netMl > 0 && (
                     <span
-                      className="rounded-lg border border-violet-400/50 text-white px-2 py-0.5 font-extrabold shadow-xs"
-                      style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)' }}
+                      className="rounded-lg border text-white px-2 py-0.5 font-extrabold shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)' }}
                     >
                       سعة: <strong className="font-num">{formatVolumeCompact(netMl, fmtNum)}</strong>
                     </span>
                   )}
                   {upp !== null && upp > 0 && (
                     <span
-                      className="rounded-lg border border-emerald-400/50 text-white px-2 py-0.5 font-extrabold shadow-xs"
-                      style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                      className="rounded-lg border text-white px-2 py-0.5 font-extrabold shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)' }}
                     >
                       تحتوي: <strong className="font-num">{fmtNum(upp, 0)}</strong>{' '}
                       {u.inner_unit_code ? fmtUnit(u.inner_unit_code) : 'قطعة'}
@@ -913,8 +893,8 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                   )}
                   {cost !== null && cost > 0 && (
                     <span
-                      className="rounded-lg border border-amber-400/50 px-2 py-0.5 font-extrabold text-white shadow-xs"
-                      style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' }}
+                      className="rounded-lg border px-2 py-0.5 font-extrabold text-white shadow-xs"
+                      style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-deep))', borderColor: 'color-mix(in srgb, var(--accent) 55%, transparent)' }}
                     >
                       تكلفة: {fmtMoney(cost)}
                     </span>
@@ -938,8 +918,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                     <button
                       type="button"
                       onClick={() => openEditModal(u)}
-                      className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white inline-flex items-center gap-1 hover:brightness-110"
-                      style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', borderColor: '#075985', color: '#ffffff' }}
+                      className="bravo-btn bravo-btn-primary rounded-lg px-2 py-1 text-[10px] font-extrabold inline-flex items-center gap-1 hover:brightness-110"
                     >
                       <Icon3D name="edit" size="xs" glow={false} /> تعديل
                     </button>
@@ -956,8 +935,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                       <button
                         type="button"
                         onClick={() => void removeUnit(u)}
-                        className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white inline-flex items-center gap-1 whitespace-nowrap hover:brightness-110"
-                        style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
+                        className="bravo-btn bravo-btn-danger rounded-lg px-2 py-1 text-[10px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap"
                         title="حذف الوحدة المخصصة"
                       >
                         <Icon3D name="trash" size="xs" glow={false} />
@@ -980,7 +958,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
             <span>محوّل الوحدات والعبوات والكراتين الفوري (يدعم كل المقاسات المضافة)</span>
           </h4>
           <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            مثال: 5 كراتين ← قطع · 3 جركن 4 لتر ← لتر أو كجم (بالكثافة)
+            مثال: 5 كراتين ← قطع · 3 جراكن 4 لتر ← 12 لترًا؛ لا يُستنتج الوزن من الحجم
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
@@ -1023,7 +1001,7 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
               <span>عكس</span>
             </button>
           </div>
-          <div className="md:col-span-3">
+          <div className="md:col-span-5">
             <label className="text-[10.5px] font-bold block mb-1">إلى وحدة / عبوة</label>
             <BravoSelect
               value={convTo}
@@ -1037,17 +1015,6 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                 </option>
               ))}
             </BravoSelect>
-          </div>
-          <div className="md:col-span-3">
-            <label className="text-[10.5px] font-bold block mb-1">الكثافة g/ml (وزن ↔ حجم)</label>
-            <input
-              type="number"
-              step="0.001"
-              placeholder="مثال: 0.85 أو 1.04"
-              value={convDensity}
-              onChange={(e) => setConvDensity(e.target.value)}
-              className="bravo-input font-num w-full px-3 py-2 text-xs"
-            />
           </div>
         </div>
         <div
@@ -1068,11 +1035,6 @@ export function UnitsPackagingStudio({ onUnitsChanged }: { onUnitsChanged?: () =
                 {fmtNum(convResult.value ?? 0, (convResult.value ?? 0) % 1 === 0 ? 0 : 4)}
               </span>
               <span className="text-emerald-300">{fmtUnit(convTo)}</span>
-              {convResult.usedDensity && (
-                <span className="text-[10.5px] font-normal" style={{ color: 'var(--text-muted)' }}>
-                  (بكثافة {fmtNum(Number(convResult.usedDensity), 3)} g/ml)
-                </span>
-              )}
             </div>
           ) : (
             <span className="text-amber-300 font-bold">{convResult.message}</span>

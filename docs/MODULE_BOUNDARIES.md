@@ -4,7 +4,7 @@
 
 | # | الوحدة (Module) | المسار | المسؤوليات الأساسية | القيود والثوابت الحاكمة (Invariants) |
 | --- | --- | --- | --- | --- |
-| 1 | **Core Math, Units & Crypto** | `packages/core/src/{math,units,crypto}.ts` | الحسابات الدقيقة (`Decimal.js`)، تحويل الوحدات، التشفير `AES-256-GCM`، `scrypt`، `Ed25519` | منع `mass ↔ volume` دون كثافة موجبة؛ منع أي كلمات مرور بنص عادي |
+| 1 | **Core Math, Units & Crypto** | `packages/core/src/{math,units,crypto}.ts` | الحسابات الدقيقة (`Decimal.js`)، تحويل الوحدات، التشفير `AES-256-GCM`، `scrypt`، `Ed25519` | رفض `mass ↔ volume` المباشر؛ تحويل العبوات يتطلب وزنًا أو حجمًا صافيًا صريحًا؛ منع أي كلمات مرور بنص عادي |
 | 2 | **Control Plane & Licensing** | `packages/services/src/control-plane.service.ts` | إنشاء العملاء وقواعد بياناتهم المستقلة، الباقات (شهري/سنوي/دائم)، المقاعد، الفوترة، التراخيص الموقّعة | منع تجاوز `seat_limit`؛ فصل الاستخدام الدائم عن تحديثات السحابة؛ مهلة Offline 15 يومًا |
 | 3 | **Auth & RBAC** | `packages/services/src/auth.service.ts` | تسجيل الدخول/الخروج، الجلسات الموقّعة، التحقق من الصلاحيات والأجهزة والمقاعد | كل استدعاء خدمة يتحقق من `AuthContext` وصلاحية القسم والعملية |
 | 4 | **Industrial Formulations** | `packages/services/src/formulation.service.ts` | الأقسام الـ 3 (منظفات/تجميل/عطور)، التركيبات، التكبير التلقائي، الإصدارات، المقارنة، خطوات التحضير | مجموع النسب يساوي 100% عند الاعتماد؛ حفظ النسب بدقة `NUMERIC(10,4)` |

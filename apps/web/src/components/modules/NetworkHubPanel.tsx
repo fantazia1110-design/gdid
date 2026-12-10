@@ -1098,7 +1098,7 @@ export function NetworkHubPanel() {
               onClick={() => void sendLivePing()}
               disabled={!isOnline}
               className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-              style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
             >
               <Icon3D name="sparkles" size="xs" glow={false} />
               <span>إرسال إشارة اختبار لحظية</span>
@@ -1149,7 +1149,7 @@ export function NetworkHubPanel() {
                   type="button"
                   onClick={() => setQrZoomOpen(true)}
                   className="bravo-btn w-full rounded-xl py-2 px-2.5 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  style={{ background: '#0f172a', borderColor: '#334155', color: '#ffffff' }}
+
                 >
                   <Icon3D name="eye" size="xs" glow={false} />
                   <span>تكبير QR للمسح</span>
@@ -1236,7 +1236,7 @@ export function NetworkHubPanel() {
                       key={ch.id}
                       type="button"
                       onClick={() => setSelectedQrUrl(ch.url)}
-                      className="bravo-btn text-start rounded-xl border p-3 flex flex-col gap-1 cursor-pointer"
+                      className="bravo-btn bravo-btn-stateful text-start rounded-xl border p-3 flex flex-col gap-1 cursor-pointer"
                       style={
                         active
                           ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
@@ -1394,7 +1394,7 @@ export function NetworkHubPanel() {
             type="button"
             onClick={() => void handleInstallPwa()}
             className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
           >
             <Icon3D name="download" size="xs" glow={false} />
             <span>{canInstallPwa ? 'تثبيت البرنامج الآن (PWA App)' : 'طريقة تثبيت البرنامج كـ App'}</span>
@@ -1413,7 +1413,7 @@ export function NetworkHubPanel() {
             onClick={() => void syncNow()}
             disabled={!isOnline || syncing || pendingCount === 0}
             className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+
           >
             <Icon3D name="sync_center" size="xs" glow={false} />
             <span>{syncing ? 'جاري المزامنة...' : `مزامنة المعلق (${pendingCount})`}</span>
@@ -1422,7 +1422,7 @@ export function NetworkHubPanel() {
             type="button"
             onClick={() => setSampleDocNo(nextOfflineDocNumber('INV'))}
             className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
           >
             <Icon3D name="sales" size="xs" glow={false} />
             <span>توليد رقم فاتورة أوفلاين بدون تصادم</span>
@@ -1430,8 +1430,8 @@ export function NetworkHubPanel() {
           <button
             type="button"
             onClick={() => void clearLocalCache()}
-            className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+            className="bravo-btn bravo-btn-danger rounded-xl border px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+
           >
             <Icon3D name="alert" size="xs" glow={false} />
             <span>مسح الكاش المحلي</span>
@@ -1521,7 +1521,7 @@ export function NetworkHubPanel() {
                 key={t.id}
                 type="button"
                 onClick={() => setRemoteTab(t.id)}
-                className="bravo-btn rounded-xl border p-3 text-start cursor-pointer"
+                className="bravo-btn bravo-btn-stateful rounded-xl border p-3 text-start cursor-pointer"
                 style={
                   active
                     ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
@@ -1585,7 +1585,7 @@ export function NetworkHubPanel() {
                   type="button"
                   onClick={() => void copyText(hub.automation?.cloudflare.publicUrl || '', 'رابط Cloudflare المباشر')}
                   className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer"
-                  style={{ background: '#0f172a', borderColor: '#1e293b', color: '#ffffff' }}
+
                 >
                   نسخ الرابط
                 </button>
@@ -1599,7 +1599,7 @@ export function NetworkHubPanel() {
                   disabled={cfBusy}
                   onClick={() => void handleStartCloudflare(true)}
                   className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                  style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
                 >
                   <Icon3D name="rocket" size="xs" glow={false} />
                   <span>
@@ -1615,8 +1615,8 @@ export function NetworkHubPanel() {
                   type="button"
                   disabled={cfBusy}
                   onClick={() => void handleStopCloudflare()}
-                  className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold cursor-pointer"
-                  style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                  className="bravo-btn bravo-btn-danger rounded-xl border px-4 py-2 text-xs font-extrabold cursor-pointer"
+
                 >
                   {cfBusy ? 'جاري الإيقاف...' : 'إيقاف النفق الآن'}
                 </button>
@@ -1650,7 +1650,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => void downloadAutoLauncher('cloudflare', 'windows')}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
               >
                 ملف تشغيل Windows (.bat)
               </button>
@@ -1658,7 +1658,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => void downloadAutoLauncher('cloudflare', 'unix')}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
               >
                 ملف تشغيل Mac/Linux (.sh)
               </button>
@@ -1666,7 +1666,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => setShowCfManual((v) => !v)}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+
               >
                 {showCfManual ? 'إخفاء الأمر اليدوي' : 'عرض الأمر اليدوي'}
               </button>
@@ -1727,7 +1727,7 @@ export function NetworkHubPanel() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold"
-                  style={{ background: '#0f172a', borderColor: '#1e293b', color: '#ffffff' }}
+
                 >
                   فتح رابط تسجيل الدخول
                 </a>
@@ -1740,7 +1740,7 @@ export function NetworkHubPanel() {
                 disabled={tsBusy}
                 onClick={() => void handleStartTailscale()}
                 className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
               >
                 <Icon3D name="shield" size="xs" glow={false} />
                 <span>{tsBusy ? 'جاري الفحص والمشاركة...' : 'تشغيل ومشاركة Tailscale تلقائيًا'}</span>
@@ -1750,8 +1750,8 @@ export function NetworkHubPanel() {
                   type="button"
                   disabled={tsBusy}
                   onClick={() => void handleStopTailscale()}
-                  className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                  style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                  className="bravo-btn bravo-btn-danger rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+
                 >
                   إيقاف المشاركة
                 </button>
@@ -1760,7 +1760,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => void downloadAutoLauncher('tailscale', 'windows')}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
               >
                 ملف تثبيت وتشغيل Windows (.bat)
               </button>
@@ -1768,7 +1768,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => void downloadAutoLauncher('tailscale', 'unix')}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
               >
                 ملف تثبيت وتشغيل Mac/Linux (.sh)
               </button>
@@ -1776,7 +1776,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => setShowTsManual((v) => !v)}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+
               >
                 {showTsManual ? 'إخفاء الأمر اليدوي' : 'عرض الأمر اليدوي'}
               </button>
@@ -1815,7 +1815,7 @@ export function NetworkHubPanel() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold"
-                  style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
                 >
                   حساب Neon مجاني
                 </a>
@@ -1824,7 +1824,7 @@ export function NetworkHubPanel() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold"
-                  style={{ background: '#1d4ed8', borderColor: '#1e40af', color: '#ffffff' }}
+
                 >
                   حساب Supabase مجاني
                 </a>
@@ -1847,8 +1847,8 @@ export function NetworkHubPanel() {
                   type="button"
                   disabled={byoBusy}
                   onClick={() => void handleResetByoDb()}
-                  className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
-                  style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                  className="bravo-btn bravo-btn-danger rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
+
                 >
                   الرجوع للمحلي (PGlite)
                 </button>
@@ -1889,7 +1889,7 @@ export function NetworkHubPanel() {
                 disabled={byoBusy}
                 onClick={() => void handleTestByoDb()}
                 className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+
               >
                 {byoBusy ? 'جاري الفحص...' : '1) اختبار الاتصال تلقائيًا'}
               </button>
@@ -1898,7 +1898,7 @@ export function NetworkHubPanel() {
                 disabled={byoBusy}
                 onClick={() => void handleApplyByoDb(true)}
                 className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
               >
                 {byoInitSchema ? '2) حفظ وتهيئة الجداول تلقائيًا' : '2) فحص وحفظ تلقائيًا'}
               </button>
@@ -1906,8 +1906,8 @@ export function NetworkHubPanel() {
                 type="button"
                 disabled={byoBusy}
                 onClick={() => void handleApplyByoDb(false)}
-                className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#d97706', borderColor: '#b45309', color: '#ffffff' }}
+                className="bravo-btn bravo-btn-warning rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
+
               >
                 حفظ ملف الإعداد بدون فحص الآن
               </button>
@@ -1923,7 +1923,7 @@ export function NetworkHubPanel() {
                 type="button"
                 onClick={() => setShowByoManual((v) => !v)}
                 className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+
               >
                 {showByoManual ? 'إخفاء قالب .env' : 'عرض قالب .env اليدوي'}
               </button>
@@ -2004,7 +2004,7 @@ export function NetworkHubPanel() {
                         key={sf.id}
                         type="button"
                         onClick={() => setFsForm((p) => ({ ...p, folderPath: sf.path }))}
-                        className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[10.5px] font-extrabold cursor-pointer"
+                        className="bravo-btn bravo-btn-stateful rounded-lg border px-2.5 py-1.5 text-[10.5px] font-extrabold cursor-pointer"
                         style={
                           fsForm.folderPath === sf.path
                             ? { background: 'var(--accent)', borderColor: 'var(--accent-deep)', color: '#ffffff' }
@@ -2076,7 +2076,7 @@ export function NetworkHubPanel() {
                     disabled={fsBusy}
                     onClick={() => void handleSaveFolderSync(true, true)}
                     className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-                    style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
                   >
                     <Icon3D name="sync_center" size="xs" glow={false} />
                     <span>{fsBusy ? 'جاري التفعيل...' : 'تفعيل المزامنة التلقائية الآن'}</span>
@@ -2095,8 +2095,8 @@ export function NetworkHubPanel() {
                       type="button"
                       disabled={fsBusy}
                       onClick={() => void handleSaveFolderSync(false, false)}
-                      className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                      style={{ background: '#be123c', borderColor: '#9f1239', color: '#ffffff' }}
+                      className="bravo-btn bravo-btn-danger rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+
                     >
                       إيقاف المزامنة التلقائية
                     </button>
@@ -2107,7 +2107,7 @@ export function NetworkHubPanel() {
                   disabled={fsBusy}
                   onClick={() => void handleRunFolderSyncNow(true)}
                   className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                  style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+
                 >
                   {fsBusy ? 'جاري المزامنة...' : 'مزامنة المجلد الآن (تصدير + استيراد)'}
                 </button>
@@ -2115,7 +2115,7 @@ export function NetworkHubPanel() {
                   type="button"
                   onClick={() => setShowManualBundle((v) => !v)}
                   className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                  style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+
                 >
                   {showManualBundle ? 'إخفاء التصدير/الاستيراد اليدوي' : 'تصدير/استيراد يدوي (واتساب/USB)'}
                 </button>
@@ -2200,7 +2200,7 @@ export function NetworkHubPanel() {
                 disabled={bundleBusy}
                 onClick={() => void exportBundle()}
                 className="bravo-btn rounded-xl border w-full py-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
               >
                 <Icon3D name="download" size="xs" glow={false} />
                 <span>{bundleBusy ? 'جاري التشفير والتصدير...' : 'تصدير حزمة مزامنة مشفّرة'}</span>
@@ -2238,7 +2238,7 @@ export function NetworkHubPanel() {
                 disabled={bundleBusy}
                 onClick={() => bundleInputRef.current?.click()}
                 className="bravo-btn rounded-xl border w-full py-2 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+
               >
                 <Icon3D name="upload" size="xs" glow={false} />
                 <span>{bundleBusy ? 'جاري الفحص والدمج...' : 'اختيار ملف .bravosync.json واستيراده'}</span>
@@ -2373,7 +2373,7 @@ export function NetworkHubPanel() {
             type="button"
             onClick={() => setShowPubKey((v) => !v)}
             className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
-            style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
           >
             {showPubKey ? 'إخفاء المفتاح العام' : 'عرض المفتاح العام (Public Key)'}
           </button>
@@ -2453,7 +2453,7 @@ export function NetworkHubPanel() {
                   disabled={licBusy}
                   onClick={() => void runVerifyKey()}
                   className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                  style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+
                 >
                   فحص التوقيع Ed25519 أوفلاين
                 </button>
@@ -2462,7 +2462,7 @@ export function NetworkHubPanel() {
                   disabled={licBusy}
                   onClick={() => void runActivateKey()}
                   className="bravo-btn rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer"
-                  style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
                 >
                   تفعيل الترخيص على الشركة الآن
                 </button>
@@ -2474,7 +2474,7 @@ export function NetworkHubPanel() {
                       setVerifyOut(null);
                     }}
                     className="bravo-btn rounded-xl border px-3 py-2 text-xs font-extrabold cursor-pointer"
-                    style={{ background: '#475569', borderColor: '#334155', color: '#ffffff' }}
+
                   >
                     مسح الحقل
                   </button>
@@ -2625,7 +2625,7 @@ export function NetworkHubPanel() {
                         type="button"
                         onClick={() => setGenForm((p) => ({ ...p, bindDevice: deviceId }))}
                         className="bravo-btn rounded-xl border px-3 py-2 text-[11px] font-extrabold cursor-pointer"
-                        style={{ background: '#334155', borderColor: '#1e293b', color: '#ffffff' }}
+
                       >
                         استخدام كود هذا الجهاز
                       </button>
@@ -2666,7 +2666,7 @@ export function NetworkHubPanel() {
                         type="button"
                         onClick={() => void copyText(generatedKey.activationKey, 'مفتاح التفعيل الموقّع')}
                         className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer"
-                        style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+
                       >
                         نسخ المفتاح لإرساله للعميل
                       </button>
@@ -2674,7 +2674,7 @@ export function NetworkHubPanel() {
                         type="button"
                         onClick={downloadLicenseFile}
                         className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer"
-                        style={{ background: '#2563eb', borderColor: '#1d4ed8', color: '#ffffff' }}
+
                       >
                         تحميل ملف .bravolic.txt
                       </button>
@@ -2685,8 +2685,8 @@ export function NetworkHubPanel() {
                           setVerifyOut(null);
                           toast('تم وضع المفتاح في خانة الفحص والتفعيل بالأعلى', 'info');
                         }}
-                        className="bravo-btn rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer"
-                        style={{ background: '#d97706', borderColor: '#b45309', color: '#ffffff' }}
+                        className="bravo-btn bravo-btn-warning rounded-xl border px-3 py-1.5 text-xs font-extrabold cursor-pointer"
+
                       >
                         تجربة الفحص بالأعلى
                       </button>

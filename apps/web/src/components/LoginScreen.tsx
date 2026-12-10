@@ -451,7 +451,7 @@ export function LoginScreen() {
                       setActiveQuick(acc.email);
                       void doLogin({ email: acc.email, password: 'Bravo@2027!', tenantSlug: acc.slug });
                     }}
-                    className="group bravo-btn text-start rounded-2xl border p-3 flex items-center gap-3 disabled:opacity-60"
+                    className="group bravo-btn bravo-btn-stateful text-start rounded-2xl border p-3 flex items-center gap-3 disabled:opacity-60"
                     style={{
                       background: 'var(--bg-elevated)',
                       borderColor: selected ? acc.color : 'var(--border-medium)',

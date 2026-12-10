@@ -828,6 +828,7 @@ export function DashboardView() {
                 </div>
                 <SegmentedTabs
                   layoutId="dash-chart-tabs"
+                  ariaLabel={isAr ? 'مقياس بيانات الرسم البياني' : isFr ? 'Mesure du graphique' : 'Chart metric'}
                   size="sm"
                   value={chartView}
                   onChange={(v) => setChartView(v as 'rev_profit' | 'rev_cogs')}

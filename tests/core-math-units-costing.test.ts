@@ -4,6 +4,7 @@ import {
   toDec,
   roundMoney,
   convertUnit,
+  convertUnitCost,
   BUILTIN_UNITS,
   UNIT_QUICK_TEMPLATES,
   DEFAULT_SETTINGS_SPECS,
@@ -49,34 +50,32 @@ describe('Exact Decimal Math & Units Conversion Engine', () => {
     expect(cm3ToMl.value.toNumber()).toBe(50);
   });
 
-  it('BLOCKS mass↔volume conversion when density is missing, zero, or negative', () => {
-    expect(() => convertUnit(1000, 'g', 'ml')).toThrow();
-    expect(() => convertUnit(1, 'kg', 'l', { densityGPerMl: null })).toThrow();
-    expect(() => convertUnit(500, 'ml', 'g', { densityGPerMl: 0 })).toThrow();
-    expect(() => convertUnit(500, 'ml', 'g', { densityGPerMl: -0.8 })).toThrow();
+  it('rejects direct mass↔volume conversions instead of guessing a factor', () => {
+    expect(() => convertUnit(1000, 'g', 'ml')).toThrow(/Cannot convert between mass/);
+    expect(() => convertUnit(1, 'kg', 'l')).toThrow(/Cannot convert between mass/);
+    expect(() => convertUnit(500, 'ml', 'g')).toThrow(/Cannot convert between mass/);
   });
 
-  it('converts mass↔volume accurately when positive density is provided', () => {
-    // Ethanol 96% density ~ 0.800 g/ml => 800 g = 1000 ml = 1 L
-    const res = convertUnit(800, 'g', 'ml', { densityGPerMl: '0.800' });
-    expect(res.value.toDecimalPlaces(2).toNumber()).toBe(1000);
-
-    const back = convertUnit(1, 'l', 'kg', { densityGPerMl: '1.05' });
-    expect(back.value.toDecimalPlaces(3).toNumber()).toBe(1.05);
+  it('rebases inventory unit costs only through explicit mass relationships', () => {
+    expect(convertUnitCost('50', 'kg', 'kg').toFixed(4)).toBe('50.0000');
+    expect(convertUnitCost('2', 'g', 'kg').toFixed(4)).toBe('2000.0000');
+    expect(convertUnitCost('50', 'sack_25kg', 'kg', { customUnits: UNIT_QUICK_TEMPLATES }).toFixed(4)).toBe('2.0000');
+    expect(() => convertUnitCost('100', 'l', 'kg')).toThrow(/Cannot convert between mass/);
+    expect(() => convertUnitCost('100', 'ctn_4x4l', 'kg', { customUnits: UNIT_QUICK_TEMPLATES })).toThrow(/Incompatible dimensions/);
   });
 });
 
 describe('Formulation Scaling, Versioning & Diff', () => {
   const sampleIngredients = [
-    { itemId: '1', itemCode: 'RM-W', itemName: 'RO Water', additionOrder: 1, phase: 'A', percentage: 80, densityGPerMl: 1.0, unitCostPerKg: 2 },
-    { itemId: '2', itemCode: 'RM-S', itemName: 'SLES 70%', additionOrder: 2, phase: 'A', percentage: 15, densityGPerMl: 1.05, unitCostPerKg: 90 },
-    { itemId: '3', itemCode: 'RM-F', itemName: 'Fragrance', additionOrder: 3, phase: 'B', percentage: 5, densityGPerMl: 0.92, unitCostPerKg: 400 },
+    { itemId: '1', itemCode: 'RM-W', itemName: 'RO Water', additionOrder: 1, phase: 'A', percentage: 80, unitCostPerKg: 2 },
+    { itemId: '2', itemCode: 'RM-S', itemName: 'SLES 70%', additionOrder: 2, phase: 'A', percentage: 15, unitCostPerKg: 90 },
+    { itemId: '3', itemCode: 'RM-F', itemName: 'Fragrance', additionOrder: 3, phase: 'B', percentage: 5, unitCostPerKg: 400 },
   ];
 
   it('scales ratios identically across 1 kg, 100 kg, and 1000 kg with exact cost/kg', () => {
-    const s1 = scaleFormulation(sampleIngredients, 1, 1.02);
-    const s100 = scaleFormulation(sampleIngredients, 100, 1.02);
-    const s1000 = scaleFormulation(sampleIngredients, 1000, 1.02);
+    const s1 = scaleFormulation(sampleIngredients, 1);
+    const s100 = scaleFormulation(sampleIngredients, 100);
+    const s1000 = scaleFormulation(sampleIngredients, 1000);
 
     expect(Number(s1.totalPercentage)).toBe(100);
     expect(s1.costPerKg).toBe(s100.costPerKg);
@@ -259,7 +258,7 @@ describe('Automatic Arabic / English Numeral System Engine', () => {
   it('supports built-in ton, 24 quick packaging templates, unit label display modes, and custom container/carton conversions', () => {
     expect(BUILTIN_UNITS.some((u) => u.code === 'ton')).toBe(true);
     expect(UNIT_QUICK_TEMPLATES.length).toBeGreaterThanOrEqual(24);
-    expect(DEFAULT_SETTINGS_SPECS.length).toBe(65);
+    expect(DEFAULT_SETTINGS_SPECS.length).toBe(64);
     expect(DEFAULT_SETTINGS_SPECS.some((s) => s.engine === 'currency_units' && s.key === 'unitBadgeShape')).toBe(true);
     expect(formatUnitLabel('kg', [], { display: 'short_ar' })).toBe('كجم');
     expect(formatUnitLabel('kg', [], { display: 'name_ar' })).toBe('كيلوجرام');
@@ -271,7 +270,7 @@ describe('Automatic Arabic / English Numeral System Engine', () => {
     // 1.5 ton -> 1500 kg
     expect(convertUnit(1.5, 'ton', 'kg').value.toNumber()).toBe(1500);
 
-    // Custom 4L jerrycan + 24-piece carton with netWeightG & netVolumeMl
+    // Custom 4L jerrycan + mass-sized carton with an explicit net weight
     const customUnits = [
       ...UNIT_QUICK_TEMPLATES,
       {
@@ -284,7 +283,6 @@ describe('Automatic Arabic / English Numeral System Engine', () => {
         factorToBase: '24',
         unitsPerPack: '24',
         netWeightG: '12000',
-        netVolumeMl: '12000',
         tareWeightG: '650',
         defaultCost: '18.5',
         isActive: true,
@@ -294,6 +292,11 @@ describe('Automatic Arabic / English Numeral System Engine', () => {
 
     // 3 jerrycans (4L each) -> 12 L
     expect(convertUnit(3, 'jrc_4l', 'l', { customUnits }).value.toNumber()).toBe(12);
+    // Generic drum / IBC counts have no assumed physical capacity; named package templates are explicit.
+    expect(() => convertUnit(1, 'drum', 'kg', { customUnits })).toThrow(/Incompatible dimensions/);
+    expect(() => convertUnit(1, 'ibc', 'l', { customUnits })).toThrow(/Incompatible dimensions/);
+    expect(convertUnit(1, 'ibc_1000l', 'l', { customUnits }).value.toNumber()).toBe(1000);
+    expect(() => convertUnitCost('100', 'ibc', 'kg', { customUnits })).toThrow(/Incompatible dimensions/);
     // 2 sacks (25kg each) -> 50000 g
     expect(convertUnit(2, 'sack_25kg', 'g', { customUnits }).value.toNumber()).toBe(50000);
     // 5 cartons (24 pcs each) -> 120 pcs

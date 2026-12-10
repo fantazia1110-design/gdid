@@ -40,6 +40,7 @@ import {
 } from 'recharts';
 import {
   BUILTIN_UNITS,
+  convertUnitCost,
   INDUSTRIAL_DEPARTMENTS,
   UNIT_QUICK_TEMPLATES,
   type CostingEngineInput,
@@ -66,12 +67,12 @@ import {
   RowActionButtons,
   SectionHeader,
 } from '../ui';
-import { buildAllMeasurementUnits, toBravoUnitOptions, unitToKg } from '@/lib/unit-options';
+import { buildAllMeasurementUnits, priceUnitFactorForProductWeight, toBravoUnitOptions } from '@/lib/unit-options';
 
 // ==================== TYPES ====================
 type TabId = 'formula' | 'ingredients' | 'operating' | 'pricing' | 'summary' | 'analytics' | 'scenarios';
 type OrderUnit = string;
-type CustomOpMode = 'per_order' | 'per_unit' | 'per_carton' | 'per_kg' | 'per_liter' | 'pct_raw';
+type CustomOpMode = 'per_order' | 'per_unit' | 'per_carton' | 'per_kg' | 'pct_raw';
 type SalePriceUnit = string;
 
 interface CatalogUnit {
@@ -324,26 +325,20 @@ function formatUnitHint(u: CatalogUnit): string {
 
 function unitToGrams(
   u: CatalogUnit | undefined,
-  densityGPerMl: number,
   singleItemGrams: number,
   unitsPerCarton: number
 ): number | null {
-  if (!u) return 1000;
-  const dens = densityGPerMl > 0 ? densityGPerMl : 1;
-  // Containers / cartons with explicit net weight or volume take precedence
-  if (u.category !== 'measure') {
-    if (u.netWeightG && u.netWeightG > 0) return u.netWeightG;
-    if (u.netVolumeMl && u.netVolumeMl > 0) return u.netVolumeMl * dens;
-  }
-  if (u.dimension === 'mass') return u.factorToBase > 0 ? u.factorToBase : 1000;
-  if (u.dimension === 'volume') return (u.factorToBase > 0 ? u.factorToBase : 1000) * dens;
+  if (!u) return null;
+  if (u.dimension === 'mass') return u.factorToBase > 0 ? u.factorToBase : null;
+  if (u.dimension === 'volume') return null;
   if (u.dimension === 'count') {
+    if (u.netWeightG && u.netWeightG > 0) return u.netWeightG;
     const baseItemG = singleItemGrams > 0 ? singleItemGrams : 0;
     if (baseItemG <= 0) return null;
     if (u.code === 'carton') return unitsPerCarton * baseItemG;
     if (u.code === 'pallet') return unitsPerCarton * 40 * baseItemG;
-    const cnt = u.unitsPerPack && u.unitsPerPack > 0 ? u.unitsPerPack : u.factorToBase > 0 ? u.factorToBase : 1;
-    return cnt * baseItemG;
+    const count = u.unitsPerPack && u.unitsPerPack > 0 ? u.unitsPerPack : u.factorToBase > 0 ? u.factorToBase : 1;
+    return count * baseItemG;
   }
   return null;
 }
@@ -361,12 +356,11 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
       unitMeasureCode: 'g',
       productUnitCode: 'bottle',
       packUnitCode: 'ctn_12',
-      density: 1.03,
       orderSize: 100,
       unitWeightG: 1000,
       sellingPrice: 65,
       ingredients: [
-        { id: makeUid(), name: 'ماء منزوع الأيونات RO', percentage: 73, pricePerKg: 1.5, priceUnit: 'l' },
+        { id: makeUid(), name: 'ماء منزوع الأيونات RO', percentage: 73, pricePerKg: 1.5, priceUnit: 'kg' },
         { id: makeUid(), name: 'سلفونيك أسيد 96% LABSA', percentage: 11.5, pricePerKg: 84, priceUnit: 'kg' },
         { id: makeUid(), name: 'تكسابون SLES 70%', percentage: 9, pricePerKg: 92, priceUnit: 'kg' },
         { id: makeUid(), name: 'بيتايين معزز رغوة', percentage: 3, pricePerKg: 78, priceUnit: 'kg' },
@@ -405,15 +399,14 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
       status: 'approved',
       qualityTier: 'medium' as FormulationQualityTier,
       orderUnit: 'kg' as OrderUnit,
-      unitMeasureCode: 'ml',
+      unitMeasureCode: 'g',
       productUnitCode: 'bottle',
       packUnitCode: 'ctn_24',
-      density: 1.0,
       orderSize: 10,
       unitWeightG: 50,
       sellingPrice: 95,
       ingredients: [
-        { id: makeUid(), name: 'ماء مقطر معقم', percentage: 75, pricePerKg: 5, priceUnit: 'l' },
+        { id: makeUid(), name: 'ماء مقطر معقم', percentage: 75, pricePerKg: 5, priceUnit: 'kg' },
         { id: makeUid(), name: 'فيتامين سي مستقر', percentage: 12, pricePerKg: 4200, priceUnit: 'kg' },
         { id: makeUid(), name: 'حمض هيالورونيك 1%', percentage: 10, pricePerKg: 1450, priceUnit: 'kg' },
         { id: makeUid(), name: 'جلسرين نباتي + حافظ', percentage: 3, pricePerKg: 900, priceUnit: 'kg' },
@@ -446,16 +439,15 @@ function getExampleForWorld(world: IndustrialWorld | null | undefined) {
     description: 'ثبات عالٍ بمزيج الورد الدمشقي الطبيعي والمسك الأبيض النقي',
     status: 'approved',
     qualityTier: 'vip' as FormulationQualityTier,
-    orderUnit: 'l' as OrderUnit,
-    unitMeasureCode: 'ml',
+    orderUnit: 'kg' as OrderUnit,
+    unitMeasureCode: 'g',
     productUnitCode: 'bottle',
     packUnitCode: 'ctn_24',
-    density: 0.86,
     orderSize: 10,
     unitWeightG: 50,
     sellingPrice: 120,
     ingredients: [
-      { id: makeUid(), name: 'كحول عطري نقي 96%', percentage: 80, pricePerKg: 120, priceUnit: 'l' },
+      { id: makeUid(), name: 'كحول عطري نقي 96%', percentage: 80, pricePerKg: 120, priceUnit: 'kg' },
       { id: makeUid(), name: 'زيت الورد الدمشقي المركز', percentage: 15, pricePerKg: 3000, priceUnit: 'kg' },
       { id: makeUid(), name: 'مسك أبيض فاخر', percentage: 3, pricePerKg: 5000, priceUnit: 'kg' },
       { id: makeUid(), name: 'مثبت عطري طبيعي', percentage: 2, pricePerKg: 1500, priceUnit: 'kg' },
@@ -503,6 +495,7 @@ export function CostingView() {
     visual,
   } = useApp();
 
+  const isAr = locale === 'ar';
   const isLightTheme = visual.theme === 'light_professional';
   const chartTooltipStyle: React.CSSProperties = isLightTheme
     ? {
@@ -532,8 +525,8 @@ export function CostingView() {
   const currSym = getCurrencyShortLabel(activeCurrency, currencyDisplayLocale);
   const worldCfg = activeWorld ? WORLD_MAP[activeWorld] : null;
   const defaultImg = worldCfg?.img || '/images/dept-perfumes.jpg?v=4';
-  const defaultUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
-  const defaultSmallUnit: string = activeWorld === 'perfumes' ? 'ml' : 'g';
+  const defaultUnit: OrderUnit = 'kg';
+  const defaultSmallUnit: string = 'g';
   const defaultSectionLabel = '';
   const deptIconName = activeWorld === 'cosmetics' ? 'cosmetics' : activeWorld === 'detergents' ? 'detergents' : 'perfumes';
 
@@ -607,6 +600,24 @@ export function CostingView() {
     for (const u of unitCatalog) m.set(u.code, u);
     return m;
   }, [unitCatalog]);
+
+  const pricingUnitDefinitions = useMemo<UnitDefinition[]>(
+    () => unitCatalog.map((unit) => ({
+      code: unit.code,
+      nameAr: unit.nameAr,
+      nameEn: unit.nameAr,
+      nameFr: unit.nameAr,
+      dimension: unit.dimension,
+      category: unit.category,
+      factorToBase: String(unit.factorToBase),
+      netWeightG: unit.netWeightG,
+      netVolumeMl: unit.netVolumeMl,
+      unitsPerPack: unit.unitsPerPack,
+      isActive: true,
+      isCustom: Boolean(unit.isCustom),
+    })),
+    [unitCatalog]
+  );
 
   const getUnitShort = (code: string | null | undefined): string => {
     const k = normalizeUnitCode(code, 'kg');
@@ -725,7 +736,6 @@ export function CostingView() {
 
   // ==================== TAB 4: ORDER SIZE, UNITS & PRICING ====================
   const [orderUnit, setOrderUnit] = useState<OrderUnit>(defaultUnit);
-  const [density, setDensity] = useState<number>(1);
   const [orderSize, setOrderSize] = useState<number>(0);
   const [unitWeightG, setUnitWeightG] = useState<number>(0);
   const [unitMeasureCode, setUnitMeasureCode] = useState<string>(defaultSmallUnit);
@@ -858,8 +868,8 @@ export function CostingView() {
     if (prevWorldRef.current !== activeWorld) {
       prevWorldRef.current = activeWorld;
       const nextImg = (activeWorld ? WORLD_MAP[activeWorld]?.img : null) || '/images/dept-perfumes.jpg?v=4';
-      const nextUnit: OrderUnit = activeWorld === 'perfumes' ? 'l' : 'kg';
-      const nextSmall = activeWorld === 'perfumes' ? 'ml' : 'g';
+      const nextUnit: OrderUnit = 'kg';
+      const nextSmall = 'g';
       setFormulas([]);
       setDeptCategories([]);
       setScenarios([]);
@@ -880,7 +890,6 @@ export function CostingView() {
       setProductUnitCode('pcs');
       setPackUnitCode('carton');
       setOrderUnit(nextUnit);
-      setDensity(1);
       setOrderSize(0);
       setUnitWeightG(0);
       setUnitMeasureCode(nextSmall);
@@ -893,8 +902,7 @@ export function CostingView() {
     }
   }, [activeWorld]);
 
-  // ==================== REAL-TIME UNIFIED COSTING ENGINE (FULL MULTI-UNIT) ====================
-  const safeDensity = Math.max(0.05, Number(density) || 1);
+  // ==================== REAL-TIME MASS-BASED COSTING ENGINE ====================
   const safeOrderSize = Math.max(0, Number(orderSize) || 0);
   const safeUnitWeightInput = Math.max(0, Number(unitWeightG) || 0);
   const wastePct = Math.min(90, Math.max(0, Number(op.wastePct) || 0));
@@ -907,45 +915,38 @@ export function CostingView() {
   const packUnitLabel = getUnitShort(packUnitCode);
   const itemMeasureLabel = getUnitShort(unitMeasureCode);
 
-  // Single finished unit weight converted to grams (using density for volume units)
+  // Only an explicitly selected mass unit yields a product weight in grams.
   const unitWeightGramsEquiv = useMemo(() => {
-    if (safeUnitWeightInput <= 0) return 0;
-    const u = itemMeasureObj;
-    if (!u) return safeUnitWeightInput;
-    if (u.dimension === 'mass') return safeUnitWeightInput * u.factorToBase;
-    if (u.dimension === 'volume') return safeUnitWeightInput * u.factorToBase * safeDensity;
-    return safeUnitWeightInput;
-  }, [safeUnitWeightInput, itemMeasureObj, safeDensity]);
+    if (safeUnitWeightInput <= 0 || !itemMeasureObj) return 0;
+    return itemMeasureObj.dimension === 'mass' && itemMeasureObj.factorToBase > 0
+      ? safeUnitWeightInput * itemMeasureObj.factorToBase
+      : 0;
+  }, [safeUnitWeightInput, itemMeasureObj]);
 
   const safeUnitWeightG = unitWeightGramsEquiv;
 
-  // Order total converted to grams, kg & liters regardless of selected order unit (ton, kg, g, mg, lb, oz, l, ml, gal, m3, pcs, bottle, carton, drum, sack, pallet...)
+  // Order weights are available only through mass units or explicit net weights.
   const totalOrderGrams = useMemo(() => {
     if (safeOrderSize <= 0) return 0;
-    const perUnitG = unitToGrams(orderUnitObj, safeDensity, unitWeightGramsEquiv, unitsPerCarton);
-    if (perUnitG && perUnitG > 0) return safeOrderSize * perUnitG;
-    // Fallback if order unit is count-based without an item weight yet
-    return 0;
-  }, [safeOrderSize, orderUnitObj, safeDensity, unitWeightGramsEquiv, unitsPerCarton]);
+    const perUnitG = unitToGrams(orderUnitObj, unitWeightGramsEquiv, unitsPerCarton);
+    return perUnitG !== null && perUnitG > 0 ? safeOrderSize * perUnitG : 0;
+  }, [safeOrderSize, orderUnitObj, unitWeightGramsEquiv, unitsPerCarton]);
 
   const totalOrderKg = totalOrderGrams / 1000;
-  const totalOrderLiters = totalOrderGrams / (1000 * safeDensity);
   const previewBatchSize = safeOrderSize > 0 ? safeOrderSize : 0;
 
-  // Base unit grams for "cost per 1 <orderUnit>" display inside Tab 2
+  // Per-order-unit base mass; unsupported units remain zero and are flagged below.
   const baseOrderUnitGrams = useMemo(() => {
-    const g = unitToGrams(orderUnitObj, safeDensity, unitWeightGramsEquiv > 0 ? unitWeightGramsEquiv : 1000, unitsPerCarton);
-    return g && g > 0 ? g : 1000;
-  }, [orderUnitObj, safeDensity, unitWeightGramsEquiv, unitsPerCarton]);
+    const grams = unitToGrams(orderUnitObj, unitWeightGramsEquiv, unitsPerCarton);
+    return grams !== null && grams > 0 ? grams : 0;
+  }, [orderUnitObj, unitWeightGramsEquiv, unitsPerCarton]);
 
   // Direct count when order unit itself is a pure count / carton / pallet without fixed bulk weight
   const directOrderCount = useMemo(() => {
     if (safeOrderSize <= 0 || !orderUnitObj) return 0;
-    const hasExplicitNet =
-      orderUnitObj.category !== 'measure' &&
-      ((orderUnitObj.netWeightG && orderUnitObj.netWeightG > 0) ||
-        (orderUnitObj.netVolumeMl && orderUnitObj.netVolumeMl > 0));
-    if (orderUnitObj.dimension === 'count' && !hasExplicitNet) {
+    const hasExplicitWeight =
+      orderUnitObj.category !== 'measure' && Boolean(orderUnitObj.netWeightG && orderUnitObj.netWeightG > 0);
+    if (orderUnitObj.dimension === 'count' && !hasExplicitWeight) {
       if (orderUnitObj.code === 'carton') return Math.floor(safeOrderSize * unitsPerCarton);
       if (orderUnitObj.code === 'pallet') return Math.floor(safeOrderSize * unitsPerCarton * 40);
       const cnt = orderUnitObj.unitsPerPack && orderUnitObj.unitsPerPack > 0 ? orderUnitObj.unitsPerPack : orderUnitObj.factorToBase;
@@ -972,27 +973,24 @@ export function CostingView() {
   const safeDivUnits = Math.max(1, netUnits);
   const cartonsCount = netUnits > 0 ? Math.ceil(netUnits / unitsPerCarton) : 0;
 
-  // Ingredients calculation (each row converted from its own priceUnit to per-kg & per-orderUnit automatically!)
+  // Ingredient purchase units must have an explicit conversion to mass before calculating per-kg cost.
   const ingCalc = useMemo(() => {
     const baseKg = baseOrderUnitGrams / 1000;
     const rows = ingredients.map((row) => {
       const pct = Math.max(0, Number(row.percentage) || 0);
       const rawPrice = Math.max(0, Number(row.pricePerKg) || 0);
       const pCode = normalizeUnitCode(row.priceUnit || orderUnit, 'kg');
-      const pObj = unitByCode.get(pCode);
-      const pGrams = unitToGrams(
-        pObj,
-        safeDensity,
-        unitWeightGramsEquiv > 0 ? unitWeightGramsEquiv : 1000,
-        unitsPerCarton
-      );
-      // Price normalized to 1 kg equivalent
-      const priceEquivPerKg = pGrams && pGrams > 0 ? (rawPrice * 1000) / pGrams : rawPrice;
+      let priceEquivPerKg: number | null = null;
+      try {
+        priceEquivPerKg = convertUnitCost(rawPrice, pCode, 'kg', { customUnits: pricingUnitDefinitions }).toNumber();
+      } catch {
+        // No cost is calculated for volume or otherwise incompatible purchase units.
+      }
       const qtyKgPerBase = (baseKg * pct) / 100;
-      const costPerBaseUnit = qtyKgPerBase * priceEquivPerKg;
+      const costPerBaseUnit = priceEquivPerKg === null ? null : qtyKgPerBase * priceEquivPerKg;
       const qtyForOrderKg = (totalOrderKg * pct) / 100;
       const qtyForOrderInUnit = (previewBatchSize * pct) / 100;
-      const costForOrder = qtyForOrderKg * priceEquivPerKg;
+      const costForOrder = priceEquivPerKg === null ? null : qtyForOrderKg * priceEquivPerKg;
       return {
         ...row,
         priceUnit: pCode,
@@ -1006,11 +1004,18 @@ export function CostingView() {
       };
     });
     const totalPct = rows.reduce((a, r) => a + r.pct, 0);
-    const rawCostPerOrderUnit = rows.reduce((a, r) => a + r.costPerBaseUnit, 0);
-    const rawCostPerKg = rows.reduce((a, r) => a + (r.pct / 100) * r.priceEquivPerKg, 0);
-    const totalRawCost = rows.reduce((a, r) => a + r.costForOrder, 0);
-    return { rows, totalPct, rawCostPerKg, rawCostPerOrderUnit, totalRawCost };
-  }, [ingredients, orderUnit, unitByCode, safeDensity, unitWeightGramsEquiv, unitsPerCarton, baseOrderUnitGrams, totalOrderKg, previewBatchSize]);
+    const hasUnsupportedPriceUnits = rows.some((r) => r.priceEquivPerKg === null);
+    const rawCostPerOrderUnit = hasUnsupportedPriceUnits
+      ? 0
+      : rows.reduce((a, r) => a + (r.costPerBaseUnit ?? 0), 0);
+    const rawCostPerKg = hasUnsupportedPriceUnits
+      ? 0
+      : rows.reduce((a, r) => a + (r.pct / 100) * (r.priceEquivPerKg ?? 0), 0);
+    const totalRawCost = hasUnsupportedPriceUnits
+      ? 0
+      : rows.reduce((a, r) => a + (r.costForOrder ?? 0), 0);
+    return { rows, totalPct, rawCostPerKg, rawCostPerOrderUnit, totalRawCost, hasUnsupportedPriceUnits };
+  }, [ingredients, orderUnit, pricingUnitDefinitions, baseOrderUnitGrams, totalOrderKg, previewBatchSize]);
 
   const isPctBalanced = Math.abs(ingCalc.totalPct - 100) <= 0.05;
   const allIngsValid =
@@ -1064,8 +1069,6 @@ export function CostingView() {
               ? amt * cartonsCount
               : it.mode === 'per_kg'
                 ? amt * totalOrderKg
-                : it.mode === 'per_liter'
-                  ? amt * totalOrderLiters
                   : (ingCalc.totalRawCost * amt) / 100;
       return { ...it, computed: total };
     });
@@ -1122,7 +1125,7 @@ export function CostingView() {
       taxAmount,
       grandTotalCost,
     };
-  }, [op, netUnits, cartonsCount, totalOrderKg, totalOrderLiters, ingCalc.totalRawCost, wastePct, taxPct]);
+  }, [op, netUnits, cartonsCount, totalOrderKg, ingCalc.totalRawCost, wastePct, taxPct]);
 
   // Unit & Order profitability
   const unitCost = netUnits > 0 ? opCalc.grandTotalCost / safeDivUnits : 0;
@@ -1137,23 +1140,21 @@ export function CostingView() {
     [activeUnits]
   );
 
-  // Sale price display factor (allows entering price per piece, carton, dozen, 100g, 100ml, or ANY mass/volume/container unit)
-  const salePriceFactor = useMemo(() => {
+  // Sale price display factor (piece, carton, dozen, 100g, or a mass unit with explicit net weight)
+  const salePriceFactor = useMemo<number | null>(() => {
     if (salePriceUnit === 'unit') return 1;
-    if (salePriceUnit === 'carton') return unitsPerCarton;
+    if (salePriceUnit === 'carton') return unitsPerCarton > 0 ? unitsPerCarton : null;
     if (salePriceUnit === 'dozen') return 12;
-    if (salePriceUnit === 'g100') return unitWeightGramsEquiv > 0 ? 100 / unitWeightGramsEquiv : 1;
-    if (salePriceUnit === 'ml100') return unitWeightGramsEquiv > 0 ? (100 * safeDensity) / unitWeightGramsEquiv : 1;
-    const matched = allSalePriceMeasureUnits.find((u) => u.code === salePriceUnit.toLowerCase());
-    if (matched && unitWeightGramsEquiv > 0) {
-      const gramsOfOneUnit = unitToKg(1, matched, safeDensity) * 1000;
-      return gramsOfOneUnit > 0 ? gramsOfOneUnit / unitWeightGramsEquiv : 1;
+    if (salePriceUnit === 'g100') {
+      return unitWeightGramsEquiv > 0 ? 100 / unitWeightGramsEquiv : null;
     }
-    return 1;
-  }, [salePriceUnit, unitsPerCarton, unitWeightGramsEquiv, safeDensity, allSalePriceMeasureUnits]);
+    const matched = allSalePriceMeasureUnits.find((u) => u.code === salePriceUnit.toLowerCase());
+    return priceUnitFactorForProductWeight(matched, unitWeightGramsEquiv);
+  }, [salePriceUnit, unitsPerCarton, unitWeightGramsEquiv, allSalePriceMeasureUnits]);
 
   const safeSellingPrice = Math.max(0, Number(sellingPrice) || 0);
-  const displayedSellingPrice = safeSellingPrice > 0 ? Number((safeSellingPrice * salePriceFactor).toFixed(2)) : 0;
+  const displayedSellingPrice =
+    safeSellingPrice > 0 && salePriceFactor !== null ? Number((safeSellingPrice * salePriceFactor).toFixed(2)) : 0;
   const totalRevenue = safeSellingPrice * netUnits;
   const netProfit = totalRevenue - opCalc.grandTotalCost;
   const unitProfit = safeSellingPrice - unitCost;
@@ -1242,12 +1243,12 @@ export function CostingView() {
 
   // ==================== LIVE COMPLETION INDICATORS (ALL TABS ALWAYS OPEN) ====================
   const step1Valid = name.trim().length > 0;
-  const step2Valid = allIngsValid && isPctBalanced && ingCalc.rawCostPerKg > 0;
+  const step2Valid = allIngsValid && isPctBalanced && !ingCalc.hasUnsupportedPriceUnits && ingCalc.rawCostPerKg > 0;
   const step3Valid = true; // Operating costs are optional (may be 0)
   const hasOperatingEntered =
     opCalc.factoryTotal + opCalc.packPerUnit + opCalc.cartonUnitPrice + opCalc.customTotal + wastePct + taxPct > 0;
-  const step4Valid = safeOrderSize > 0 && safeUnitWeightG > 0 && netUnits > 0 && safeSellingPrice > 0;
-  const hasCalculatedOutcome = netUnits > 0 && safeSellingPrice > 0 && opCalc.grandTotalCost > 0;
+  const step4Valid = safeOrderSize > 0 && totalOrderKg > 0 && safeUnitWeightG > 0 && netUnits > 0 && safeSellingPrice > 0 && salePriceFactor !== null;
+  const hasCalculatedOutcome = step2Valid && step4Valid && netUnits > 0 && safeSellingPrice > 0 && opCalc.grandTotalCost > 0;
   const isAllReady = step1Valid && step2Valid && step4Valid;
 
   const step1Done = step1Valid;
@@ -1286,7 +1287,6 @@ export function CostingView() {
     setProductUnitCode('pcs');
     setPackUnitCode('carton');
     setOrderUnit(defaultUnit);
-    setDensity(1);
     setOrderSize(0);
     setUnitWeightG(0);
     setUnitMeasureCode(defaultSmallUnit);
@@ -1316,7 +1316,6 @@ export function CostingView() {
     setProductUnitCode(ex.productUnitCode);
     setPackUnitCode(ex.packUnitCode);
     setOrderUnit(ex.orderUnit);
-    setDensity(ex.density);
     setOrderSize(ex.orderSize);
     setUnitWeightG(ex.unitWeightG);
     setUnitMeasureCode(ex.unitMeasureCode);
@@ -1525,15 +1524,15 @@ export function CostingView() {
   // Build CostingEngineInput payload for saving to /api/v1/costing (normalized to kg / g / unit)
   const buildBackendPayload = (): CostingEngineInput => ({
     scenarioName: `${name.trim() || 'سيناريو تسعير'} — ${safeOrderSize} ${unitAr(orderUnit)}`,
-    orderWeightKg: Math.max(0.01, Number((totalOrderKg > 0 ? totalOrderKg : safeOrderSize).toFixed(4))),
-    unitWeightGrams: Math.max(0.1, Number((unitWeightGramsEquiv > 0 ? unitWeightGramsEquiv : safeUnitWeightInput).toFixed(4))),
+    orderWeightKg: Number(totalOrderKg.toFixed(4)),
+    unitWeightGrams: Number(unitWeightGramsEquiv.toFixed(4)),
     explicitUnits: countMode === 'manual' ? netUnits : null,
     wastePct,
     ingredients: ingCalc.rows.map((r) => ({
       itemId: r.itemId,
       name: r.name.trim() || 'خامة',
       percentage: r.pct,
-      pricePerKg: Number(r.priceEquivPerKg.toFixed(4)),
+      pricePerKg: Number((r.priceEquivPerKg ?? 0).toFixed(4)),
     })),
     laborCost: opCalc.labor,
     electricityCost: opCalc.electricity,
@@ -1620,7 +1619,6 @@ export function CostingView() {
     setUnitMeasureCode('g');
     setProductUnitCode('pcs');
     setPackUnitCode('carton');
-    setDensity(1);
     setOrderSize(Number(inp.orderWeightKg) || 0);
     setUnitWeightG(Number(inp.unitWeightGrams) || 0);
     setSalePriceUnit('unit');
@@ -1651,9 +1649,13 @@ export function CostingView() {
 
   // Copy & CSV Export
   const copySummaryText = async () => {
+    if (!step2Valid || !step4Valid) {
+      toast('تعذر إنشاء ملخص موثوق قبل تصحيح وحدات الكتلة والحجم غير المدعومة.', 'error');
+      return;
+    }
     const lines = [
       `ملخص تكلفة وتسعير: ${name || 'تركيبة صناعية'}${code ? ` (${code})` : ''}`,
-      `حجم الطلبية: ${fmtNum(safeOrderSize, 2)} ${unitAr(orderUnit)} (${fmtNum(totalOrderKg, 2)} كجم) | ${productUnitLabel}: ${fmtNum(safeUnitWeightInput, 0)} ${itemMeasureLabel} | الصافي: ${fmtNum(netUnits, 0)} ${productUnitLabel} (${fmtNum(cartonsCount, 0)} ${packUnitLabel})`,
+      `كمية الطلبية: ${fmtNum(safeOrderSize, 2)} ${unitAr(orderUnit)} (${fmtNum(totalOrderKg, 2)} كجم) | ${productUnitLabel}: ${fmtNum(safeUnitWeightInput, 0)} ${itemMeasureLabel} | الصافي: ${fmtNum(netUnits, 0)} ${productUnitLabel} (${fmtNum(cartonsCount, 0)} ${packUnitLabel})`,
       `تكلفة الخامات: ${fmtMoneyText(ingCalc.totalRawCost)} | تكلفة التشغيل والتغليف: ${fmtMoneyText(opCalc.totalOperatingAndPack)} | الهادر (${fmtNum(wastePct, 1)}%): ${fmtMoneyText(opCalc.wasteCost)} | الضريبة (${fmtNum(taxPct, 1)}%): ${fmtMoneyText(opCalc.taxAmount)}`,
       `إجمالي تكلفة الطلبية: ${fmtMoneyText(opCalc.grandTotalCost)} | تكلفة القطعة: ${fmtMoneyText(unitCost)}`,
       `سعر البيع للقطعة: ${fmtMoneyText(safeSellingPrice)} | إجمالي المبيعات: ${fmtMoneyText(totalRevenue)}`,
@@ -1723,10 +1725,18 @@ export function CostingView() {
     );
 
   const openCostingPrint = () => {
+    if (!step2Valid || !step4Valid) {
+      toast('تعذر إصدار تقرير موثوق قبل تصحيح وحدات الكتلة والحجم غير المدعومة.', 'error');
+      return;
+    }
     openPrintPreview(makeCostingBundle());
   };
 
   const exportCsv = () => {
+    if (!step2Valid || !step4Valid) {
+      toast('تعذر التصدير قبل تصحيح وحدات الكتلة والحجم غير المدعومة.', 'error');
+      return;
+    }
     const b = makeCostingBundle();
     if (b.xlsxSheets) {
       downloadXlsxFile(b.doc.fileName, b.xlsxSheets, {
@@ -1822,7 +1832,7 @@ export function CostingView() {
   const topIngredientsChart = useMemo(
     () =>
       [...ingCalc.rows]
-        .filter((r) => r.costForOrder > 0)
+        .filter((r): r is typeof r & { costForOrder: number } => r.costForOrder !== null && r.costForOrder > 0)
         .sort((a, b) => b.costForOrder - a.costForOrder)
         .slice(0, 8)
         .map((r) => ({
@@ -1989,11 +1999,7 @@ export function CostingView() {
         <button
           type="button"
           onClick={() => goToNextTab(stepNo)}
-          className="bravo-btn rounded-xl border px-4 py-2 text-xs font-extrabold inline-flex items-center gap-2 text-white shadow-md hover:brightness-110 cursor-pointer transition-all"
-          style={{
-            background: done ? SOLID_GREEN : ACCENT_GRAD,
-            borderColor: done ? SOLID_GREEN_DEEP : ACCENT_DEEP,
-          }}
+          className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-all"
         >
           <span>التالي: {nextLabel}</span>
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -2054,7 +2060,7 @@ export function CostingView() {
         actions={
           <div className="flex flex-wrap items-center gap-2 no-print">
             <span
-              className="font-num inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold text-white shadow-xs"
+              className="bravo-kpi-stat font-num inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold text-white shadow-xs"
               style={
                 hasCalculatedOutcome
                   ? { background: summaryTheme.grad, borderColor: summaryTheme.deep }
@@ -2079,8 +2085,7 @@ export function CostingView() {
               type="button"
               disabled={saving}
               onClick={() => void saveScenario()}
-              className="bravo-btn rounded-xl border px-3.5 py-1.5 text-xs font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
-              style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+              className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{saving ? 'جاري الحفظ...' : 'حفظ كسيناريو'}</span>
@@ -2098,107 +2103,54 @@ export function CostingView() {
         }
       />
 
-      {/* ==================== UNIFIED OPEN TABS BAR (SINGLE SOURCE) ==================== */}
+      {(ingCalc.hasUnsupportedPriceUnits || (safeOrderSize > 0 && totalOrderKg <= 0) || (safeUnitWeightInput > 0 && unitWeightGramsEquiv <= 0) || salePriceFactor === null) && (
+        <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-800" role="status">
+          الحاسبة تعتمد على الكتلة. التحويل بين الحجم والكتلة غير مدعوم؛ اختر وحدة كتلة أو عبوة ذات وزن صافٍ صريح، وأدخل وزن القطعة قبل التسعير بوحدة كتلة.
+        </p>
+      )}
+
+      {/* Simple one-row workflow navigation; step numbers, completion marks, and counts remain visible. */}
       <div
-        className="bravo-card p-3 sm:p-4 space-y-3 no-print"
-        style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
+        role="group"
+        aria-label="خطوات حساب التكلفة"
+        className="bravo-seg-track-3d bravo-tabs-row flex w-full flex-nowrap overflow-x-auto no-print"
       >
-        {/* Thin Solid Progress Bar */}
-        <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${(completedCount / 5) * 100}%`,
-              background: hasCalculatedOutcome ? summaryTheme.grad : ACCENT_GRAD,
-            }}
-          />
-        </div>
-
-        {/* 7 Clean Solid Open Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
-          {tabsMeta.map((t) => {
-            const isActive = activeTab === t.id;
-            const isOutcomeColored = Boolean(t.isOutcomeTab && hasCalculatedOutcome);
-            const activeBg = isOutcomeColored ? summaryTheme.grad : ACCENT_GRAD;
-            const activeBorder = isOutcomeColored ? summaryTheme.deep : ACCENT_DEEP;
-
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                title={t.label}
-                className="rounded-xl border-2 px-2.5 py-2.5 text-start transition-all flex items-start gap-2 cursor-pointer hover:brightness-105"
-                style={
-                  isActive
-                    ? { background: activeBg, borderColor: activeBorder, color: '#ffffff' }
-                    : isOutcomeColored
-                      ? { background: 'var(--bg-surface)', borderColor: summaryTheme.border, color: 'var(--text-primary)' }
-                      : t.done
-                        ? { background: 'var(--bg-surface)', borderColor: SOLID_GREEN_DEEP, color: 'var(--text-primary)' }
-                        : { background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }
-                }
+        {tabsMeta.map((t) => {
+          const isActive = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => setActiveTab(t.id)}
+              title={t.label}
+              className="inline-flex shrink-0 items-center gap-2 px-3 py-2 text-xs font-extrabold whitespace-nowrap"
+              style={{ color: isActive ? 'var(--accent)' : 'var(--text-secondary)' }}
+            >
+              <span
+                className="font-num inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black"
+                style={{
+                  background: isActive ? 'color-mix(in srgb, var(--accent) 14%, var(--bg-elevated))' : 'var(--surface-pill)',
+                  color: 'var(--accent)',
+                }}
               >
+                {t.done && !t.isOutcomeTab ? <Check className="h-3 w-3 stroke-[3]" /> : t.stepNo ? fmtNum(t.stepNo, 0) : t.icon}
+              </span>
+              <span>{t.label}</span>
+              {t.badge !== undefined && (
                 <span
-                  className="font-num h-6 w-6 shrink-0 rounded-lg inline-flex items-center justify-center text-[11px] font-black border mt-0.5"
-                  style={
-                    isActive
-                      ? { background: '#0f172a', borderColor: '#ffffff', color: '#ffffff' }
-                      : isOutcomeColored
-                        ? { background: summaryTheme.grad, borderColor: summaryTheme.deep, color: '#ffffff' }
-                        : t.done
-                          ? { background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP, color: '#ffffff' }
-                          : { background: ACCENT_GRAD, borderColor: ACCENT_DEEP, color: '#ffffff' }
-                  }
+                  className="font-num rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                  style={{
+                    background: 'color-mix(in srgb, var(--accent) 10%, var(--bg-elevated))',
+                    color: 'var(--accent)',
+                  }}
                 >
-                  {t.done && !t.isOutcomeTab ? (
-                    <Check className="h-3.5 w-3.5 stroke-[3]" />
-                  ) : t.stepNo ? (
-                    fmtNum(t.stepNo, 0)
-                  ) : (
-                    t.icon
-                  )}
+                  {t.badge}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-1">
-                    <span
-                      className="block text-[11px] font-extrabold leading-tight truncate"
-                      style={{ color: isActive ? '#ffffff' : 'var(--text-primary)' }}
-                    >
-                      {t.label}
-                    </span>
-                    {t.badge !== undefined && (
-                      <span
-                        className="font-num rounded-md px-1.5 py-0.5 text-[9.5px] font-black shrink-0"
-                        style={
-                          isActive
-                            ? { background: '#0f172a', color: '#ffffff' }
-                            : { background: ACCENT_GRAD, color: '#ffffff' }
-                        }
-                      >
-                        {t.badge}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className="block text-[9.5px] leading-snug mt-0.5 truncate font-semibold"
-                    style={{
-                      color: isActive
-                        ? '#f8fafc'
-                        : isOutcomeColored
-                          ? summaryTheme.text
-                          : t.done
-                            ? (isLightTheme ? '#047857' : '#34d399')
-                            : 'var(--text-muted)',
-                    }}
-                  >
-                    {t.shortSub}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* ==================== TAB 1: التركيبة والبيانات ==================== */}
@@ -2233,8 +2185,7 @@ export function CostingView() {
                     setImportSearch('');
                     setImportOpen(true);
                   }}
-                  className="bravo-btn rounded-xl border px-3.5 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
-                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                  className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-[11.5px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>اختيار تركيبة جاهزة</span>
@@ -2242,8 +2193,7 @@ export function CostingView() {
                 <button
                   type="button"
                   onClick={loadExample}
-                  className="bravo-btn rounded-xl border px-3.5 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
-                  style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+                  className="bravo-btn bravo-btn-info rounded-xl px-3.5 py-2 text-[11.5px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Icon3D name="sparkles" size="xs" glow={false} />
                   <span>مثال تجريبي</span>
@@ -2252,8 +2202,7 @@ export function CostingView() {
                   <button
                     type="button"
                     onClick={resetAll}
-                    className="bravo-btn rounded-xl border px-3 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center gap-1 cursor-pointer hover:brightness-110 shadow-xs"
-                    style={{ background: SOLID_RED, borderColor: SOLID_RED_DEEP }}
+                    className="bravo-btn bravo-btn-danger rounded-xl px-3 py-2 text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>تفريغ</span>
@@ -2297,8 +2246,7 @@ export function CostingView() {
                       setImportedBadge(null);
                       toast('تم إلغاء الربط — البيانات متاحة للتعديل الحر', 'info');
                     }}
-                    className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
-                    style={{ background: SOLID_RED, borderColor: '#9f1239', color: '#ffffff' }}
+                    className="bravo-btn bravo-btn-danger rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                   >
                     إلغاء الربط
                   </button>
@@ -2479,8 +2427,7 @@ export function CostingView() {
                 </div>
 
                 <label
-                  className="bravo-btn w-full cursor-pointer rounded-xl border px-3 py-2 text-[11.5px] font-extrabold text-white inline-flex items-center justify-center gap-1.5 hover:brightness-110 shadow-xs"
-                  style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                  className="bravo-btn bravo-btn-secondary w-full cursor-pointer rounded-xl px-3 py-2 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>{customImageName ? 'تغيير الصورة' : 'رفع صورة مخصصة'}</span>
@@ -2540,8 +2487,7 @@ export function CostingView() {
                 type="button"
                 disabled={syncingPrices}
                 onClick={() => void syncInventoryPrices()}
-                className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
-                style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+                className="bravo-btn bravo-btn-info rounded-xl px-3 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>{syncingPrices ? 'جاري التحديث...' : 'سحب أسعار المخزون'}</span>
@@ -2550,8 +2496,7 @@ export function CostingView() {
                 <button
                   type="button"
                   onClick={balanceTo100}
-                  className="bravo-btn rounded-xl border px-3 py-1.5 text-[11px] font-extrabold text-white cursor-pointer hover:brightness-110 shadow-xs"
-                  style={{ background: SOLID_AMBER, borderColor: SOLID_AMBER_DEEP }}
+                  className="bravo-btn bravo-btn-primary rounded-xl px-3 py-1.5 text-[11px] font-extrabold cursor-pointer"
                 >
                   موازنة {fmtNum(100, 0)}%
                 </button>
@@ -2559,8 +2504,7 @@ export function CostingView() {
               <button
                 type="button"
                 onClick={addIng}
-                className="bravo-btn rounded-xl border px-3.5 py-1.5 text-[11px] font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 shadow-xs"
-                style={{ background: ACCENT_GRAD, borderColor: ACCENT_DEEP }}
+                className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-1.5 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>إضافة خامة</span>
@@ -2573,6 +2517,12 @@ export function CostingView() {
               <option key={r.id} value={r.name_ar} />
             ))}
           </datalist>
+
+          {ingCalc.hasUnsupportedPriceUnits && (
+            <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-700" role="status">
+              لا يمكن تحويل سعر خامة من الحجم إلى الكتلة. استخدم سعرًا لكل وحدة كتلة أو عبوة ذات وزن صافٍ محدد.
+            </p>
+          )}
 
           {/* Ingredients Table */}
           <div className="bravo-table-shell">
@@ -2658,7 +2608,7 @@ export function CostingView() {
                         />
                       </td>
                       <td className="font-num text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                        {fmtMoney(row.costPerBaseUnit)}
+                        {row.costPerBaseUnit === null ? (isAr ? 'غير مدعوم' : 'Unsupported') : fmtMoney(row.costPerBaseUnit)}
                       </td>
                       {previewBatchSize > 0 && (
                         <>
@@ -2668,7 +2618,7 @@ export function CostingView() {
                               : `${fmtNum(row.qtyForOrderKg, 2)} كجم`}
                           </td>
                           <td className="font-num text-xs font-extrabold" style={{ color: ACCENT }}>
-                            {fmtMoney(row.costForOrder)}
+                            {row.costForOrder === null ? (isAr ? 'غير مدعوم' : 'Unsupported') : fmtMoney(row.costForOrder)}
                           </td>
                         </>
                       )}
@@ -2688,8 +2638,7 @@ export function CostingView() {
                             disabled={ingredients.length <= 1}
                             onClick={() => removeIng(row.id)}
                             title="حذف"
-                            className="bravo-btn rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
-                            style={{ background: SOLID_RED, borderColor: SOLID_RED_DEEP }}
+                            className="bravo-btn bravo-btn-danger rounded-lg px-2 py-1 text-[10px] font-extrabold disabled:opacity-40 cursor-pointer"
                           >
                             حذف
                           </button>
@@ -2712,9 +2661,9 @@ export function CostingView() {
                       {fmtNum(ingCalc.totalPct, 2)}%
                     </td>
                     <td colSpan={2} className="text-[11px] font-bold">
-                      {fmtMoney(ingCalc.rawCostPerKg)} / كجم
+                      {ingCalc.hasUnsupportedPriceUnits ? (isAr ? 'غير مدعوم' : 'Unsupported') : `${fmtMoney(ingCalc.rawCostPerKg)} / كجم`}
                     </td>
-                    <td className="font-num font-black text-xs">{fmtMoney(ingCalc.rawCostPerOrderUnit)}</td>
+                    <td className="font-num font-black text-xs">{ingCalc.hasUnsupportedPriceUnits ? '—' : fmtMoney(ingCalc.rawCostPerOrderUnit)}</td>
                     {previewBatchSize > 0 && (
                       <>
                         <td className="font-num font-black text-xs">
@@ -2764,7 +2713,7 @@ export function CostingView() {
                 تكلفة الـ{unitAr(orderUnit)} الواحد
               </div>
               <div className="font-num text-base font-black mt-1 text-white">
-                {fmtMoney(ingCalc.rawCostPerOrderUnit)}
+                {ingCalc.hasUnsupportedPriceUnits ? '—' : fmtMoney(ingCalc.rawCostPerOrderUnit)}
               </div>
             </div>
             <div
@@ -2774,10 +2723,10 @@ export function CostingView() {
               <div className="text-[11px] font-bold text-white">
                 {previewBatchSize > 0
                   ? `تكلفة خامات (${fmtNum(previewBatchSize, 0)} ${unitAr(orderUnit)})`
-                  : 'حجم الطلبية يُحدّد بالتاب 4'}
+                  : 'وزن الطلبية يُحدّد بالتاب 4'}
               </div>
               <div className="font-num text-base font-black mt-1 text-white">
-                {previewBatchSize > 0 ? fmtMoney(ingCalc.totalRawCost) : fmtMoney(ingCalc.rawCostPerKg * 100) + ` / ${fmtNum(100, 0)}`}
+                {ingCalc.hasUnsupportedPriceUnits ? '—' : previewBatchSize > 0 ? fmtMoney(ingCalc.totalRawCost) : fmtMoney(ingCalc.rawCostPerKg * 100) + ` / ${fmtNum(100, 0)}`}
               </div>
             </div>
           </div>
@@ -3133,15 +3082,13 @@ export function CostingView() {
                         <option value="per_unit">لكل {productUnitLabel} ({currSym})</option>
                         <option value="per_carton">لكل {packUnitLabel} ({currSym})</option>
                         <option value="per_kg">لكل كجم ({currSym})</option>
-                        <option value="per_liter">لكل لتر ({currSym})</option>
-                        <option value="pct_raw">% من الخامات</option>
+                                                <option value="pct_raw">% من الخامات</option>
                       </BravoSelect>
                       <button
                         type="button"
                         onClick={() => removeCustomOp(it.id)}
                         title="حذف البند"
-                        className="bravo-btn sm:col-span-1 h-8 px-2 gap-1 rounded-lg border text-[10.5px] font-extrabold text-white inline-flex items-center justify-center whitespace-nowrap cursor-pointer hover:brightness-110"
-                        style={{ background: SOLID_RED, borderColor: '#9f1239', color: '#ffffff' }}
+                        className="bravo-btn bravo-btn-danger sm:col-span-1 h-8 px-2 gap-1 rounded-lg text-[10.5px] font-extrabold inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3 shrink-0" />
                         <span>حذف</span>
@@ -3185,7 +3132,7 @@ export function CostingView() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
               <h3 className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--text-primary)' }}>
-                1. حجم التركيبة / الطلبية ووحدة القياس وعدد الـ{productUnitLabel}
+                1. وزن التركيبة / الطلبية ووحدة القياس وعدد الـ{productUnitLabel}
               </h3>
               <span
                 className="font-num rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
@@ -3193,7 +3140,7 @@ export function CostingView() {
               >
                 {netUnits > 0
                   ? `${fmtNum(netUnits, 0)} ${productUnitLabel} صافية · ${fmtNum(cartonsCount, 0)} ${packUnitLabel}`
-                  : `أدخل حجم التركيبة ووزن الـ${productUnitLabel}`}
+                  : `أدخل وزن التركيبة ووزن الـ${productUnitLabel}`}
               </span>
             </div>
 
@@ -3201,7 +3148,7 @@ export function CostingView() {
               {/* Order Weight / Volume + Measurement Unit Dropdown */}
               <div className="rounded-xl border p-3.5 space-y-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                 <label className="font-extrabold flex items-center justify-between" style={{ color: 'var(--text-primary)' }}>
-                  <span>حجم التركيبة / الطلبية ووحدة القياس <span className="text-rose-400">*</span></span>
+                  <span>وزن التركيبة / الطلبية ووحدة القياس <span className="text-rose-400">*</span></span>
                   {safeOrderSize > 0 && <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[3]" />}
                 </label>
                 <div className="flex gap-1.5">
@@ -3220,23 +3167,21 @@ export function CostingView() {
                     value={normalizeUnitCode(orderUnit, 'kg')}
                     onValueChange={(val) => {
                       setOrderUnit(val);
-                      const uObj = unitByCode.get(val);
-                      if (uObj?.dimension === 'volume' && uObj.category === 'measure') {
-                        setUnitMeasureCode('ml');
-                      } else if (uObj?.dimension === 'mass' && uObj.category === 'measure') {
-                        setUnitMeasureCode('g');
-                      }
                     }}
                     options={allUnitOptions}
                     menuMinWidth={260}
                     className="bravo-input w-36 shrink-0 px-2.5 py-2 font-extrabold"
                   />
                 </div>
-                {totalOrderKg > 0 && (
+                {totalOrderKg > 0 ? (
                   <div className="font-num text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                    المكافئ: {totalOrderKg >= 1000 ? `${fmtNum(totalOrderKg / 1000, 3)} طن · ` : ''}{fmtNum(totalOrderKg, 2)} كجم · {fmtNum(totalOrderLiters, 2)} لتر
+                    مكافئ الكتلة: {totalOrderKg >= 1000 ? `${fmtNum(totalOrderKg / 1000, 3)} طن · ` : ''}{fmtNum(totalOrderKg, 2)} كجم
                   </div>
-                )}
+                ) : safeOrderSize > 0 && orderUnitObj?.dimension === 'volume' ? (
+                  <div className="text-[10px] font-bold text-amber-700" role="status">
+                    التحويل من الحجم إلى الكتلة غير مدعوم؛ اختر وحدة كتلة أو عبوة ذات وزن صافٍ محدد.
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap gap-1">
                   {BATCH_PRESETS.map((sz) => (
                     <button
@@ -3259,7 +3204,7 @@ export function CostingView() {
               {/* Unit Weight / Volume with FULL Unit Dropdown */}
               <div className="rounded-xl border p-3.5 space-y-2" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
                 <label className="font-extrabold flex items-center justify-between" style={{ color: 'var(--text-primary)' }}>
-                  <span>وزن / سعة الـ{productUnitLabel} <span className="text-rose-400">*</span></span>
+                  <span>وزن الـ{productUnitLabel} <span className="text-rose-400">*</span></span>
                   {safeUnitWeightG > 0 && <Check className="h-3.5 w-3.5 text-emerald-400 stroke-[3]" />}
                 </label>
                 <div className="flex gap-1.5">
@@ -3274,7 +3219,7 @@ export function CostingView() {
                   />
                   <BravoSelect
                     searchable
-                    searchPlaceholder="جم، مجم، كجم، مل، لتر، أونصة..."
+                    searchPlaceholder="جم، مجم، كجم، أونصة..."
                     value={normalizeUnitCode(unitMeasureCode, 'g')}
                     onValueChange={(val) => setUnitMeasureCode(val)}
                     options={itemMeasureUnitOptions}
@@ -3282,11 +3227,15 @@ export function CostingView() {
                     className="bravo-input w-32 shrink-0 px-2.5 py-2 font-extrabold"
                   />
                 </div>
-                {unitWeightGramsEquiv > 0 && (
+                {unitWeightGramsEquiv > 0 ? (
                   <div className="font-num text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                    = {fmtNum(unitWeightGramsEquiv, unitWeightGramsEquiv < 10 ? 2 : 0)} جم · {fmtNum(unitWeightGramsEquiv / safeDensity, 1)} مل ({getUnitFull(unitMeasureCode)})
+                    = {fmtNum(unitWeightGramsEquiv, unitWeightGramsEquiv < 10 ? 2 : 0)} جم ({getUnitFull(unitMeasureCode)})
                   </div>
-                )}
+                ) : safeUnitWeightInput > 0 && itemMeasureObj?.dimension === 'volume' ? (
+                  <div className="text-[10px] font-bold text-amber-700" role="status">
+                    التحويل من سعة العبوة إلى وزن غير مدعوم. أدخل وزنًا صافيًا أو اختر وحدة كتلة.
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap gap-1">
                   {UNIT_PRESETS_G.map((g) => (
                     <button
@@ -3427,11 +3376,13 @@ export function CostingView() {
                     type="number"
                     min="0"
                     step="0.5"
-                    placeholder="أدخل السعر"
+                    placeholder={salePriceFactor === null ? 'أدخل وزن القطعة أولاً' : 'أدخل السعر'}
                     value={displayedSellingPrice || ''}
+                    disabled={salePriceFactor === null}
                     onChange={(e) => {
+                      if (salePriceFactor === null) return;
                       const entered = Math.max(0, Number(e.target.value) || 0);
-                      setSellingPrice(salePriceFactor > 0 ? entered / salePriceFactor : entered);
+                      setSellingPrice(entered / salePriceFactor);
                     }}
                     className="bravo-input font-num flex-1 min-w-0 px-3 py-2 text-base font-black"
                   />
@@ -3446,7 +3397,6 @@ export function CostingView() {
                       { value: 'carton', label: `لكل ${packUnitLabel} (${unitsPerCarton})`, hint: 'كرتونة' },
                       { value: 'dozen', label: 'لكل دستة (12)', hint: 'عدد' },
                       { value: 'g100', label: 'لكل 100 جم', hint: 'وزن' },
-                      { value: 'ml100', label: 'لكل 100 مل', hint: 'حجم' },
                       ...toBravoUnitOptions(allSalePriceMeasureUnits, 'ar', fmtUnit).map((o) => ({
                         ...o,
                         label: `لكل ${o.label}`,
@@ -3516,8 +3466,7 @@ export function CostingView() {
                       setSellingPrice(Number(priceFromTargetPct.toFixed(2)));
                       toast(`تم تطبيق سعر البيع ${fmtMoneyText(priceFromTargetPct)} لتحقيق ${fmtNum(targetPct, 0)}%`, 'success');
                     }}
-                    className="bravo-btn rounded-lg border px-2.5 py-1.5 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 shrink-0"
-                    style={{ background: SOLID_GREEN, borderColor: SOLID_GREEN_DEEP }}
+                    className="bravo-btn bravo-btn-success rounded-lg px-2.5 py-1.5 text-[10.5px] font-extrabold cursor-pointer disabled:opacity-40 shrink-0"
                   >
                     تطبيق السعر
                   </button>
@@ -3795,7 +3744,7 @@ export function CostingView() {
                         setSellingPrice(safe30);
                         toast(`تم تعديل السعر إلى ${fmtMoneyText(safe30)} (هامش 25% ربح)`, 'success');
                       }}
-                      className="bravo-btn rounded-lg bg-white text-red-900 px-3 py-1.5 text-[11px] font-black cursor-pointer hover:brightness-95 shrink-0"
+                      className="bravo-btn bravo-btn-primary rounded-lg px-3 py-1.5 text-[11px] font-black cursor-pointer shrink-0"
                     >
                       ارفع السعر لهامش {fmtNum(25, 0)}%
                     </button>
@@ -3812,7 +3761,7 @@ export function CostingView() {
             </div>
 
             {/* 8 Outcome-Colored Solid KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bravo-kpi-stat grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { label: 'إجمالي المبيعات (الإيراد)', val: fmtMoney(totalRevenue), sub: `${fmtMoneyText(safeSellingPrice)} × ${fmtNum(netUnits, 0)} ${productUnitLabel}` },
                 { label: 'إجمالي تكلفة الطلبية', val: fmtMoney(opCalc.grandTotalCost), sub: `${fmtMoneyText(costPerOrderUnitFull)} / ${unitAr(orderUnit)} · ${fmtMoneyText(costPerKgFull)} / كجم` },
@@ -3831,7 +3780,7 @@ export function CostingView() {
                   <div className="text-[10.5px] font-bold" style={{ color: summaryTheme.subText }}>
                     {k.label}
                   </div>
-                  <div className="font-num text-base sm:text-lg font-black text-white mt-1">
+                  <div className="font-num text-base sm:text-lg font-black text-white mt-1 break-words whitespace-normal [overflow-wrap:anywhere] tabular-nums">
                     {k.val}
                   </div>
                   <div className="font-num text-[10px] mt-0.5 truncate" style={{ color: summaryTheme.subText }}>
@@ -4387,8 +4336,7 @@ export function CostingView() {
                             <button
                               type="button"
                               onClick={() => loadScenario(s)}
-                              className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
-                              style={{ background: SOLID_SKY, borderColor: SOLID_SKY_DEEP }}
+                              className="bravo-btn bravo-btn-info rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                             >
                               تحميل
                             </button>

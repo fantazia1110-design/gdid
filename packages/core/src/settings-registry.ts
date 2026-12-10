@@ -464,7 +464,6 @@ export const DEFAULT_SETTINGS_SPECS: SettingItemSpec[] = [
     ],
   },
   { engine: 'currency_units', key: 'fxRefreshHours', labelAr: 'فترة تحديث أسعار الصرف (ساعة)', labelEn: 'FX refresh interval (hours)', type: 'number', defaultValue: 1, defaultEnabled: true, min: 1, max: 168 },
-  { engine: 'currency_units', key: 'requireDensityForConversion', labelAr: 'إلزام الكثافة عند التحويل بين الوزن والحجم', labelEn: 'Enforce density on mass↔volume', type: 'boolean', defaultValue: true, defaultEnabled: true },
 
   // 9. Permissions & Workflow Engine
   { engine: 'permissions_workflow', key: 'accountingMode', labelAr: 'الوضع المحاسبي', labelEn: 'Accounting mode', type: 'select', defaultValue: 'full', defaultEnabled: true, options: [{ value: 'simplified', labelAr: 'مبسط (Simplified)', labelEn: 'Simplified' }, { value: 'full', labelAr: 'كامل (Full Double-Entry)', labelEn: 'Full Double-Entry' }] },

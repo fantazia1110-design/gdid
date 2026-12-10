@@ -345,6 +345,7 @@ export function PosView() {
             {!activeWorld && (
               <SegmentedTabs
                 layoutId="pos-dept"
+                ariaLabel={locale === 'ar' ? 'تصفية المنتجات حسب القسم' : 'Filter products by department'}
                 size="sm"
                 value={dept}
                 onChange={setDept}
@@ -468,8 +469,7 @@ export function PosView() {
                 <button
                   type="button"
                   onClick={() => setCart([])}
-                  className="bravo-btn rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold text-white cursor-pointer hover:brightness-110"
-                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
+                  className="bravo-btn bravo-btn-danger rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                 >
                   تفريغ السلة
                 </button>
@@ -529,8 +529,7 @@ export function PosView() {
                         <button
                           type="button"
                           onClick={() => setCart((p) => p.filter((x) => x.item.id !== l.item.id))}
-                          className="bravo-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-extrabold text-white cursor-pointer hover:brightness-110"
-                          style={{ background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }}
+                          className="bravo-btn bravo-btn-danger inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-extrabold cursor-pointer"
                           title="حذف من السلة"
                         >
                           <Icon3D name="trash" size="xs" glow={false} />
@@ -591,6 +590,7 @@ export function PosView() {
 
             <SegmentedTabs
               layoutId="pos-pay"
+              ariaLabel={locale === 'ar' ? 'طريقة الدفع' : 'Payment method'}
               className="w-full grid grid-cols-3"
               value={payMethod}
               onChange={(v) => setPayMethod(v as typeof payMethod)}

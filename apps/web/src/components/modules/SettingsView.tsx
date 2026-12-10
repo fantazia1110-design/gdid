@@ -176,10 +176,10 @@ const SETTINGS_SECTIONS: SettingsSectionMeta[] = [
     titleEn: 'Units & Packaging',
     titleFr: 'Unités & Emballages',
     shortAr: 'الوحدات',
-    descAr: 'طريقة عرض الوحدات، قاعدة الكثافة، وإدارة وحدات الوزن والحجم والعبوات والجراكن والكراتين.',
-    descEn: 'Unit label display, density conversion rule, and full units, bottles, drums & cartons studio.',
-    descFr: 'Affichage des unités, règle de densité et studio complet des emballages et cartons.',
-    keywords: ['unit', 'kg', 'gram', 'liter', 'bottle', 'carton', 'packaging', 'density', 'وحدة', 'وحدات', 'قياس', 'عبوة', 'عبوات', 'كرتونة', 'جركن', 'كثافة'],
+    descAr: 'طريقة عرض الوحدات وإدارة وحدات الوزن والحجم والعبوات والجراكن والكراتين.',
+    descEn: 'Unit label display and full units, bottles, drums & cartons studio.',
+    descFr: 'Affichage des unités et studio complet des emballages et cartons.',
+    keywords: ['unit', 'kg', 'gram', 'liter', 'bottle', 'carton', 'packaging', 'وحدة', 'وحدات', 'قياس', 'عبوة', 'عبوات', 'كرتونة', 'جركن'],
   },
   {
     id: 'workflow',
@@ -313,10 +313,9 @@ const SPEC_HOME_SECTION: Record<string, CanonicalSettingsSection> = {
   'currency_units.currencyGleamSpeed': 'fx',
   'currency_units.currencyGleamIntensity': 'fx',
   'currency_units.currencyBadgeLanguage': 'fx',
-  // Units & Packaging (3)
+  // Units & Packaging (2)
   'currency_units.unitLabelDisplay': 'units',
   'currency_units.unitBadgeShape': 'units',
-  'currency_units.requireDensityForConversion': 'units',
   // Workflow & Media (7)
   'permissions_workflow.accountingMode': 'workflow',
   'permissions_workflow.autoPostJournals': 'workflow',
@@ -920,7 +919,6 @@ export function SettingsView() {
 
   const selectedCountryCode = String(getSpecValue('localization', 'countryCode', 'EG'));
   const fxRefreshHours = Number(getSpecValue('currency_units', 'fxRefreshHours', fxMeta.refreshHours || 1));
-  const requireDensity = Boolean(getSpecValue('currency_units', 'requireDensityForConversion', true));
 
   const seatStats = usersData
     ? {
@@ -1072,7 +1070,7 @@ export function SettingsView() {
       {/* Mobile & Tablet Compact Section Picker + Quick Search (< lg) */}
       <div className="lg:hidden space-y-2.5">
         <div className="bravo-card p-3 space-y-2.5">
-          <div className="relative">
+          <div className="bravo-filter-bar relative">
             <input
               type="search"
               value={globalQuery}
@@ -1133,7 +1131,7 @@ export function SettingsView() {
         <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-20 space-y-3">
           <div className="bravo-card p-3 space-y-3">
             {/* Instant Global Search */}
-            <div className="relative">
+            <div className="bravo-filter-bar relative">
               <input
                 type="search"
                 value={globalQuery}
@@ -3194,30 +3192,9 @@ export function SettingsView() {
                       <span className="font-num font-extrabold">20<span className="bravo-unit-tag">{fmtUnit('l')}</span></span>
                       <span className="opacity-30">|</span>
                       <span className="font-num font-extrabold">250<span className="bravo-unit-tag">{fmtUnit('ml')}</span></span>
-                      <span className="opacity-30">|</span>
-                      <span className="font-num font-extrabold">1.035<span className="bravo-unit-tag">{fmtUnit('g')}/{fmtUnit('ml')}</span></span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}>
-                    <div>
-                      <div className="font-extrabold text-[11px]">{L('إلزام الكثافة للتحويل (وزن ↔ حجم)', 'Enforce density (mass ↔ volume)')}</div>
-                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {L('يضمن دقة حساب اللتر مقابل الكيلوجرام', 'Ensures accurate L ↔ kg formulas')}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={requireDensity}
-                      onClick={() => void saveSetting('currency_units', 'requireDensityForConversion', !requireDensity)}
-                      className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
-                        requireDensity ? 'bg-emerald-600 justify-end' : 'bg-slate-500/80 justify-start'
-                      }`}
-                    >
-                      <span className="h-5 w-5 rounded-full bg-white shadow-sm" />
-                    </button>
-                  </div>
                 </div>
               </div>
 
@@ -3464,6 +3441,7 @@ export function SettingsView() {
             <div className="space-y-4">
               <SegmentedTabs
                 layoutId="settings-audit-subtabs"
+                ariaLabel={L('تبويبات سجل التغييرات والتدقيق', 'Settings change and audit log tabs', 'Onglets de journal des modifications et d’audit')}
                 value={auditTab}
                 onChange={(v) => setAuditTab(v as 'changelog' | 'audit')}
                 options={[

@@ -436,15 +436,12 @@ describe('Document Template Builders & Invoice Excel Formula Row Alignment', () 
           scaled: {
             targetWeightKg: '100',
             targetWeightGrams: '100000',
-            targetVolumeLiters: '98',
-            formulaDensityGPerMl: '1.02',
             totalPercentage: '100',
             totalIngredientCost: '4200',
             costPerKg: '42',
-            costPerLiter: '42.86',
             ingredients: [
-              { additionOrder: 1, phase: 'A', itemCode: 'RM-W', itemName: 'ماء مقطر', percentage: '70', qtyGrams: '70000', qtyKg: '70', qtyMl: '70000', qtyLiters: '70', densityGPerMl: '1', unitCostPerKg: '1', lineCost: '70' },
-              { additionOrder: 2, phase: 'B', itemCode: 'RM-S', itemName: 'تكسابون', percentage: '30', qtyGrams: '30000', qtyKg: '30', qtyMl: '28000', qtyLiters: '28', densityGPerMl: '1.07', unitCostPerKg: '137.67', lineCost: '4130' },
+              { additionOrder: 1, phase: 'A', itemCode: 'RM-W', itemName: 'ماء مقطر', percentage: '70', qtyGrams: '70000', qtyKg: '70', unitCostPerKg: '1', lineCost: '70' },
+              { additionOrder: 2, phase: 'B', itemCode: 'RM-S', itemName: 'تكسابون', percentage: '30', qtyGrams: '30000', qtyKg: '30', unitCostPerKg: '137.67', lineCost: '4130' },
             ],
           },
           steps: [{ step_no: 1, title: 'الخلط البارد', instruction: 'أضف التكسابون تدريجياً', stirring_minutes: 20, stirring_rpm: 150, temperature_c: '25', equipment: 'خلاط ستانلس' }],

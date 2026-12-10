@@ -32,7 +32,7 @@ export function ManufacturingView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
-  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string; density_g_ml?: string | null }[]>([]);
+  const [formulas, setFormulas] = useState<{ id: string; code: string; name_ar: string; quality_tier?: string }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name_ar: string }[]>([]);
   const [fgItems, setFgItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
   const [packItems, setPackItems] = useState<{ id: string; code: string; name_ar: string }[]>([]);
@@ -46,13 +46,8 @@ export function ManufacturingView() {
     packaging: [] as { itemId: string; qtyPerUnit: string }[],
   });
 
-  const scalableUnits = useMemo(() => buildAllMeasurementUnits(units, { scalableOnly: true }), [units]);
+  const scalableUnits = useMemo(() => buildAllMeasurementUnits(units, { scalableOnly: true }).filter((unit) => unit.dimension === 'mass'), [units]);
   const scalableUnitOptions = useMemo(() => toBravoUnitOptions(scalableUnits, locale, fmtUnit), [scalableUnits, locale, fmtUnit]);
-  const selectedMoDensity = useMemo(() => {
-    const f = formulas.find((x) => x.id === newMo.formulationId);
-    const d = Number(f?.density_g_ml);
-    return Number.isFinite(d) && d > 0 ? d : 1;
-  }, [formulas, newMo.formulationId]);
   const activePlannedUnitObj = useMemo(
     () => scalableUnits.find((u) => u.code === plannedUnit) || scalableUnits.find((u) => u.code === 'kg'),
     [scalableUnits, plannedUnit]
@@ -82,7 +77,7 @@ export function ManufacturingView() {
     try {
       const [mRes, fRes, iRes] = await Promise.all([
         apiFetch<{ orders: MoRow[] }>('/api/v1/manufacturing'),
-        apiFetch<{ formulations: { id: string; code: string; name_ar: string; quality_tier?: string; density_g_ml?: string | null }[] }>('/api/v1/formulations'),
+        apiFetch<{ formulations: { id: string; code: string; name_ar: string; quality_tier?: string }[] }>('/api/v1/formulations'),
         apiFetch<{ warehouses: { id: string; name_ar: string }[]; items: { id: string; code: string; name_ar: string; item_type: string }[] }>('/api/v1/inventory'),
       ]);
       setOrders(mRes.orders || []);
@@ -151,8 +146,14 @@ export function ManufacturingView() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const plannedKg = Number(unitToKg(Number(newMo.plannedWeightKg) || 0, activePlannedUnitObj, selectedMoDensity).toFixed(4));
-      const unitGrams = Number((unitToKg(Number(newMo.unitWeightGrams) || 0, activeUnitSizeUnitObj, selectedMoDensity) * 1000).toFixed(3));
+      const plannedWeightKg = unitToKg(Number(newMo.plannedWeightKg) || 0, activePlannedUnitObj);
+      const unitWeightKg = unitToKg(Number(newMo.unitWeightGrams) || 0, activeUnitSizeUnitObj);
+      if (plannedWeightKg === null || unitWeightKg === null) {
+        toast('لا يمكن تحويل وحدة الحجم إلى كتلة. اختر وحدة وزن مثل كجم أو جم.', 'error');
+        return;
+      }
+      const plannedKg = Number(plannedWeightKg.toFixed(4));
+      const unitGrams = Number((unitWeightKg * 1000).toFixed(3));
       const res = await apiFetch<{ order: { id: string; order_no: string }; shortages: unknown[] }>('/api/v1/manufacturing', {
         method: 'POST',
         body: JSON.stringify({
@@ -366,8 +367,7 @@ export function ManufacturingView() {
                   <button
                     type="button"
                     onClick={() => void runAction('convert_shortages_pr', {}, 'تم تحويل النواقص إلى طلب شراء (PR) آليًا!')}
-                    className="bravo-btn rounded-lg border border-white/20 text-white px-3 py-1.5 font-extrabold inline-flex items-center gap-1 shadow-xs"
-                    style={{ background: 'linear-gradient(135deg, #d97706 0%, #92400e 100%)' }}
+                    className="bravo-btn bravo-btn-warning rounded-lg px-3 py-1.5 font-extrabold inline-flex items-center gap-1"
                   >
                     <Icon3D name="cart" className="h-4 w-4" glow={false} /> تحويل النواقص لطلب شراء
                   </button>
@@ -378,7 +378,7 @@ export function ManufacturingView() {
                   </button>
                 )}
                 {['in_progress', 'partial', 'qc_pending'].includes(statusOrder) && (
-                  <button type="button" onClick={() => setCompleteOpen(true)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-3 py-1.5 font-extrabold inline-flex items-center gap-1">
+                  <button type="button" onClick={() => setCompleteOpen(true)} className="bravo-btn bravo-btn-success rounded-lg px-3 py-1.5 font-extrabold inline-flex items-center gap-1">
                     <Icon3D name="package_check" className="h-4 w-4" glow={false} /> 3. إتمام واستلام المنتج النهائي
                   </button>
                 )}
@@ -458,7 +458,7 @@ export function ManufacturingView() {
                         )
                       )
                     }
-                    className="bravo-btn bg-white text-slate-900 rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 no-print"
+                    className="bravo-btn bravo-btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 no-print"
                   >
                     <Icon3D name="printer" size="xs" glow={false} /> طباعة النواقص PDF
                   </button>
@@ -694,9 +694,10 @@ export function ManufacturingView() {
                   value={plannedUnit}
                   onValueChange={(nextCode) => {
                     const nextU = scalableUnits.find((u) => u.code === nextCode);
-                    const curKg = unitToKg(Number(newMo.plannedWeightKg) || 0, activePlannedUnitObj, selectedMoDensity);
+                    const curKg = unitToKg(Number(newMo.plannedWeightKg) || 0, activePlannedUnitObj);
                     setPlannedUnit(nextCode);
-                    if (curKg > 0) setNewMo((p) => ({ ...p, plannedWeightKg: formatCleanQtyInput(kgToUnit(curKg, nextU, selectedMoDensity)) }));
+                    const nextQuantity = curKg !== null ? kgToUnit(curKg, nextU) : null;
+                    if (nextQuantity !== null && nextQuantity > 0) setNewMo((p) => ({ ...p, plannedWeightKg: formatCleanQtyInput(nextQuantity) }));
                   }}
                   searchPlaceholder="ابحث في الوحدات..."
                   menuMinWidth={240}
@@ -706,7 +707,7 @@ export function ManufacturingView() {
               </div>
             </div>
             <div>
-              <label className="font-bold block mb-1">وزن / حجم الوحدة *</label>
+              <label className="font-bold block mb-1">وزن الوحدة *</label>
               <div className="flex items-center gap-1.5">
                 <input
                   type="number"
@@ -722,9 +723,10 @@ export function ManufacturingView() {
                   value={unitSizeUnit}
                   onValueChange={(nextCode) => {
                     const nextU = scalableUnits.find((u) => u.code === nextCode);
-                    const curKg = unitToKg(Number(newMo.unitWeightGrams) || 0, activeUnitSizeUnitObj, selectedMoDensity);
+                    const curKg = unitToKg(Number(newMo.unitWeightGrams) || 0, activeUnitSizeUnitObj);
                     setUnitSizeUnit(nextCode);
-                    if (curKg > 0) setNewMo((p) => ({ ...p, unitWeightGrams: formatCleanQtyInput(kgToUnit(curKg, nextU, selectedMoDensity)) }));
+                    const nextQuantity = curKg !== null ? kgToUnit(curKg, nextU) : null;
+                    if (nextQuantity !== null && nextQuantity > 0) setNewMo((p) => ({ ...p, unitWeightGrams: formatCleanQtyInput(nextQuantity) }));
                   }}
                   searchPlaceholder="ابحث في الوحدات..."
                   menuMinWidth={240}
@@ -735,19 +737,18 @@ export function ManufacturingView() {
             </div>
             <div><label className="font-bold block mb-1">تكلفة تشغيل مخططة</label><input type="number" value={newMo.plannedOverheadCost} onChange={(e) => setNewMo({ ...newMo, plannedOverheadCost: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
           </div>
-          {containerUnits.filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0).length > 0 && (
+          {containerUnits.filter((u) => Number(u.net_weight_g || 0) > 0).length > 0 && (
             <div
               className="rounded-xl border px-3 py-2 flex flex-wrap items-center gap-1.5 text-[11px]"
               style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-subtle)' }}
             >
-              <span className="font-extrabold" style={{ color: 'var(--text-muted)' }}>مقاس عبوة جاهز:</span>
+              <span className="font-extrabold" style={{ color: 'var(--text-muted)' }}>وزن صافي جاهز:</span>
               {containerUnits
-                .filter((u) => Number(u.net_weight_g || u.net_volume_ml || 0) > 0)
+                .filter((u) => Number(u.net_weight_g || 0) > 0)
                 .slice(0, 8)
                 .map((u) => {
-                  const isVol = !u.net_weight_g && Boolean(u.net_volume_ml);
-                  const val = String(Number(u.net_weight_g || u.net_volume_ml));
-                  const targetCode = isVol ? 'ml' : 'g';
+                  const val = String(Number(u.net_weight_g));
+                  const targetCode = 'g';
                   const active = unitSizeUnit === targetCode && newMo.unitWeightGrams === val;
                   return (
                     <button

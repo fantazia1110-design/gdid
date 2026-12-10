@@ -26,7 +26,7 @@ import {
 
 interface InvItem {
   id: string; code: string; barcode: string; name_ar: string; name_en: string;
-  item_type: string; department: string; uom_code: string; density_g_ml: string | null;
+  item_type: string; department: string; uom_code: string;
   allocation_policy: string; purchase_price: string; avg_cost: string; sale_price: string;
   min_stock: string; max_stock: string; rack_location: string; image_url: string;
   qty_on_hand: string; qty_reserved: string; qty_available: string; qty_quarantined: string;
@@ -66,7 +66,7 @@ export function InventoryView() {
 
   const [itemForm, setItemForm] = useState({
     code: '', nameAr: '', nameEn: '', itemType: 'raw_material', department: (activeWorld || 'detergents') as string,
-    uomCode: 'kg', densityGPerMl: '1.00', allocationPolicy: 'FEFO',
+    uomCode: 'kg', allocationPolicy: 'FEFO',
     purchasePrice: '50', salePrice: '0', minStock: '25', maxStock: '500', rackLocation: 'A-10',
     initialQty: '100', initialLot: '', initialExpiry: '',
   });
@@ -74,8 +74,8 @@ export function InventoryView() {
   const [trfForm, setTrfForm] = useState({ itemId: '', fromWarehouseId: '', toWarehouseId: '', qty: '10', notes: '' });
   const [adjForm, setAdjForm] = useState({ itemId: '', warehouseId: '', deltaQty: '10', reason: 'تسوية جرد فعلي' });
 
-  // Density-aware Unit Converter state
-  const [conv, setConv] = useState({ value: '1000', fromUnit: 'g', toUnit: 'ml', densityGPerMl: '' });
+  // Unit converter state (mass and volume stay separate dimensions).
+  const [conv, setConv] = useState({ value: '1000', fromUnit: 'g', toUnit: 'kg' });
   const [convResult, setConvResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const viewMode = viewModes.inventory || 'table';
@@ -128,7 +128,6 @@ export function InventoryView() {
         body: JSON.stringify({
           ...itemForm,
           department: activeWorld || itemForm.department,
-          densityGPerMl: itemForm.densityGPerMl ? Number(itemForm.densityGPerMl) : null,
           initialExpiry: itemForm.initialExpiry || null,
         }),
       });
@@ -184,16 +183,17 @@ export function InventoryView() {
 
   const runConvert = async () => {
     try {
-      const res = await apiFetch<{ formatted: string; usedDensity: string | null }>('/api/v1/inventory', {
+      const res = await apiFetch<{ formatted: string }>('/api/v1/inventory', {
         method: 'POST',
-        body: JSON.stringify({ action: 'convert_unit', ...conv, densityGPerMl: conv.densityGPerMl || null }),
+        body: JSON.stringify({ action: 'convert_unit', ...conv }),
       });
       setConvResult({
         ok: true,
-        text: `${conv.value} ${conv.fromUnit} = ${res.formatted} ${conv.toUnit}${res.usedDensity ? ` (كثافة ${res.usedDensity} g/ml)` : ''}`,
+        text: `${conv.value} ${conv.fromUnit} = ${res.formatted} ${conv.toUnit}`,
       });
     } catch (err) {
-      setConvResult({ ok: false, text: err instanceof Error ? err.message : 'Error' });
+      const message = err instanceof Error ? err.message : 'Error';
+      setConvResult({ ok: false, text: /mass.*volume|volume.*mass|MASS_VOLUME_CONVERSION_UNSUPPORTED/i.test(message) ? 'التحويل المباشر بين الكتلة والحجم غير مدعوم.' : message });
     }
   };
 
@@ -231,7 +231,7 @@ export function InventoryView() {
         actions={
           <>
             <ViewToggle sectionCode="inventory" />
-            <button type="button" onClick={() => void downloadExport('inventory', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl h-9 px-3 text-xs whitespace-nowrap">
+            <button type="button" onClick={() => void downloadExport('inventory', 'xlsx')} className="bravo-btn bravo-btn-primary rounded-xl h-9 px-3 text-xs whitespace-nowrap">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setWhOpen(true)} className="bravo-btn bravo-btn-secondary rounded-xl h-9 px-3 text-xs whitespace-nowrap">
@@ -262,18 +262,6 @@ export function InventoryView() {
 
       {/* Tabs */}
       <div className="space-y-3">
-        <SegmentedTabs
-          layoutId="inventory-tabs"
-          value={tab}
-          onChange={(v) => setTab(v as typeof tab)}
-          options={[
-            { id: 'items', label: 'الأصناف', count: data?.items.length ?? 0 },
-            { id: 'batches', label: 'التشغيلات واللوتات', count: data?.batches.length ?? 0 },
-            { id: 'movements', label: 'سجل الحركات', count: data?.movements.length ?? 0 },
-            { id: 'converter', label: 'محرك تحويل الوحدات والكثافة' },
-          ]}
-        />
-
         {tab === 'items' && data && (
           <SectionFilterBar
             query={searchQuery}
@@ -348,6 +336,20 @@ export function InventoryView() {
             ]}
           />
         )}
+
+        <SegmentedTabs
+          layoutId="inventory-tabs"
+          ariaLabel="تبويبات المخزون"
+          noWrap
+          value={tab}
+          onChange={(v) => setTab(v as typeof tab)}
+          options={[
+            { id: 'items', label: 'الأصناف', count: data ? fmtNum(data.pagination?.items.total ?? data.items.length, 0) : undefined },
+            { id: 'batches', label: 'التشغيلات واللوتات', count: data ? fmtNum(data.pagination?.batches.total ?? data.batches.length, 0) : undefined },
+            { id: 'movements', label: 'سجل الحركات', count: data ? fmtNum(data.pagination?.movements.total ?? data.movements.length, 0) : undefined },
+            { id: 'converter', label: 'محرك تحويل الوحدات' },
+          ]}
+        />
       </div>
 
       {/* Tab Content */}
@@ -425,6 +427,7 @@ export function InventoryView() {
             rows={filteredItems}
             searchable={false}
             enablePrint
+            enableExcel={false}
             columns={[
               { key: 'img', header: 'صورة', render: (r) => <ZoomableThumb src={r.image_url || `/images/dept-${r.department || 'detergents'}.jpg?v=4`} alt={r.name_ar} /> },
               { key: 'code', header: 'الكود / باركود', sortValue: (r) => r.code, render: (r) => <div><div className="font-num font-bold">{r.code}</div><div className="font-num text-[10px] opacity-60">{r.barcode}</div></div> },
@@ -450,7 +453,6 @@ export function InventoryView() {
               { key: 'avail', header: 'المتاح', align: 'end', sortValue: (r) => Number(r.qty_available), render: (r) => <span className={`font-num font-extrabold ${r.is_low_stock ? 'text-rose-400' : 'text-emerald-400'}`}>{fmtNum(r.qty_available, 2)}</span> },
               { key: 'cost', header: 'متوسط التكلفة', align: 'end', sortValue: (r) => Number(r.avg_cost), render: (r) => <span className="font-num">{fmtMoney(r.avg_cost)}</span> },
               { key: 'val', header: 'القيمة', align: 'end', sortValue: (r) => Number(r.valuation), render: (r) => <span className="font-num font-bold">{fmtMoney(r.valuation)}</span> },
-              { key: 'dens', header: 'الكثافة', align: 'center', defaultVisible: false, render: (r) => <span className="font-num">{r.density_g_ml ? Number(r.density_g_ml).toFixed(3) : '—'}</span> },
               {
                 key: 'act', header: 'إجراءات', align: 'center',
                 render: (r) => (
@@ -480,6 +482,7 @@ export function InventoryView() {
         <>
           <DataTable
             rows={data.batches}
+            enableExcel={false}
             columns={[
               { key: 'lot', header: 'رقم التشغيلة', sortValue: (r) => r.lot_number, render: (r) => <span className="font-num font-bold">{r.lot_number}</span> },
               { key: 'item', header: 'الصنف', render: (r) => <div><div className="font-bold">{r.item_name_ar}</div><div className="font-num text-[10px] opacity-60">{r.item_code}</div></div> },
@@ -516,6 +519,7 @@ export function InventoryView() {
         <>
           <DataTable
             rows={data.movements}
+            enableExcel={false}
             columns={[
               { key: 'dt', header: 'التاريخ', render: (r) => <span className="font-num text-[11px]">{String(r.created_at).slice(0, 16).replace('T', ' ')}</span> },
               { key: 'type', header: 'النوع', render: (r) => <StatusBadge status={r.movement_type === 'in' || r.movement_type === 'mo_receipt' ? 'approved' : r.movement_type === 'reserve' ? 'pending' : 'posted'} label={r.movement_type} /> },
@@ -547,7 +551,7 @@ export function InventoryView() {
               <div>
                 <div>محرك وحدات القياس الدقيق</div>
                 <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                  يرفض التحويل بين الكتلة والحجم دون إدخال الكثافة المعتمدة (g/ml)
+                  يفصل بين أبعاد الكتلة والحجم ولا يستنتج تحويلًا بينهما
                 </p>
               </div>
             </div>
@@ -559,7 +563,7 @@ export function InventoryView() {
             </span>
           </div>
           <div className="p-5 sm:p-6 space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               <div>
                 <label className="bravo-field-label"><span>القيمة</span></label>
                 <div className="bravo-input-group">
@@ -586,13 +590,6 @@ export function InventoryView() {
                     </option>
                   ))}
                 </BravoSelect>
-              </div>
-              <div>
-                <label className="bravo-field-label"><span>الكثافة النوعية</span></label>
-                <div className="bravo-input-group">
-                  <input type="number" step="0.001" placeholder="0.805" value={conv.densityGPerMl} onChange={(e) => setConv({ ...conv, densityGPerMl: e.target.value })} className="bravo-input-bare font-num text-end" />
-                  <span className="bravo-input-unit font-num">g/ml</span>
-                </div>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -682,8 +679,7 @@ export function InventoryView() {
                 <option value="FEFO">FEFO (الأقرب انتهاءً)</option><option value="FIFO">FIFO (الوارد أولاً)</option>
               </BravoSelect>
             </div>
-            <div><label className="font-bold block mb-1">الكثافة g/ml</label><input type="number" step="0.001" value={itemForm.densityGPerMl} onChange={(e) => setItemForm({ ...itemForm, densityGPerMl: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
-            <div><label className="font-bold block mb-1">موقع الرف</label><input value={itemForm.rackLocation} onChange={(e) => setItemForm({ ...itemForm, rackLocation: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
+                        <div><label className="font-bold block mb-1">موقع الرف</label><input value={itemForm.rackLocation} onChange={(e) => setItemForm({ ...itemForm, rackLocation: e.target.value })} className="bravo-input w-full px-3 py-2" /></div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div><label className="font-bold block mb-1">سعر الشراء</label><input type="number" step="0.01" value={itemForm.purchasePrice} onChange={(e) => setItemForm({ ...itemForm, purchasePrice: e.target.value })} className="bravo-input font-num w-full px-3 py-2" /></div>
@@ -795,7 +791,6 @@ export function InventoryView() {
           itemType: editItemRow?.item_type || 'raw_material',
           uomCode: editItemRow?.uom_code || 'kg',
           allocationPolicy: editItemRow?.allocation_policy || 'FEFO',
-          densityGPerMl: editItemRow?.density_g_ml ? Number(editItemRow.density_g_ml) : '',
           purchasePrice: editItemRow ? Number(editItemRow.purchase_price || 0) : 0,
           avgCost: editItemRow ? Number(editItemRow.avg_cost || 0) : 0,
           salePrice: editItemRow ? Number(editItemRow.sale_price || 0) : 0,
@@ -833,7 +828,6 @@ export function InventoryView() {
             key: 'allocationPolicy', label: 'سياسة الصرف', type: 'select',
             options: [{ value: 'FEFO', label: 'FEFO' }, { value: 'FIFO', label: 'FIFO' }],
           },
-          { key: 'densityGPerMl', label: 'الكثافة (g/ml)', type: 'number', step: '0.001' },
           { key: 'purchasePrice', label: 'سعر الشراء', type: 'number' },
           { key: 'avgCost', label: 'متوسط التكلفة', type: 'number' },
           { key: 'salePrice', label: 'سعر البيع', type: 'number' },
