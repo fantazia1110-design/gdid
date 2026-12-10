@@ -5251,9 +5251,13 @@ export function FormulationsView() {
                     </span>
                   </div>
 
-                  <div className="formula-recipe-guide">
-                    <Icon3D name="toast_info" size="xs" glow={false} />
-                    <div>
+                  <details className="formula-recipe-help">
+                    <summary>
+                      <Icon3D name="toast_info" size="xs" glow={false} />
+                      <span className="formula-help-show">{isAr ? 'إظهار الإرشادات' : 'Show instructions'}</span>
+                      <span className="formula-help-hide">{isAr ? 'إخفاء الإرشادات' : 'Hide instructions'}</span>
+                    </summary>
+                    <div className="formula-recipe-guide">
                       <strong>{isAr ? 'كيف تعدّل الوصفات؟' : 'How to edit recipes'}</strong>
                       <ol>
                         <li>{isAr ? 'اضبط مكونات الوصفة الأساسية ليكون مجموعها 100%.' : 'Set the base recipe ingredients to a total of 100%.'}</li>
@@ -5262,7 +5266,7 @@ export function FormulationsView() {
                       </ol>
                       <p>{isAr ? 'تُحفظ التغييرات عند الضغط على زر الحفظ أسفل النافذة.' : 'Changes are saved using the save button at the bottom of this window.'}</p>
                     </div>
-                  </div>
+                  </details>
 
                   {/* 3-Tier Interactive Selector Tabs */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -5324,7 +5328,7 @@ export function FormulationsView() {
                     })}
                   </div>
                   <p className="formula-recipe-selection" aria-live="polite">
-                    {isAr ? 'المعروض الآن: ' : 'Showing: '}{isAr ? FORMULATION_QUALITY_TIERS[activeTabTier].labelAr : FORMULATION_QUALITY_TIERS[activeTabTier].labelEn}
+                    {isAr ? 'الجودة المختارة: ' : 'Selected tier: '}{isAr ? FORMULATION_QUALITY_TIERS[activeTabTier].labelAr : FORMULATION_QUALITY_TIERS[activeTabTier].labelEn}
                   </p>
                 </div>
 
@@ -5415,9 +5419,11 @@ export function FormulationsView() {
                       >
                         <div className="sm:col-span-3">
                           <label className="block text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-secondary)' }}>
-                            {isAr ? 'كثافة هذه الجودة (اختياري)' : 'Tier Density (optional)'}
+                            {isAr ? 'الكثافة (اختياري)' : 'Density (optional)'}
                           </label>
+                          <p className="formula-tier-field-hint">{isAr ? 'إذا كانت مختلفة لهذه الجودة، أدخلها هنا (g/ml).' : 'Enter this tier’s density if different (g/ml).'}</p>
                           <input
+                            aria-label={isAr ? 'كثافة الجودة (g/ml)' : 'Tier density (g/ml)'}
                             type="number"
                             step="0.001"
                             min="0.1"
@@ -5434,9 +5440,11 @@ export function FormulationsView() {
                         </div>
                         <div className="sm:col-span-5">
                           <label className="block text-[10.5px] font-bold mb-1" style={{ color: 'var(--text-secondary)' }}>
-                            {isAr ? 'ملاحظة فنية لهذه الجودة (اختياري)' : 'Tier Technical Note (optional)'}
+                            {isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'}
                           </label>
+                          <p className="formula-tier-field-hint">{isAr ? 'أي معلومة تريد تذكرها عن هذه الوصفة.' : 'Anything you want to remember about this recipe.'}</p>
                           <input
+                            aria-label={isAr ? 'ملاحظة الجودة' : 'Tier note'}
                             value={activeCustomDraft.notes}
                             onChange={(e) =>
                               setTierVariantDrafts((prev) => ({
@@ -5451,33 +5459,35 @@ export function FormulationsView() {
                         <div className="sm:col-span-4 flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              if (!window.confirm(isAr ? 'سيستبدل الاقتراح مكونات هذه الجودة ونسبها وكثافتها الحالية. هل تريد المتابعة؟' : 'This replaces this tier’s current ingredients, percentages and density with a suggestion. Continue?')) return;
                               setTierVariantDrafts((prev) => ({
                                 ...prev,
                                 [activeTabTier]: {
                                   ...buildSuggestedDraftForTier(activeTabTier),
                                   notes: activeCustomDraft.notes,
                                 },
-                              }))
-                            }
+                              }));
+                            }}
                             className="bravo-btn bravo-btn-ghost rounded-lg border px-2.5 py-1.5 text-[10.5px] font-bold cursor-pointer"
                             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
                           >
-                            {isAr ? 'إعادة الاقتراح التلقائي' : 'Re-suggest'}
+                            {isAr ? 'استبدال باقتراح جديد' : 'Replace with suggestion'}
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              if (!window.confirm(isAr ? 'سيتم حذف وصفة هذه الجودة المخصّصة والعودة للتقدير التلقائي عند الحفظ. هل تريد المتابعة؟' : 'This removes this tier’s custom recipe and returns it to an automatic estimate when saved. Continue?')) return;
                               setTierVariantDrafts((prev) => {
                                 const next = { ...prev };
                                 delete next[activeTabTier];
                                 return next;
-                              })
-                            }
+                              });
+                            }}
                             className="bravo-btn bravo-btn-ghost rounded-lg border px-2.5 py-1.5 text-[10.5px] font-bold cursor-pointer"
                             style={{ borderColor: 'rgba(225,29,72,0.35)', color: '#e11d48' }}
                           >
-                            {isAr ? 'إلغاء التخصيص (تلقائي)' : 'Revert to Auto'}
+                            {isAr ? 'العودة للتقدير التلقائي' : 'Return to automatic estimate'}
                           </button>
                         </div>
                       </div>

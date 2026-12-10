@@ -5374,19 +5374,14 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 }
 @media (prefers-reduced-motion: reduce) { .formula-editor-jump-button { transition: none; } }
 
-.formula-recipe-guide {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.85rem;
-  border: 1px solid var(--formula-editor-border);
-  border-inline-start: 4px solid #0d9488;
-  border-radius: 13px;
-  background: var(--formula-editor-surface);
-  color: var(--text-secondary);
-  line-height: 1.65;
-}
-.formula-recipe-guide > svg { flex: none; }
+ .formula-recipe-help { border: 1px solid var(--formula-editor-border); border-radius: 13px; background: var(--formula-editor-surface); }
+.formula-recipe-help summary { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.7rem 0.85rem; color: var(--text-primary); font-weight: 800; cursor: pointer; list-style: none; }
+.formula-recipe-help summary::-webkit-details-marker { display: none; }
+.formula-recipe-help summary:focus-visible { outline: 2px solid #0d9488; outline-offset: -2px; border-radius: 10px; }
+.formula-recipe-help .formula-help-hide, .formula-recipe-help[open] .formula-help-show { display: none; }
+.formula-recipe-help[open] .formula-help-hide { display: inline; }
+.formula-recipe-guide { padding: 0 0.85rem 0.8rem; color: var(--text-secondary); line-height: 1.65; }
+.formula-tier-field-hint { color: var(--text-secondary); font-size: 0.675rem; line-height: 1.5; margin-bottom: 0.3rem; }
 .formula-recipe-guide strong { color: var(--text-primary); }
 .formula-recipe-guide ol { list-style: decimal; padding-inline-start: 1.3rem; margin: 0.3rem 0; }
 .formula-recipe-guide p { color: var(--text-primary); font-weight: 800; }
