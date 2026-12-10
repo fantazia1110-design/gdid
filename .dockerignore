@@ -1,0 +1,17 @@
+node_modules
+.git
+.gitignore
+apps/web/.next
+data
+*.sqlite*
+*.db
+*.enc
+.env
+.env.*
+!.env.example
+apps/desktop/release
+apps/desktop/dist
+apps/mobile/android/app/build
+apps/mobile/ios/App/build
+coverage
+tmp

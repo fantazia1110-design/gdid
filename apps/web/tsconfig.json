@@ -1,0 +1,28 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "es2022"],
+    "allowJs": true,
+    "incremental": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "plugins": [{ "name": "next" }],
+    "paths": {
+      "@/*": ["./apps/web/src/*"],
+      "@bravo/core": ["./packages/core/src/index.ts"],
+      "@bravo/core/*": ["./packages/core/src/*"],
+      "@bravo/db": ["./packages/db/src/index.ts"],
+      "@bravo/db/*": ["./packages/db/src/*"],
+      "@bravo/services": ["./packages/services/src/index.ts"],
+      "@bravo/services/*": ["./packages/services/src/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}

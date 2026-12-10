@@ -1,0 +1,50 @@
+appId: com.bravoerp.industrial2027
+productName: BRAVO ERP 2027
+copyright: Copyright © 2027 BRAVO Industrial Systems
+artifactName: BRAVO-ERP-${version}-Setup-${arch}.${ext}
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**/*
+  - package.json
+
+extraResources:
+  - from: ../web/.next/standalone
+    to: web-server
+    filter:
+      - "**/*"
+  - from: ../web/public
+    to: web-server/apps/web/public
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  verifyUpdateCodeSignature: true
+  requestedExecutionLevel: asInvoker
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: BRAVO ERP 2027
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  language: 1025
+  installerLanguages:
+    - ar_SA
+    - en_US
+    - fr_FR
+
+publish:
+  provider: generic
+  url: https://updates.bravo-erp.example/windows/stable
+  useMultipleRangeRequest: true

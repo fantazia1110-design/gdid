@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUncheckedIndexedAccess": false,
+    "baseUrl": ".",
+    "paths": {
+      "@bravo/core": ["packages/core/src/index.ts"],
+      "@bravo/core/*": ["packages/core/src/*"],
+      "@bravo/db": ["packages/db/src/index.ts"],
+      "@bravo/db/*": ["packages/db/src/*"],
+      "@bravo/services": ["packages/services/src/index.ts"],
+      "@bravo/services/*": ["packages/services/src/*"]
+    }
+  }
+}
