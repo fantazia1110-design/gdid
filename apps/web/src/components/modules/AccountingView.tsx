@@ -160,6 +160,7 @@ export function AccountingView() {
           <>
             <SegmentedTabs
               layoutId="acct-mode"
+              ariaLabel={locale === 'ar' ? 'وضع عرض المحاسبة' : locale === 'fr' ? 'Mode comptable' : 'Accounting display mode'}
               size="sm"
               value={mode}
               onChange={(v) => setMode(v as 'simplified' | 'full')}
@@ -171,7 +172,7 @@ export function AccountingView() {
             <button
               type="button"
               onClick={() => void downloadExport('accounting', 'xlsx')}
-              className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs"
+              className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs"
             >
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
@@ -206,7 +207,7 @@ export function AccountingView() {
                   )
                 );
               }}
-              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1"
+              className="bravo-btn bravo-btn-ghost rounded-xl px-3 py-2 text-xs font-bold inline-flex items-center gap-1"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               <Icon3D name="printer" className="h-4 w-4" /> طباعة / PDF
@@ -244,23 +245,7 @@ export function AccountingView() {
         </form>
       )}
 
-      <SegmentedTabs
-        layoutId="acct-tabs"
-        value={tab}
-        onChange={(v) => setTab(v as typeof tab)}
-        options={[
-          { id: 'journals', label: 'دفتر اليومية' },
-          { id: 'coa', label: 'دليل الحسابات' },
-          { id: 'trial', label: 'ميزان المراجعة' },
-          { id: 'pnl', label: 'الأرباح والخسائر (P&L)' },
-          { id: 'bs', label: 'الميزانية العمومية' },
-          { id: 'cf', label: 'التدفقات النقدية' },
-          { id: 'periods', label: 'مراكز التكلفة والفترات' },
-        ]}
-      />
-
       {data && tab === 'journals' && (
-        <div className="space-y-3">
           <div className="bravo-filter-bar flex flex-wrap items-center justify-between gap-2.5">
             <div className="relative flex items-center gap-2 min-w-[240px] max-w-md flex-1">
               <Icon3D name="search" size="sm" glow={false} className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -282,6 +267,27 @@ export function AccountingView() {
               )}
             </div>
           </div>
+      )}
+
+      <SegmentedTabs
+        layoutId="acct-tabs"
+        ariaLabel={locale === 'ar' ? 'أقسام المحاسبة والمالية' : locale === 'fr' ? 'Sections de comptabilité' : 'Accounting sections'}
+        value={tab}
+        onChange={(v) => setTab(v as typeof tab)}
+        options={[
+          { id: 'journals', label: 'دفتر اليومية' },
+          { id: 'coa', label: 'دليل الحسابات' },
+          { id: 'trial', label: 'ميزان المراجعة' },
+          { id: 'pnl', label: 'الأرباح والخسائر (P&L)' },
+          { id: 'bs', label: 'الميزانية العمومية' },
+          { id: 'cf', label: 'التدفقات النقدية' },
+          { id: 'periods', label: 'مراكز التكلفة والفترات' },
+        ]}
+      />
+
+      {data && tab === 'journals' && (
+        <div className="space-y-3">
+
           {(data.journals || []).map((j) => (
             <div key={j.id} className="bravo-card p-4 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -358,9 +364,11 @@ export function AccountingView() {
       )}
 
       {data && tab === 'coa' && (
-        <DataTable
-          rows={data.accounts || []}
-          columns={[
+      <DataTable
+        rows={data.accounts || []}
+        enablePrint={false}
+        enableExcel={false}
+        columns={[
             { key: 'code', header: 'رقم الحساب', render: (r) => <span className="font-num font-bold">{r.code}</span> },
             { key: 'name', header: 'اسم الحساب', render: (r) => <span className={r.is_group ? 'font-extrabold text-amber-300' : 'ps-3'}>{r.name_ar}</span> },
             {
@@ -776,13 +784,7 @@ export function AccountingView() {
                         <button
                           type="button"
                           onClick={() => void togglePeriod(p.id, p.status === 'open')}
-                          className="bravo-btn rounded-lg px-2.5 py-1 text-[11px] font-extrabold text-white border border-white/20 inline-flex items-center gap-1 hover:brightness-110"
-                          style={{
-                            background:
-                              p.status === 'open'
-                                ? 'linear-gradient(135deg, #d97706, #b45309)'
-                                : 'linear-gradient(135deg, #059669, #047857)',
-                          }}
+                          className={`bravo-btn ${p.status === 'open' ? 'bravo-btn-warning' : 'bravo-btn-success'} rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1`}
                         >
                           {p.status === 'open' ? (
                             <><Icon3D name="lock" className="h-3.5 w-3.5" glow={false} /> إقفال</>
@@ -870,8 +872,7 @@ export function AccountingView() {
                           type="button"
                           disabled={jForm.lines.length <= 2}
                           onClick={() => jForm.lines.length > 2 && setJForm({ ...jForm, lines: jForm.lines.filter((_, idx) => idx !== i) })}
-                          className="bravo-btn inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-white text-[10.5px] font-extrabold border whitespace-nowrap disabled:opacity-40"
-                          style={{ background: 'linear-gradient(135deg, #e11d48, #9f1239)', borderColor: '#881337', color: '#ffffff' }}
+                          className="bravo-btn bravo-btn-danger inline-flex h-7 px-2 gap-1 items-center justify-center rounded-lg text-[10.5px] font-extrabold whitespace-nowrap disabled:opacity-40"
                         >
                           حذف
                         </button>

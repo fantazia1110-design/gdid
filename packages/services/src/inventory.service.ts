@@ -105,7 +105,7 @@ export async function listInventory(
     conn.queryRaw<{
       id: string; code: string; barcode: string; name_ar: string; name_en: string;
       item_type: string; department: string; category_code: string; uom_code: string;
-      density_g_ml: string | null; allocation_policy: string; purchase_price: string;
+      allocation_policy: string; purchase_price: string;
       avg_cost: string; sale_price: string; min_stock: string; max_stock: string;
       default_warehouse_id: string | null; rack_location: string; image_url: string;
       images_json: string; last_movement_at: string | null; version: number;
@@ -264,11 +264,6 @@ export async function createItem(
     whId = whs[0]?.id;
   }
 
-  const density =
-    input.densityGPerMl !== undefined && input.densityGPerMl !== null && String(input.densityGPerMl).trim() !== ''
-      ? toDec(input.densityGPerMl).toFixed(6)
-      : null;
-
   const id = generateUuid();
   const code = input.code.trim().toUpperCase();
   const buy = roundMoney(input.purchasePrice, 4);
@@ -284,12 +279,12 @@ export async function createItem(
           : '');
 
   await conn.queryRaw(
-    `INSERT INTO public.items (id, code, barcode, name_ar, name_en, item_type, department, category_code, uom_code, density_g_ml, allocation_policy, purchase_price, avg_cost, sale_price, min_stock, max_stock, default_warehouse_id, rack_location, image_url, last_movement_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14,$15,$16,$17,$18,NOW())`,
+    `INSERT INTO public.items (id, code, barcode, name_ar, name_en, item_type, department, category_code, uom_code, allocation_policy, purchase_price, avg_cost, sale_price, min_stock, max_stock, default_warehouse_id, rack_location, image_url, last_movement_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13,$14,$15,$16,$17,NOW())`,
     [
       id, code, input.barcode || `622${Date.now().toString().slice(-10)}`,
       input.nameAr, input.nameEn, input.itemType, input.department, input.categoryCode,
-      input.uomCode, density, input.allocationPolicy, buy, sell,
+      input.uomCode, input.allocationPolicy, buy, sell,
       roundQty(input.minStock, 4), roundQty(input.maxStock, 4), whId ?? null, input.rackLocation, defaultImg,
     ]
   );
@@ -688,7 +683,6 @@ export async function updateItem(
     itemType?: string;
     categoryCode?: string;
     uomCode?: string;
-    densityGPerMl?: string | number | null;
     allocationPolicy?: string;
     purchasePrice?: string | number;
     avgCost?: string | number;
@@ -716,25 +710,15 @@ export async function updateItem(
     if (dup.length > 0) throw new DomainError('DUPLICATE_CODE', `Item code '${nextCode}' already exists.`, 409);
   }
 
-  let nextDensity: string | null = ex.density_g_ml ? String(ex.density_g_ml) : null;
-  if (input.densityGPerMl !== undefined) {
-    nextDensity =
-      input.densityGPerMl === null || String(input.densityGPerMl).trim() === ''
-        ? null
-        : toDec(input.densityGPerMl).gt(0)
-          ? toDec(input.densityGPerMl).toFixed(6)
-          : null;
-  }
-
   await conn.queryRaw(
     `UPDATE public.items
      SET code = $1, barcode = $2, name_ar = $3, name_en = $4, item_type = $5,
-         category_code = $6, uom_code = $7, density_g_ml = $8, allocation_policy = $9,
-         purchase_price = $10, avg_cost = $11, sale_price = $12,
-         min_stock = $13, max_stock = $14, default_warehouse_id = $15,
-         rack_location = $16, image_url = $17, is_active = $18,
+         category_code = $6, uom_code = $7, allocation_policy = $8,
+         purchase_price = $9, avg_cost = $10, sale_price = $11,
+         min_stock = $12, max_stock = $13, default_warehouse_id = $14,
+         rack_location = $15, image_url = $16, is_active = $17,
          version = version + 1, updated_at = NOW()
-     WHERE id = $19`,
+     WHERE id = $18`,
     [
       nextCode,
       input.barcode !== undefined ? input.barcode.trim() : ex.barcode,
@@ -743,7 +727,6 @@ export async function updateItem(
       input.itemType?.trim() || ex.item_type,
       input.categoryCode !== undefined ? input.categoryCode.trim() : ex.category_code,
       input.uomCode?.trim() || ex.uom_code,
-      nextDensity,
       input.allocationPolicy?.trim() || ex.allocation_policy,
       input.purchasePrice !== undefined ? roundMoney(input.purchasePrice, 4) : ex.purchase_price,
       input.avgCost !== undefined ? roundMoney(input.avgCost, 4) : (input.purchasePrice !== undefined ? roundMoney(input.purchasePrice, 4) : ex.avg_cost),

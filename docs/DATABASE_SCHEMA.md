@@ -68,22 +68,22 @@ erDiagram
 - `user_sessions`: الجلسات النشطة المرتبطة بالجهاز (`token_hash`, `device_id`, `expires_at`, `revoked_at`)
 
 ### ب. الوحدات والعملات والأقسام الصناعية
-- `units_of_measure`: `code (UNIQUE)`, `name_ar`, `name_en`, `name_fr`, `dimension (mass|volume|count|length|area)`, `factor_to_base NUMERIC(18,8)`, `is_custom`
+- `units_of_measure`: `code (UNIQUE)`, `name_ar`, `name_en`, `name_fr`, `dimension (mass|volume|count|length|area)`, `factor_to_base NUMERIC(18,8)`, `net_weight_g`, `net_volume_ml`, `units_per_pack`, `inner_unit_code`, `is_custom`. يرفض محرك الوحدات التحويل المباشر بين الكتلة والحجم؛ علاقات العبوات لا تُستخدم إلا عند تحديد صافي الوزن أو الحجم صراحةً.
 - `currencies`: `code (UNIQUE)`, `symbol`, `name_ar`, `name_en`, `rate_to_base NUMERIC(18,6)`, `is_base`, `updated_at`
 - `exchange_rate_history`: السجل التاريخي لأسعار الصرف (`currency_code`, `rate NUMERIC(18,6)`, `source`, `recorded_at`)
 - `categories`: الأقسام الصناعية الرئيسية (`detergents`, `cosmetics`, `perfumes`) + التصنيفات الفرعية القابلة للإضافة
 
 ### ج. المواد الخام والمخزون والتشغيلات
 - `warehouses`: المستودعات (`code`, `name`, `location`, `manager_name`, `is_active`)
-- `items`: المواد الخام، الزيوت، العطور، الكيماويات، العبوات، البرطمانات، الزجاجات، الجراكن، الأغطية، الاستيكرات، الكراتين، مستلزمات الإنتاج، المنتجات النهائية (`item_type`, `department`, `category_id`, `barcode`, `uom_code`, `density_g_ml NUMERIC(12,6)`, `allocation_policy (FIFO|FEFO)`, `purchase_price NUMERIC(18,4)`, `avg_cost NUMERIC(18,4)`, `sale_price NUMERIC(18,4)`, `min_stock NUMERIC(18,4)`, `max_stock NUMERIC(18,4)`, `default_warehouse_id`, `rack_location`, `image_url`, `images_json`, `version INT`)
+- `items`: المواد الخام، الزيوت، العطور، الكيماويات، العبوات، البرطمانات، الزجاجات، الجراكن، الأغطية، الاستيكرات، الكراتين، مستلزمات الإنتاج، المنتجات النهائية (`item_type`, `department`, `category_code`, `barcode`, `uom_code`, `allocation_policy (FIFO|FEFO)`, `purchase_price NUMERIC(18,4)`, `avg_cost NUMERIC(18,4)`, `sale_price NUMERIC(18,4)`, `min_stock NUMERIC(18,4)`, `max_stock NUMERIC(18,4)`, `default_warehouse_id`, `rack_location`, `image_url`, `images_json`, `version INT`)
 - `stock_batches`: التشغيلات/الدفعات (`item_id`, `warehouse_id`, `lot_number`, `received_date`, `expiry_date`, `qty_on_hand NUMERIC(18,4)`, `qty_reserved NUMERIC(18,4)`, `unit_cost NUMERIC(18,4)`, `status (available|quarantined|depleted|expired)`, `version INT`)
 - `stock_movements`: دفتر حركات المخزون غير القابل للتعديل (`movement_type`, `item_id`, `batch_id`, `warehouse_id`, `qty NUMERIC(18,4)`, `unit_cost NUMERIC(18,4)`, `total_cost NUMERIC(18,4)`, `doc_type`, `doc_id`, `notes`, `created_by`, `operation_id (UNIQUE)`)
 - `stock_reservations`: حجوزات أوامر التصنيع (`mo_id`, `item_id`, `batch_id`, `warehouse_id`, `qty_reserved NUMERIC(18,4)`, `qty_issued NUMERIC(18,4)`, `status (active|issued|released)`)
 
 ### د. التركيبات والتكاليف (Formulations & Costing)
-- `formulations`: رأس التركيبة (`code (UNIQUE)`, `name_ar`, `name_en`, `department`, `subcategory`, `description`, `image_url`, `base_batch_size_kg NUMERIC(18,4)`, `density_g_ml NUMERIC(12,6)`, `current_version INT`, `status`, `safety_precautions`, `equipment_required`, `final_specs`, `qc_tests_json`, `notes`)
-- `formulation_versions`: سجل الإصدارات (`formulation_id`, `version_no`, `change_summary`, `status (draft|approved|archived)`, `total_pct NUMERIC(10,4)`, `cost_per_kg NUMERIC(18,4)`, `cost_per_liter NUMERIC(18,4)`, `approved_by`, `approved_at`)
-- `formulation_ingredients`: مكونات كل إصدار (`version_id`, `item_id`, `addition_order`, `phase`, `percentage NUMERIC(10,4)`, `qty_grams NUMERIC(18,4)`, `uom_code`, `density_g_ml NUMERIC(12,6)`, `unit_cost_snapshot NUMERIC(18,4)`, `notes`)
+- `formulations`: رأس التركيبة (`code (UNIQUE)`, `name_ar`, `name_en`, `department`, `subcategory`, `description`, `image_url`, `base_batch_size_kg NUMERIC(18,4)`, `current_version INT`, `status`, `safety_precautions`, `equipment_required`, `final_specs`, `qc_tests_json`, `notes`)
+- `formulation_versions`: سجل الإصدارات (`formulation_id`, `version_no`, `change_summary`, `status (draft|approved|archived)`, `total_pct NUMERIC(10,4)`, `cost_per_kg NUMERIC(18,4)`, `approved_by`, `approved_at`)
+- `formulation_ingredients`: مكونات كل إصدار (`version_id`, `item_id`, `addition_order`, `phase`, `percentage NUMERIC(10,4)`, `qty_grams NUMERIC(18,4)`, `unit_cost_snapshot NUMERIC(18,4)`, `notes`)
 - `formulation_steps`: خطوات التحضير (`version_id`, `step_no`, `title`, `instruction`, `stirring_minutes`, `stirring_rpm`, `temperature_c`, `equipment`)
 - `costing_scenarios`: سيناريوهات حاسبة التكاليف للمقارنة (`name`, `formulation_id`, `input_json`, `result_json`, `created_by`)
 

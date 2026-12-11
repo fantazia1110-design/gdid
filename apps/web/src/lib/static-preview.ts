@@ -144,6 +144,41 @@ function writePreviewCentralPatch(patch: PreviewCentralPatch) {
   }
 }
 
+const REMOVED_PHYSICAL_DENSITY_KEYS = new Set([
+  'density_g_ml',
+  'densityGPerMl',
+  'live_density',
+  'formulaDensityGPerMl',
+  'cost_per_liter',
+  'costPerLiter',
+  'targetVolumeLiters',
+  'qtyMl',
+  'qtyLiters',
+  'usedDensity',
+  'requireDensityForConversion',
+]);
+
+function stripRemovedPhysicalDensity<T>(val: T): T {
+  if (Array.isArray(val)) {
+    return val
+      .filter((item) => !(item && typeof item === 'object' && (item as Record<string, unknown>).engine === 'currency_units' && (item as Record<string, unknown>).key === 'requireDensityForConversion'))
+      .map((item) => stripRemovedPhysicalDensity(item)) as unknown as T;
+  }
+  if (val && typeof val === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(val as Record<string, unknown>)) {
+      if (
+        !REMOVED_PHYSICAL_DENSITY_KEYS.has(key) &&
+        !key.endsWith('.requireDensityForConversion')
+      ) {
+        out[key] = stripRemovedPhysicalDensity(value);
+      }
+    }
+    return out as T;
+  }
+  return val;
+}
+
 function prefixImageFields<T>(val: T): T {
   if (!BASE_PATH || val == null) return val;
   if (typeof val === 'string') {
@@ -171,7 +206,7 @@ async function loadSnapshot(): Promise<PreviewSnapshot> {
         return r.json() as Promise<PreviewSnapshot>;
       })
       .then((raw) => {
-        snapshotCache = prefixImageFields(raw);
+        snapshotCache = prefixImageFields(stripRemovedPhysicalDensity(raw));
         return snapshotCache;
       });
   }
@@ -226,20 +261,6 @@ function buildCsv(headers: string[], rows: (string | number)[][]): string {
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return '\uFEFF' + [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');
-}
-
-function convertSimpleUnit(value: number, fromUnit: string, toUnit: string, density?: number) {
-  const massToG: Record<string, number> = { mg: 0.001, g: 1, kg: 1000, ton: 1_000_000 };
-  const volToMl: Record<string, number> = { ml: 1, l: 1000 };
-  const f = fromUnit.toLowerCase();
-  const t = toUnit.toLowerCase();
-  if (f === t) return { value, usedDensity: false };
-  if (massToG[f] && massToG[t]) return { value: (value * massToG[f]) / massToG[t], usedDensity: false };
-  if (volToMl[f] && volToMl[t]) return { value: (value * volToMl[f]) / volToMl[t], usedDensity: false };
-  const d = density && density > 0 ? density : 1;
-  if (massToG[f] && volToMl[t]) return { value: (value * massToG[f]) / d / volToMl[t], usedDensity: true };
-  if (volToMl[f] && massToG[t]) return { value: (value * volToMl[f] * d) / massToG[t], usedDensity: true };
-  return { value, usedDensity: false };
 }
 
 async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): Promise<Response> {
@@ -1054,64 +1075,51 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
         );
       }
       const qScale = Number(u.searchParams.get('scaleKg'));
-      const baseScaled = detail.scaled as {
-        targetWeightKg: string;
-        formulaDensityGPerMl: string | null;
-        totalPercentage: string;
-        costPerKg: string;
-        costPerLiter: string | null;
-        ingredients: Array<{
-          itemId: string;
-          itemCode: string;
-          itemName: string;
-          additionOrder: number;
-          phase: string;
-          percentage: string;
-          densityGPerMl: string | null;
-          unitCostPerKg: string;
-        }>;
-      } | undefined;
-      if (baseScaled && Number.isFinite(qScale) && qScale > 0) {
+      const rawScaled = detail.scaled as Record<string, unknown> | undefined;
+      if (rawScaled && Number.isFinite(qScale) && qScale > 0) {
+        const baseScaled = stripRemovedPhysicalDensity(rawScaled) as {
+          targetWeightKg: string;
+          totalPercentage: string;
+          costPerKg: string;
+          ingredients: Array<{
+            itemId: string;
+            itemCode: string;
+            itemName: string;
+            additionOrder: number;
+            phase: string;
+            percentage: string;
+            unitCostPerKg: string;
+          }>;
+        };
         const targetKg = qScale;
         const targetGrams = targetKg * 1000;
-        const fDensity = baseScaled.formulaDensityGPerMl ? Number(baseScaled.formulaDensityGPerMl) : null;
-        const targetLiters = fDensity && fDensity > 0 ? targetKg / fDensity : null;
         let totalCost = 0;
         const scaledIngs = baseScaled.ingredients.map((ing) => {
           const pct = Number(ing.percentage);
           const qtyKg = (targetKg * pct) / 100;
           const qtyGrams = qtyKg * 1000;
-          const d = ing.densityGPerMl ? Number(ing.densityGPerMl) : null;
-          const qtyMl = d && d > 0 ? qtyGrams / d : null;
-          const qtyLiters = qtyMl !== null ? qtyMl / 1000 : null;
           const lineCost = qtyKg * Number(ing.unitCostPerKg);
           totalCost += lineCost;
           return {
             ...ing,
             qtyGrams: qtyGrams.toFixed(4),
             qtyKg: qtyKg.toFixed(6),
-            qtyMl: qtyMl !== null ? qtyMl.toFixed(4) : null,
-            qtyLiters: qtyLiters !== null ? qtyLiters.toFixed(6) : null,
             lineCost: lineCost.toFixed(4),
           };
         });
-        const costPerKg = targetKg > 0 ? totalCost / targetKg : 0;
-        const costPerLiter = targetLiters && targetLiters > 0 ? totalCost / targetLiters : null;
         return jsonResp({
           ...detail,
           scaled: {
-            ...baseScaled,
             targetWeightKg: targetKg.toFixed(4),
             targetWeightGrams: targetGrams.toFixed(2),
-            targetVolumeLiters: targetLiters !== null ? targetLiters.toFixed(4) : null,
+            totalPercentage: baseScaled.totalPercentage,
             totalIngredientCost: totalCost.toFixed(4),
-            costPerKg: costPerKg.toFixed(4),
-            costPerLiter: costPerLiter !== null ? costPerLiter.toFixed(4) : null,
+            costPerKg: (totalCost / targetKg).toFixed(4),
             ingredients: scaledIngs,
           },
         });
       }
-      return jsonResp(detail);
+      return jsonResp(stripRemovedPhysicalDensity(detail));
     }
   }
   const mMatch = path.match(/^\/api\/v1\/manufacturing\/([^/]+)$/);
@@ -1155,12 +1163,11 @@ async function handleStaticPreviewFetch(inputUrl: string, init?: RequestInit): P
         String(body.value ?? '0'),
         String(body.fromUnit || 'g'),
         String(body.toUnit || 'ml'),
-        { densityGPerMl: body.densityGPerMl as string | number | null, customUnits }
+        { customUnits }
       );
       return jsonResp({
         formatted: res.formatted,
         value: res.value.toString(),
-        usedDensity: res.usedDensity,
       });
     } catch (err) {
       return jsonResp(

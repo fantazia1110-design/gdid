@@ -145,8 +145,7 @@ export function SyncCenterView() {
             <button
               type="button"
               onClick={() => openSettingsTab('network')}
-              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-              style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+              className="bravo-btn bravo-btn-primary rounded-xl px-3 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Icon3D name="globe" size="xs" glow={false} />
               <span>مركز الشبكة وQR وحزم التصدير</span>

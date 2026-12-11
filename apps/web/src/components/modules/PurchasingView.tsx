@@ -64,6 +64,12 @@ export function PurchasingView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantSwitchCounter]);
 
+  const allOrders = data?.orders || [];
+  const filteredOrders = allOrders.filter((r) => {
+    if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+    return matchesAnyField([r.po_no, r.supplier_name, r.warehouse_name_ar, r.status, r.currency_code, r.total], searchQuery);
+  });
+
   const createPo = async (e: React.FormEvent) => {
     e.preventDefault();
     const it = items.find((x) => x.id === poForm.itemId);
@@ -125,7 +131,7 @@ export function PurchasingView() {
         icon={<Icon3D name="purchasing" className="h-7 w-7" />}
         actions={
           <>
-            <button type="button" onClick={() => void downloadExport('purchasing', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
+            <button type="button" onClick={() => void downloadExport('purchasing', 'xlsx')} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setQuoteOpen(true)} className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold" style={{ borderColor: 'var(--border-subtle)' }}>+ عرض سعر مورد</button>
@@ -136,29 +142,7 @@ export function PurchasingView() {
         }
       />
 
-      <SegmentedTabs
-        layoutId="purchasing-main-tabs"
-        value={tab}
-        onChange={(v) => {
-          setTab(v as typeof tab);
-          setStatusFilter('all');
-        }}
-        options={[
-          { id: 'pos', label: 'أوامر الشراء', badge: data?.orders?.length ?? 0 },
-          { id: 'prs', label: 'طلبات الشراء', badge: data?.requests?.length ?? 0 },
-          { id: 'quotes', label: 'مقارنة العروض', badge: data?.quotes?.length ?? 0 },
-          { id: 'history', label: 'تاريخ أسعار الخامات', badge: data?.priceHistory?.length ?? 0 },
-        ]}
-      />
-
-      {tab === 'pos' && data && (() => {
-        const allOrders = data.orders || [];
-        const filteredOrders = allOrders.filter((r) => {
-          if (statusFilter !== 'all' && r.status !== statusFilter) return false;
-          return matchesAnyField([r.po_no, r.supplier_name, r.warehouse_name_ar, r.status, r.currency_code, r.total], searchQuery);
-        });
-        return (
-        <div className="space-y-3">
+      {tab === 'pos' && data && (
         <SectionFilterBar
           query={searchQuery}
           onQueryChange={setSearchQuery}
@@ -184,9 +168,30 @@ export function PurchasingView() {
             },
           ]}
         />
+      )}
+
+      <SegmentedTabs
+        layoutId="purchasing-main-tabs"
+        ariaLabel="تبويبات المشتريات"
+        value={tab}
+        onChange={(v) => {
+          setTab(v as typeof tab);
+          setStatusFilter('all');
+        }}
+        options={[
+          { id: 'pos', label: 'أوامر الشراء', badge: data?.orders?.length ?? 0 },
+          { id: 'prs', label: 'طلبات الشراء', badge: data?.requests?.length ?? 0 },
+          { id: 'quotes', label: 'مقارنة العروض', badge: data?.quotes?.length ?? 0 },
+          { id: 'history', label: 'تاريخ أسعار الخامات', badge: data?.priceHistory?.length ?? 0 },
+        ]}
+      />
+
+      {tab === 'pos' && data && (
+        <div className="space-y-3">
         <DataTable
           rows={filteredOrders}
           searchable={false}
+          enableExcel={false}
           columns={[
             { key: 'no', header: 'رقم PO', render: (r) => <span className="font-num font-bold">{r.po_no}</span> },
             { key: 'sup', header: 'المورد / المستودع', render: (r) => <div><div className="font-bold">{r.supplier_name}</div><div className="text-[10px] opacity-60">{r.warehouse_name_ar}</div></div> },
@@ -219,7 +224,7 @@ export function PurchasingView() {
                     <Icon3D name="printer" size="xs" glow={false} /> طباعة
                   </button>
                   {r.status !== 'received' ? (
-                    <button type="button" onClick={() => void receivePo(r.id)} className="bravo-btn rounded-lg bg-emerald-600 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
+                    <button type="button" onClick={() => void receivePo(r.id)} className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1">
                       <Icon3D name="package_check" className="h-3.5 w-3.5" glow={false} /> استلام
                     </button>
                   ) : <span className="text-[10.5px] text-emerald-400 font-bold">مستلم ✓</span>}
@@ -234,12 +239,12 @@ export function PurchasingView() {
           ]}
         />
         </div>
-        );
-      })()}
+      )}
 
       {tab === 'prs' && data && (
         <DataTable
           rows={data.requests || []}
+          enableExcel={false}
           columns={[
             { key: 'no', header: 'رقم الطلب', render: (r) => <span className="font-num font-bold">{r.request_no}</span> },
             { key: 'lines', header: 'الأصناف المطلوبة', render: (r) => <div className="space-y-0.5 text-[11px]">{(r.items || []).map((l, i) => <div key={i}>{l.itemName || l.item_name_ar}: <strong className="font-num">{fmtNum(l.qty, 2)}</strong></div>)}</div> },
@@ -262,6 +267,7 @@ export function PurchasingView() {
       {tab === 'quotes' && data && (
         <DataTable
           rows={data.quotes || []}
+          enableExcel={false}
           columns={[
             { key: 'no', header: 'رقم العرض', render: (r) => <span className="font-num font-bold">{r.quote_no}</span> },
             { key: 'sup', header: 'المورد', render: (r) => <span className="font-bold">{r.supplier_name}</span> },
@@ -286,6 +292,7 @@ export function PurchasingView() {
       {tab === 'history' && data && (
         <DataTable
           rows={data.priceHistory || []}
+          enableExcel={false}
           columns={[
             { key: 'it', header: 'الصنف', render: (r) => <div><div className="font-bold">{r.item_name_ar}</div><div className="font-num text-[10px] opacity-60">{r.item_code}</div></div> },
             { key: 'sup', header: 'المورد', render: (r) => r.supplier_name },

@@ -216,7 +216,7 @@ export function SalesView() {
         icon={<Icon3D name="sales" className="h-7 w-7" />}
         actions={
           <>
-            <button type="button" onClick={() => void downloadExport('sales', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
+            <button type="button" onClick={() => void downloadExport('sales', 'xlsx')} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setCreateOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -226,38 +226,43 @@ export function SalesView() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-2.5">
+        <div className="bravo-filter-bar flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 min-w-[210px] max-w-sm flex-1">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="بحث برقم الفاتورة أو العميل..."
+              className="bravo-input w-full px-3 py-1.5 text-xs"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                className="bravo-btn bravo-btn-ghost rounded-xl border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                مسح
+              </button>
+            )}
+          </div>
+        </div>
         <SegmentedTabs
           layoutId="sales-type-tabs"
+          ariaLabel="نوع مستند المبيعات"
           size="sm"
           value={typeFilter}
           onChange={(v) => { setTypeFilter(v); setPage(1); }}
           options={Object.entries(INV_TYPE_LABELS).map(([k, label]) => ({ id: k, label }))}
         />
-        <div className="flex items-center gap-2 min-w-[210px] max-w-xs flex-1">
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="بحث برقم الفاتورة أو العميل..."
-            className="bravo-input w-full px-3 py-1.5 text-xs"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => setSearchInput('')}
-              className="bravo-btn rounded-xl border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap"
-              style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-            >
-              مسح
-            </button>
-          )}
-        </div>
       </div>
 
       <DataTable
         rows={rows}
+        searchable={false}
         enablePrint
+        enableExcel={false}
         exportTitle="المبيعات والفواتير"
         columns={[
           { key: 'no', header: 'الرقم', render: (r) => <span className="font-num font-bold">{r.invoice_no}</span> },
@@ -298,8 +303,7 @@ export function SalesView() {
                       type="button"
                       onClick={() => void collect(r)}
                       title="تحصيل"
-                      className="bravo-btn inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-extrabold text-white whitespace-nowrap hover:brightness-110"
-                      style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }}
+                      className="bravo-btn bravo-btn-primary inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[10.5px] font-extrabold whitespace-nowrap"
                     >
                       <Icon3D name="cash" className="h-3.5 w-3.5" glow={false} />
                       <span>تحصيل</span>
@@ -310,8 +314,7 @@ export function SalesView() {
                       type="button"
                       onClick={() => void returnInv(r)}
                       title="مرتجع"
-                      className="bravo-btn inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-extrabold text-white whitespace-nowrap hover:brightness-110"
-                      style={{ background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', borderColor: '#92400e', color: '#ffffff' }}
+                      className="bravo-btn bravo-btn-warning inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[10.5px] font-extrabold whitespace-nowrap"
                     >
                       <Icon3D name="reset" size="xs" glow={false} />
                       <span>مرتجع</span>

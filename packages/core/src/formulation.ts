@@ -1,5 +1,4 @@
 import { add, div, mul, sub, toDec, roundMoney, roundPct, roundQty, eqDec } from './math';
-import { convertUnit } from './units';
 
 export interface FormulationIngredientInput {
   itemId: string;
@@ -9,7 +8,6 @@ export interface FormulationIngredientInput {
   phase?: string;
   percentage: string | number;
   unitCostPerKg: string | number;
-  densityGPerMl?: string | number | null;
   notes?: string;
 }
 
@@ -22,9 +20,6 @@ export interface ScaledIngredientLine {
   percentage: string;
   qtyGrams: string;
   qtyKg: string;
-  qtyMl: string | null;
-  qtyLiters: string | null;
-  densityGPerMl: string | null;
   unitCostPerKg: string;
   lineCost: string;
   notes?: string;
@@ -33,13 +28,10 @@ export interface ScaledIngredientLine {
 export interface ScaledFormulationResult {
   targetWeightKg: string;
   targetWeightGrams: string;
-  targetVolumeLiters: string | null;
-  formulaDensityGPerMl: string | null;
   totalPercentage: string;
   isBalanced100: boolean;
   totalIngredientCost: string;
   costPerKg: string;
-  costPerLiter: string | null;
   ingredients: ScaledIngredientLine[];
 }
 
@@ -59,14 +51,10 @@ export function validatePercentagesSum(ingredients: { percentage: string | numbe
   };
 }
 
-/**
- * Scales a formulation accurately using Decimal.js while preserving exact percentages.
- * Volume outputs (ml / L) are ONLY computed when density (g/ml) is known and positive.
- */
+/** Scales a formulation by mass while preserving exact ingredient percentages and costs. */
 export function scaleFormulation(
   ingredients: FormulationIngredientInput[],
-  targetWeightKg: string | number,
-  formulaDensityGPerMl?: string | number | null
+  targetWeightKg: string | number
 ): ScaledFormulationResult {
   const batchKg = toDec(targetWeightKg);
   if (batchKg.lte(0)) {
@@ -78,9 +66,6 @@ export function scaleFormulation(
   const pctCheck = validatePercentagesSum(sorted);
 
   let totalCost = toDec(0);
-  let computedTotalMl = toDec(0);
-  let allHaveDensity = sorted.length > 0;
-
   const lines: ScaledIngredientLine[] = sorted.map((ing) => {
     const pct = toDec(ing.percentage);
     const ratio = div(pct, 100);
@@ -89,21 +74,6 @@ export function scaleFormulation(
     const costPerKg = toDec(ing.unitCostPerKg);
     const lineCost = mul(qtyKg, costPerKg);
     totalCost = totalCost.plus(lineCost);
-
-    let qtyMl: string | null = null;
-    let qtyLiters: string | null = null;
-    let densityStr: string | null = null;
-
-    if (ing.densityGPerMl !== null && ing.densityGPerMl !== undefined && toDec(ing.densityGPerMl).gt(0)) {
-      const mlConv = convertUnit(qtyGrams, 'g', 'ml', { densityGPerMl: ing.densityGPerMl });
-      const lConv = convertUnit(mlConv.value, 'ml', 'l');
-      qtyMl = mlConv.formatted;
-      qtyLiters = lConv.formatted;
-      densityStr = toDec(ing.densityGPerMl).toFixed(6);
-      computedTotalMl = computedTotalMl.plus(mlConv.value);
-    } else {
-      allHaveDensity = false;
-    }
 
     return {
       itemId: ing.itemId,
@@ -114,9 +84,6 @@ export function scaleFormulation(
       percentage: roundPct(pct, 4),
       qtyGrams: roundQty(qtyGrams, 4),
       qtyKg: roundQty(qtyKg, 4),
-      qtyMl,
-      qtyLiters,
-      densityGPerMl: densityStr,
       unitCostPerKg: roundMoney(costPerKg, 4),
       lineCost: roundMoney(lineCost, 4),
       notes: ing.notes,
@@ -124,35 +91,13 @@ export function scaleFormulation(
   });
 
   const costPerKg = div(totalCost, batchKg);
-
-  let effectiveDensity: string | null = null;
-  let targetVolumeLiters: string | null = null;
-  let costPerLiter: string | null = null;
-
-  if (formulaDensityGPerMl !== null && formulaDensityGPerMl !== undefined && toDec(formulaDensityGPerMl).gt(0)) {
-    const d = toDec(formulaDensityGPerMl);
-    effectiveDensity = d.toFixed(6);
-    const volL = div(batchKg, d);
-    targetVolumeLiters = roundQty(volL, 4);
-    costPerLiter = roundMoney(mul(costPerKg, d), 4);
-  } else if (allHaveDensity && computedTotalMl.gt(0)) {
-    const volL = div(computedTotalMl, 1000);
-    const d = div(batchKg, volL);
-    effectiveDensity = d.toFixed(6);
-    targetVolumeLiters = roundQty(volL, 4);
-    costPerLiter = roundMoney(div(totalCost, volL), 4);
-  }
-
   return {
     targetWeightKg: roundQty(batchKg, 4),
     targetWeightGrams: roundQty(batchGrams, 4),
-    targetVolumeLiters,
-    formulaDensityGPerMl: effectiveDensity,
     totalPercentage: pctCheck.totalPct,
     isBalanced100: pctCheck.isBalanced,
     totalIngredientCost: roundMoney(totalCost, 4),
     costPerKg: roundMoney(costPerKg, 4),
-    costPerLiter,
     ingredients: lines,
   };
 }

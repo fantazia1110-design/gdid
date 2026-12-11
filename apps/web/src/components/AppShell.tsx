@@ -79,6 +79,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sectionToolsVisible, setSectionToolsVisible] = useState(true);
+  const [sectionToolsReady, setSectionToolsReady] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<'core' | 'trade' | 'platform', boolean>>({
     core: true,
     trade: true,
@@ -98,6 +100,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const pendingCount = offlineQueue.filter((q) => q.status === 'pending' || q.status === 'failed').length;
   const conflictCount = offlineQueue.filter((q) => q.status === 'conflict').length;
+
+  // Keep one compact visibility control consistent across every section and preserve its choice.
+  useEffect(() => {
+    try {
+      setSectionToolsVisible(window.localStorage.getItem('bravo-section-tools-visible') !== 'false');
+    } catch {
+      setSectionToolsVisible(true);
+    }
+    setSectionToolsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!sectionToolsReady) return;
+    document.documentElement.setAttribute('data-section-tools', sectionToolsVisible ? 'visible' : 'hidden');
+    try {
+      window.localStorage.setItem('bravo-section-tools-visible', String(sectionToolsVisible));
+    } catch {
+      // The view remains functional when browser storage is unavailable.
+    }
+  }, [sectionToolsReady, sectionToolsVisible]);
 
   // Ctrl+K / ⌘K Command Palette & outside-click menu close
   useEffect(() => {
@@ -445,12 +467,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={logoutUser}
               title={tr('logout')}
-              className={`${collapsed ? 'hidden' : 'hidden lg:inline-flex'} bravo-btn items-center gap-1 rounded-xl border px-2 py-1.5 text-[10.5px] font-extrabold text-white shrink-0 hover:brightness-110 transition-all cursor-pointer`}
-              style={{
-                background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
-                borderColor: '#9f1239',
-                color: '#ffffff',
-              }}
+              className={`${collapsed ? 'hidden' : 'hidden lg:inline-flex'} bravo-btn bravo-btn-danger items-center gap-1 rounded-xl border px-2 py-1.5 text-[10.5px] font-extrabold text-white shrink-0 hover:brightness-110 transition-all cursor-pointer`}
             >
               <Icon3D name="logout" className="h-3.5 w-3.5" glow={false} />
               <span>{locale === 'ar' ? 'خروج' : tr('logout')}</span>
@@ -649,12 +666,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setSimulatedOffline(false)}
-                className="bravo-btn hidden sm:inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11px] font-extrabold text-white cursor-pointer whitespace-nowrap"
-                style={{
-                  background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-                  borderColor: '#92400e',
-                  color: '#ffffff',
-                }}
+                className="bravo-btn bravo-btn-warning hidden sm:inline-flex items-center gap-1.5 rounded-xl border h-9 px-2.5 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
                 title={locale === 'ar' ? 'انقر للعودة للاتصال' : 'Return online'}
               >
                 <span className="h-2 w-2 rounded-full bg-white" />
@@ -738,7 +750,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setSimulatedOffline(false)}
-                  className="bravo-btn rounded-lg bg-white px-3 py-1 text-[11px] font-extrabold text-amber-950 shadow-xs"
+                  className="bravo-btn bravo-btn-secondary rounded-lg px-3 py-1 text-[11px] font-extrabold"
                 >
                   {locale === 'ar' ? 'استعادة الاتصال' : 'Reconnect'}
                 </button>
@@ -751,7 +763,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           className={`flex-1 w-full min-w-0 mx-auto ${containerMaxClass} px-3 sm:px-5 lg:px-7 xl:px-8 py-4 sm:py-6 lg:py-7 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10`}
         >
-          <div className="min-w-0">{children}</div>
+          <div className="min-w-0">
+            <div className="mb-2 flex justify-end no-print">
+              <button
+                type="button"
+                onClick={() => setSectionToolsVisible((visible) => !visible)}
+                aria-pressed={sectionToolsVisible}
+                aria-label={
+                  locale === 'ar'
+                    ? `${sectionToolsVisible ? 'إخفاء' : 'إظهار'} الإحصائيات والفلاتر`
+                    : locale === 'fr'
+                      ? `${sectionToolsVisible ? 'Masquer' : 'Afficher'} les statistiques et filtres`
+                      : `${sectionToolsVisible ? 'Hide' : 'Show'} statistics and filters`
+                }
+                title={
+                  locale === 'ar'
+                    ? `${sectionToolsVisible ? 'إخفاء' : 'إظهار'} الإحصائيات والفلاتر`
+                    : locale === 'fr'
+                      ? `${sectionToolsVisible ? 'Masquer' : 'Afficher'} les statistiques et filtres`
+                      : `${sectionToolsVisible ? 'Hide' : 'Show'} statistics and filters`
+                }
+                className={`bravo-btn ${sectionToolsVisible ? 'bravo-btn-secondary' : 'bravo-btn-ghost'} inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap`}
+              >
+                <Icon3D name={sectionToolsVisible ? 'eye' : 'eye_off'} size="xs" glow={false} />
+                <span>
+                  {locale === 'ar'
+                    ? `${sectionToolsVisible ? 'إخفاء' : 'إظهار'} الإحصائيات والفلاتر`
+                    : locale === 'fr'
+                      ? `${sectionToolsVisible ? 'Masquer' : 'Afficher'} les statistiques et filtres`
+                      : `${sectionToolsVisible ? 'Hide' : 'Show'} statistics and filters`}
+                </span>
+              </button>
+            </div>
+            {children}
+          </div>
         </main>
       </div>
 
@@ -995,8 +1040,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       onClick={() => setSimulatedOffline(false)}
-                      className="bravo-btn w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer"
-                      style={{ background: '#b45309', borderColor: '#92400e', color: '#ffffff' }}
+                      className="bravo-btn bravo-btn-warning w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer"
                     >
                       <span className="h-2 w-2 rounded-full bg-white" />
                       <span>{locale === 'ar' ? 'وضع أوفلاين — اضغط للعودة للاتصال' : 'Offline — tap to go online'}</span>
@@ -1021,8 +1065,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         setDrawerOpen(false);
                         applyRealtimeRefresh();
                       }}
-                      className="bravo-btn w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 border cursor-pointer"
-                      style={{ background: '#059669', borderColor: '#047857', color: '#ffffff' }}
+                      className="bravo-btn bravo-btn-success w-full rounded-xl h-9 px-3 text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span className="h-2 w-2 rounded-full bg-white" />
                       <span>{locale === 'ar' ? 'تحديث لحظي جديد — اضغط للتطبيق' : 'Apply live update'}</span>
@@ -1048,12 +1091,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={logoutUser}
-                  className="bravo-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold text-white border hover:brightness-110 cursor-pointer shrink-0"
-                  style={{
-                    background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)',
-                    borderColor: '#881337',
-                    color: '#ffffff',
-                  }}
+                  className="bravo-btn bravo-btn-danger inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold border shrink-0"
                   title={tr('logout')}
                 >
                   <Icon3D name="logout" className="h-3.5 w-3.5" glow={false} />

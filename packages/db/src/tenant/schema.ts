@@ -136,7 +136,6 @@ export const items = pgTable('items', {
   department: text('department').notNull().default('general'),
   categoryCode: text('category_code').notNull().default('general'),
   uomCode: text('uom_code').notNull().default('kg'),
-  densityGPerMl: numeric('density_g_ml', { precision: 12, scale: 6 }),
   allocationPolicy: text('allocation_policy').notNull().default('FEFO'), // FIFO | FEFO
   purchasePrice: numeric('purchase_price', { precision: 18, scale: 4 }).notNull().default('0.0000'),
   avgCost: numeric('avg_cost', { precision: 18, scale: 4 }).notNull().default('0.0000'),
@@ -200,7 +199,6 @@ export const formulations = pgTable('formulations', {
   imageUrl: text('image_url').notNull().default(''),
   imagesJson: text('images_json').notNull().default('[]'),
   baseBatchSizeKg: numeric('base_batch_size_kg', { precision: 18, scale: 4 }).notNull().default('100.0000'),
-  densityGPerMl: numeric('density_g_ml', { precision: 12, scale: 6 }),
   currentVersion: integer('current_version').notNull().default(1),
   status: text('status').notNull().default('approved'), // draft | approved | archived
   safetyPrecautions: text('safety_precautions').notNull().default(''),
@@ -222,7 +220,6 @@ export const formulationVersions = pgTable('formulation_versions', {
   status: text('status').notNull().default('draft'), // draft | approved | archived
   totalPct: numeric('total_pct', { precision: 10, scale: 4 }).notNull().default('100.0000'),
   costPerKg: numeric('cost_per_kg', { precision: 18, scale: 4 }).notNull().default('0.0000'),
-  costPerLiter: numeric('cost_per_liter', { precision: 18, scale: 4 }),
   approvedBy: text('approved_by'),
   approvedAt: timestamp('approved_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -236,7 +233,6 @@ export const formulationIngredients = pgTable('formulation_ingredients', {
   phase: text('phase').notNull().default('A'),
   percentage: numeric('percentage', { precision: 10, scale: 4 }).notNull(),
   qtyGrams: numeric('qty_grams', { precision: 18, scale: 4 }).notNull(),
-  densityGPerMl: numeric('density_g_ml', { precision: 12, scale: 6 }),
   unitCostSnapshot: numeric('unit_cost_snapshot', { precision: 18, scale: 4 }).notNull().default('0.0000'),
   notes: text('notes').notNull().default(''),
 });

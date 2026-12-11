@@ -71,10 +71,9 @@ export const POST = withApi(async (req) => {
       isCustom: u.is_custom,
     }));
     const res = convertUnit(body.value, body.fromUnit, body.toUnit, {
-      densityGPerMl: body.densityGPerMl,
       customUnits,
     });
-    return NextResponse.json({ formatted: res.formatted, value: res.value.toString(), usedDensity: res.usedDensity });
+    return NextResponse.json({ formatted: res.formatted, value: res.value.toString() });
   }
   return NextResponse.json(
     await createItem(ctx, scope ? { ...body, department: scope } : body, undefined, scope),

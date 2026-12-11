@@ -114,10 +114,8 @@ export function buildAllMeasurementUnits(
   let list = Array.from(map.values());
   if (opts?.scalableOnly) {
     list = list.filter((u) => {
-      if (u.dimension === 'mass' || u.dimension === 'volume') return true;
-      if (u.netWeightG && u.netWeightG > 0) return true;
-      if (u.netVolumeMl && u.netVolumeMl > 0) return true;
-      return false;
+      if (u.dimension === 'mass') return true;
+      return u.dimension === 'count' && Boolean(u.netWeightG && u.netWeightG > 0);
     });
   }
 
@@ -141,21 +139,31 @@ export function buildAllMeasurementUnits(
   return list;
 }
 
-/** Exact conversion factor: 1 unit -> kilograms (using density g/ml for volume units). */
-export function unitToKg(qty: number, u: UnifiedUnitOption | undefined, densityGPerMl: number): number {
-  const safeDens = Number.isFinite(densityGPerMl) && densityGPerMl > 0 ? densityGPerMl : 1;
-  if (!u || !Number.isFinite(qty)) return qty;
-  if (u.dimension === 'mass') return (qty * u.factorToBase) / 1000;
-  if (u.dimension === 'volume') return ((qty * u.factorToBase) / 1000) * safeDens;
-  if (u.netWeightG && u.netWeightG > 0) return (qty * u.netWeightG) / 1000;
-  if (u.netVolumeMl && u.netVolumeMl > 0) return ((qty * u.netVolumeMl) / 1000) * safeDens;
-  return qty;
+/** Converts a supported mass or explicitly weight-sized unit quantity to kilograms. */
+export function unitToKg(qty: number, u: UnifiedUnitOption | undefined): number | null {
+  if (!u || !Number.isFinite(qty)) return null;
+  if (u.dimension === 'mass' && u.factorToBase > 0) return (qty * u.factorToBase) / 1000;
+  if (u.dimension === 'count' && u.netWeightG && u.netWeightG > 0) return (qty * u.netWeightG) / 1000;
+  return null;
 }
 
-/** Exact conversion factor: kilograms -> quantity expressed in unit u. */
-export function kgToUnit(kg: number, u: UnifiedUnitOption | undefined, densityGPerMl: number): number {
-  const oneUnitInKg = unitToKg(1, u, densityGPerMl);
-  if (!Number.isFinite(oneUnitInKg) || oneUnitInKg <= 0) return kg;
+/** Number of product units represented by one explicit mass/weight-sized sale unit. */
+export function priceUnitFactorForProductWeight(
+  priceUnit: UnifiedUnitOption | undefined,
+  productUnitWeightG: number
+): number | null {
+  if (!Number.isFinite(productUnitWeightG) || productUnitWeightG <= 0) return null;
+  const priceUnitKg = unitToKg(1, priceUnit);
+  if (priceUnitKg === null || priceUnitKg <= 0) return null;
+  const factor = (priceUnitKg * 1000) / productUnitWeightG;
+  return Number.isFinite(factor) && factor > 0 ? factor : null;
+}
+
+/** Converts kilograms to a supported mass or explicitly weight-sized unit. */
+export function kgToUnit(kg: number, u: UnifiedUnitOption | undefined): number | null {
+  if (!Number.isFinite(kg)) return null;
+  const oneUnitInKg = unitToKg(1, u);
+  if (oneUnitInKg === null || !Number.isFinite(oneUnitInKg) || oneUnitInKg <= 0) return null;
   return kg / oneUnitInKg;
 }
 
@@ -244,21 +252,17 @@ export function toBravoUnitOptions(
   });
 }
 
-/** Batch quantities in the selected unit, using the finished formula density for volume/volume-sized packs.
- * Ingredient allocations are mass-proportional batch equivalents, not the raw ingredients' physical volumes.
- */
-export function batchUnitMetrics(weightKg: number, totalCost: number, unit: UnifiedUnitOption | undefined, density: number | null | undefined) {
-  if (!unit || !Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(totalCost)) return null;
-  const needsDensity = unit.dimension === 'volume' || (unit.dimension !== 'mass' && !unit.netWeightG && !!unit.netVolumeMl);
-  if (needsDensity && (!density || !Number.isFinite(density) || density <= 0)) return null;
-  const quantity = kgToUnit(weightKg, unit, density || 1);
-  if (!Number.isFinite(quantity) || quantity <= 0) return null;
-  return { quantity, costPerUnit: totalCost / quantity, needsDensity };
+/** Batch quantities in a mass unit or a container with an explicit net weight. */
+export function batchUnitMetrics(weightKg: number, totalCost: number, unit: UnifiedUnitOption | undefined) {
+  if (!Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(totalCost)) return null;
+  const quantity = kgToUnit(weightKg, unit);
+  if (quantity === null || !Number.isFinite(quantity) || quantity <= 0) return null;
+  return { quantity, costPerUnit: totalCost / quantity };
 }
 
-/** Weight for a requested batch unit, or null when conversion is not reliable. */
-export function targetWeightForBatchUnit(quantity: number, unit: UnifiedUnitOption | undefined, density: number | null | undefined): number | null {
-  if (!Number.isFinite(quantity) || quantity <= 0 || !batchUnitMetrics(1, 1, unit, density)) return null;
-  const weight = unitToKg(quantity, unit, density || 1);
-  return Number.isFinite(weight) && weight > 0 ? weight : null;
+/** Weight for a requested batch unit, or null when no explicit mass relationship exists. */
+export function targetWeightForBatchUnit(quantity: number, unit: UnifiedUnitOption | undefined): number | null {
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
+  const weight = unitToKg(quantity, unit);
+  return weight !== null && Number.isFinite(weight) && weight > 0 ? weight : null;
 }

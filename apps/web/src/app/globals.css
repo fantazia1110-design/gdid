@@ -8,6 +8,8 @@
   --font-num: 'Inter', var(--font-ui), system-ui, sans-serif;
   --font-num-tracking: -0.01em;
   --font-scale: 1;
+  --bravo-table-blue: var(--accent, #3b82f6);
+  --bravo-table-blue-deep: var(--accent-deep, #2563eb);
 
   /* Calibrated 3D Icon & Button Proportions (6-step Icon Scale + 4-step Button Scale) */
   --icon-xs: 0.875rem;   /* 14px */
@@ -1143,6 +1145,13 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
    ============================================================================ */
 @layer components {
 .bravo-btn {
+  --action-bg: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--accent) 82%, var(--accent-bright)) 0%,
+    var(--accent) 54%,
+    var(--accent-deep) 100%
+  );
+  --action-edge: color-mix(in srgb, var(--accent-deep) 70%, #ffffff);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1211,24 +1220,19 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
 }
 
 .bravo-btn-primary {
-  background: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--accent) 84%, var(--accent-bright)) 0%,
-    var(--accent) 48%,
-    var(--accent-deep) 100%
-  );
+  background: var(--action-bg) !important;
   color: #ffffff;
   font-weight: 800;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-  border: 1px solid color-mix(in srgb, var(--accent-deep) 55%, rgba(255, 255, 255, 0.28));
+  border: 1px solid var(--action-edge) !important;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -2.5px 0 color-mix(in srgb, var(--accent-deep) 78%, #000000),
-    0 8px 20px -7px color-mix(in srgb, var(--accent) 72%, transparent),
+    inset 0 -2.5px 0 color-mix(in srgb, var(--action-edge) 78%, #000000),
+    0 8px 20px -7px color-mix(in srgb, var(--action-edge) 58%, transparent),
     0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
-.bravo-btn-primary::after {
+.bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet)::after {
   content: '';
   position: absolute;
   top: 0;
@@ -1246,27 +1250,27 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
   pointer-events: none;
 }
 
-.bravo-btn-primary:hover:not(:disabled) {
+.bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger):hover:not(:disabled) {
   filter: brightness(1.07);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.56),
-    inset 0 -3px 0 color-mix(in srgb, var(--accent-deep) 78%, #000000),
-    0 14px 28px -8px color-mix(in srgb, var(--accent) 85%, transparent),
+    inset 0 -3px 0 color-mix(in srgb, var(--action-edge) 78%, #000000),
+    0 14px 28px -8px color-mix(in srgb, var(--action-edge) 58%, transparent),
     0 3px 6px rgba(0, 0, 0, 0.34);
 }
 
-[data-hover="on"] .bravo-btn-primary:hover:not(:disabled) {
+[data-hover="on"] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger):hover:not(:disabled) {
   transform: translateY(-2px);
 }
 
-.bravo-btn-primary:active:not(:disabled) {
+.bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger):active:not(:disabled) {
   transform: translateY(1px) scale(0.978);
   box-shadow:
-    inset 0 2px 5px color-mix(in srgb, var(--accent-deep) 75%, #000000),
-    0 2px 6px -2px color-mix(in srgb, var(--accent) 60%, transparent);
+    inset 0 2px 5px color-mix(in srgb, var(--action-edge) 75%, #000000),
+    0 2px 6px -2px color-mix(in srgb, var(--action-edge) 60%, transparent);
 }
 
-.bravo-btn-primary:hover:not(:disabled)::after {
+.bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet):hover:not(:disabled)::after {
   left: 145%;
 }
 
@@ -1319,99 +1323,18 @@ tr:nth-child(3n + 3) .bravo-curr-chip::after {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
-.bravo-btn-success {
-  background: linear-gradient(160deg, #10b981 0%, #059669 52%, #047857 100%) !important;
-  border: 1px solid #065f46 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -2.5px 0 #064e3b,
-    0 7px 18px -7px rgba(5, 150, 105, 0.68),
-    0 2px 4px rgba(0, 0, 0, 0.24);
-}
-.bravo-btn-success:hover:not(:disabled) {
-  background: linear-gradient(160deg, #34d399 0%, #10b981 52%, #059669 100%) !important;
-  border-color: #047857 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -2.5px 0 #065f46,
-    0 12px 24px -7px rgba(16, 185, 129, 0.72),
-    0 2px 5px rgba(0, 0, 0, 0.26);
-}
-
-.bravo-btn-danger {
-  background: linear-gradient(160deg, #f43f5e 0%, #e11d48 52%, #be123c 100%) !important;
-  border: 1px solid #9f1239 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -2.5px 0 #881337,
-    0 7px 18px -7px rgba(225, 29, 72, 0.68),
-    0 2px 4px rgba(0, 0, 0, 0.24);
-}
-.bravo-btn-danger:hover:not(:disabled) {
-  background: linear-gradient(160deg, #fb7185 0%, #f43f5e 52%, #e11d48 100%) !important;
-  border-color: #be123c !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -2.5px 0 #9f1239,
-    0 12px 24px -7px rgba(244, 63, 94, 0.72),
-    0 2px 5px rgba(0, 0, 0, 0.26);
-}
-
-.bravo-btn-warning {
-  background: linear-gradient(160deg, #f59e0b 0%, #d97706 52%, #b45309 100%) !important;
-  border: 1px solid #92400e !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -2.5px 0 #78350f,
-    0 7px 18px -7px rgba(217, 119, 6, 0.68),
-    0 2px 4px rgba(0, 0, 0, 0.24);
-}
-.bravo-btn-warning:hover:not(:disabled) {
-  background: linear-gradient(160deg, #fbbf24 0%, #f59e0b 52%, #d97706 100%) !important;
-  border-color: #b45309 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.54),
-    inset 0 -2.5px 0 #92400e,
-    0 12px 24px -7px rgba(245, 158, 11, 0.72),
-    0 2px 5px rgba(0, 0, 0, 0.26);
-}
-
-.bravo-btn-info {
-  background: linear-gradient(160deg, #0ea5e9 0%, #0284c7 52%, #0369a1 100%) !important;
-  border: 1px solid #075985 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -2.5px 0 #0c4a6e,
-    0 7px 18px -7px rgba(2, 132, 199, 0.68),
-    0 2px 4px rgba(0, 0, 0, 0.24);
-}
-.bravo-btn-info:hover:not(:disabled) {
-  background: linear-gradient(160deg, #38bdf8 0%, #0ea5e9 52%, #0284c7 100%) !important;
-  border-color: #0369a1 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -2.5px 0 #075985,
-    0 12px 24px -7px rgba(14, 165, 233, 0.72),
-    0 2px 5px rgba(0, 0, 0, 0.26);
-}
-
+.bravo-btn-success,
+.bravo-btn-danger,
+.bravo-btn-warning,
+.bravo-btn-info,
 .bravo-btn-violet {
-  background: linear-gradient(160deg, #8b5cf6 0%, #7c3aed 52%, #5b21b6 100%) !important;
-  border: 1px solid #4c1d95 !important;
+  background: var(--action-bg) !important;
+  border: 1px solid var(--action-edge) !important;
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -2.5px 0 #3b0764,
-    0 7px 18px -7px rgba(124, 58, 237, 0.68),
+    inset 0 -2.5px 0 color-mix(in srgb, var(--action-edge) 78%, #000000),
+    0 7px 18px -7px color-mix(in srgb, var(--action-edge) 58%, transparent),
     0 2px 4px rgba(0, 0, 0, 0.24);
-}
-.bravo-btn-violet:hover:not(:disabled) {
-  background: linear-gradient(160deg, #a78bfa 0%, #8b5cf6 52%, #7c3aed 100%) !important;
-  border-color: #6d28d9 !important;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -2.5px 0 #4c1d95,
-    0 12px 24px -7px rgba(139, 92, 246, 0.72),
-    0 2px 5px rgba(0, 0, 0, 0.26);
 }
 
 .bravo-btn-ghost {
@@ -1853,10 +1776,10 @@ input[type="number"].bravo-input-bare::-webkit-outer-spin-button {
 
 /* Smooth focus-within highlight on editable table rows */
 .bravo-table tbody tr:focus-within {
-  background: color-mix(in srgb, var(--table-accent) 15%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bravo-table-blue) 15%, var(--bg-elevated));
 }
 [data-theme="light_professional"] .bravo-table tbody tr:focus-within {
-  background: color-mix(in srgb, var(--table-accent) 9%, #f1f5f9);
+  background: color-mix(in srgb, var(--bravo-table-blue) 9%, #f1f5f9);
 }
 
 /* Improved default spacing for form labels inside Modals */
@@ -3075,40 +2998,28 @@ input[type="checkbox"] {
 }
 
 /* ============================================================================
-   UNIFIED LUXURY TABLE SYSTEM (.bravo-table-shell / .bravo-table)
-   Shared across DataTable (all 12 modules) and all specialized inline tables
+   UNIFIED BRAVO TABLE SYSTEM (.bravo-table-shell / .bravo-table)
+   Section-colored grid, rounded shell, semantic chips, and compact row actions
    ============================================================================ */
 .bravo-table-shell {
   position: relative;
   background: var(--bg-glass);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-elev);
+  border: 1px solid color-mix(in srgb, var(--bravo-table-blue) 30%, var(--border-medium));
+  border-radius: 20px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--bravo-table-blue) 13%, transparent);
   overflow: hidden;
   contain: style;
   --table-accent: var(--accent);
-  transition: border-color var(--anim-ms) ease;
+  transition: border-color var(--anim-ms) ease, box-shadow var(--anim-ms) ease;
 }
 
 [data-glow="on"] .bravo-table-shell:hover {
-  border-color: color-mix(in srgb, var(--table-accent) 52%, var(--border-medium));
+  border-color: color-mix(in srgb, var(--bravo-table-blue) 52%, var(--border-medium));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--bravo-table-blue) 19%, transparent);
 }
 
 .bravo-table-shell::before {
-  content: '';
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  height: 3px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--table-accent) 65%, var(--bg-elevated)) 0%,
-    var(--accent-bright) 50%,
-    color-mix(in srgb, var(--table-accent) 65%, var(--bg-elevated)) 100%
-  );
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  pointer-events: none;
-  z-index: 20;
+  display: none;
 }
 
 /* 120fps touch & scroll responsiveness (zero 300ms mobile tap delay + off-screen GPU skip) */
@@ -3189,11 +3100,11 @@ body {
 
 .bravo-table-bar {
   padding: 0.78rem 1.1rem;
-  border-bottom: 1.5px solid color-mix(in srgb, var(--table-accent) 32%, var(--border-medium));
+  border-bottom: 1px solid color-mix(in srgb, var(--bravo-table-blue) 25%, var(--border-medium));
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 12%, var(--bg-elevated-2)) 0%,
-    var(--bg-elevated) 100%
+    color-mix(in srgb, var(--bravo-table-blue) 8%, var(--bg-elevated-2)) 0%,
+    color-mix(in srgb, var(--bravo-table-blue) 4%, var(--bg-elevated)) 100%
   );
 }
 .bravo-table-bar:last-child {
@@ -3206,10 +3117,10 @@ body {
 [data-theme="light_professional"] .bravo-table-bar {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 7%, #ffffff) 0%,
-    color-mix(in srgb, var(--table-accent) 3.5%, #f4f7fb) 100%
+    color-mix(in srgb, var(--bravo-table-blue) 5%, #ffffff) 0%,
+    color-mix(in srgb, var(--bravo-table-blue) 2%, #f4f7fb) 100%
   );
-  border-bottom-color: color-mix(in srgb, var(--table-accent) 26%, #cbd5e1);
+  border-bottom-color: color-mix(in srgb, var(--bravo-table-blue) 22%, #cbd5e1);
 }
 
 .bravo-table-scroll {
@@ -3232,22 +3143,17 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  padding: 0.85rem 1rem;
+  padding: 0.62rem 0.8rem;
   font-size: 11.5px;
   font-weight: 800;
   line-height: 1.35;
   text-align: center;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.26);
   white-space: nowrap;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--table-accent) 92%, var(--accent-bright)) 0%,
-    var(--table-accent) 48%,
-    color-mix(in srgb, var(--table-accent) 68%, #020617) 100%
-  );
-  border-bottom: 2px solid color-mix(in srgb, var(--table-accent) 88%, #020617);
-  border-inline-end: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 88%, var(--bravo-table-blue-deep)) 0%, var(--bravo-table-blue) 52%, var(--bravo-table-blue-deep) 100%);
+  border-bottom: 2px solid var(--bravo-table-blue-deep);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.28);
   vertical-align: middle;
 }
 
@@ -3259,22 +3165,10 @@ body {
   border-inline-end: none;
 }
 
-.bravo-table thead th[data-sorted="true"] {
-  color: #ffffff;
-  background: linear-gradient(
-    180deg,
-    var(--table-accent) 0%,
-    color-mix(in srgb, var(--table-accent) 72%, #020617) 100%
-  );
-}
-
+.bravo-table thead th[data-sorted="true"],
 .bravo-table thead th.bravo-col-emphasis {
-  background: linear-gradient(
-    180deg,
-    var(--table-accent) 0%,
-    color-mix(in srgb, var(--table-accent) 68%, #020617) 100%
-  );
   color: #ffffff;
+  background: linear-gradient(180deg, var(--bravo-table-blue) 0%, var(--bravo-table-blue-deep) 100%);
 }
 
 .bravo-table tbody tr {
@@ -3290,11 +3184,11 @@ body {
 }
 
 .bravo-table tbody tr:nth-child(even) {
-  background: var(--bg-elevated);
+  background: color-mix(in srgb, var(--bravo-table-blue) 4%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr:hover {
-  background: color-mix(in srgb, var(--table-accent) 18%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bravo-table-blue) 13%, var(--bg-elevated));
 }
 
 [data-hover="on"] .bravo-table tbody tr td:first-child {
@@ -3302,36 +3196,36 @@ body {
 }
 
 [data-hover="on"] .bravo-table tbody tr:hover td:first-child {
-  box-shadow: inset 3.5px 0 0 var(--table-accent);
+  box-shadow: inset 3.5px 0 0 var(--bravo-table-blue);
 }
 
 [dir="rtl"][data-hover="on"] .bravo-table tbody tr:hover td:first-child,
 [data-hover="on"] [dir="rtl"] .bravo-table tbody tr:hover td:first-child {
-  box-shadow: inset -3.5px 0 0 var(--table-accent);
+  box-shadow: inset -3.5px 0 0 var(--bravo-table-blue);
 }
 
 [data-glow="on"] .bravo-table tbody tr:hover td {
-  border-bottom-color: color-mix(in srgb, var(--table-accent) 34%, var(--border-subtle));
+  border-bottom-color: color-mix(in srgb, var(--bravo-table-blue) 34%, var(--border-subtle));
 }
 
 .bravo-table tbody tr[data-selected="true"] {
-  background: color-mix(in srgb, var(--table-accent) 24%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bravo-table-blue) 14%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr[data-selected="true"] td:first-child {
-  box-shadow: inset 3px 0 0 var(--table-accent);
+  box-shadow: inset 3px 0 0 var(--bravo-table-blue);
 }
 
 [dir="rtl"] .bravo-table tbody tr[data-selected="true"] td:first-child {
-  box-shadow: inset -3px 0 0 var(--table-accent);
+  box-shadow: inset -3px 0 0 var(--bravo-table-blue);
 }
 
 .bravo-table tbody td {
-  padding: 0.875rem 1rem;
+  padding: 0.72rem 0.85rem;
   text-align: center;
   vertical-align: middle;
-  border-bottom: 1px solid var(--border-subtle);
-  border-inline-end: 1px solid var(--border-subtle);
+  border-bottom: 1px solid color-mix(in srgb, var(--bravo-table-blue) 14%, var(--border-subtle));
+  border-inline-end: 1px solid color-mix(in srgb, var(--bravo-table-blue) 14%, var(--border-subtle));
 }
 
 .bravo-table tbody td:last-child {
@@ -3343,19 +3237,19 @@ body {
 }
 
 .bravo-table tbody td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 12%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bravo-table-blue) 10%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr:nth-child(even) td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 16%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bravo-table-blue) 14%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr:hover td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 24%, var(--bg-elevated));
+  background: color-mix(in srgb, var(--bravo-table-blue) 20%, var(--bg-elevated));
 }
 
 .bravo-table tbody tr.bravo-row-group-start td {
-  border-top: 2px solid var(--row-group-border, color-mix(in srgb, var(--table-accent) 55%, var(--border-medium)));
+  border-top: 2px solid var(--row-group-border, color-mix(in srgb, var(--bravo-table-blue) 55%, var(--border-medium)));
 }
 
 .bravo-table tfoot td {
@@ -3365,10 +3259,10 @@ body {
   font-weight: 800;
   background: linear-gradient(
     180deg,
-    var(--bg-elevated-2) 0%,
+    color-mix(in srgb, var(--bravo-table-blue) 9%, var(--bg-elevated-2)) 0%,
     var(--bg-elevated) 100%
   );
-  border-top: 2px solid var(--table-accent);
+  border-top: 2px solid var(--bravo-table-blue);
   border-inline-end: 1px solid var(--border-medium);
 }
 
@@ -3417,8 +3311,8 @@ body {
 .bravo-table tfoot td.bravo-col-emphasis {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--table-accent) 26%, var(--bg-elevated-2)) 0%,
-    color-mix(in srgb, var(--table-accent) 20%, var(--bg-elevated)) 100%
+    color-mix(in srgb, var(--bravo-table-blue) 26%, var(--bg-elevated-2)) 0%,
+    color-mix(in srgb, var(--bravo-table-blue) 20%, var(--bg-elevated)) 100%
   );
 }
 
@@ -3448,7 +3342,7 @@ body {
 .bravo-table input[type="checkbox"] {
   width: 15px;
   height: 15px;
-  accent-color: var(--table-accent);
+  accent-color: var(--bravo-table-blue);
   cursor: pointer;
   border-radius: 4px;
 }
@@ -3539,45 +3433,41 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 /* Light Professional Theme Refinements for Ultra-Crisp Unified Tables */
 [data-theme="light_professional"] .bravo-table-shell {
   background: #ffffff;
-  border: 1.5px solid color-mix(in srgb, var(--table-accent) 30%, #cbd5e1);
+  border: 1.5px solid color-mix(in srgb, var(--bravo-table-blue) 30%, #cbd5e1);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--bravo-table-blue) 12%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 [data-theme="light_professional"] .bravo-table thead th {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--table-accent) 94%, #ffffff 6%) 0%,
-    var(--table-accent) 48%,
-    color-mix(in srgb, var(--table-accent) 72%, #020617) 100%
-  );
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 88%, var(--bravo-table-blue-deep)) 0%, var(--bravo-table-blue) 52%, var(--bravo-table-blue-deep) 100%);
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   font-size: 12px;
   font-weight: 800;
-  border-bottom-color: color-mix(in srgb, var(--table-accent) 82%, #020617);
-  border-inline-end-color: rgba(255, 255, 255, 0.24);
+  border-bottom-color: var(--bravo-table-blue-deep);
+  border-inline-end-color: rgba(255, 255, 255, 0.28);
 }
 [data-theme="light_professional"] .bravo-table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--table-accent) 3.5%, #f5f8fc);
+  background: color-mix(in srgb, var(--bravo-table-blue) 4%, #f5f8fc);
 }
 [data-theme="light_professional"] .bravo-table tbody tr:hover {
-  background: color-mix(in srgb, var(--table-accent) 11%, #e8eef6);
+  background: color-mix(in srgb, var(--bravo-table-blue) 10%, #e8eef6);
 }
 [data-theme="light_professional"] .bravo-table tbody td {
   font-size: 13px;
-  border-bottom-color: #cbd5e1;
-  border-inline-end-color: #dbe3ed;
+  border-bottom-color: color-mix(in srgb, var(--bravo-table-blue) 18%, #cbd5e1);
+  border-inline-end-color: color-mix(in srgb, var(--bravo-table-blue) 16%, #dbe3ed);
 }
 [data-theme="light_professional"] .bravo-table tbody td:not(.text-white):not([class*="text-emerald-"]):not([class*="text-amber-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-sky-"]):not([class*="text-blue-"]):not([class*="text-violet-"]):not([class*="text-purple-"]):not([class*="text-indigo-"]):not([class*="text-teal-"]):not([class*="text-cyan-"]):not([class*="text-orange-"]):not([class*="text-green-"]) {
   color: #060b16;
 }
 [data-theme="light_professional"] .bravo-table tbody td.bravo-col-emphasis {
-  background: color-mix(in srgb, var(--table-accent) 8%, #f1f5f9);
+  background: color-mix(in srgb, var(--bravo-table-blue) 8%, #f1f5f9);
 }
 [data-theme="light_professional"] .bravo-table tfoot td {
-  background: #e5ecf4;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 8%, #ffffff), color-mix(in srgb, var(--bravo-table-blue) 4%, #e5ecf4));
   font-weight: 800;
-  border-top-color: var(--table-accent);
+  border-top-color: var(--bravo-table-blue);
   border-inline-end-color: #94a3b8;
 }
 [data-theme="light_professional"] .bravo-table tfoot td:not(.text-white):not([class*="text-emerald-"]):not([class*="text-amber-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-sky-"]):not([class*="text-blue-"]):not([class*="text-violet-"]):not([class*="text-purple-"]):not([class*="text-indigo-"]):not([class*="text-teal-"]):not([class*="text-cyan-"]):not([class*="text-orange-"]):not([class*="text-green-"]) {
@@ -3587,6 +3477,44 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: #e8eef5;
   border-color: #94a3b8;
   color: #0f172a;
+}
+.bravo-table .bravo-code-chip {
+  border: 1px solid color-mix(in srgb, var(--bravo-table-blue) 38%, #ffffff);
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 88%, var(--bravo-table-blue-deep)) 0%, var(--bravo-table-blue) 55%, var(--bravo-table-blue-deep) 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--bravo-table-blue) 28%, transparent);
+}
+.bravo-table .bravo-unit-tag {
+  margin-inline-start: 0.2rem;
+  padding: 0.07rem 0.42rem;
+  border: 1px solid color-mix(in srgb, var(--bravo-table-blue) 38%, #ffffff);
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 88%, var(--bravo-table-blue-deep)) 0%, var(--bravo-table-blue) 55%, var(--bravo-table-blue-deep) 100%);
+  color: #ffffff !important;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.35;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--bravo-table-blue) 24%, transparent);
+}
+.bravo-table .bravo-row-actions {
+  gap: 0.25rem;
+}
+.bravo-table .bravo-row-actions > .bravo-btn {
+  min-width: 42px;
+  min-height: 38px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.08rem;
+  padding: 0.16rem 0.28rem;
+  border-radius: 8px;
+  font-size: 8px;
+  line-height: 1.1;
+}
+.bravo-table .bravo-row-actions > .bravo-btn svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* ============================================================================
@@ -4299,22 +4227,30 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
 }
 .formula-detail-sheet .formula-detail-kpis > div > span[aria-hidden="true"] { display: none; }
 .formula-detail-sheet .formula-detail-materials .bravo-table-bar {
-  background: var(--formula-subtle) !important;
-  border-color: var(--formula-border) !important;
+  background: color-mix(in srgb, var(--bravo-table-blue) 7%, var(--formula-surface)) !important;
+  border-color: color-mix(in srgb, var(--bravo-table-blue) 25%, var(--formula-border)) !important;
   padding: 1.25rem;
 }
-.formula-detail-sheet .formula-detail-materials .bravo-table,
+.formula-detail-sheet .formula-detail-materials .bravo-table {
+  background: var(--formula-surface);
+}
 .formula-detail-sheet .formula-detail-materials .bravo-table tbody tr {
   background: var(--formula-surface);
 }
+.formula-detail-sheet .formula-detail-materials .bravo-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--bravo-table-blue) 4%, var(--bg-elevated));
+}
+.formula-detail-sheet .formula-detail-materials .bravo-table tbody tr:hover {
+  background: color-mix(in srgb, var(--bravo-table-blue) 13%, var(--bg-elevated));
+}
 .formula-detail-sheet .formula-detail-materials .bravo-table thead th {
-  background: var(--formula-subtle) !important;
-  color: var(--formula-ink) !important;
-  border-color: var(--formula-border) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 88%, var(--bravo-table-blue-deep)) 0%, var(--bravo-table-blue) 52%, var(--bravo-table-blue-deep) 100%) !important;
+  color: #ffffff !important;
+  border-color: color-mix(in srgb, var(--bravo-table-blue) 76%, var(--bravo-table-blue-deep)) !important;
 }
 .formula-detail-sheet .formula-detail-materials .bravo-table tbody td {
-  border-bottom: 1px solid var(--formula-border);
-  padding-block: 0.9rem;
+  border-bottom-color: color-mix(in srgb, var(--bravo-table-blue) 14%, var(--formula-border));
+  padding-block: 0.72rem;
 }
 @media (max-width: 767px) {
   .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d {
@@ -4763,12 +4699,7 @@ html[data-unit-shape="outline"] .text-white .bravo-unit-tag {
   background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 55%, #f0eaff 100%);
   border-color: #d9c9f5;
 }
-/* The same four dashboard tones, with purpose-specific danger retained. */
-.bravo-btn-primary { background: var(--kpi-7c3aed); }
-.bravo-btn-success { background: var(--kpi-059669); }
-.bravo-btn-info { background: var(--kpi-0284c7); }
-.bravo-btn-warning { background: var(--kpi-c2831a); }
-.bravo-btn-violet { background: var(--kpi-7c3aed); }
+/* Button color roles are resolved by the active section-aware Bravo action tokens. */
 [data-theme="light_professional"] .bravo-btn-secondary {
   background: linear-gradient(135deg, #e0f2fe, #f0f9ff 55%, #dbeafe);
   border-color: #93c5df;
@@ -5100,11 +5031,10 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
     transform: translateY(-3px);
     box-shadow: inset 0 1px 0 #ffffffa0, 0 9px 18px color-mix(in srgb, var(--fact-shadow) 48%, transparent);
   }
-  [data-hover="on"] .bravo-btn-primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #5b21b666; }
-  [data-hover="on"] .bravo-btn-info:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #0369a166; }
-  [data-hover="on"] .bravo-btn-success:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #04785766; }
+  [data-hover="on"] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet):hover:not(:disabled) {
+    box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px color-mix(in srgb, var(--action-edge) 44%, transparent);
+  }
   [data-hover="on"] .bravo-btn-warning:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #a1620766; }
-  [data-hover="on"] .bravo-btn-violet:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #5b21b666; }
   [data-hover="on"] .bravo-btn-danger:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff80, 0 8px 18px #be123c66; }
   [data-hover="on"] .formula-detail-sheet .formula-comparison-card[data-tier]:hover {
     box-shadow: inset 0 1px 0 #ffffff80, 0 10px 22px color-mix(in srgb, var(--tier-stat-edge) 55%, transparent) !important;
@@ -5218,53 +5148,77 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button:nth-child(3) .formula-tab-icon svg.bravo-icon-3d { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(130deg) brightness(1.45) drop-shadow(0 1px 2px #ffffffb3); }
 .formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d button:nth-child(4) .formula-tab-icon svg.bravo-icon-3d { filter: grayscale(1) sepia(1) saturate(6) hue-rotate(0deg) brightness(1.45) drop-shadow(0 1px 2px #ffffffb3); }
 
-/* Shared action palette: opaque, consistent semantic colours in every theme.
-   Purpose-built controls keep their own states and layouts. */
-.bravo-btn-primary { --action-bg: var(--kpi-7c3aed); --action-edge: #4c1d95; }
-.bravo-btn-violet { --action-bg: var(--kpi-7c3aed); --action-edge: #4c1d95; }
-.bravo-btn-info { --action-bg: var(--kpi-0284c7); --action-edge: #075985; }
-.bravo-btn-success { --action-bg: var(--kpi-059669); --action-edge: #065f46; }
-.bravo-btn-warning { --action-bg: var(--kpi-c2831a); --action-edge: #713f12; }
-.bravo-btn-danger { --action-bg: linear-gradient(135deg, #be123c 0%, #9f1239 52%, #881337 100%); --action-edge: #881337; }
-[data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-violet, .bravo-btn-info, .bravo-btn-success, .bravo-btn-warning, .bravo-btn-danger) {
+/* Ordinary actions follow the active section accent; status roles stay semantic. */
+.bravo-btn-success { --action-bg: linear-gradient(160deg, #10b981 0%, #059669 52%, #047857 100%); --action-edge: #065f46; }
+.bravo-btn-warning { --action-bg: linear-gradient(160deg, #f59e0b 0%, #d97706 52%, #b45309 100%); --action-edge: #92400e; }
+.bravo-btn-danger { --action-bg: linear-gradient(160deg, #f43f5e 0%, #e11d48 52%, #be123c 100%); --action-edge: #9f1239; }
+[data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger) {
   background: var(--action-bg) !important;
   border: 1px solid var(--action-edge) !important;
   color: #ffffff !important;
   text-shadow: 0 1px 2px #0008;
   box-shadow: inset 0 1px 0 #ffffff80, 0 4px 12px color-mix(in srgb, var(--action-edge) 34%, transparent);
 }
-[data-theme] .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost) {
-  background: linear-gradient(135deg, #ffffff, #f0ecf9 52%, #e7dff3) !important;
-  border: 1px solid #a792c6 !important;
-  color: #321550 !important;
+[data-theme] .bravo-btn:not(.bravo-btn-primary):not(.bravo-btn-success):not(.bravo-btn-info):not(.bravo-btn-violet):not(.bravo-btn-warning):not(.bravo-btn-danger):not(.bravo-btn-secondary):not(.bravo-btn-ghost):not(.bravo-btn-stateful) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)),
+    color-mix(in srgb, var(--accent) 8%, var(--bg-elevated))
+  ) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border-medium)) !important;
+  color: var(--text-primary) !important;
   text-shadow: none;
-  box-shadow: inset 0 1px 0 #ffffff, 0 3px 9px #3d1d6826;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent-bright) 24%, transparent),
+    0 3px 9px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+[data-theme] .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)),
+    color-mix(in srgb, var(--accent) 8%, var(--bg-elevated))
+  ) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border-medium)) !important;
+  color: var(--text-primary) !important;
+  text-shadow: none;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent-bright) 24%, transparent),
+    0 3px 9px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 [data-theme] .bravo-btn:focus-visible {
-  outline: 3px solid #f59e0b;
+  outline: 3px solid color-mix(in srgb, var(--accent-bright) 60%, var(--accent));
   outline-offset: 3px;
 }
 [data-theme] .bravo-btn:disabled { opacity: .65; filter: none; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  [data-hover="on"][data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-violet, .bravo-btn-info, .bravo-btn-success, .bravo-btn-warning, .bravo-btn-danger):hover:not(:disabled) {
+  [data-hover="on"][data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger):hover:not(:disabled) {
     background: var(--action-bg) !important;
     filter: brightness(1.12);
     transform: translateY(-2px);
     box-shadow: inset 0 1px 0 #fff, 0 9px 20px color-mix(in srgb, var(--action-edge) 48%, transparent) !important;
   }
+  [data-hover="on"][data-theme] .bravo-btn:not(.bravo-btn-primary):not(.bravo-btn-success):not(.bravo-btn-info):not(.bravo-btn-violet):not(.bravo-btn-warning):not(.bravo-btn-danger):not(.bravo-btn-secondary):not(.bravo-btn-ghost):not(.bravo-btn-stateful):hover:not(:disabled) {
+    filter: brightness(.96);
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--accent-bright) 52%, #ffffff),
+      0 9px 20px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
   [data-hover="on"][data-theme] .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost):hover:not(:disabled) {
     filter: brightness(.96);
     transform: translateY(-2px);
-    box-shadow: inset 0 1px 0 #fff, 0 9px 20px #4c1d9540;
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--accent-bright) 52%, #ffffff),
+      0 9px 20px color-mix(in srgb, var(--accent) 30%, transparent);
   }
 }
-[data-hover="off"][data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-violet, .bravo-btn-info, .bravo-btn-success, .bravo-btn-warning, .bravo-btn-danger):hover:not(:active):not(:focus-visible) {
+[data-hover="off"][data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger):hover:not(:active):not(:focus-visible) {
   background: var(--action-bg) !important;
   filter: none;
   transform: none;
   box-shadow: inset 0 1px 0 #ffffff80, 0 4px 12px color-mix(in srgb, var(--action-edge) 34%, transparent) !important;
 }
-[data-hover="off"] .bravo-btn-primary:hover::after { left: -130%; }
+[data-hover="off"] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet):hover::after { left: -130%; }
 [data-press="off"] .bravo-btn:active:not(:disabled) { transform: none; }
 [data-shadows="off"][data-theme] .bravo-btn { box-shadow: none !important; }
 /* Opaque neutral shared cards in dark modes, preserving specially designed surfaces. */
@@ -5275,23 +5229,52 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 @media (prefers-reduced-motion: reduce) {
   [data-theme] .bravo-btn { transition: none !important; }
   [data-theme] .bravo-btn:hover, [data-theme] .bravo-btn:active { transform: none !important; }
-  [data-theme] .bravo-btn-primary::after { transition: none !important; }
+  [data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet)::after { transition: none !important; }
 }
-/* Component-layer important variants must be overridden within the same layer:
-   CSS gives layered !important declarations precedence over unlayered ones. */
+/* Filled actions share one section-aware palette; untyped actions fall back to
+   the same section's restrained secondary surface. Keep important rules in-layer. */
 @layer components {
-  [data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-violet, .bravo-btn-info, .bravo-btn-success, .bravo-btn-warning, .bravo-btn-danger) {
+  .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger) {
     background: var(--action-bg) !important;
     border-color: var(--action-edge) !important;
     color: #fff !important;
   }
-  [data-theme] .bravo-btn:is(.bravo-btn-primary, .bravo-btn-violet, .bravo-btn-info, .bravo-btn-success, .bravo-btn-warning, .bravo-btn-danger):hover:not(:disabled) {
+  .bravo-btn:not(.bravo-btn-primary):not(.bravo-btn-success):not(.bravo-btn-info):not(.bravo-btn-violet):not(.bravo-btn-warning):not(.bravo-btn-danger):not(.bravo-btn-secondary):not(.bravo-btn-ghost):not(.bravo-btn-stateful) {
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)),
+      color-mix(in srgb, var(--accent) 8%, var(--bg-elevated))
+    ) !important;
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--border-medium)) !important;
+    color: var(--text-primary) !important;
+  }
+  .bravo-btn:is(.bravo-btn-primary, .bravo-btn-success, .bravo-btn-info, .bravo-btn-violet, .bravo-btn-warning, .bravo-btn-danger):hover:not(:disabled) {
     background: var(--action-bg) !important;
     border-color: var(--action-edge) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.72),
+      0 9px 20px color-mix(in srgb, var(--action-edge) 48%, transparent);
   }
 }
 
-/* Formulation editor: clear sectional navigation without hiding editable fields. */
+/* Five semantic step colors. Each navigation tile and its section edge share one accent. */
+.formula-editor {
+  --formula-step-identity: #7c3aed;
+  --formula-step-identity-deep: #5b21b6;
+  --formula-step-identity-light: #c4b5fd;
+  --formula-step-quality: #c2831a;
+  --formula-step-quality-deep: #713f12;
+  --formula-step-quality-light: #f7d77d;
+  --formula-step-ingredients: #059669;
+  --formula-step-ingredients-deep: #065f46;
+  --formula-step-ingredients-light: #6ee7b7;
+  --formula-step-preparation: #0284c7;
+  --formula-step-preparation-deep: #075985;
+  --formula-step-preparation-light: #7dd3fc;
+  --formula-step-specs: #0d9488;
+  --formula-step-specs-deep: #115e59;
+  --formula-step-specs-light: #5eead4;
+}
 .formula-editor-jump {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -5302,8 +5285,11 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   background: var(--formula-editor-surface);
 }
 .formula-editor-jump-button {
-  --jump-bg: var(--kpi-7c3aed);
-  --jump-edge: #4c1d95;
+  --jump-color: var(--accent);
+  --jump-edge: var(--accent-deep);
+  --jump-highlight: var(--accent-bright);
+  --jump-outline: var(--jump-highlight);
+  --jump-bg: linear-gradient(135deg, color-mix(in srgb, var(--jump-color) 82%, var(--jump-edge)) 0%, var(--jump-color) 52%, var(--jump-edge) 100%);
   min-width: 0;
   min-height: 48px;
   display: flex;
@@ -5311,7 +5297,7 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   align-items: center;
   gap: 0.3rem;
   padding: 0.45rem 0.3rem;
-  border: 1px solid #ffffff99;
+  border: 1px solid color-mix(in srgb, var(--jump-highlight) 68%, #ffffff);
   border-radius: 11px;
   background: var(--jump-bg);
   color: #ffffff;
@@ -5322,25 +5308,48 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
   cursor: pointer;
   transition: transform var(--anim-ms) ease, box-shadow var(--anim-ms) ease;
 }
-.formula-editor-jump-button:nth-child(2), .formula-editor-jump-button:nth-child(6) { --jump-bg: var(--kpi-0d9488); --jump-edge: #115e59; }
-.formula-editor-jump-button:nth-child(3) { --jump-bg: var(--kpi-c2831a); --jump-edge: #713f12; }
-.formula-editor-jump-button:nth-child(4) { --jump-bg: var(--kpi-059669); --jump-edge: #065f46; }
-.formula-editor-jump-button:nth-child(5) { --jump-bg: var(--kpi-0284c7); --jump-edge: #075985; }
+.formula-editor-jump-button[data-step="identity"] {
+  --jump-color: var(--formula-step-identity);
+  --jump-edge: var(--formula-step-identity-deep);
+  --jump-highlight: var(--formula-step-identity-light);
+}
+.formula-editor-jump-button[data-step="quality"] {
+  --jump-color: var(--formula-step-quality);
+  --jump-edge: var(--formula-step-quality-deep);
+  --jump-highlight: var(--formula-step-quality-light);
+}
+.formula-editor-jump-button[data-step="ingredients"] {
+  --jump-color: var(--formula-step-ingredients);
+  --jump-edge: var(--formula-step-ingredients-deep);
+  --jump-highlight: var(--formula-step-ingredients-light);
+}
+.formula-editor-jump-button[data-step="steps"] {
+  --jump-color: var(--formula-step-preparation);
+  --jump-edge: var(--formula-step-preparation-deep);
+  --jump-highlight: var(--formula-step-preparation-light);
+}
+.formula-editor-jump-button[data-step="specs"] {
+  --jump-color: var(--formula-step-specs);
+  --jump-edge: var(--formula-step-specs-deep);
+  --jump-highlight: var(--formula-step-specs-light);
+}
+[data-theme="light_professional"] .formula-editor .formula-editor-jump-button { --jump-outline: var(--jump-edge); }
 .formula-editor-jump-button svg { flex: none; }
 .formula-editor :is([data-editor-section]) { scroll-margin-top: 12px; }
 .formula-editor .formula-editor-section,
 .formula-editor .formula-editor-steps > .bravo-table-shell {
-  --editor-edge: #7c3aed;
+  --editor-edge: var(--accent);
   border: 1px solid var(--formula-editor-border) !important;
   border-top: 4px solid var(--editor-edge) !important;
   border-radius: 18px;
   background: var(--formula-editor-surface) !important;
   box-shadow: 0 5px 15px color-mix(in srgb, var(--editor-edge) 14%, transparent) !important;
 }
-.formula-editor [data-editor-section="quality"] { --editor-edge: #0f766e; }
-.formula-editor [data-editor-section="ingredients"] { --editor-edge: #047857; }
-.formula-editor .formula-editor-steps > .bravo-table-shell { --editor-edge: #0369a1; }
-.formula-editor [data-editor-section="specs"] { --editor-edge: #0f766e; }
+.formula-editor [data-editor-section="identity"] { --editor-edge: var(--formula-step-identity); }
+.formula-editor [data-editor-section="quality"] { --editor-edge: var(--formula-step-quality); }
+.formula-editor [data-editor-section="ingredients"] { --editor-edge: var(--formula-step-ingredients); }
+.formula-editor [data-editor-section="steps"] > .bravo-table-shell { --editor-edge: var(--formula-step-preparation); }
+.formula-editor [data-editor-section="specs"] { --editor-edge: var(--formula-step-specs); }
 .formula-editor .formula-editor-section > div:first-child { line-height: 1.5; }
 .formula-editor .formula-editor-section > div:first-child span.font-num:first-child {
   min-width: 30px;
@@ -5352,8 +5361,8 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 }
 .formula-editor [data-editor-section="ingredients"] > div:first-child { background: var(--formula-editor-surface) !important; }
 .formula-editor :is(input.bravo-input, textarea.bravo-input, .bravo-select-trigger) { min-height: 40px; }
-.formula-editor :is(input.bravo-input, textarea.bravo-input):focus-visible { border-color: #7c3aed !important; outline: 2px solid #a78bfa; outline-offset: 1px; }
-.formula-editor .bravo-table thead th { background: #4c1d95 !important; color: #fff !important; }
+.formula-editor :is(input.bravo-input, textarea.bravo-input):focus-visible { border-color: var(--accent) !important; outline: 2px solid color-mix(in srgb, var(--accent-bright) 72%, transparent); outline-offset: 1px; }
+.formula-editor .bravo-table thead th { background: linear-gradient(180deg, color-mix(in srgb, var(--bravo-table-blue) 88%, var(--bravo-table-blue-deep)) 0%, var(--bravo-table-blue) 52%, var(--bravo-table-blue-deep) 100%) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.28) !important; }
 .formula-editor .formula-editor-table-hint { padding: 0.5rem 0.8rem; color: var(--text-secondary); font-size: 0.75rem; }
 .formula-editor-actions {
   padding: 0.85rem;
@@ -5364,7 +5373,7 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   [data-hover="on"] .formula-editor-jump-button:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 #fff, 0 7px 16px color-mix(in srgb, var(--jump-edge) 50%, transparent); }
 }
-.formula-editor-jump-button:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+.formula-editor-jump-button:focus-visible { outline: 3px solid var(--jump-outline); outline-offset: 2px; }
 @media (max-width: 639px) {
   .formula-editor-jump { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; padding: 0.45rem; }
   .formula-editor-jump-button { min-height: 44px; font-size: 0.7rem; }
@@ -5388,3 +5397,969 @@ body :where(h1, h2, h3, h4, h5, h6, strong, b, .font-extrabold, .font-black) {
 .formula-editor .formula-recipe-tier { min-height: 74px; }
 .formula-editor .formula-recipe-tier[aria-pressed="true"] { outline: 3px solid var(--text-primary); outline-offset: 2px; }
 .formula-recipe-selection { color: var(--text-primary); font-weight: 800; font-size: 0.75rem; }
+
+/* Focused five-step formulation wizard */
+.formula-editor [hidden] { display: none !important; }
+.formula-editor-step-intro {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 42px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--formula-editor-border);
+  border-radius: 12px;
+  background: var(--formula-editor-surface);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.formula-editor-step-count {
+  flex: none;
+  padding: 0.25rem 0.55rem;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  color: #fff;
+  font-size: 0.69rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.formula-editor-jump-button {
+  position: relative;
+  flex-direction: column;
+  min-height: 76px;
+  gap: 0.35rem;
+  padding: 0.55rem 0.4rem;
+}
+.formula-editor-jump-button[aria-current="step"] {
+  outline: 3px solid var(--jump-outline);
+  outline-offset: 2px;
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 4px color-mix(in srgb, var(--accent) 36%, transparent), 0 8px 18px color-mix(in srgb, var(--accent) 42%, transparent);
+  transform: translateY(-2px);
+}
+.formula-editor-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid #ffffffa8;
+  border-radius: 9px;
+  background: #ffffff24;
+  color: #fff;
+  font: 900 0.72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-shadow: inset 0 1px 0 #ffffff65;
+}
+.formula-editor-step-label {
+  max-width: 100%;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.formula-editor-step-check {
+  position: absolute;
+  inset-inline-end: 0.4rem;
+  top: 0.35rem;
+  color: #fff;
+  filter: drop-shadow(0 1px 2px #0008);
+}
+.formula-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  width: 100%;
+}
+.formula-editor-footer-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+}
+.formula-editor-footer-count {
+  color: var(--text-muted);
+  font: 900 0.7rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+.formula-editor-footer-total {
+  padding: 0.28rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font: 900 0.69rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+.formula-editor-footer-total.is-balanced { color: #047857; background: #d1fae5; border-color: #6ee7b7; }
+.formula-editor-footer-total.is-unbalanced { color: #be123c; background: #ffe4e6; border-color: #fda4af; }
+.formula-editor-footer-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; flex: none; }
+.formula-editor-footer-actions > button { min-height: 42px; white-space: nowrap; }
+.formula-editor-specs-heading { line-height: 1.5; }
+.formula-editor-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--formula-editor-border);
+  border-radius: 11px;
+  background: var(--formula-editor-surface);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+.formula-editor-optional {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  background: var(--bg-surface);
+}
+.formula-editor-optional summary {
+  color: var(--text-secondary);
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+.formula-editor-optional summary::-webkit-details-marker { display: none; }
+.formula-editor-optional summary::before { content: '+'; display: inline-block; margin-inline-end: 0.45rem; color: var(--accent); font-weight: 900; }
+.formula-editor-optional[open] summary::before { content: '−'; }
+.formula-editor-optional summary:focus-visible { outline: 2px solid #0d9488; outline-offset: 3px; border-radius: 4px; }
+.formula-tier-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
+.formula-tier-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 0;
+  min-height: 88px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #ffffffa8;
+  border-radius: 15px;
+  color: #fff;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #ffffff75, inset 0 -2px 0 #0003, 0 5px 12px color-mix(in srgb, var(--tier-accent) 28%, transparent);
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+.formula-tier-tab:hover { filter: brightness(1.08); transform: translateY(-2px); }
+.formula-tier-tab:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+.formula-tier-tab[aria-pressed="true"] { outline: 3px solid var(--tier-accent); outline-offset: 2px; box-shadow: inset 0 1px 0 #ffffff9c, inset 0 -2px 0 #0004, 0 0 0 5px color-mix(in srgb, var(--tier-accent) 20%, transparent), 0 8px 16px color-mix(in srgb, var(--tier-accent) 38%, transparent); }
+.formula-tier-icon { display: inline-flex; align-items: center; justify-content: center; width: 29px; height: 29px; border: 1px solid #ffffff90; border-radius: 9px; background: #ffffff24; box-shadow: inset 0 1px 0 #ffffff65; }
+.formula-tier-tab-name { max-width: 100%; font-size: 0.78rem; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+.formula-tier-tab-status { max-width: 100%; padding: 0.16rem 0.45rem; border: 1px solid #ffffff55; border-radius: 999px; background: #00000024; color: #fff; font-size: 0.62rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.formula-tier-auto-panel { border-bottom: 1px solid var(--border-subtle); }
+.formula-tier-preview { padding: 0.65rem 0.75rem; border: 1px solid var(--border-subtle); border-radius: 11px; background: var(--bg-elevated); }
+.formula-tier-preview summary { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--text-secondary); font-size: 0.73rem; font-weight: 800; cursor: pointer; list-style: none; }
+.formula-tier-preview summary::-webkit-details-marker { display: none; }
+.formula-tier-preview summary:focus-visible { outline: 2px solid #0d9488; outline-offset: 3px; border-radius: 4px; }
+.formula-tier-options { margin: 0.75rem; }
+.formula-editor-delete-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #fda4af;
+  border-radius: 13px;
+  background: color-mix(in srgb, #e11d48 5%, var(--bg-surface));
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+@media (max-width: 639px) {
+  .formula-editor-step-intro { align-items: flex-start; font-size: 0.7rem; }
+  .formula-editor-jump { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .formula-editor-jump-button { min-height: 68px; padding: 0.4rem 0.25rem; font-size: 0.67rem; }
+  .formula-editor-step-label { font-size: 0.66rem; }
+  .formula-editor-footer { align-items: stretch; flex-direction: column; gap: 0.55rem; }
+  .formula-editor-footer-progress { width: 100%; }
+  .formula-editor-footer-actions { display: flex; width: 100%; }
+  .formula-editor-footer-actions > button { flex: 1 1 0; min-width: 0; padding-inline: 0.5rem; font-size: 0.69rem; }
+  .formula-tier-tabs { gap: 0.38rem; }
+  .formula-tier-tab { min-height: 82px; padding: 0.5rem 0.55rem; }
+  .formula-tier-tab-name { font-size: 0.71rem; }
+  .formula-tier-tab-status { font-size: 0.58rem; }
+  .formula-editor-delete-action { align-items: stretch; flex-direction: column; }
+  .formula-editor-delete-action > button { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .formula-tier-tab { transition: none; }
+  .formula-tier-tab:hover { transform: none; }
+}
+
+/* Keep neutral actions and modal chrome on the active theme palette.
+   The shared button system intentionally uses porcelain ghost buttons elsewhere;
+   the formulation wizard keeps its secondary actions tonal in both modes. */
+@layer components {
+  [data-theme] .bravo-modal-panel:has(.formula-editor) .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost),
+  [data-theme] .bravo-modal-panel:has(.formula-editor) .bravo-modal-footer .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost) {
+    background: var(--bg-elevated-2) !important;
+    background-image: none !important;
+    border: 1px solid var(--border-medium) !important;
+    color: var(--text-primary) !important;
+    text-shadow: none !important;
+    box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-elev) !important;
+  }
+  [data-theme] .bravo-modal-panel:has(.formula-editor) .bravo-modal-close {
+    background: var(--bg-elevated-2) !important;
+    background-image: none !important;
+    border: 1px solid var(--border-medium) !important;
+    color: var(--text-primary) !important;
+    text-shadow: none !important;
+    box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-elev) !important;
+  }
+  [data-hover="on"][data-theme] .bravo-modal-panel:has(.formula-editor) .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-elevated-2)) !important;
+    border-color: var(--accent) !important;
+    filter: none;
+  }
+  [data-hover="on"][data-theme] .bravo-modal-panel:has(.formula-editor) .bravo-modal-close:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg-elevated-2)) !important;
+    border-color: var(--accent) !important;
+    color: var(--text-primary) !important;
+    filter: none;
+  }
+}
+
+[data-theme]:not([data-theme="light_professional"]) .formula-editor-footer-total.is-balanced {
+  color: #6ee7b7;
+  background: color-mix(in srgb, #047857 22%, var(--bg-elevated));
+  border-color: color-mix(in srgb, #34d399 42%, var(--border-medium));
+}
+[data-theme]:not([data-theme="light_professional"]) .formula-editor-footer-total.is-unbalanced {
+  color: #fda4af;
+  background: color-mix(in srgb, #be123c 22%, var(--bg-elevated));
+  border-color: color-mix(in srgb, #fb7185 42%, var(--border-medium));
+}
+
+/* Formulation ingredient details share the application's Bravo table style. */
+.formula-detail-sheet .formula-materials-design {
+  overflow: hidden;
+  border-radius: 15px;
+  padding-bottom: 0.55rem;
+}
+.formula-detail-sheet .formula-materials-headingbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 72px;
+}
+.formula-detail-sheet .formula-materials-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  min-height: 26px;
+  padding: 0.22rem 0.65rem;
+  border: 1px solid var(--formula-border);
+  border-radius: 8px;
+  background: var(--formula-surface);
+  color: var(--formula-ink);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.formula-detail-sheet .formula-materials-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--formula-ink);
+  text-align: end;
+}
+.formula-detail-sheet .formula-materials-brand-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0.3rem;
+  border: 1px solid var(--formula-border);
+  border-radius: 9px;
+  background: var(--formula-surface);
+  color: var(--accent);
+}
+.formula-detail-sheet .formula-materials-brand-copy { min-width: 0; }
+.formula-detail-sheet .formula-materials-brand-copy h3 {
+  margin: 0;
+  color: var(--formula-ink);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+.formula-detail-sheet .formula-materials-brand-copy p {
+  margin: 0.15rem 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.formula-detail-sheet .formula-materials-warning {
+  margin: 0.7rem 1rem 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, #d97706 38%, var(--formula-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, #f59e0b 10%, var(--formula-surface));
+  color: var(--formula-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.formula-detail-sheet .formula-materials-reference-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.75rem 1rem 0.35rem;
+  -webkit-overflow-scrolling: touch;
+}
+.formula-detail-sheet .formula-materials-reference-table {
+  width: 100%;
+  min-width: 827px;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.formula-detail-sheet .formula-materials-reference-table .formula-ref-col-material { width: 30%; }
+.formula-detail-sheet .formula-materials-reference-table .formula-ref-col-quantity { width: 18%; }
+.formula-detail-sheet .formula-materials-reference-table .formula-ref-col-ratio { width: 14%; }
+.formula-detail-sheet .formula-materials-reference-table .formula-ref-col-price { width: 18%; }
+.formula-detail-sheet .formula-materials-reference-table .formula-ref-col-cost { width: 20%; }
+.formula-detail-sheet .formula-ref-material-content {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+}
+.formula-detail-sheet .formula-ref-material-badges {
+  display: flex;
+  flex: 0 0 36px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+}
+.formula-detail-sheet .formula-ref-material-badge {
+  display: inline-flex;
+  min-width: 32px;
+  min-height: 21px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.formula-detail-sheet .formula-ref-material-name {
+  display: block;
+  min-width: 0;
+  color: var(--formula-ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.formula-detail-sheet .formula-ref-primary-value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  color: var(--formula-ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.formula-detail-sheet .formula-ref-primary-value .bravo-money-inline {
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: normal;
+}
+.formula-detail-sheet .formula-ref-volume {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+}
+.formula-detail-sheet .formula-ref-no-volume { opacity: 0.82; }
+.formula-materials-total-banner {
+  display: flex;
+  min-height: 109px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  margin: 0.1rem 1rem 0.6rem;
+  padding: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: 10px;
+  background: linear-gradient(112deg, #ffbd22 0%, #ed9410 52%, #d97706 100%);
+  color: #ffffff;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 5px 12px rgba(180, 83, 9, 0.2);
+}
+.formula-materials-total-icon {
+  width: 25px;
+  height: 25px;
+  margin-bottom: 0.12rem;
+  color: #ffffff;
+  stroke-width: 2.6;
+  filter: drop-shadow(0 1px 1px rgba(111, 57, 0, 0.25));
+}
+.formula-materials-total-kicker {
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 10px;
+  font-weight: 800;
+}
+.formula-materials-total-banner strong {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px rgba(110, 52, 0, 0.28);
+}
+.formula-materials-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0.55rem 1rem 0.1rem;
+}
+.formula-materials-summary-card {
+  display: flex;
+  min-width: 0;
+  min-height: 105px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  overflow: hidden;
+  padding: 0.55rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 10px;
+  color: #ffffff;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 9px rgba(45, 31, 70, 0.13);
+}
+.formula-materials-summary-icon {
+  flex: 0 0 auto;
+  width: 23px;
+  height: 23px;
+  color: #ffffff;
+  stroke-width: 2.5;
+}
+.formula-materials-summary-label {
+  display: block;
+  max-width: 100%;
+  color: rgba(255, 255, 255, 0.98);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.formula-materials-summary-value {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  color: #ffffff;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.formula-materials-summary-value small {
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 11px;
+  font-weight: 800;
+}
+.formula-materials-summary-money { font-size: 17px; }
+.formula-materials-summary-money .bravo-money-inline {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  white-space: normal;
+}
+@media (max-width: 767px) {
+  .formula-detail-sheet .formula-materials-reference-scroll { padding: 0.7rem 0.55rem 0.2rem; }
+  .formula-materials-total-banner { min-height: 88px; margin-inline: 0.75rem; }
+  .formula-materials-summary { gap: 0.6rem; margin: 0.55rem 0.75rem 0.1rem; }
+  .formula-materials-summary-card { min-height: 100px; padding-inline: 0.3rem; }
+  .formula-materials-summary-label { font-size: 9px; }
+  .formula-materials-summary-value { font-size: 17px; }
+  .formula-materials-summary-money { font-size: 13px; }
+}
+@media (max-width: 639px) {
+  .formula-detail-sheet .formula-materials-headingbar { min-height: 76px; gap: 0.5rem; padding-inline: 0.75rem; }
+  .formula-detail-sheet .formula-materials-brand { gap: 0.45rem; }
+  .formula-detail-sheet .formula-materials-brand-icon { width: 33px; height: 33px; }
+  .formula-detail-sheet .formula-materials-brand-copy h3 { font-size: 12px; }
+  .formula-detail-sheet .formula-materials-brand-copy p { font-size: 8.5px; }
+  .formula-detail-sheet .formula-materials-count { padding-inline: 0.55rem; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .formula-materials-summary-card { transition: none; }
+}
+@media print {
+  .formula-detail-sheet .formula-materials-design { overflow: visible; border: 0 !important; box-shadow: none !important; }
+  .formula-materials-total-banner,
+  .formula-materials-summary-card { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .formula-detail-sheet .formula-materials-reference-scroll { overflow: visible; padding: 0.5rem 0; }
+  .formula-detail-sheet .formula-materials-reference-table { min-width: 0; }
+  .formula-materials-summary { gap: 0.5rem; margin-inline: 0; }
+  .formula-materials-summary-card { min-height: 90px; box-shadow: none !important; }
+}
+@media (max-width: 767px) {
+  .formula-materials-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The editor's ingredient worksheet follows the shared Bravo table system. */
+.formula-editor-reference {
+  width: 100%;
+  padding: 0.7rem 0 0;
+  overflow: visible;
+}
+.formula-editor-reference-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.formula-editor-reference-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  min-height: 25px;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.formula-editor-reference-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-primary);
+  text-align: end;
+}
+.formula-editor-reference-brand-icon {
+  flex: 0 0 auto;
+  width: 29px;
+  height: 29px;
+  padding: 0.25rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--accent);
+}
+.formula-editor-reference-brand > div { display: grid; gap: 0.1rem; }
+.formula-editor-reference-brand strong { color: var(--text-primary); font-size: 12px; font-weight: 900; line-height: 1.35; }
+.formula-editor-reference-brand span { color: var(--text-secondary); font-size: 9px; font-weight: 700; }
+.formula-editor-reference-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.formula-editor-reference-table {
+  width: 100%;
+  min-width: 960px;
+  table-layout: fixed;
+}
+.formula-editor-reference-table .formula-editor-ref-col-material { width: 30%; }
+.formula-editor-reference-table .formula-editor-ref-col-quantity { width: 18%; }
+.formula-editor-reference-table .formula-editor-ref-col-ratio { width: 14%; }
+.formula-editor-reference-table .formula-editor-ref-col-price { width: 18%; }
+.formula-editor-reference-table .formula-editor-ref-col-cost { width: 20%; }
+.formula-editor-reference-table tbody td.formula-editor-ref-material-cell { text-align: start; }
+.formula-editor-ref-material-content {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+.formula-editor-reference-table .formula-editor-ref-material-badges {
+  display: flex;
+  flex: 0 0 34px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+}
+.formula-editor-reference-table .formula-editor-ref-material-badge {
+  display: inline-flex;
+  min-width: 30px;
+  min-height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.08rem 0.28rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.formula-editor-ref-material-main { display: grid; flex: 1 1 auto; min-width: 0; gap: 0.3rem; }
+.formula-editor-ref-select > .bravo-select-trigger {
+  width: 100%;
+  min-height: 40px !important;
+  padding: 0.35rem 0.45rem;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.formula-editor-reference-table .formula-editor-ref-material-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+.formula-editor-reference-table .formula-editor-phase-chip {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 8px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.formula-editor-reference-table .formula-editor-phase-chip input {
+  width: 22px;
+  min-height: 17px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: rgba(0, 0, 0, 0.15);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+.formula-editor-ref-note { position: relative; color: var(--text-primary); }
+.formula-editor-reference-table .formula-editor-ref-note > summary {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 8px;
+  font-weight: 800;
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.formula-editor-ref-note > summary::-webkit-details-marker { display: none; }
+.formula-editor-ref-note-field { min-width: 170px; margin-top: 0.3rem; }
+.formula-editor-ref-note-field input.bravo-input { width: 100%; min-height: 32px !important; padding: 0.28rem 0.45rem; font-size: 10px; }
+.formula-editor-reference-table .formula-editor-ref-delete {
+  display: inline-flex;
+  width: 24px;
+  height: 23px;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, #e11d48 38%, var(--border-medium));
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: #e11d48;
+  cursor: pointer;
+}
+.formula-editor-reference-table .formula-editor-ref-delete:disabled { opacity: 0.38; cursor: not-allowed; }
+.formula-editor-reference-table .formula-editor-ref-label { display: none; }
+.formula-editor-reference-table .formula-editor-ref-primary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.formula-editor-reference-table .formula-editor-ref-primary .bravo-money-inline { flex-wrap: wrap; justify-content: center; white-space: normal; }
+.formula-editor-reference-table .formula-editor-ref-secondary,
+.formula-editor-reference-table .formula-editor-ref-volume {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+.formula-editor-reference-table .formula-editor-ratio-input-wrap {
+  display: inline-flex;
+  min-width: 70px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+.formula-editor-reference-table .formula-editor-ratio-input-wrap input {
+  width: 68px;
+  min-height: 34px;
+  padding: 0.18rem 0.3rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 7px;
+  outline: none;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+.formula-editor-reference-table .formula-editor-ratio-input-wrap input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.formula-editor-reference-table .formula-editor-ratio-input-wrap > span { color: var(--text-secondary); font-size: 12px; font-weight: 800; }
+.formula-editor-reference-table .formula-editor-ref-unavailable { color: var(--text-secondary); font-size: 9px; font-weight: 700; }
+.formula-editor-total-banner { margin-top: 0.7rem; }
+.formula-editor-reference-summary { margin: 0.5rem 1rem 0.1rem; }
+.formula-editor-summary-volume { color: rgba(255, 255, 255, 0.88); font-size: 8.5px; font-weight: 800; }
+@media (max-width: 767px) {
+  .formula-editor-reference { padding-top: 0.55rem; }
+  .formula-editor-reference-titlebar { gap: 0.5rem; }
+  .formula-editor-reference-brand { gap: 0.4rem; }
+  .formula-editor-reference-brand strong { font-size: 11px; }
+  .formula-editor-reference-brand span { font-size: 8px; }
+  .formula-editor-reference-count { padding-inline: 0.5rem; font-size: 9px; }
+  .formula-editor-total-banner,
+  .formula-editor-reference-summary { margin-inline: 0.55rem; }
+  .formula-editor-reference-summary { gap: 0.55rem; }
+}
+@media (max-width: 420px) {
+  .formula-editor-reference-table .formula-editor-ref-material-badges { flex-basis: 32px; }
+  .formula-editor-reference-table .formula-editor-ref-material-badge { min-width: 29px; font-size: 8px; }
+  .formula-editor-reference-table .formula-editor-ref-material-content { gap: 0.35rem; }
+  .formula-editor-ref-note-field { min-width: 145px; }
+}
+@media print {
+  .formula-editor-reference { overflow: visible; padding: 0.4rem 0; }
+  .formula-editor-reference-scroll { overflow: visible !important; }
+  .formula-editor-reference-table { min-width: 0; }
+  .formula-editor-reference-table .formula-editor-ref-note,
+  .formula-editor-reference-table .formula-editor-ref-delete { display: none; }
+}
+
+/* Global page controls: one toggle in AppShell hides optional stats and filter/search bars. */
+html[data-section-tools="hidden"] .bravo-kpi-stat,
+html[data-section-tools="hidden"] .bravo-filter-bar,
+html[data-section-tools="hidden"] .bravo-table-search {
+  display: none !important;
+}
+
+/* Simple adjacent tabs: no tab cards, just a compact row and one section-coloured underline. */
+.bravo-seg-track-3d.bravo-tabs-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.bravo-seg-track-3d.bravo-tabs-row > button {
+  min-height: 42px;
+  margin-bottom: -1px;
+  padding: 0.62rem 0.85rem 0.58rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+.bravo-seg-track-3d.bravo-tabs-row > button[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent) !important;
+}
+.bravo-seg-track-3d.bravo-tabs-row > button:hover:not(:disabled) {
+  background: transparent !important;
+  color: var(--accent) !important;
+  transform: none;
+}
+.bravo-seg-track-3d.bravo-tabs-row .bravo-seg-indicator {
+  background: var(--accent);
+  box-shadow: none;
+  pointer-events: none;
+}
+.bravo-seg-track-3d.bravo-tabs-row > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Keep formula-detail navigation consistent with the same plain horizontal tabs. */
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d.bravo-tabs-row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0 !important;
+  border: 0;
+  border-bottom: 1px solid var(--formula-border) !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d.bravo-tabs-row > button {
+  flex: 0 0 auto;
+  width: auto !important;
+  height: auto !important;
+  min-width: max-content;
+  min-height: 42px !important;
+  margin-bottom: -1px;
+  padding: 0.55rem 0.75rem !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 0.78rem !important;
+  line-height: 1.25;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d.bravo-tabs-row > button[aria-pressed="true"] {
+  border-bottom-color: var(--accent) !important;
+  color: var(--accent) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d.bravo-tabs-row > button > span.relative {
+  display: inline-flex !important;
+  grid-template-rows: none !important;
+  align-items: center;
+  justify-items: initial;
+  gap: 0.4rem;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-align: start;
+}
+.formula-detail-sheet .formula-detail-navigation .formula-tab-icon {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.formula-detail-sheet .formula-detail-navigation .formula-tab-icon svg.bravo-icon-3d {
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  filter: none !important;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-track-3d.bravo-tabs-row button span.font-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: auto;
+  margin: 0;
+  padding: 0.12rem 0.38rem;
+  border: 1px solid var(--border-medium) !important;
+  border-radius: 999px;
+  background: var(--surface-pill) !important;
+  color: var(--text-primary) !important;
+  font-size: 10px;
+  text-shadow: none;
+}
+.formula-detail-sheet .formula-detail-navigation .bravo-seg-indicator {
+  display: block !important;
+  background: var(--accent) !important;
+}
+
+/* Low-emphasis actions keep the section hue without competing with filled actions. */
+[data-theme] .bravo-btn.bravo-btn-secondary {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)),
+    color-mix(in srgb, var(--accent) 8%, var(--bg-elevated))
+  ) !important;
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border-medium)) !important;
+  color: var(--text-primary) !important;
+}
+[data-theme] .bravo-btn.bravo-btn-ghost {
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elevated)) !important;
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border-medium)) !important;
+  color: var(--accent) !important;
+}
+[data-hover="on"][data-theme] .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost):hover:not(:disabled),
+[data-hover="off"][data-theme] .bravo-btn:is(.bravo-btn-secondary, .bravo-btn-ghost):hover:not(:active):not(:focus-visible) {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)) !important;
+  border-color: color-mix(in srgb, var(--accent) 64%, var(--border-medium)) !important;
+  color: var(--accent) !important;
+}
+
+/* Formula summary metrics follow the active section without clipping long values. */
+.formula-detail-sheet .formula-detail-facts > div:nth-child(n) {
+  --fact-bg: var(--accent);
+  --fact-shadow: var(--accent-deep);
+  background: linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 54%, var(--accent-deep) 100%) !important;
+  border-color: color-mix(in srgb, var(--accent) 54%, #ffffff) !important;
+}
+.formula-materials-summary-card {
+  overflow: visible;
+}
+.formula-materials-summary-value {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Respect the user's global shadow toggle even on the stronger section-button hover rules. */
+[data-shadows="off"][data-theme] .bravo-btn,
+[data-shadows="off"][data-theme] .bravo-btn:not(.bravo-btn-stateful):hover:not(:disabled) {
+  box-shadow: none !important;
+}

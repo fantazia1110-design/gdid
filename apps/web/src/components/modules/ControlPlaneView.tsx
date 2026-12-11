@@ -682,10 +682,163 @@ export function ControlPlaneView() {
             />
           </div>
 
-          {/* Animated Spring Segmented Navigation */}
+          {/* Keep each active tab's search and filters above the section navigation. */}
+          {tab === 'overview' && (
+                <div className="bravo-filter-bar flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 min-w-[230px] max-w-md flex-1">
+                    <input
+                      type="search"
+                      value={tenantSearchInput}
+                      onChange={(e) => setTenantSearchInput(e.target.value)}
+                      placeholder="بحث في الشركات بالاسم أو الكود (slug) أو البريد..."
+                      className="bravo-input w-full px-3 py-2 text-xs"
+                    />
+                    {tenantSearchInput && (
+                      <button
+                        type="button"
+                        onClick={() => setTenantSearchInput('')}
+                        className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
+                        style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                      >
+                        مسح
+                      </button>
+                    )}
+                  </div>
+                  <div className="w-[170px]">
+                    <BravoSelect
+                      value={tenantStatusFilter}
+                      onValueChange={(v) => { setTenantStatusFilter(v); setTenantPage(1); }}
+                      className="w-full py-2 text-xs"
+                      options={[
+                        { value: 'all', label: 'كل الحالات' },
+                        { value: 'active', label: 'نشط' },
+                        { value: 'suspended', label: 'معلّق' },
+                        { value: 'trial', label: 'تجريبي' },
+                      ]}
+                    />
+                  </div>
+                </div>
+          )}
+          {tab === 'changes' && (
+            <>
+                {/* Summary Strip */}
+                <div className="bravo-kpi-stat grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                  {[
+                    { id: 'central' as const, label: 'تعديلات النظام المركزي', val: stats.centralChanges },
+                    { id: 'tenant' as const, label: 'تعديلات الشركات والوحدات', val: stats.tenantChanges },
+                    { id: 'platform_update' as const, label: 'تطويرات وإصدارات المنصة', val: stats.systemUpdates },
+                    { id: 'ui_policy' as const, label: 'تعديلات المظهر والحركة', val: stats.uiChanges },
+                  ].map((s) => {
+                    const active = sourceFilter === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setSourceFilter(active ? 'all' : s.id)}
+                        className="bravo-tile-interactive rounded-2xl border-2 p-3.5 ps-4 text-start cursor-pointer"
+                        style={{
+                          background: active ? 'var(--bg-elevated-2)' : 'var(--bg-surface)',
+                          borderColor: active ? 'var(--accent)' : 'var(--border-medium)',
+                          '--tile-accent': 'var(--accent)',
+                        } as React.CSSProperties}
+                      >
+                        <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                          {s.label}
+                        </div>
+                        <div className="font-num text-xl font-black mt-1" style={{ color: 'var(--accent)' }}>
+                          {fmtNum(s.val, 0)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Filter Bar */}
+                <SpotlightCard className="bravo-filter-bar p-4 space-y-3">
+                  <div className="relative z-10 flex flex-col lg:flex-row lg:items-center gap-2.5">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Icon3D name="search" size="sm" glow={false} className="absolute top-1/2 -translate-y-1/2 start-3 opacity-55 pointer-events-none" />
+                      <input
+                        value={logSearch}
+                        onChange={(e) => setLogSearch(e.target.value)}
+                        placeholder="ابحث في التعديلات بالاسم أو الكود أو البريد أو الشركة أو الإصدار..."
+                        className="bravo-input w-full ps-9 pe-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <BravoSelect
+                        value={sourceFilter}
+                        onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)}
+                        className="bravo-input px-3 py-2 text-xs min-w-[150px]"
+                      >
+                        <option value="all">كل المصادر</option>
+                        <option value="central">النظام المركزي</option>
+                        <option value="tenant">تعديلات الشركات</option>
+                        <option value="platform_update">تطويرات المنصة</option>
+                        <option value="ui_policy">المظهر والحركة</option>
+                      </BravoSelect>
+                      <BravoSelect
+                        value={tenantFilter}
+                        onChange={(e) => setTenantFilter(e.target.value)}
+                        className="bravo-input px-3 py-2 text-xs min-w-[150px]"
+                      >
+                        <option value="all">كل الشركات</option>
+                        {(data.tenants || []).map((t) => (
+                          <option key={t.id} value={t.slug}>
+                            {t.company_name} ({t.slug})
+                          </option>
+                        ))}
+                      </BravoSelect>
+                      <BravoSelect
+                        value={moduleFilter}
+                        onChange={(e) => setModuleFilter(e.target.value)}
+                        className="bravo-input px-3 py-2 text-xs min-w-[150px]"
+                      >
+                        <option value="all">كل الوحدات</option>
+                        {availableModules.map((m) => (
+                          <option key={m} value={m}>
+                            {MODULE_LABELS_AR[m] || m}
+                          </option>
+                        ))}
+                      </BravoSelect>
+                      <button
+                        type="button"
+                        onClick={() => setLogOpen(true)}
+                        className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
+                      >
+                        <Icon3D name="plus" size="sm" glow={false} /> توثيق تعديل جديد
+                      </button>
+                    </div>
+                  </div>
+                  <div className="relative z-10 flex items-center justify-between text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <span>
+                      يُعرض <strong className="font-num text-[var(--text-primary)]">{filteredLogs.length}</strong> من{' '}
+                      <strong className="font-num">{auditLogs.length}</strong> تعديل موثّق تلقائيًا
+                    </span>
+                    {(logSearch || sourceFilter !== 'all' || tenantFilter !== 'all' || moduleFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLogSearch('');
+                          setSourceFilter('all');
+                          setTenantFilter('all');
+                          setModuleFilter('all');
+                        }}
+                        className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
+                      >
+                        إعادة ضبط الفلاتر
+                      </button>
+                    )}
+                  </div>
+                </SpotlightCard>
+            </>
+          )}
+
+          {/* Adjacent horizontal module tabs with preserved counts. */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedTabs
               layoutId="control-plane-main-tabs"
+              ariaLabel={locale === 'ar' ? 'تبويبات لوحة التحكم المركزية' : 'Control plane sections'}
               value={tab}
               onChange={setTab}
               options={[
@@ -763,7 +916,7 @@ export function ControlPlaneView() {
                               `تم تجديد اشتراك ${t.slug} شهرًا وإعادة توقيع الترخيص وتوثيق التعديل!`
                             )
                           }
-                          className="bravo-btn rounded-lg bg-white text-amber-950 px-2.5 py-1 text-[11px] font-extrabold shadow-xs"
+                          className="bravo-btn bravo-btn-secondary rounded-lg px-2.5 py-1 text-[11px] font-extrabold"
                         >
                           تجديد +1 شهر
                         </button>
@@ -772,40 +925,7 @@ export function ControlPlaneView() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2 min-w-[230px] max-w-md flex-1">
-                    <input
-                      type="search"
-                      value={tenantSearchInput}
-                      onChange={(e) => setTenantSearchInput(e.target.value)}
-                      placeholder="بحث في الشركات بالاسم أو الكود (slug) أو البريد..."
-                      className="bravo-input w-full px-3 py-2 text-xs"
-                    />
-                    {tenantSearchInput && (
-                      <button
-                        type="button"
-                        onClick={() => setTenantSearchInput('')}
-                        className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
-                        style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-                      >
-                        مسح
-                      </button>
-                    )}
-                  </div>
-                  <div className="w-[170px]">
-                    <BravoSelect
-                      value={tenantStatusFilter}
-                      onValueChange={(v) => { setTenantStatusFilter(v); setTenantPage(1); }}
-                      className="w-full py-2 text-xs"
-                      options={[
-                        { value: 'all', label: 'كل الحالات' },
-                        { value: 'active', label: 'نشط' },
-                        { value: 'suspended', label: 'معلّق' },
-                        { value: 'trial', label: 'تجريبي' },
-                      ]}
-                    />
-                  </div>
-                </div>
+
 
                 <DataTable
                   rows={data.tenants || []}
@@ -1132,12 +1252,7 @@ export function ControlPlaneView() {
                                   d.is_blocked ? 'تم فك حظر الجهاز وتوثيق التعديل' : 'تم حظر الجهاز وتوثيق التعديل'
                                 )
                               }
-                              className="bravo-btn text-[10px] font-extrabold px-2.5 py-1 rounded-lg border text-white shrink-0 hover:brightness-110"
-                              style={
-                                d.is_blocked
-                                  ? { background: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', borderColor: '#9f1239', color: '#ffffff' }
-                                  : { background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', borderColor: '#065f46', color: '#ffffff' }
-                              }
+                              className={`bravo-btn ${d.is_blocked ? 'bravo-btn-danger' : 'bravo-btn-success'} text-[10px] font-extrabold px-2.5 py-1 rounded-lg shrink-0`}
                             >
                               {d.is_blocked ? 'محظور' : 'نشط'}
                             </button>
@@ -1163,116 +1278,7 @@ export function ControlPlaneView() {
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="space-y-4"
               >
-                {/* Summary Strip */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                  {[
-                    { id: 'central' as const, label: 'تعديلات النظام المركزي', val: stats.centralChanges, color: '#c026d3' },
-                    { id: 'tenant' as const, label: 'تعديلات الشركات والوحدات', val: stats.tenantChanges, color: '#0284c7' },
-                    { id: 'platform_update' as const, label: 'تطويرات وإصدارات المنصة', val: stats.systemUpdates, color: '#059669' },
-                    { id: 'ui_policy' as const, label: 'تعديلات المظهر والحركة', val: stats.uiChanges, color: '#d97706' },
-                  ].map((s) => {
-                    const active = sourceFilter === s.id;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setSourceFilter(active ? 'all' : s.id)}
-                        className="bravo-tile-interactive rounded-2xl border-2 p-3.5 ps-4 text-start cursor-pointer"
-                        style={{
-                          background: active ? 'var(--bg-elevated-2)' : 'var(--bg-surface)',
-                          borderColor: active ? s.color : 'var(--border-medium)',
-                          '--tile-accent': s.color,
-                        } as React.CSSProperties}
-                      >
-                        <div className="text-[10.5px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                          {s.label}
-                        </div>
-                        <div className="font-num text-xl font-black mt-1" style={{ color: s.color }}>
-                          {fmtNum(s.val, 0)}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
 
-                {/* Filter Bar */}
-                <SpotlightCard className="p-4 space-y-3">
-                  <div className="relative z-10 flex flex-col lg:flex-row lg:items-center gap-2.5">
-                    <div className="relative flex-1 min-w-[200px]">
-                      <Icon3D name="search" size="sm" glow={false} className="absolute top-1/2 -translate-y-1/2 start-3 opacity-55 pointer-events-none" />
-                      <input
-                        value={logSearch}
-                        onChange={(e) => setLogSearch(e.target.value)}
-                        placeholder="ابحث في التعديلات بالاسم أو الكود أو البريد أو الشركة أو الإصدار..."
-                        className="bravo-input w-full ps-9 pe-3 py-2 text-xs"
-                      />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <BravoSelect
-                        value={sourceFilter}
-                        onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)}
-                        className="bravo-input px-3 py-2 text-xs min-w-[150px]"
-                      >
-                        <option value="all">كل المصادر</option>
-                        <option value="central">النظام المركزي</option>
-                        <option value="tenant">تعديلات الشركات</option>
-                        <option value="platform_update">تطويرات المنصة</option>
-                        <option value="ui_policy">المظهر والحركة</option>
-                      </BravoSelect>
-                      <BravoSelect
-                        value={tenantFilter}
-                        onChange={(e) => setTenantFilter(e.target.value)}
-                        className="bravo-input px-3 py-2 text-xs min-w-[150px]"
-                      >
-                        <option value="all">كل الشركات</option>
-                        {(data.tenants || []).map((t) => (
-                          <option key={t.id} value={t.slug}>
-                            {t.company_name} ({t.slug})
-                          </option>
-                        ))}
-                      </BravoSelect>
-                      <BravoSelect
-                        value={moduleFilter}
-                        onChange={(e) => setModuleFilter(e.target.value)}
-                        className="bravo-input px-3 py-2 text-xs min-w-[150px]"
-                      >
-                        <option value="all">كل الوحدات</option>
-                        {availableModules.map((m) => (
-                          <option key={m} value={m}>
-                            {MODULE_LABELS_AR[m] || m}
-                          </option>
-                        ))}
-                      </BravoSelect>
-                      <button
-                        type="button"
-                        onClick={() => setLogOpen(true)}
-                        className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs inline-flex items-center gap-1.5"
-                      >
-                        <Icon3D name="plus" size="sm" glow={false} /> توثيق تعديل جديد
-                      </button>
-                    </div>
-                  </div>
-                  <div className="relative z-10 flex items-center justify-between text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    <span>
-                      يُعرض <strong className="font-num text-[var(--text-primary)]">{filteredLogs.length}</strong> من{' '}
-                      <strong className="font-num">{auditLogs.length}</strong> تعديل موثّق تلقائيًا
-                    </span>
-                    {(logSearch || sourceFilter !== 'all' || tenantFilter !== 'all' || moduleFilter !== 'all') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLogSearch('');
-                          setSourceFilter('all');
-                          setTenantFilter('all');
-                          setModuleFilter('all');
-                        }}
-                        className="bravo-btn bravo-btn-ghost rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
-                      >
-                        إعادة ضبط الفلاتر
-                      </button>
-                    )}
-                  </div>
-                </SpotlightCard>
 
                 {/* Live Interactive Change Timeline */}
                 <div className="space-y-2.5">

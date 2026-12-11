@@ -57,7 +57,6 @@ export const createItemSchema = z.object({
   department: z.enum(['detergents', 'cosmetics', 'perfumes', 'general']).default('general'),
   categoryCode: z.string().max(64).optional().default('general'),
   uomCode: z.string().min(1).max(32).default('kg'),
-  densityGPerMl: z.union([z.number(), z.string(), z.null()]).optional(),
   allocationPolicy: z.enum(['FIFO', 'FEFO']).default('FEFO'),
   purchasePrice: nonNegativeNumericSchema.default('0'),
   salePrice: nonNegativeNumericSchema.default('0'),
@@ -87,7 +86,6 @@ export const formulationIngredientInputSchema = z.object({
 
 export const formulationTierVariantInputSchema = z.object({
   qualityTier: formulationQualityTierSchema,
-  densityGPerMl: z.union([z.number(), z.string(), z.null()]).optional(),
   notes: z.string().max(1000).optional().default(''),
   ingredients: z.array(formulationIngredientInputSchema).min(1),
 });
@@ -102,7 +100,6 @@ export const createFormulationSchema = z.object({
   description: z.string().max(2000).optional().default(''),
   imageUrl: z.string().max(500).optional().default(''),
   baseBatchSizeKg: positiveNumericSchema.default('100'),
-  densityGPerMl: z.union([z.number(), z.string(), z.null()]).optional(),
   safetyPrecautions: z.string().max(2000).optional().default(''),
   equipmentRequired: z.string().max(1000).optional().default(''),
   finalSpecs: z.string().max(1000).optional().default(''),

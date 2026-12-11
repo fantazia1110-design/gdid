@@ -9,6 +9,7 @@ import {
   roundQty,
   scaleFormulation,
   toDec,
+  type UnitDefinition,
   updateFormulationQualitySchema,
   validatePercentagesSum,
   type FormulationQualityTier,
@@ -16,10 +17,10 @@ import {
 import { getDbManager, type MultiTenantDbManager } from '@bravo/db';
 import { assertSameDepartment, DomainError, normalizeDepartment, openVerifiedTenant, recordAudit, requirePerm, type AuthContext } from './context';
 import { buildPaginationMeta, normalizePagination, type PaginationInput } from './pagination';
+import { inventoryCostPerKg, loadTenantUnitDefinitions } from './unit-costing';
 
 export interface SavedTierVariantInput {
   qualityTier: string;
-  densityGPerMl?: string | number | null;
   notes?: string;
   ingredients: {
     itemId: string;
@@ -47,7 +48,6 @@ async function ensureTierVariantsTable(conn: { queryRaw: <T = Record<string, unk
       id TEXT PRIMARY KEY,
       formulation_id TEXT NOT NULL REFERENCES public.formulations(id) ON DELETE CASCADE,
       quality_tier TEXT NOT NULL CHECK (quality_tier IN ('vip', 'medium', 'economy')),
-      density_g_ml NUMERIC(12,6),
       ingredients_json TEXT NOT NULL DEFAULT '[]',
       notes TEXT NOT NULL DEFAULT '',
       updated_by TEXT NOT NULL DEFAULT 'system',
@@ -67,7 +67,8 @@ async function syncFormulationTierVariants(
   nativeTier: FormulationQualityTier,
   baseBatchKg: string | number,
   tierVariants: SavedTierVariantInput[],
-  updatedBy: string
+  updatedBy: string,
+  units: UnitDefinition[]
 ) {
   await ensureTierVariantsTable(conn);
 
@@ -77,22 +78,18 @@ async function syncFormulationTierVariants(
       ...rawVar,
       qualityTier: normalizeQualityTier(rawVar.qualityTier),
     });
-    // Native tier lives canonically in formulation_versions / formulation_ingredients
-    if (parsedVar.qualityTier === nativeTier) continue;
-    normalizedMap.set(parsedVar.qualityTier, parsedVar);
+    if (parsedVar.qualityTier !== nativeTier) normalizedMap.set(parsedVar.qualityTier, parsedVar);
   }
 
-  // Validate ALL custom tiers before modifying DB rows
   const prepared: Array<{
     tier: FormulationQualityTier;
-    densityGPerMl: string | null;
     notes: string;
     storedIngredients: StoredTierIngredient[];
   }> = [];
 
-  for (const [tier, v] of normalizedMap.entries()) {
+  for (const [tier, variant] of normalizedMap.entries()) {
     const tierLabel = FORMULATION_QUALITY_TIERS[tier].labelAr;
-    const pctCheck = validatePercentagesSum(v.ingredients);
+    const pctCheck = validatePercentagesSum(variant.ingredients);
     if (!pctCheck.isBalanced) {
       throw new DomainError(
         'PERCENTAGES_NOT_100',
@@ -103,55 +100,37 @@ async function syncFormulationTierVariants(
     }
 
     const enriched = [];
-    const stored: StoredTierIngredient[] = [];
-    for (let idx = 0; idx < v.ingredients.length; idx++) {
-      const ing = v.ingredients[idx];
-      const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
-        'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+    const storedIngredients: StoredTierIngredient[] = [];
+    for (let idx = 0; idx < variant.ingredients.length; idx++) {
+      const ing = variant.ingredients[idx];
+      const rows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; uom_code: string }>(
+        'SELECT id, code, name_ar, department, avg_cost::text, uom_code FROM public.items WHERE id = $1',
         [ing.itemId]
       );
-      const it = itRows[0];
-      if (!it) throw new DomainError('ITEM_NOT_FOUND', `المكوّن '${ing.itemId}' غير موجود (${tierLabel}).`, 404);
-      assertSameDepartment(it.department, department, `المكوّن (${it.code}) في ${tierLabel}`);
-      const orderNo = ing.additionOrder || idx + 1;
+      const item = rows[0];
+      if (!item) throw new DomainError('ITEM_NOT_FOUND', `المكوّن '${ing.itemId}' غير موجود (${tierLabel}).`, 404);
+      assertSameDepartment(item.department, department, `المكوّن (${item.code}) في ${tierLabel}`);
+      const additionOrder = ing.additionOrder || idx + 1;
       const phase = (ing.phase || 'A').trim() || 'A';
-      const pctStr = toDec(ing.percentage).toFixed(4);
+      const percentage = toDec(ing.percentage).toFixed(4);
       enriched.push({
-        itemId: it.id,
-        itemCode: it.code,
-        itemName: it.name_ar,
-        additionOrder: orderNo,
+        itemId: item.id,
+        itemCode: item.code,
+        itemName: item.name_ar,
+        additionOrder,
         phase,
-        percentage: pctStr,
-        unitCostPerKg: it.avg_cost,
-        densityGPerMl: it.density_g_ml,
+        percentage,
+        unitCostPerKg: inventoryCostPerKg({ itemId: item.id, itemCode: item.code, avgCost: item.avg_cost, uomCode: item.uom_code }, units),
         notes: ing.notes ?? '',
       });
-      stored.push({
-        itemId: it.id,
-        additionOrder: orderNo,
-        phase,
-        percentage: pctStr,
-        notes: ing.notes ?? '',
-      });
+      storedIngredients.push({ itemId: item.id, additionOrder, phase, percentage, notes: ing.notes ?? '' });
     }
 
-    let customDensity: string | null = null;
-    if (v.densityGPerMl !== undefined && v.densityGPerMl !== null && String(v.densityGPerMl).trim() !== '') {
-      const d = toDec(v.densityGPerMl);
-      if (d.gt(0)) customDensity = d.toFixed(6);
-    }
-    const scaled = scaleFormulation(enriched, baseBatchKg, customDensity);
-    prepared.push({
-      tier,
-      densityGPerMl: customDensity ?? scaled.formulaDensityGPerMl,
-      notes: (v.notes ?? '').trim(),
-      storedIngredients: stored,
-    });
+    scaleFormulation(enriched, baseBatchKg);
+    prepared.push({ tier, notes: (variant.notes ?? '').trim(), storedIngredients });
   }
 
-  // Delete native tier (never stored here) and any previously customized tier reverted to auto-estimate
-  const keepTiers = prepared.map((p) => p.tier);
+  const keepTiers = prepared.map((variant) => variant.tier);
   if (keepTiers.length === 0) {
     await conn.queryRaw('DELETE FROM public.formulation_tier_variants WHERE formulation_id = $1', [formulationId]);
   } else {
@@ -162,18 +141,17 @@ async function syncFormulationTierVariants(
     );
   }
 
-  for (const p of prepared) {
+  for (const variant of prepared) {
     await conn.queryRaw(
       `INSERT INTO public.formulation_tier_variants
-         (id, formulation_id, quality_tier, density_g_ml, ingredients_json, notes, updated_by, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+         (id, formulation_id, quality_tier, ingredients_json, notes, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW())
        ON CONFLICT (formulation_id, quality_tier) DO UPDATE SET
-         density_g_ml = EXCLUDED.density_g_ml,
          ingredients_json = EXCLUDED.ingredients_json,
          notes = EXCLUDED.notes,
          updated_by = EXCLUDED.updated_by,
          updated_at = NOW()`,
-      [generateUuid(), formulationId, p.tier, p.densityGPerMl, JSON.stringify(p.storedIngredients), p.notes, updatedBy]
+      [generateUuid(), formulationId, variant.tier, JSON.stringify(variant.storedIngredients), variant.notes, updatedBy]
     );
   }
 }
@@ -182,18 +160,18 @@ async function loadFormulationTierVariants(
   conn: { queryRaw: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]> },
   formulationId: string,
   nativeTier: FormulationQualityTier,
-  scaleKg: number
+  scaleKg: number,
+  units: UnitDefinition[]
 ) {
   await ensureTierVariantsTable(conn);
   const rows = await conn.queryRaw<{
     quality_tier: string;
-    density_g_ml: string | null;
     ingredients_json: string;
     notes: string;
     updated_by: string;
     updated_at: string;
   }>(
-    `SELECT quality_tier, density_g_ml::text, ingredients_json, notes, updated_by, updated_at::text
+    `SELECT quality_tier, ingredients_json, notes, updated_by, updated_at::text
      FROM public.formulation_tier_variants
      WHERE formulation_id = $1`,
     [formulationId]
@@ -202,7 +180,6 @@ async function loadFormulationTierVariants(
   const result: Partial<Record<FormulationQualityTier, {
     isCustom: true;
     qualityTier: FormulationQualityTier;
-    densityGPerMl: string | null;
     notes: string;
     updatedBy: string;
     updatedAt: string;
@@ -214,15 +191,11 @@ async function loadFormulationTierVariants(
       notes: string;
       item_code: string;
       item_name_ar: string;
-      live_avg_cost: string;
-      live_density: string | null;
+      live_cost_per_kg: string;
     }>;
     scaled: ReturnType<typeof scaleFormulation>;
   }>> = {};
 
-  if (rows.length === 0) return result;
-
-  // Batch fetch all referenced items once for LIVE inventory cost & density
   const parsedRows: Array<{ row: typeof rows[number]; tier: FormulationQualityTier; items: StoredTierIngredient[] }> = [];
   const itemIds = new Set<string>();
   for (const row of rows) {
@@ -232,62 +205,58 @@ async function loadFormulationTierVariants(
       const items = JSON.parse(row.ingredients_json || '[]') as StoredTierIngredient[];
       if (!Array.isArray(items) || items.length === 0) continue;
       parsedRows.push({ row, tier, items });
-      for (const it of items) if (it.itemId) itemIds.add(it.itemId);
+      for (const item of items) if (item.itemId) itemIds.add(item.itemId);
     } catch {
-      // Skip malformed JSON safely
+      // Skip malformed JSON safely.
     }
   }
   if (itemIds.size === 0) return result;
 
   const dbItems = await conn.queryRaw<{
-    id: string; code: string; name_ar: string; avg_cost: string; density_g_ml: string | null;
+    id: string; code: string; name_ar: string; avg_cost: string; uom_code: string;
   }>(
-    `SELECT id, code, name_ar, avg_cost::text, density_g_ml::text
+    `SELECT id, code, name_ar, avg_cost::text, uom_code
      FROM public.items WHERE id = ANY($1::text[])`,
     [Array.from(itemIds)]
   );
-  const itemMap = new Map(dbItems.map((i) => [i.id, i]));
+  const itemMap = new Map(dbItems.map((item) => [item.id, item]));
 
   for (const { row, tier, items } of parsedRows) {
     const resolved = items
       .map((ing, idx) => {
-        const meta = itemMap.get(ing.itemId);
-        if (!meta) return null;
+        const item = itemMap.get(ing.itemId);
+        if (!item) return null;
         return {
-          item_id: meta.id,
+          item_id: item.id,
           addition_order: Number(ing.additionOrder) || idx + 1,
           phase: ing.phase || 'A',
           percentage: String(ing.percentage ?? 0),
           notes: ing.notes ?? '',
-          item_code: meta.code,
-          item_name_ar: meta.name_ar,
-          live_avg_cost: meta.avg_cost,
-          live_density: meta.density_g_ml,
+          item_code: item.code,
+          item_name_ar: item.name_ar,
+          live_cost_per_kg: inventoryCostPerKg({ itemId: item.id, itemCode: item.code, avgCost: item.avg_cost, uomCode: item.uom_code }, units),
         };
       })
-      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
       .sort((a, b) => a.addition_order - b.addition_order);
 
     if (resolved.length === 0) continue;
     const scaled = scaleFormulation(
-      resolved.map((i) => ({
-        itemId: i.item_id,
-        itemCode: i.item_code,
-        itemName: i.item_name_ar,
-        additionOrder: i.addition_order,
-        phase: i.phase,
-        percentage: i.percentage,
-        unitCostPerKg: i.live_avg_cost,
-        densityGPerMl: i.live_density,
-        notes: i.notes,
+      resolved.map((item) => ({
+        itemId: item.item_id,
+        itemCode: item.item_code,
+        itemName: item.item_name_ar,
+        additionOrder: item.addition_order,
+        phase: item.phase,
+        percentage: item.percentage,
+        unitCostPerKg: item.live_cost_per_kg,
+        notes: item.notes,
       })),
-      scaleKg,
-      row.density_g_ml ? String(row.density_g_ml) : null
+      scaleKg
     );
     result[tier] = {
       isCustom: true,
       qualityTier: tier,
-      densityGPerMl: row.density_g_ml ? String(row.density_g_ml) : scaled.formulaDensityGPerMl,
       notes: row.notes || '',
       updatedBy: row.updated_by || 'system',
       updatedAt: row.updated_at || '',
@@ -325,10 +294,10 @@ export async function listFormulations(
     conn.queryRaw<{
       id: string; code: string; name_ar: string; name_en: string; department: string;
       subcategory: string; quality_tier: string; description: string; image_url: string; base_batch_size_kg: string;
-      density_g_ml: string | null; current_version: number; status: string;
+      current_version: number; status: string;
       safety_precautions: string; equipment_required: string; final_specs: string;
       notes: string; finished_item_id: string | null; updated_at: string;
-      cost_per_kg: string; cost_per_liter: string | null; version_id: string; ingredient_count: string;
+      cost_per_kg: string; version_id: string; ingredient_count: string;
     }>(
       `WITH ing_counts AS (
          SELECT version_id, COUNT(*)::text AS cnt
@@ -339,7 +308,6 @@ export async function listFormulations(
          COALESCE(f.quality_tier, 'medium') AS quality_tier,
          fv.id AS version_id,
          COALESCE(fv.cost_per_kg, 0)::text AS cost_per_kg,
-         fv.cost_per_liter::text AS cost_per_liter,
          COALESCE(ic.cnt, '0') AS ingredient_count
        FROM public.formulations f
        LEFT JOIN public.formulation_versions fv
@@ -400,21 +368,22 @@ export async function getFormulationDetail(
   const formula = fRows[0];
   if (!formula) throw new DomainError('NOT_FOUND', 'Formulation not found', 404);
   assertSameDepartment(String(formula.department ?? ''), departmentScope, 'التركيبة');
+  const units = await loadTenantUnitDefinitions(ctx, manager);
 
   const versions = await conn.queryRaw<{
     id: string; version_no: number; change_summary: string; status: string;
-    total_pct: string; cost_per_kg: string; cost_per_liter: string | null; approved_by: string | null; approved_at: string | null; created_at: string;
+    total_pct: string; cost_per_kg: string; approved_by: string | null; approved_at: string | null; created_at: string;
   }>('SELECT * FROM public.formulation_versions WHERE formulation_id = $1 ORDER BY version_no DESC', [formulationId]);
 
   const activeVersion = versions.find((v) => v.version_no === Number(formula.current_version)) ?? versions[0];
   const ingredients = activeVersion
     ? await conn.queryRaw<{
         id: string; item_id: string; addition_order: number; phase: string; percentage: string;
-        qty_grams: string; density_g_ml: string | null; unit_cost_snapshot: string; notes: string;
-        item_code: string; item_name_ar: string; item_name_en: string; live_avg_cost: string; live_density: string | null; uom_code: string;
+        qty_grams: string; unit_cost_snapshot: string; notes: string;
+        item_code: string; item_name_ar: string; item_name_en: string; live_avg_cost: string; uom_code: string;
       }>(
         `SELECT fi.*, i.code AS item_code, i.name_ar AS item_name_ar, i.name_en AS item_name_en,
-                i.avg_cost::text AS live_avg_cost, i.density_g_ml::text AS live_density, i.uom_code
+                i.avg_cost::text AS live_avg_cost, i.uom_code
          FROM public.formulation_ingredients fi
          JOIN public.items i ON i.id = fi.item_id
          WHERE fi.version_id = $1
@@ -436,12 +405,10 @@ export async function getFormulationDetail(
       additionOrder: i.addition_order,
       phase: i.phase,
       percentage: i.percentage,
-      unitCostPerKg: i.live_avg_cost,
-      densityGPerMl: i.live_density ?? i.density_g_ml,
+      unitCostPerKg: inventoryCostPerKg({ itemId: i.item_id, itemCode: i.item_code, avgCost: i.live_avg_cost, uomCode: i.uom_code }, units),
       notes: i.notes,
     })),
-    scaleKg,
-    formula.density_g_ml ? String(formula.density_g_ml) : null
+    scaleKg
   );
 
   const nativeTier = normalizeQualityTier(String(formula.quality_tier ?? 'medium'));
@@ -450,7 +417,7 @@ export async function getFormulationDetail(
       `SELECT * FROM public.media_assets WHERE entity_type = 'formulation' AND entity_id = $1 ORDER BY is_primary DESC, created_at DESC`,
       [formulationId]
     ),
-    loadFormulationTierVariants(conn, formulationId, nativeTier, scaleKg),
+    loadFormulationTierVariants(conn, formulationId, nativeTier, scaleKg, units),
   ]);
 
   return {
@@ -476,6 +443,7 @@ export async function createFormulation(
   const forcedDept = normalizeDepartment(departmentScope) ?? parsed.department;
   const input = { ...parsed, department: forcedDept };
   const conn = await openVerifiedTenant(ctx, manager);
+  const units = await loadTenantUnitDefinitions(ctx, manager);
 
   const pctCheck = validatePercentagesSum(input.ingredients);
   if (!pctCheck.isBalanced) {
@@ -491,11 +459,11 @@ export async function createFormulation(
   const dup = await conn.queryRaw('SELECT id FROM public.formulations WHERE code = $1', [code]);
   if (dup.length > 0) throw new DomainError('DUPLICATE_CODE', `Formulation code '${code}' already exists.`, 409);
 
-  // Pull live cost & density for every ingredient from tenant inventory (strictly same department!)
+  // Pull live cost for every ingredient from tenant inventory (strictly same department!)
   const enriched = [];
   for (const ing of input.ingredients) {
-    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
-      'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; uom_code: string }>(
+      'SELECT id, code, name_ar, department, avg_cost::text, uom_code FROM public.items WHERE id = $1',
       [ing.itemId]
     );
     const it = itRows[0];
@@ -508,45 +476,39 @@ export async function createFormulation(
       additionOrder: ing.additionOrder,
       phase: ing.phase,
       percentage: ing.percentage,
-      unitCostPerKg: it.avg_cost,
-      densityGPerMl: it.density_g_ml,
+      unitCostPerKg: inventoryCostPerKg({ itemId: it.id, itemCode: it.code, avgCost: it.avg_cost, uomCode: it.uom_code }, units),
       notes: ing.notes,
     });
   }
 
-  const densityStr =
-    input.densityGPerMl !== undefined && input.densityGPerMl !== null && String(input.densityGPerMl).trim() !== ''
-      ? toDec(input.densityGPerMl).toFixed(6)
-      : null;
-
-  const scaled = scaleFormulation(enriched, input.baseBatchSizeKg, densityStr);
+  const scaled = scaleFormulation(enriched, input.baseBatchSizeKg);
   const deptImg = INDUSTRIAL_DEPARTMENTS[input.department].heroImage;
 
   const fId = generateUuid();
   const vId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, density_g_ml, current_version, status, safety_precautions, equipment_required, final_specs, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1,'approved',$12,$13,$14,$15)`,
+    `INSERT INTO public.formulations (id, code, name_ar, name_en, department, subcategory, quality_tier, description, image_url, base_batch_size_kg, current_version, status, safety_precautions, equipment_required, final_specs, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,'approved',$11,$12,$13,$14)`,
     [
       fId, code, input.nameAr, input.nameEn, input.department, input.subcategory,
       normalizeQualityTier(input.qualityTier),
       input.description, input.imageUrl || deptImg, roundQty(input.baseBatchSizeKg, 4),
-      scaled.formulaDensityGPerMl, input.safetyPrecautions, input.equipmentRequired,
+      input.safetyPrecautions, input.equipmentRequired,
       input.finalSpecs, input.notes,
     ]
   );
 
   await conn.queryRaw(
-    `INSERT INTO public.formulation_versions (id, formulation_id, version_no, change_summary, status, total_pct, cost_per_kg, cost_per_liter, approved_by, approved_at)
-     VALUES ($1,$2,1,$3,'approved',$4,$5,$6,$7,NOW())`,
-    [vId, fId, input.changeSummary || 'الإصدار الأول المعتمد', scaled.totalPercentage, scaled.costPerKg, scaled.costPerLiter, ctx.fullName]
+    `INSERT INTO public.formulation_versions (id, formulation_id, version_no, change_summary, status, total_pct, cost_per_kg, approved_by, approved_at)
+     VALUES ($1,$2,1,$3,'approved',$4,$5,$6,NOW())`,
+    [vId, fId, input.changeSummary || 'الإصدار الأول المعتمد', scaled.totalPercentage, scaled.costPerKg, ctx.fullName]
   );
 
   for (const ing of scaled.ingredients) {
     await conn.queryRaw(
-      `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, density_g_ml, unit_cost_snapshot, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [generateUuid(), vId, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.densityGPerMl, ing.unitCostPerKg, ing.notes ?? '']
+      `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, unit_cost_snapshot, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [generateUuid(), vId, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.unitCostPerKg, ing.notes ?? '']
     );
   }
 
@@ -560,7 +522,7 @@ export async function createFormulation(
 
   const nativeTier = normalizeQualityTier(input.qualityTier);
   if (input.tierVariants && input.tierVariants.length > 0) {
-    await syncFormulationTierVariants(conn, fId, input.department, nativeTier, input.baseBatchSizeKg, input.tierVariants, ctx.fullName);
+    await syncFormulationTierVariants(conn, fId, input.department, nativeTier, input.baseBatchSizeKg, input.tierVariants, ctx.fullName, units);
   }
 
   await recordAudit(conn, ctx, {
@@ -625,9 +587,10 @@ export async function createFormulationVersion(
 ) {
   requirePerm(ctx, 'formulations', 'edit');
   const conn = await openVerifiedTenant(ctx, manager);
+  const units = await loadTenantUnitDefinitions(ctx, manager);
 
-  const fRows = await conn.queryRaw<{ id: string; code: string; department: string; base_batch_size_kg: string; density_g_ml: string | null; current_version: number }>(
-    'SELECT id, code, department, base_batch_size_kg::text, density_g_ml::text, current_version FROM public.formulations WHERE id = $1',
+  const fRows = await conn.queryRaw<{ id: string; code: string; department: string; base_batch_size_kg: string; current_version: number }>(
+    'SELECT id, code, department, base_batch_size_kg::text, current_version FROM public.formulations WHERE id = $1',
     [formulationId]
   );
   const formula = fRows[0];
@@ -647,8 +610,8 @@ export async function createFormulationVersion(
 
   const enriched = [];
   for (const ing of input.ingredients) {
-    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
-      'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+    const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; uom_code: string }>(
+      'SELECT id, code, name_ar, department, avg_cost::text, uom_code FROM public.items WHERE id = $1',
       [ing.itemId]
     );
     if (!itRows[0]) throw new DomainError('ITEM_NOT_FOUND', `Item ${ing.itemId} not found`, 404);
@@ -660,13 +623,12 @@ export async function createFormulationVersion(
       additionOrder: ing.additionOrder,
       phase: ing.phase || 'A',
       percentage: ing.percentage,
-      unitCostPerKg: itRows[0].avg_cost,
-      densityGPerMl: itRows[0].density_g_ml,
+      unitCostPerKg: inventoryCostPerKg({ itemId: itRows[0].id, itemCode: itRows[0].code, avgCost: itRows[0].avg_cost, uomCode: itRows[0].uom_code }, units),
       notes: ing.notes,
     });
   }
 
-  const scaled = scaleFormulation(enriched, formula.base_batch_size_kg, formula.density_g_ml);
+  const scaled = scaleFormulation(enriched, formula.base_batch_size_kg);
   const approve = Boolean(input.approveImmediately);
   if (approve) {
     requirePerm(ctx, 'formulations', 'approve');
@@ -682,16 +644,16 @@ export async function createFormulationVersion(
 
   const vId = generateUuid();
   await conn.queryRaw(
-    `INSERT INTO public.formulation_versions (id, formulation_id, version_no, change_summary, status, total_pct, cost_per_kg, cost_per_liter, approved_by, approved_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [vId, formulationId, nextVer, input.changeSummary, approve ? 'approved' : 'draft', scaled.totalPercentage, scaled.costPerKg, scaled.costPerLiter, approve ? ctx.fullName : null, approve ? new Date().toISOString() : null]
+    `INSERT INTO public.formulation_versions (id, formulation_id, version_no, change_summary, status, total_pct, cost_per_kg, approved_by, approved_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [vId, formulationId, nextVer, input.changeSummary, approve ? 'approved' : 'draft', scaled.totalPercentage, scaled.costPerKg, approve ? ctx.fullName : null, approve ? new Date().toISOString() : null]
   );
 
   for (const ing of scaled.ingredients) {
     await conn.queryRaw(
-      `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, density_g_ml, unit_cost_snapshot, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [generateUuid(), vId, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.densityGPerMl, ing.unitCostPerKg, ing.notes ?? '']
+      `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, unit_cost_snapshot, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [generateUuid(), vId, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.unitCostPerKg, ing.notes ?? '']
     );
   }
 
@@ -729,9 +691,9 @@ export async function compareFormulationVersions(
 
   const loadIngs = async (vNo: number) => {
     return conn.queryRaw<{
-      item_id: string; item_name_ar: string; addition_order: number; percentage: string; unit_cost_snapshot: string; density_g_ml: string | null;
+      item_id: string; item_name_ar: string; addition_order: number; percentage: string; unit_cost_snapshot: string;
     }>(
-      `SELECT fi.item_id, i.name_ar AS item_name_ar, fi.addition_order, fi.percentage::text, fi.unit_cost_snapshot::text, fi.density_g_ml::text
+      `SELECT fi.item_id, i.name_ar AS item_name_ar, fi.addition_order, fi.percentage::text, fi.unit_cost_snapshot::text
        FROM public.formulation_ingredients fi
        JOIN public.formulation_versions fv ON fv.id = fi.version_id
        JOIN public.items i ON i.id = fi.item_id
@@ -748,9 +710,9 @@ export async function compareFormulationVersions(
 
   return diffFormulationVersions(
     fromVersion,
-    a.map((x) => ({ itemId: x.item_id, itemName: x.item_name_ar, additionOrder: x.addition_order, percentage: x.percentage, unitCostPerKg: x.unit_cost_snapshot, densityGPerMl: x.density_g_ml })),
+    a.map((x) => ({ itemId: x.item_id, itemName: x.item_name_ar, additionOrder: x.addition_order, percentage: x.percentage, unitCostPerKg: x.unit_cost_snapshot })),
     toVersion,
-    b.map((x) => ({ itemId: x.item_id, itemName: x.item_name_ar, additionOrder: x.addition_order, percentage: x.percentage, unitCostPerKg: x.unit_cost_snapshot, densityGPerMl: x.density_g_ml }))
+    b.map((x) => ({ itemId: x.item_id, itemName: x.item_name_ar, additionOrder: x.addition_order, percentage: x.percentage, unitCostPerKg: x.unit_cost_snapshot }))
   );
 }
 
@@ -785,7 +747,6 @@ export async function updateFormulation(
     description?: string;
     imageUrl?: string;
     baseBatchSizeKg?: string | number;
-    densityGPerMl?: string | number | null;
     safetyPrecautions?: string;
     equipmentRequired?: string;
     finalSpecs?: string;
@@ -815,11 +776,12 @@ export async function updateFormulation(
 ) {
   requirePerm(ctx, 'formulations', 'edit');
   const conn = await openVerifiedTenant(ctx, manager);
+  const units = await loadTenantUnitDefinitions(ctx, manager);
 
   const fRows = await conn.queryRaw<{
     id: string; code: string; name_ar: string; name_en: string; department: string;
     subcategory: string; quality_tier: string; description: string; image_url: string;
-    base_batch_size_kg: string; density_g_ml: string | null; current_version: number;
+    base_batch_size_kg: string; current_version: number;
     status: string; safety_precautions: string; equipment_required: string; final_specs: string; notes: string;
   }>('SELECT * FROM public.formulations WHERE id = $1', [formulationId]);
   const existing = fRows[0];
@@ -836,17 +798,6 @@ export async function updateFormulation(
     input.baseBatchSizeKg !== undefined && String(input.baseBatchSizeKg).trim() !== ''
       ? roundQty(toDec(input.baseBatchSizeKg).gt(0) ? input.baseBatchSizeKg : existing.base_batch_size_kg, 4)
       : existing.base_batch_size_kg;
-
-  const hasDensityInput = input.densityGPerMl !== undefined;
-  let nextDensity: string | null = existing.density_g_ml;
-  if (hasDensityInput) {
-    if (input.densityGPerMl === null || String(input.densityGPerMl).trim() === '') {
-      nextDensity = null;
-    } else {
-      const d = toDec(input.densityGPerMl);
-      nextDensity = d.gt(0) ? d.toFixed(6) : null;
-    }
-  }
 
   const nextQuality = input.qualityTier !== undefined ? normalizeQualityTier(input.qualityTier) : normalizeQualityTier(existing.quality_tier);
   const nextStatus = input.status !== undefined && input.status.trim() ? input.status.trim() : existing.status;
@@ -869,8 +820,6 @@ export async function updateFormulation(
   );
   const activeVer = verRows[0];
 
-  let computedDensity = nextDensity;
-
   if (input.ingredients && activeVer) {
     if (input.ingredients.length === 0) {
       throw new DomainError('EMPTY_INGREDIENTS', 'يجب إضافة مكوّن واحد على الأقل للتركيبة.', 400);
@@ -888,8 +837,8 @@ export async function updateFormulation(
     const enriched = [];
     for (let idx = 0; idx < input.ingredients.length; idx++) {
       const ing = input.ingredients[idx];
-      const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; density_g_ml: string | null }>(
-        'SELECT id, code, name_ar, department, avg_cost::text, density_g_ml::text FROM public.items WHERE id = $1',
+      const itRows = await conn.queryRaw<{ id: string; code: string; name_ar: string; department: string; avg_cost: string; uom_code: string }>(
+        'SELECT id, code, name_ar, department, avg_cost::text, uom_code FROM public.items WHERE id = $1',
         [ing.itemId]
       );
       const it = itRows[0];
@@ -902,37 +851,35 @@ export async function updateFormulation(
         additionOrder: ing.additionOrder || idx + 1,
         phase: ing.phase || 'A',
         percentage: ing.percentage,
-        unitCostPerKg: it.avg_cost,
-        densityGPerMl: it.density_g_ml,
+        unitCostPerKg: inventoryCostPerKg({ itemId: it.id, itemCode: it.code, avgCost: it.avg_cost, uomCode: it.uom_code }, units),
         notes: ing.notes ?? '',
       });
     }
 
-    const scaled = scaleFormulation(enriched, nextBatchKg, nextDensity);
-    computedDensity = scaled.formulaDensityGPerMl;
+    const scaled = scaleFormulation(enriched, nextBatchKg);
 
     await conn.queryRaw('DELETE FROM public.formulation_ingredients WHERE version_id = $1', [activeVer.id]);
     for (const ing of scaled.ingredients) {
       await conn.queryRaw(
-        `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, density_g_ml, unit_cost_snapshot, notes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [generateUuid(), activeVer.id, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.densityGPerMl, ing.unitCostPerKg, ing.notes ?? '']
+        `INSERT INTO public.formulation_ingredients (id, version_id, item_id, addition_order, phase, percentage, qty_grams, unit_cost_snapshot, notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [generateUuid(), activeVer.id, ing.itemId, ing.additionOrder, ing.phase, ing.percentage, ing.qtyGrams, ing.unitCostPerKg, ing.notes ?? '']
       );
     }
 
     await conn.queryRaw(
       `UPDATE public.formulation_versions
-       SET total_pct = $1, cost_per_kg = $2, cost_per_liter = $3, change_summary = $4
-       WHERE id = $5`,
-      [scaled.totalPercentage, scaled.costPerKg, scaled.costPerLiter, input.changeSummary?.trim() || activeVer.change_summary, activeVer.id]
+       SET total_pct = $1, cost_per_kg = $2, change_summary = $3
+       WHERE id = $4`,
+      [scaled.totalPercentage, scaled.costPerKg, input.changeSummary?.trim() || activeVer.change_summary, activeVer.id]
     );
-  } else if (activeVer && (input.baseBatchSizeKg !== undefined || hasDensityInput || input.changeSummary !== undefined)) {
+  } else if (activeVer && (input.baseBatchSizeKg !== undefined || input.changeSummary !== undefined)) {
     const curIngs = await conn.queryRaw<{
       item_id: string; item_code: string; item_name_ar: string; addition_order: number; phase: string;
-      percentage: string; avg_cost: string; density_g_ml: string | null; notes: string;
+      percentage: string; avg_cost: string; uom_code: string; notes: string;
     }>(
       `SELECT fi.item_id, i.code AS item_code, i.name_ar AS item_name_ar, fi.addition_order, fi.phase,
-              fi.percentage::text, i.avg_cost::text, i.density_g_ml::text, fi.notes
+              fi.percentage::text, i.avg_cost::text, i.uom_code, fi.notes
        FROM public.formulation_ingredients fi
        JOIN public.items i ON i.id = fi.item_id
        WHERE fi.version_id = $1 ORDER BY fi.addition_order ASC`,
@@ -947,19 +894,16 @@ export async function updateFormulation(
           additionOrder: x.addition_order,
           phase: x.phase,
           percentage: x.percentage,
-          unitCostPerKg: x.avg_cost,
-          densityGPerMl: x.density_g_ml,
+          unitCostPerKg: inventoryCostPerKg({ itemId: x.item_id, itemCode: x.item_code, avgCost: x.avg_cost, uomCode: x.uom_code }, units),
           notes: x.notes,
         })),
-        nextBatchKg,
-        nextDensity
+        nextBatchKg
       );
-      computedDensity = scaled.formulaDensityGPerMl;
       await conn.queryRaw(
         `UPDATE public.formulation_versions
-         SET cost_per_kg = $1, cost_per_liter = $2, change_summary = $3
-         WHERE id = $4`,
-        [scaled.costPerKg, scaled.costPerLiter, input.changeSummary?.trim() || activeVer.change_summary, activeVer.id]
+         SET cost_per_kg = $1, change_summary = $2
+         WHERE id = $3`,
+        [scaled.costPerKg, input.changeSummary?.trim() || activeVer.change_summary, activeVer.id]
       );
     } else if (input.changeSummary !== undefined) {
       await conn.queryRaw('UPDATE public.formulation_versions SET change_summary = $1 WHERE id = $2', [input.changeSummary.trim(), activeVer.id]);
@@ -993,13 +937,13 @@ export async function updateFormulation(
     `UPDATE public.formulations
      SET code = $1, name_ar = $2, name_en = $3, subcategory = $4, quality_tier = $5,
          status = $6, description = $7, image_url = $8, base_batch_size_kg = $9,
-         density_g_ml = $10, safety_precautions = $11, equipment_required = $12,
-         final_specs = $13, notes = $14, version = version + 1, updated_at = NOW()
-     WHERE id = $15`,
+         safety_precautions = $10, equipment_required = $11,
+         final_specs = $12, notes = $13, version = version + 1, updated_at = NOW()
+     WHERE id = $14`,
     [
       nextCode, nextNameAr, nextNameEn, nextSubcat, nextQuality,
       nextStatus, nextDesc, nextImage, nextBatchKg,
-      computedDensity, nextSafety, nextEquip,
+      nextSafety, nextEquip,
       nextSpecs, nextNotes, formulationId,
     ]
   );
@@ -1012,7 +956,8 @@ export async function updateFormulation(
       nextQuality,
       nextBatchKg,
       input.tierVariants,
-      ctx.fullName
+      ctx.fullName,
+      units
     );
   } else if (nextQuality !== normalizeQualityTier(existing.quality_tier)) {
     await ensureTierVariantsTable(conn);

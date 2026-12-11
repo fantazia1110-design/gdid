@@ -698,8 +698,7 @@ export function DocumentPrintModal() {
               <button
                 type="button"
                 onClick={handleDownloadXlsx}
-                className="bravo-btn rounded-xl border border-white/20 px-3 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 shadow-xs hover:brightness-110"
-                style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', color: '#ffffff' }}
+                className="bravo-btn bravo-btn-success rounded-xl px-3 py-2 text-xs font-extrabold inline-flex items-center gap-1.5"
               >
                 <FileSpreadsheet className="h-4 w-4" />
                 <span>
@@ -712,7 +711,7 @@ export function DocumentPrintModal() {
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+                className="bravo-btn bravo-btn-secondary rounded-xl px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
                 style={{ borderColor: 'var(--border-subtle)' }}
               >
                 <FileText className="h-4 w-4" />
@@ -722,7 +721,7 @@ export function DocumentPrintModal() {
             <button
               type="button"
               onClick={handleDownloadHtml}
-              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
+              className="bravo-btn bravo-btn-secondary rounded-xl px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"
               style={{ borderColor: 'var(--border-subtle)' }}
               title={isAr ? 'حفظ ملف مستند مستقل يعمل أوفلاين ويمكن إرساله للعميل' : 'Save offline standalone HTML document'}
             >
@@ -736,8 +735,7 @@ export function DocumentPrintModal() {
               type="button"
               disabled={printing}
               onClick={() => void handlePrint(true)}
-              className="bravo-btn rounded-xl border border-white/20 px-3.5 py-2 text-xs font-extrabold text-white inline-flex items-center gap-1.5 shadow-xs hover:brightness-110 disabled:opacity-50"
-              style={{ background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)', color: '#ffffff' }}
+              className="bravo-btn bravo-btn-info rounded-xl px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               <FileDown className="h-4 w-4" />
               <span>{isAr ? 'حفظ PDF' : 'Save PDF'}</span>

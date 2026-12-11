@@ -381,7 +381,6 @@ export const GET = withApi(async (req) => {
         { header: 'الإصدار', format: 'integer' },
         { header: 'حجم التشغيلة (كجم)', format: 'qty' },
         { header: 'تكلفة الكيلو', format: 'currency' },
-        { header: 'تكلفة اللتر', format: 'currency' },
       ],
       rows: rep.formulaCosts.map((f) => [
         f.code,
@@ -390,7 +389,6 @@ export const GET = withApi(async (req) => {
         n(f.current_version),
         n(f.base_batch_size_kg),
         n(f.cost_per_kg),
-        f.cost_per_liter ? n(f.cost_per_liter) : null,
       ]),
     };
 

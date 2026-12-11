@@ -354,9 +354,9 @@ export async function getFullReportsSuite(
 
   // 1. Formula cost report
   const formulaCosts = await conn.queryRaw<{
-    code: string; name_ar: string; department: string; current_version: number; cost_per_kg: string; cost_per_liter: string | null; base_batch_size_kg: string;
+    code: string; name_ar: string; department: string; current_version: number; cost_per_kg: string; base_batch_size_kg: string;
   }>(`
-    SELECT f.code, f.name_ar, f.department, f.current_version, fv.cost_per_kg::text, fv.cost_per_liter::text, f.base_batch_size_kg::text
+    SELECT f.code, f.name_ar, f.department, f.current_version, fv.cost_per_kg::text, f.base_batch_size_kg::text
     FROM public.formulations f
     JOIN public.formulation_versions fv ON fv.formulation_id = f.id AND fv.version_no = f.current_version
     ORDER BY f.department, f.code

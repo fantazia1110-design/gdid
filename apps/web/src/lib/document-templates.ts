@@ -1232,16 +1232,12 @@ export interface FormulationBatchPrintInput {
   scaled: {
     targetWeightKg: string;
     targetWeightGrams: string;
-    targetVolumeLiters: string | null;
-    formulaDensityGPerMl: string | null;
     totalPercentage: string;
     totalIngredientCost: string;
     costPerKg: string;
-    costPerLiter: string | null;
     ingredients: Array<{
       additionOrder: number; phase: string; itemCode: string; itemName: string;
-      percentage: string; qtyGrams: string; qtyKg: string; qtyMl: string | null;
-      qtyLiters: string | null; densityGPerMl: string | null; unitCostPerKg: string; lineCost: string; notes?: string;
+      percentage: string; qtyGrams: string; qtyKg: string; unitCostPerKg: string; lineCost: string; notes?: string;
     }>;
   };
   steps: Array<{
@@ -1277,7 +1273,6 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
         { label: 'النسبة %', width: '60px', align: 'end', mono: true },
         { label: 'الوزن (جم)', width: '74px', align: 'end', mono: true },
         { label: 'الوزن (كجم)', width: '74px', align: 'end', mono: true, emphasis: true },
-        { label: 'الحجم (لتر)', width: '66px', align: 'end', mono: true },
         { label: 'سعر/كجم', width: '76px', align: 'end', mono: true, isPrice: true },
         { label: 'التكلفة', width: '82px', align: 'end', mono: true, isPrice: true },
         { label: '✓ وزن', width: '40px', align: 'center' },
@@ -1290,7 +1285,6 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
         { text: `${ctx.fmtNum(i.percentage, 2)}%`, mono: true, align: 'end' },
         { text: ctx.fmtNum(i.qtyGrams, 1), mono: true, align: 'end' },
         { text: ctx.fmtNum(i.qtyKg, 3), mono: true, align: 'end', bold: true },
-        { text: i.qtyLiters ? ctx.fmtNum(i.qtyLiters, 2) : '—', mono: true, align: 'end' },
         { text: ctx.fmtMoneyText(i.unitCostPerKg, curr), mono: true, align: 'end' },
         { text: ctx.fmtMoneyText(i.lineCost, curr), mono: true, align: 'end', bold: true },
         { text: '', checkbox: true },
@@ -1301,7 +1295,6 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
           { text: `${ctx.fmtNum(scaled.totalPercentage, 2)}%`, align: 'end', mono: true },
           { text: ctx.fmtNum(scaled.targetWeightGrams, 1), align: 'end', mono: true },
           { text: ctx.fmtNum(scaled.targetWeightKg, 3), align: 'end', mono: true },
-          { text: scaled.targetVolumeLiters ? ctx.fmtNum(scaled.targetVolumeLiters, 2) : '—', align: 'end', mono: true },
           { text: '—', align: 'center' },
           { text: ctx.fmtMoneyText(scaled.totalIngredientCost, curr), align: 'end', mono: true },
           { text: '', align: 'center' },
@@ -1405,9 +1398,7 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
       printedBy: ctx.printedBy,
       kpis: [
         { label: 'وزن التشغيلة', value: `${ctx.fmtNum(scaled.targetWeightKg, 2)} كجم`, sub: `${ctx.fmtNum(scaled.targetWeightGrams, 0)} جم`, tone: 'info' },
-        { label: 'الحجم التقديري', value: scaled.targetVolumeLiters ? `${ctx.fmtNum(scaled.targetVolumeLiters, 2)} لتر` : '—', sub: scaled.formulaDensityGPerMl ? `كثافة ${ctx.fmtNum(scaled.formulaDensityGPerMl, 3)}` : undefined },
         { label: 'تكلفة الكيلو', value: ctx.fmtMoneyText(scaled.costPerKg, curr), tone: 'accent' },
-        { label: 'تكلفة اللتر', value: scaled.costPerLiter ? ctx.fmtMoneyText(scaled.costPerLiter, curr) : '—' },
         { label: 'إجمالي تكلفة الخامات', value: ctx.fmtMoneyText(scaled.totalIngredientCost, curr), tone: 'positive' },
       ],
       sections,
@@ -1441,9 +1432,6 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
           { header: 'النسبة %', format: 'percent', total: 'sum' },
           { header: 'الوزن (جم)', format: 'number', total: 'sum' },
           { header: 'الوزن (كجم)', format: 'qty', total: 'sum' },
-          { header: 'الحجم (مل)', format: 'number' },
-          { header: 'الحجم (لتر)', format: 'number', total: 'sum' },
-          { header: 'الكثافة', format: 'qty' },
           { header: 'سعر الكيلو', format: 'currency' },
           { header: 'التكلفة', format: 'currency', total: 'sum' },
         ],
@@ -1455,9 +1443,6 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
           numVal(i.percentage),
           numVal(i.qtyGrams),
           numVal(i.qtyKg),
-          i.qtyMl ? numVal(i.qtyMl) : null,
-          i.qtyLiters ? numVal(i.qtyLiters) : null,
-          i.densityGPerMl ? numVal(i.densityGPerMl) : null,
           numVal(i.unitCostPerKg),
           numVal(i.lineCost),
         ]),
@@ -1504,7 +1489,7 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
       },
     ],
     csv: {
-      headers: ['الترتيب', 'الطور', 'كود المادة', 'المادة الخام', 'النسبة %', 'الوزن (جم)', 'الوزن (كجم)', 'الحجم (لتر)', 'الكثافة', 'سعر الكيلو', 'التكلفة'],
+      headers: ['الترتيب', 'الطور', 'كود المادة', 'المادة الخام', 'النسبة %', 'الوزن (جم)', 'الوزن (كجم)', 'سعر الكيلو', 'التكلفة'],
       rows: scaled.ingredients.map((i) => [
         i.additionOrder,
         i.phase,
@@ -1513,8 +1498,6 @@ export function buildFormulationBatchBundle(input: FormulationBatchPrintInput, c
         numVal(i.percentage).toFixed(2),
         numVal(i.qtyGrams).toFixed(1),
         numVal(i.qtyKg).toFixed(3),
-        i.qtyLiters ? numVal(i.qtyLiters).toFixed(2) : '',
-        i.densityGPerMl ? numVal(i.densityGPerMl).toFixed(3) : '',
         numVal(i.unitCostPerKg).toFixed(2),
         numVal(i.lineCost).toFixed(2),
       ]),
@@ -1559,8 +1542,8 @@ export interface CostingPrintInput {
     qtyForOrderKg: number;
     price: number;
     priceUnitLabel: string;
-    priceEquivPerKg: number;
-    costForOrder: number;
+    priceEquivPerKg: number | null;
+    costForOrder: number | null;
   }>;
 }
 
@@ -1658,8 +1641,8 @@ export function buildCostingSheetBundle(c: CostingPrintInput, ctx: PrintContextM
                   { text: `${ctx.fmtNum(r.pct, 2)}%`, mono: true, align: 'end' as const },
                   { text: ctx.fmtNum(r.qtyForOrderKg, 3), mono: true, align: 'end' as const },
                   { text: `${ctx.fmtMoneyText(r.price, curr)} / ${r.priceUnitLabel}`, mono: true, align: 'end' as const },
-                  { text: ctx.fmtMoneyText(r.priceEquivPerKg, curr), mono: true, align: 'end' as const },
-                  { text: ctx.fmtMoneyText(r.costForOrder, curr), mono: true, align: 'end' as const, bold: true },
+                  { text: r.priceEquivPerKg === null ? 'غير مدعوم' : ctx.fmtMoneyText(r.priceEquivPerKg, curr), mono: true, align: 'end' as const },
+                  { text: r.costForOrder === null ? 'غير مدعوم' : ctx.fmtMoneyText(r.costForOrder, curr), mono: true, align: 'end' as const, bold: true },
                 ]),
               },
             ]

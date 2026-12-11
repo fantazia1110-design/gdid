@@ -167,6 +167,38 @@ describe('Scalability, Connection LRU, Caching, Async Auth & High-Volume Paginat
     }
   });
 
+  it('Migration v4 removes legacy 1 g/ml defaults while preserving explicit package sizes', async () => {
+    const conn = await mgr.getTenant('bravo-elite');
+    await conn.queryRaw("UPDATE public.units_of_measure SET net_weight_g = '200000' WHERE code = 'drum'");
+    await conn.queryRaw("UPDATE public.units_of_measure SET net_weight_g = '1000000', net_volume_ml = '1000000' WHERE code = 'ibc'");
+    await conn.queryRaw(
+      `INSERT INTO public.units_of_measure (id, code, name_ar, name_en, dimension, category, factor_to_base, net_weight_g, net_volume_ml, is_custom)
+       VALUES
+         ('legacy-btl', 'btl_500ml', 'زجاجة 500 مل', 'Bottle 500 ml', 'volume', 'container', 500, 500, 500, TRUE),
+         ('legacy-pack', 'legacy_custom_pack', 'عبوة قديمة', 'Legacy pack', 'count', 'container', 1, 500, 500, TRUE),
+         ('explicit-pack', 'explicit_custom_pack', 'عبوة صريحة', 'Explicit pack', 'count', 'container', 1, 600, 500, TRUE)`
+    );
+
+    const migration = await mgr.runTenantMigrations('bravo-elite', 4, 'test-v4-backup');
+    expect(migration.currentVersion).toBe(4);
+    expect(migration.applied).toContain(4);
+
+    const rows = await conn.queryRaw<{ code: string; net_weight_g: string | null; net_volume_ml: string | null }>(
+      `SELECT code, net_weight_g, net_volume_ml FROM public.units_of_measure
+       WHERE code IN ('drum', 'ibc', 'btl_500ml', 'legacy_custom_pack', 'explicit_custom_pack') ORDER BY code`
+    );
+    const units = new Map(rows.map((row) => [row.code, row]));
+    expect(units.get('drum')?.net_weight_g).toBeNull();
+    expect(units.get('ibc')?.net_weight_g).toBeNull();
+    expect(units.get('ibc')?.net_volume_ml).toBeNull();
+    expect(units.get('btl_500ml')?.net_weight_g).toBeNull();
+    expect(Number(units.get('btl_500ml')?.net_volume_ml)).toBe(500);
+    expect(units.get('legacy_custom_pack')?.net_weight_g).toBeNull();
+    expect(Number(units.get('legacy_custom_pack')?.net_volume_ml)).toBe(500);
+    expect(Number(units.get('explicit_custom_pack')?.net_weight_g)).toBe(600);
+    expect(Number(units.get('explicit_custom_pack')?.net_volume_ml)).toBe(500);
+  });
+
   it('paginates, searches, isolates, and keyset-seeks across 1,200+ bulk CRM partners in milliseconds', async () => {
     const conn = await mgr.getTenant('bravo-elite');
     // Bulk insert 1,200 realistic CRM customers into `perfumes` + 50 into `detergents`

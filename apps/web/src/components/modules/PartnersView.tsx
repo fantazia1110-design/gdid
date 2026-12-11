@@ -114,7 +114,7 @@ export function PartnersView() {
         icon={<Icon3D name="partners" className="h-7 w-7" />}
         actions={
           <>
-            <button type="button" onClick={() => void downloadExport('customers', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
+            <button type="button" onClick={() => void downloadExport('customers', 'xlsx')} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setAddOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -124,9 +124,31 @@ export function PartnersView() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-2.5">
+        <div className="bravo-filter-bar flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-sm">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="بحث فوري بالاسم أو الكود أو الهاتف أو البريد..."
+              className="bravo-input w-full px-3 py-2 text-xs"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                className="bravo-btn bravo-btn-ghost rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                مسح
+              </button>
+            )}
+          </div>
+        </div>
         <SegmentedTabs
           layoutId="partners-kind-tabs"
+          ariaLabel={locale === 'ar' ? 'نوع الشريك' : locale === 'fr' ? 'Type de partenaire' : 'Partner type'}
           value={kind}
           onChange={(v) => { setKind(v); setPage(1); }}
           options={[
@@ -135,30 +157,13 @@ export function PartnersView() {
             { id: 'supplier', label: counts ? `الموردون (${fmtNum(counts.supplier, 0)})` : 'الموردون' },
           ]}
         />
-        <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-sm">
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="بحث فوري بالاسم أو الكود أو الهاتف أو البريد..."
-            className="bravo-input w-full px-3 py-2 text-xs"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => setSearchInput('')}
-              className="bravo-btn rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap"
-              style={{ background: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
-            >
-              مسح
-            </button>
-          )}
-        </div>
       </div>
 
       <DataTable
         rows={rows}
+        searchable={false}
         enablePrint
+        enableExcel={false}
         columns={[
           { key: 'code', header: 'الكود', render: (r) => <span className="font-num font-bold">{r.code}</span> },
           { key: 'name', header: 'الاسم', sortValue: (r) => r.name, render: (r) => <div><div className="font-bold">{r.name}</div><div className="text-[10px] opacity-60">{r.phone} · {r.email}</div></div> },

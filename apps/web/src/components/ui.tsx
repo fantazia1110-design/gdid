@@ -232,6 +232,8 @@ export function SegmentedTabs<T extends string>({
   layoutGroup,
   layoutId,
   size = 'md',
+  ariaLabel,
+  noWrap = true,
   className = '',
 }: {
   tabs?: { id: T; label: string; icon?: React.ReactNode; badge?: string | number; count?: string | number; color?: string }[];
@@ -241,39 +243,44 @@ export function SegmentedTabs<T extends string>({
   layoutGroup?: string;
   layoutId?: string;
   size?: 'sm' | 'md';
+  ariaLabel?: string;
+  noWrap?: boolean;
   className?: string;
 }) {
   const autoId = useId();
   const group = layoutId || layoutGroup || autoId;
   const list = options || tabs || [];
-  const padClass = size === 'sm' ? 'min-h-[32px] px-3 py-1 text-[11px]' : 'min-h-[38px] px-3.5 py-1.5 text-xs';
+  const padClass = size === 'sm' ? 'min-h-[36px] px-3 py-1.5 text-[11.5px]' : 'min-h-[42px] px-3.5 py-2 text-[12.5px]';
+
   return (
     <div
-      className={`bravo-seg-track-3d inline-flex flex-wrap items-center gap-1 rounded-2xl p-1 max-w-full ${className}`}
+      role={ariaLabel ? 'group' : undefined}
+      aria-label={ariaLabel}
+      className={`bravo-seg-track-3d bravo-tabs-row inline-flex max-w-full items-center gap-0 ${noWrap ? 'flex-nowrap overflow-x-auto' : 'flex-wrap'} ${className}`}
     >
       {list.map((tab) => {
         const active = tab.id === value;
         const badgeVal = tab.badge ?? tab.count;
-        const customBg = tab.color
-          ? `linear-gradient(155deg, color-mix(in srgb, ${tab.color} 85%, #fff), ${tab.color} 52%, color-mix(in srgb, ${tab.color} 68%, #000))`
-          : 'linear-gradient(155deg, var(--accent-bright) 0%, var(--accent) 52%, var(--accent-deep) 100%)';
+        const activeColor = 'var(--accent)'; // Keep all tab accents aligned with the active section.
         return (
           <button
             key={tab.id}
             type="button"
             aria-pressed={active}
+            aria-label={`${tab.label}${badgeVal !== undefined ? ` (${badgeVal})` : ''}`}
             onClick={() => onChange(tab.id)}
-            className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl ${padClass} font-extrabold transition-all duration-200 cursor-pointer ${
-              active ? '' : 'hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] hover:-translate-y-[0.5px]'
+            className={`relative inline-flex items-center justify-center gap-1.5 ${padClass} font-extrabold transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bright)] ${
+              noWrap ? 'shrink-0 whitespace-nowrap' : ''
             }`}
-            style={{ color: active ? '#ffffff' : 'var(--text-secondary)' }}
+            style={{ color: active ? activeColor : 'var(--text-secondary)', borderBottomColor: active ? activeColor : 'transparent' }}
           >
             {active && (
               <motion.span
                 layoutId={`seg-${group}`}
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="bravo-seg-pill-3d absolute inset-0 rounded-xl"
-                style={{ background: customBg }}
+                aria-hidden="true"
+                className="bravo-seg-indicator absolute inset-x-2 bottom-[-1px] h-0.5 rounded-full"
+                style={{ background: activeColor }}
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -283,9 +290,9 @@ export function SegmentedTabs<T extends string>({
                 <span
                   className="font-num min-w-[20px] text-center ms-0.5 rounded-full border px-1.5 py-[2px] text-[10px] leading-none font-black"
                   style={{
-                    background: active ? 'rgba(2, 6, 23, 0.34)' : 'var(--surface-pill)',
-                    borderColor: active ? 'rgba(255,255,255,0.38)' : 'var(--border-medium)',
-                    color: active ? '#ffffff' : 'var(--text-primary)',
+                    background: active ? `color-mix(in srgb, ${activeColor} 14%, var(--bg-elevated))` : 'var(--surface-pill)',
+                    borderColor: active ? `color-mix(in srgb, ${activeColor} 50%, var(--border-medium))` : 'var(--border-medium)',
+                    color: active ? activeColor : 'var(--text-primary)',
                   }}
                 >
                   {badgeVal}
@@ -477,13 +484,13 @@ export function KpiCard({
   index?: number;
   onClick?: () => void;
 }) {
-  const tone = solidGradientFor(accent);
+  const tone = solidGradientFor('var(--accent)');
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-      className="h-full min-w-0"
+      className="bravo-kpi-stat h-full min-w-0"
     >
       <div
         onClick={onClick}
@@ -532,7 +539,7 @@ export function KpiCard({
         </div>
 
         <div className="relative z-10 flex items-end justify-between gap-1.5 sm:gap-2 min-w-0">
-          <div className="font-num text-[17px] sm:text-2xl lg:text-[27px] font-black tracking-tight leading-tight min-w-0 break-words sm:truncate text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
+          <div className="font-num text-base sm:text-xl lg:text-[25px] font-black tracking-tight leading-snug min-w-0 max-w-full break-words whitespace-normal [overflow-wrap:anywhere] tabular-nums text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
             {value}
           </div>
           {onClick && (
@@ -2208,8 +2215,10 @@ export function DataTable<T extends object>({
   emptyText = 'لا توجد بيانات مطابقة حاليًا',
   pageSize = 15,
   mobileCard,
-  enablePrint,
+  enablePrint = true,
   enableExport = true,
+  enableExcel,
+  enableCsv,
   exportTitle,
   searchable = true,
   searchPlaceholder,
@@ -2221,6 +2230,8 @@ export function DataTable<T extends object>({
   mobileCard?: (row: T) => React.ReactNode;
   enablePrint?: boolean;
   enableExport?: boolean;
+  enableExcel?: boolean;
+  enableCsv?: boolean;
   exportTitle?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
@@ -2452,7 +2463,7 @@ export function DataTable<T extends object>({
         >
           <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
             <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold text-[11px] border shrink-0"
+              className="bravo-table-count bravo-kpi-stat inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold text-[11px] border shrink-0"
               style={{ background: 'var(--surface-pill)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
             >
               <span className="font-num font-black" style={{ color: 'var(--accent-bright)' }}>
@@ -2461,7 +2472,7 @@ export function DataTable<T extends object>({
               <span>{isAr ? 'سجل' : 'rows'}</span>
             </span>
             {searchable && (
-              <div className="relative min-w-[180px] max-w-[310px] flex-1">
+              <div className="bravo-table-search relative min-w-[180px] max-w-[310px] flex-1">
                 <Icon3D name="search" size="xs" glow={false} className="absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -2502,7 +2513,7 @@ export function DataTable<T extends object>({
             )}
           </div>
           <div className="relative flex flex-wrap items-center gap-1.5">
-            {(enablePrint || (enableExport && sorted.length > 0)) && (() => {
+            {(enablePrint || (enableExport && sorted.length > 0 && (enableExcel !== false || enableCsv !== false))) && (() => {
               const buildTableBundle = () => {
                 const expCols = visibleCols.filter((c) => !isNonExportableColumn(c));
                 const targetRows =
@@ -2550,46 +2561,56 @@ export function DataTable<T extends object>({
               };
               return (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => openPrintPreview(buildTableBundle().bundle)}
-                    title={selected.size > 0 ? `طباعة / PDF (${selected.size} محدد)` : 'معاينة وطباعة الجدول فقط (PDF)'}
-                    className="bravo-btn bravo-btn-info inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
-                  >
-                    <Icon3D name="printer" className="h-3.5 w-3.5" glow={false} />
-                    <span>طباعة / PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const t = buildTableBundle();
-                      if (t.bundle.xlsxSheets) {
-                        downloadXlsxFile(t.bundle.doc.fileName, t.bundle.xlsxSheets, {
-                          title: t.title,
-                          company: user?.companyName || 'BRAVO ERP 2027',
-                          creator: user?.fullName || 'BRAVO ERP 2027',
-                        });
-                        toast(`تم تصدير ${t.count} سجل إلى Excel (.xlsx)`, 'success');
-                      }
-                    }}
-                    title={selected.size > 0 ? `تصدير Excel (${selected.size} محدد)` : 'تصدير الجدول إلى Excel أصلي (.xlsx)'}
-                    className="bravo-btn bravo-btn-success inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
-                  >
-                    <Icon3D name="download" className="h-3.5 w-3.5" glow={false} />
-                    <span>Excel</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const t = buildTableBundle();
-                      downloadCsvFile(t.bundle.doc.fileName, t.hdrs, t.dataRows);
-                      toast(`تم تصدير ${t.count} سجل إلى CSV`, 'success');
-                    }}
-                    title="تصدير CSV (UTF-8)"
-                    className="bravo-btn bravo-btn-secondary hidden sm:inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
-                  >
-                    <span>CSV</span>
-                  </button>
+                  {enablePrint && (
+                    <button
+                      type="button"
+                      onClick={() => openPrintPreview(buildTableBundle().bundle)}
+                      title={selected.size > 0 ? `طباعة / PDF (${selected.size} محدد)` : 'معاينة وطباعة الجدول فقط (PDF)'}
+                      className="bravo-btn bravo-btn-info inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
+                    >
+                      <Icon3D name="printer" className="h-3.5 w-3.5" glow={false} />
+                      <span>طباعة / PDF</span>
+                    </button>
+                  )}
+                  {enableExport && sorted.length > 0 && (enableExcel !== false || enableCsv !== false) && (
+                    <>
+                      {enableExcel !== false && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const t = buildTableBundle();
+                            if (t.bundle.xlsxSheets) {
+                              downloadXlsxFile(t.bundle.doc.fileName, t.bundle.xlsxSheets, {
+                                title: t.title,
+                                company: user?.companyName || 'BRAVO ERP 2027',
+                                creator: user?.fullName || 'BRAVO ERP 2027',
+                              });
+                              toast(`تم تصدير ${t.count} سجل إلى Excel (.xlsx)`, 'success');
+                            }
+                          }}
+                          title={selected.size > 0 ? `تصدير Excel (${selected.size} محدد)` : 'تصدير الجدول إلى Excel أصلي (.xlsx)'}
+                          className="bravo-btn bravo-btn-primary inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
+                        >
+                          <Icon3D name="download" className="h-3.5 w-3.5" glow={false} />
+                          <span>Excel</span>
+                        </button>
+                      )}
+                      {enableCsv !== false && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const t = buildTableBundle();
+                            downloadCsvFile(t.bundle.doc.fileName, t.hdrs, t.dataRows);
+                            toast(`تم تصدير ${t.count} سجل إلى CSV`, 'success');
+                          }}
+                          title="تصدير CSV (UTF-8)"
+                          className="bravo-btn bravo-btn-secondary hidden sm:inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
+                        >
+                          <span>CSV</span>
+                        </button>
+                      )}
+                    </>
+                  )}
                 </>
               );
             })()}
@@ -3252,7 +3273,7 @@ export function RowActionButtons({
 
   return (
     <div
-      className={`inline-flex items-center justify-center gap-1.5 shrink-0 ${className}`}
+      className={`bravo-row-actions inline-flex items-center justify-center gap-1.5 shrink-0 ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {onEdit && (

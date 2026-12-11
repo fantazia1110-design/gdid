@@ -85,7 +85,7 @@ export function QcView() {
           notes: form.notes,
           parameters: [
             { name: 'الأس الهيدروجيني (pH)', target: '6.0 - 7.5', actual: form.phMeasured, passed: true },
-            { name: 'اللزوجة والكثافة', target: 'ضمن النطاق القياسي', actual: form.viscosityMeasured, passed: true },
+            { name: 'اللزوجة', target: 'ضمن النطاق القياسي', actual: form.viscosityMeasured, passed: true },
             { name: 'الرائحة والمظهر', target: 'متجانس نقي', actual: form.odorOk ? 'مطابق' : 'غير مطابق', passed: form.odorOk },
           ],
         }),
@@ -126,7 +126,7 @@ export function QcView() {
         icon={<Icon3D name="qc" className="h-7 w-7" />}
         actions={
           <>
-            <button type="button" onClick={() => void downloadExport('qc', 'xlsx')} className="bravo-btn bravo-btn-success rounded-xl px-3.5 py-2 text-xs">
+            <button type="button" onClick={() => void downloadExport('qc', 'xlsx')} className="bravo-btn bravo-btn-primary rounded-xl px-3.5 py-2 text-xs">
               <Icon3D name="download" className="h-4 w-4" glow={false} /> Excel (.xlsx)
             </button>
             <button type="button" onClick={() => setNewOpen(true)} className="bravo-btn bravo-btn-primary rounded-xl px-4 py-2 text-xs inline-flex items-center gap-1.5">
@@ -177,6 +177,7 @@ export function QcView() {
         rows={filteredRows}
         searchable={false}
         enablePrint
+        enableExcel={false}
         columns={[
           { key: 'no', header: 'رقم الفحص', render: (r) => <span className="font-num font-bold">{r.inspection_no}</span> },
           { key: 'tp', header: 'المرحلة', render: (r) => <span className="text-xs font-bold">{r.inspection_type === 'incoming' ? 'وارد خامات' : r.inspection_type === 'in_process' ? 'أثناء التشغيل' : 'منتج نهائي'}</span> },
@@ -220,16 +221,14 @@ export function QcView() {
                 <button
                   type="button"
                   onClick={() => void decide(r.id, 'approved')}
-                  className="bravo-btn rounded-lg border border-white/20 text-white px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)' }}
+                  className="bravo-btn bravo-btn-primary rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-xs"
                 >
                   <Icon3D name="toast_success" className="h-3.5 w-3.5" glow={false} /> اعتماد
                 </button>
                 <button
                   type="button"
                   onClick={() => void decide(r.id, 'rejected')}
-                  className="bravo-btn rounded-lg border border-white/20 text-white px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 shadow-xs"
-                  style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)' }}
+                  className="bravo-btn bravo-btn-danger rounded-lg px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1"
                 >
                   <Icon3D name="toast_error" className="h-3.5 w-3.5" glow={false} /> رفض وعزل
                 </button>
